@@ -1,0 +1,8 @@
+{
+  "name": "TikNP",
+  "description": "Nepal-first short-form video social platform with creator feed, LIVE streaming, gift catalog, Khalti/eSewa coin wallet, messaging, and creator studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

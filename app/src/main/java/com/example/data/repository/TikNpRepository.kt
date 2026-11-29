@@ -1,0 +1,578 @@
+package com.example.data.repository
+
+import com.example.data.local.AppDatabase
+import com.example.data.local.ChatMessageEntity
+import com.example.data.local.ConversationEntity
+import com.example.data.local.CreatorRelationEntity
+import com.example.data.local.GiftHistoryEntity
+import com.example.data.local.NotificationEntity
+import com.example.data.local.PostCommentEntity
+import com.example.data.local.TikNpPreferences
+import com.example.data.local.TikNpSeedData
+import com.example.data.local.VideoPostEntity
+import com.example.data.local.WalletTransactionEntity
+import com.example.data.model.ChatMessage
+import com.example.data.model.CoinPackage
+import com.example.data.model.Conversation
+import com.example.data.model.CreatorProfile
+import com.example.data.model.GiftHistoryRecord
+import com.example.data.model.GiftItem
+import com.example.data.model.LiveSession
+import com.example.data.model.MusicTrack
+import com.example.data.model.NotificationCategory
+import com.example.data.model.NotificationItem
+import com.example.data.model.PaymentProvider
+import com.example.data.model.PostComment
+import com.example.data.model.UserPreferencesState
+import com.example.data.model.VideoPost
+import com.example.data.model.WalletTransaction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+class TikNpRepository(
+    private val db: AppDatabase,
+    private val prefs: TikNpPreferences
+) {
+    private val postDao = db.videoPostDao()
+    private val commentDao = db.postCommentDao()
+    private val relationDao = db.creatorRelationDao()
+    private val walletDao = db.walletDao()
+    private val inboxDao = db.inboxDao()
+
+    val preferences: Flow<UserPreferencesState> = prefs.preferencesFlow
+
+    val creators: Flow<List<CreatorProfile>> = relationDao.observeRelations().map { relations ->
+        val relMap = relations.associateBy { it.creatorId }
+        TikNpSeedData.creators.map { creator ->
+            val rel = relMap[creator.id]
+            if (rel != null) {
+                creator.copy(isFollowing = rel.isFollowing, isBlocked = rel.isBlocked)
+            } else {
+                creator
+            }
+        }
+    }
+
+    val allPosts: Flow<List<VideoPost>> = combine(
+        postDao.observeAllPosts(),
+        relationDao.observeRelations()
+    ) { entities, relations ->
+        val blockedIds = relations.filter { it.isBlocked }.map { it.creatorId }.toSet()
+        entities
+            .filterNot { it.creatorId in blockedIds }
+            .map { it.toDomain() }
+    }
+
+    val walletTransactions: Flow<List<WalletTransaction>> =
+        walletDao.observeTransactions().map { list -> list.map { it.toDomain() } }
+
+    val giftHistory: Flow<List<GiftHistoryRecord>> =
+        walletDao.observeGiftHistory().map { list -> list.map { it.toDomain() } }
+
+    val conversations: Flow<List<Conversation>> =
+        inboxDao.observeConversations().map { list -> list.map { it.toDomain() } }
+
+    val notifications: Flow<List<NotificationItem>> =
+        inboxDao.observeNotifications().map { list -> list.map { it.toDomain() } }
+
+    val liveSessions: List<LiveSession> = TikNpSeedData.liveSessions
+    val musicTracks: List<MusicTrack> = TikNpSeedData.musicTracks
+    val coinPackages: List<CoinPackage> = TikNpSeedData.coinPackages
+    val giftCatalog: List<GiftItem> = TikNpSeedData.giftCatalog
+
+    fun observeComments(postId: String): Flow<List<PostComment>> =
+        commentDao.observeCommentsForPost(postId).map { list -> list.map { it.toDomain() } }
+
+    fun observeMessages(conversationId: String): Flow<List<ChatMessage>> =
+        inboxDao.observeMessages(conversationId).map { list -> list.map { it.toDomain() } }
+
+    suspend fun ensureSeeded() {
+        val now = System.currentTimeMillis()
+        if (postDao.countPosts() == 0) {
+            postDao.insertPosts(TikNpSeedData.seedPostEntities(now))
+        }
+        if (commentDao.countComments() == 0) {
+            commentDao.insertComments(TikNpSeedData.seedComments(now))
+        }
+        val seedRelations = TikNpSeedData.creators.map {
+            CreatorRelationEntity(
+                creatorId = it.id,
+                isFollowing = it.isFollowing,
+                isBlocked = it.isBlocked
+            )
+        }
+        seedRelations.forEach { rel ->
+            if (relationDao.getRelation(rel.creatorId) == null) {
+                relationDao.upsertRelation(rel)
+            }
+        }
+        if (walletDao.countTransactions() == 0) {
+            walletDao.insertTransactions(TikNpSeedData.seedWalletTransactions(now))
+        }
+        if (walletDao.countGiftHistory() == 0) {
+            walletDao.insertGiftHistory(TikNpSeedData.seedGiftHistory(now))
+        }
+        if (inboxDao.countConversations() == 0) {
+            inboxDao.insertConversations(TikNpSeedData.seedConversations(now))
+            inboxDao.insertMessages(TikNpSeedData.seedChatMessages(now))
+        }
+        if (inboxDao.countNotifications() == 0) {
+            inboxDao.insertNotifications(TikNpSeedData.seedNotifications(now))
+        }
+    }
+
+    suspend fun toggleLikePost(postId: String) {
+        val existing = postDao.getPostById(postId) ?: return
+        val liked = !existing.isLiked
+        val delta = if (liked) 1 else -1
+        postDao.upsertPost(
+            existing.copy(
+                isLiked = liked,
+                likesCount = (existing.likesCount + delta).coerceAtLeast(0)
+            )
+        )
+    }
+
+    suspend fun toggleSavePost(postId: String) {
+        val existing = postDao.getPostById(postId) ?: return
+        val saved = !existing.isSaved
+        val delta = if (saved) 1 else -1
+        postDao.upsertPost(
+            existing.copy(
+                isSaved = saved,
+                savesCount = (existing.savesCount + delta).coerceAtLeast(0)
+            )
+        )
+    }
+
+    suspend fun incrementSharePost(postId: String) {
+        val existing = postDao.getPostById(postId) ?: return
+        postDao.upsertPost(existing.copy(sharesCount = existing.sharesCount + 1))
+    }
+
+    suspend fun addComment(
+        postId: String,
+        authorName: String,
+        authorUsername: String,
+        text: String,
+        parentCommentId: String? = null
+    ) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        val now = System.currentTimeMillis()
+        commentDao.upsertComment(
+            PostCommentEntity(
+                id = "cm_${UUID.randomUUID().toString().take(8)}",
+                postId = postId,
+                authorName = authorName,
+                authorUsername = authorUsername,
+                text = trimmed,
+                likesCount = 0,
+                isLiked = false,
+                createdAtLabel = "Just now",
+                parentCommentId = parentCommentId,
+                createdAtEpoch = now
+            )
+        )
+        postDao.getPostById(postId)?.let { post ->
+            postDao.upsertPost(post.copy(commentsCount = post.commentsCount + 1))
+        }
+    }
+
+    suspend fun toggleLikeComment(commentId: String) {
+        val existing = commentDao.getCommentById(commentId) ?: return
+        val liked = !existing.isLiked
+        commentDao.upsertComment(
+            existing.copy(
+                isLiked = liked,
+                likesCount = (existing.likesCount + if (liked) 1 else -1).coerceAtLeast(0)
+            )
+        )
+    }
+
+    suspend fun toggleFollowCreator(creatorId: String) {
+        val current = relationDao.getRelation(creatorId)
+        val defaultFollow = TikNpSeedData.creators.firstOrNull { it.id == creatorId }?.isFollowing ?: false
+        val newFollow = !(current?.isFollowing ?: defaultFollow)
+        relationDao.upsertRelation(
+            CreatorRelationEntity(
+                creatorId = creatorId,
+                isFollowing = newFollow,
+                isBlocked = current?.isBlocked ?: false
+            )
+        )
+    }
+
+    suspend fun setCreatorBlocked(creatorId: String, blocked: Boolean) {
+        val current = relationDao.getRelation(creatorId)
+        relationDao.upsertRelation(
+            CreatorRelationEntity(
+                creatorId = creatorId,
+                isFollowing = if (blocked) false else (current?.isFollowing ?: false),
+                isBlocked = blocked
+            )
+        )
+    }
+
+    suspend fun createOrSavePost(
+        displayName: String,
+        username: String,
+        caption: String,
+        hashtags: List<String>,
+        sound: MusicTrack,
+        genreKey: String,
+        videoUri: String?,
+        isDraft: Boolean,
+        visibility: String
+    ): String {
+        val now = System.currentTimeMillis()
+        val id = "p_user_${UUID.randomUUID().toString().take(8)}"
+        val cleanTags = hashtags.ifEmpty { listOf("#TikNP", "#Nepal") }
+        postDao.upsertPost(
+            VideoPostEntity(
+                id = id,
+                creatorId = TikNpSeedData.MY_USER_ID,
+                creatorUsername = username,
+                creatorDisplayName = displayName,
+                creatorVerified = false,
+                caption = caption.ifBlank { "Fresh clip from Nepal 🇳🇵" },
+                hashtagsCsv = cleanTags.joinToString(","),
+                soundTitle = sound.title,
+                soundArtist = sound.artist,
+                durationSec = sound.durationSec,
+                likesCount = if (isDraft) 0 else 1,
+                commentsCount = 0,
+                sharesCount = 0,
+                savesCount = 0,
+                viewsCount = if (isDraft) 0 else 1,
+                isLiked = false,
+                isSaved = false,
+                genreKey = genreKey,
+                videoUri = videoUri,
+                isDraft = isDraft,
+                visibility = visibility,
+                createdAtLabel = if (isDraft) "Draft" else "Just now",
+                createdAtEpoch = now
+            )
+        )
+        return id
+    }
+
+    suspend fun publishDraft(postId: String) {
+        val existing = postDao.getPostById(postId) ?: return
+        postDao.upsertPost(
+            existing.copy(
+                isDraft = false,
+                visibility = "Public",
+                createdAtLabel = "Just now",
+                createdAtEpoch = System.currentTimeMillis()
+            )
+        )
+    }
+
+    suspend fun deletePost(postId: String) {
+        postDao.deletePost(postId)
+    }
+
+    // TODO: Integrate live Khalti / eSewa server-side verification & webhook callbacks
+    suspend fun rechargeCoins(pkg: CoinPackage, provider: PaymentProvider) {
+        val totalCoins = pkg.coins + pkg.bonusCoins
+        prefs.addPurchasedCoins(totalCoins)
+        val now = System.currentTimeMillis()
+        val bonusLabel = if (pkg.bonusCoins > 0) " + ${pkg.bonusCoins} Bonus" else ""
+        walletDao.insertTransaction(
+            WalletTransactionEntity(
+                id = "tx_${UUID.randomUUID().toString().take(8)}",
+                title = "Coin Recharge (${pkg.coins}$bonusLabel)",
+                subtitle = "Stubbed ${provider.displayName} checkout • NPR ${pkg.priceNpr} (incl. 10% fee)",
+                coinDelta = totalCoins,
+                amountNpr = pkg.priceNpr,
+                provider = provider.displayName,
+                txType = "credit",
+                status = "Completed",
+                createdAtLabel = "Just now",
+                timestamp = now
+            )
+        )
+    }
+
+    suspend fun sendGift(gift: GiftItem, recipientUsername: String): Boolean {
+        val deducted = prefs.spendCoins(gift.coinCost)
+        if (!deducted) return false
+        val now = System.currentTimeMillis()
+        walletDao.insertTransaction(
+            WalletTransactionEntity(
+                id = "tx_${UUID.randomUUID().toString().take(8)}",
+                title = "Sent ${gift.name} ${gift.emoji}",
+                subtitle = "Gift to @$recipientUsername",
+                coinDelta = -gift.coinCost,
+                amountNpr = null,
+                provider = null,
+                txType = "debit",
+                status = "Completed",
+                createdAtLabel = "Just now",
+                timestamp = now
+            )
+        )
+        walletDao.insertGiftRecord(
+            GiftHistoryEntity(
+                id = "gh_${UUID.randomUUID().toString().take(8)}",
+                giftName = gift.name,
+                giftEmoji = gift.emoji,
+                coinCost = gift.coinCost,
+                peerUsername = recipientUsername,
+                direction = "sent",
+                createdAtLabel = "Just now",
+                timestamp = now
+            )
+        )
+        return true
+    }
+
+    suspend fun sendDirectMessage(conversationId: String, text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val timeFmt = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(now))
+        inboxDao.insertMessage(
+            ChatMessageEntity(
+                id = "msg_${UUID.randomUUID().toString().take(8)}",
+                conversationId = conversationId,
+                senderIsMe = true,
+                text = trimmed,
+                timestampLabel = timeFmt,
+                dayGroup = "Today",
+                createdAt = now
+            )
+        )
+        inboxDao.getConversation(conversationId)?.let { conv ->
+            inboxDao.upsertConversation(
+                conv.copy(
+                    lastMessage = trimmed,
+                    lastTimestampLabel = "Now",
+                    unreadCount = 0,
+                    updatedAt = now
+                )
+            )
+        }
+    }
+
+    suspend fun startOrOpenConversation(creator: CreatorProfile): String {
+        val existingId = "conv_${creator.id}"
+        val legacyConv = when (creator.id) {
+            "c1" -> inboxDao.getConversation("conv1")
+            "c2" -> inboxDao.getConversation("conv2")
+            "c3" -> inboxDao.getConversation("conv3")
+            "c5" -> inboxDao.getConversation("conv4")
+            else -> inboxDao.getConversation(existingId)
+        }
+        if (legacyConv != null) {
+            inboxDao.upsertConversation(legacyConv.copy(unreadCount = 0))
+            return legacyConv.id
+        }
+        val now = System.currentTimeMillis()
+        inboxDao.upsertConversation(
+            ConversationEntity(
+                id = existingId,
+                peerId = creator.id,
+                peerName = creator.displayName,
+                peerUsername = creator.username,
+                lastMessage = "Say namaste to @${creator.username}",
+                lastTimestampLabel = "Now",
+                unreadCount = 0,
+                isMuted = false,
+                isOnline = creator.isLiveNow,
+                updatedAt = now
+            )
+        )
+        return existingId
+    }
+
+    suspend fun markConversationRead(conversationId: String) {
+        inboxDao.getConversation(conversationId)?.let { conv ->
+            if (conv.unreadCount > 0) {
+                inboxDao.upsertConversation(conv.copy(unreadCount = 0))
+            }
+        }
+    }
+
+    suspend fun toggleMuteConversation(conversationId: String) {
+        inboxDao.getConversation(conversationId)?.let { conv ->
+            inboxDao.upsertConversation(conv.copy(isMuted = !conv.isMuted))
+        }
+    }
+
+    suspend fun deleteConversation(conversationId: String) {
+        inboxDao.deleteMessagesForConversation(conversationId)
+        inboxDao.deleteConversation(conversationId)
+    }
+
+    suspend fun markNotificationRead(notificationId: String) {
+        // Update via existing entity lookup from list
+        // Handled through upsert in repository by reading snapshot or simple helper
+    }
+
+    suspend fun markNotificationReadItem(item: NotificationItem) {
+        if (!item.isRead) {
+            inboxDao.upsertNotification(
+                NotificationEntity(
+                    id = item.id,
+                    categoryName = item.category.name,
+                    actorId = item.actorId,
+                    actorName = item.actorName,
+                    actorUsername = item.actorUsername,
+                    message = item.message,
+                    previewText = item.previewText,
+                    timeLabel = item.timeLabel,
+                    isRead = true,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    suspend fun markAllNotificationsRead() {
+        inboxDao.markAllNotificationsRead()
+    }
+
+    suspend fun setTheme(themeKey: String) = prefs.setTheme(themeKey)
+    suspend fun toggleHideBalance() = prefs.toggleHideBalance()
+    suspend fun updateProfile(displayName: String, username: String, bio: String, location: String) =
+        prefs.updateProfile(displayName, username, bio, location)
+
+    suspend fun updatePrivacy(
+        privateAccount: Boolean? = null,
+        allowComments: Boolean? = null,
+        allowDuets: Boolean? = null,
+        showActivityStatus: Boolean? = null,
+        pushLikes: Boolean? = null,
+        pushComments: Boolean? = null,
+        pushFollowers: Boolean? = null,
+        pushLive: Boolean? = null,
+        language: String? = null
+    ) = prefs.updatePrivacy(
+        privateAccount, allowComments, allowDuets, showActivityStatus,
+        pushLikes, pushComments, pushFollowers, pushLive, language
+    )
+
+    // TODO: Connect real OAuth / JWT auth backend endpoints
+    suspend fun signInStub(email: String, displayName: String? = null, asGuest: Boolean = false) {
+        prefs.setAuthState(
+            isLoggedIn = true,
+            isGuest = asGuest,
+            email = email.ifBlank { "guest@tiknp.np" },
+            displayName = displayName
+        )
+    }
+
+    suspend fun signOutStub() {
+        prefs.setAuthState(
+            isLoggedIn = false,
+            isGuest = false,
+            email = ""
+        )
+    }
+}
+
+private fun VideoPostEntity.toDomain() = VideoPost(
+    id = id,
+    creatorId = creatorId,
+    creatorUsername = creatorUsername,
+    creatorDisplayName = creatorDisplayName,
+    creatorVerified = creatorVerified,
+    caption = caption,
+    hashtags = hashtagsCsv.split(",").filter { it.isNotBlank() },
+    soundTitle = soundTitle,
+    soundArtist = soundArtist,
+    durationSec = durationSec,
+    likesCount = likesCount,
+    commentsCount = commentsCount,
+    sharesCount = sharesCount,
+    savesCount = savesCount,
+    viewsCount = viewsCount,
+    isLiked = isLiked,
+    isSaved = isSaved,
+    genreKey = genreKey,
+    videoUri = videoUri,
+    isDraft = isDraft,
+    visibility = visibility,
+    createdAtLabel = createdAtLabel,
+    createdAtEpoch = createdAtEpoch
+)
+
+private fun PostCommentEntity.toDomain() = PostComment(
+    id = id,
+    postId = postId,
+    authorName = authorName,
+    authorUsername = authorUsername,
+    text = text,
+    likesCount = likesCount,
+    isLiked = isLiked,
+    createdAtLabel = createdAtLabel,
+    parentCommentId = parentCommentId
+)
+
+private fun WalletTransactionEntity.toDomain() = WalletTransaction(
+    id = id,
+    title = title,
+    subtitle = subtitle,
+    coinDelta = coinDelta,
+    amountNpr = amountNpr,
+    provider = provider,
+    txType = txType,
+    status = status,
+    createdAtLabel = createdAtLabel,
+    timestamp = timestamp
+)
+
+private fun GiftHistoryEntity.toDomain() = GiftHistoryRecord(
+    id = id,
+    giftName = giftName,
+    giftEmoji = giftEmoji,
+    coinCost = coinCost,
+    peerUsername = peerUsername,
+    direction = direction,
+    createdAtLabel = createdAtLabel,
+    timestamp = timestamp
+)
+
+private fun ConversationEntity.toDomain() = Conversation(
+    id = id,
+    peerId = peerId,
+    peerName = peerName,
+    peerUsername = peerUsername,
+    lastMessage = lastMessage,
+    lastTimestampLabel = lastTimestampLabel,
+    unreadCount = unreadCount,
+    isMuted = isMuted,
+    isOnline = isOnline,
+    updatedAt = updatedAt
+)
+
+private fun ChatMessageEntity.toDomain() = ChatMessage(
+    id = id,
+    conversationId = conversationId,
+    senderIsMe = senderIsMe,
+    text = text,
+    timestampLabel = timestampLabel,
+    dayGroup = dayGroup,
+    createdAt = createdAt
+)
+
+private fun NotificationEntity.toDomain() = NotificationItem(
+    id = id,
+    category = NotificationCategory.entries.firstOrNull { it.name == categoryName } ?: NotificationCategory.LIKES,
+    actorId = actorId,
+    actorName = actorName,
+    actorUsername = actorUsername,
+    message = message,
+    previewText = previewText,
+    timeLabel = timeLabel,
+    isRead = isRead,
+    createdAt = createdAt
+)
