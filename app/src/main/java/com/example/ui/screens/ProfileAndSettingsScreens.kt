@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,15 +20,20 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Publish
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,23 +57,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.formatCompactCount
+import com.example.ui.components.BackendHealthBadge
+import com.example.ui.components.ConnectionsBottomSheet
 import com.example.ui.components.CreatorAvatar
+import com.example.ui.components.HelpGuidelinesDialog
 import com.example.ui.components.ThemeSelectorRow
 import com.example.ui.components.TikNpEmptyState
+import com.example.ui.components.TikNpGlassCard
+import com.example.ui.components.TikNpGradientButton
 import com.example.ui.components.TikNpWordmark
 import com.example.ui.components.VerifiedBadge
+import com.example.ui.theme.ElectricViolet
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalTikNpColors
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonPink
@@ -81,11 +98,15 @@ fun ProfileScreen(
     onOpenWallet: () -> Unit,
     onOpenStudio: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenVideoDetail: (String) -> Unit
+    onOpenVideoDetail: (String) -> Unit,
+    onOpenCreatorProfile: (String) -> Unit,
+    onOpenChat: (String) -> Unit
 ) {
+    val context = LocalContext.current
     val colors = LocalTikNpColors.current
     var selectedTab by remember { mutableIntStateOf(1) } // 0 = Drafts, 1 = Videos, 2 = Saved, 3 = Liked
     var showEditDialog by remember { mutableStateOf(false) }
+    var connectionsMode by remember { mutableStateOf<String?>(null) }
 
     val tabPosts = remember(uiState.posts, selectedTab) {
         when (selectedTab) {
@@ -117,6 +138,21 @@ fun ProfileScreen(
             ) {
                 Text("@${uiState.prefs.myUsername}", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                 Row {
+                    IconButton(
+                        onClick = {
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "Follow @${uiState.prefs.myUsername} (${uiState.prefs.myDisplayName}) on TikNP!"
+                                )
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "Share TikNP Profile"))
+                        },
+                        modifier = Modifier.testTag("profile_share_icon")
+                    ) {
+                        Icon(Icons.Filled.Share, contentDescription = "Share profile", tint = colors.textPrimary)
+                    }
                     IconButton(onClick = onOpenWallet, modifier = Modifier.testTag("profile_wallet_icon")) {
                         Icon(Icons.Filled.AccountBalanceWallet, contentDescription = "Wallet", tint = colors.textPrimary)
                     }
@@ -137,18 +173,69 @@ fun ProfileScreen(
                     .padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                CreatorAvatar(displayName = uiState.prefs.myDisplayName, size = 84.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(92.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    NeonPink.copy(alpha = 0.72f),
+                                    ElectricViolet.copy(alpha = 0.72f),
+                                    NeonCyan.copy(alpha = 0.65f)
+                                )
+                            )
+                        )
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
+                        .padding(14.dp),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Text(
+                        text = "TikNP Creator • Nepal 🇳🇵",
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = 11.sp,
+                        color = Color.White.copy(alpha = 0.9f),
+                        modifier = Modifier.align(Alignment.TopEnd)
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .border(2.5.dp, Brush.linearGradient(listOf(NeonPink, NeonCyan)), CircleShape)
+                        .padding(4.dp)
+                ) {
+                    CreatorAvatar(displayName = uiState.prefs.myDisplayName, size = 84.dp)
+                }
                 Spacer(Modifier.height(10.dp))
                 Text(uiState.prefs.myDisplayName, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-                Text(uiState.prefs.myLocation, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                Text(uiState.prefs.myLocation, style = MaterialTheme.typography.bodySmall, color = NeonCyan)
                 Spacer(Modifier.height(8.dp))
                 Text(uiState.prefs.myBio, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                 Spacer(Modifier.height(14.dp))
 
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    ProfileStat(uiState.followingCreatorIds.size.toString(), "Following")
-                    ProfileStat("1.2K", "Followers")
-                    ProfileStat(formatCompactCount(totalLikes), "Likes")
+                TikNpGlassCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        ProfileStat(
+                            value = uiState.followingCreatorIds.size.toString(),
+                            label = "Following",
+                            modifier = Modifier
+                                .clickable { connectionsMode = "Following" }
+                                .testTag("profile_following_stat")
+                        )
+                        ProfileStat(
+                            value = "1.2K",
+                            label = "Followers",
+                            modifier = Modifier
+                                .clickable { connectionsMode = "Followers" }
+                                .testTag("profile_followers_stat")
+                        )
+                        ProfileStat(formatCompactCount(totalLikes), "Likes")
+                    }
                 }
 
                 Spacer(Modifier.height(14.dp))
@@ -160,23 +247,20 @@ fun ProfileScreen(
                         onClick = { showEditDialog = true },
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .testTag("profile_edit_button")
                     ) {
                         Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.profile_edit))
                     }
-                    Button(
+                    TikNpGradientButton(
+                        text = stringResource(R.string.profile_studio),
                         onClick = onOpenStudio,
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
                             .testTag("profile_studio_button")
-                    ) {
-                        Text(stringResource(R.string.profile_studio), fontWeight = FontWeight.Bold)
-                    }
+                    )
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -279,13 +363,40 @@ fun ProfileScreen(
             }
         )
     }
+
+    connectionsMode?.let { mode ->
+        val list = remember(uiState.creators, mode) {
+            if (mode == "Following") uiState.creators.filter { it.isFollowing && !it.isBlocked }
+            else uiState.creators.filter { !it.isBlocked }
+        }
+        ConnectionsBottomSheet(
+            title = if (mode == "Following") "Following (${list.size})" else "Followers",
+            creators = list,
+            onToggleFollow = { creatorId -> viewModel.toggleFollowCreator(creatorId) },
+            onOpenProfile = onOpenCreatorProfile,
+            onOpenChat = { creator -> viewModel.openChatWithCreator(creator, onOpenChat) },
+            onDismiss = { connectionsMode = null }
+        )
+    }
 }
 
 @Composable
-private fun ProfileStat(value: String, label: String) {
+private fun ProfileStat(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier
+) {
     val colors = LocalTikNpColors.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = value,
+            fontFamily = JetBrainsMonoFontFamily,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = colors.textPrimary
+        )
         Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
     }
 }
@@ -506,11 +617,14 @@ fun SettingsScreen(
     uiState: TikNpUiState,
     viewModel: TikNpViewModel,
     onBack: () -> Unit,
-    onOpenAuth: () -> Unit
+    onOpenAuth: () -> Unit,
+    onOpenBackend: () -> Unit
 ) {
     val colors = LocalTikNpColors.current
     val prefs = uiState.prefs
+    val portStatuses by viewModel.portStatuses.collectAsStateWithLifecycle()
     val blockedCreators = remember(uiState.creators) { uiState.creators.filter { it.isBlocked } }
+    var showHelpDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier
@@ -526,6 +640,34 @@ fun SettingsScreen(
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
                 }
                 Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+            }
+        }
+
+        item {
+            TikNpGlassCard(
+                accentGlow = true,
+                onClick = onOpenBackend,
+                modifier = Modifier.testTag("settings_backend_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Filled.Dns, contentDescription = null, tint = NeonCyan)
+                        Spacer(Modifier.width(10.dp))
+                        Column {
+                            Text("Backend & MediaMTX Ports", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text("REST :${prefs.apiPort}, WS :${prefs.wsPort}, WebRTC :${prefs.webrtcPort}, HLS :${prefs.hlsPort}, MinIO :${prefs.minioPort}", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                        }
+                    }
+                    BackendHealthBadge(
+                        host = prefs.backendHost,
+                        portStatuses = portStatuses,
+                        onClick = onOpenBackend
+                    )
+                }
             }
         }
 
@@ -614,17 +756,17 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Account Session", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                     Text(
-                        text = if (prefs.isGuest) "Guest Mode" else "${prefs.myDisplayName} (${prefs.authEmail})",
+                        text = if (prefs.isGuest || !prefs.isLoggedIn) "Guest Mode (Sign in to sync)" else "${prefs.myDisplayName} (${prefs.authEmail})",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = onOpenAuth, modifier = Modifier.weight(1f)) {
-                            Text("Switch Account")
+                            Text(if (prefs.isGuest || !prefs.isLoggedIn) "Sign In" else "Switch Account")
                         }
                         Button(
                             onClick = {
-                                viewModel.signOutStub()
+                                viewModel.signOut()
                                 onOpenAuth()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = NeonPink),
@@ -636,6 +778,42 @@ fun SettingsScreen(
                 }
             }
         }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = colors.bgSecondary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+                    .clickable { showHelpDialog = true }
+                    .testTag("settings_help_guidelines_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Filled.HelpOutline, contentDescription = null, tint = NeonCyan)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.help_guidelines),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = "Creator safety rules, reporting & 90% gift payout policy",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showHelpDialog) {
+        HelpGuidelinesDialog(onDismiss = { showHelpDialog = false })
     }
 }
 
@@ -668,88 +846,140 @@ fun AuthScreen(
     onAuthenticated: () -> Unit
 ) {
     val colors = LocalTikNpColors.current
-    var email by remember { mutableStateOf("aarav.shrestha@tiknp.np") }
-    var password by remember { mutableStateOf("••••••••") }
-    var displayName by remember { mutableStateOf("Aarav Shrestha") }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val authUiState by viewModel.authUiState.collectAsStateWithLifecycle()
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
     var isSignUp by remember { mutableStateOf(false) }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bgPrimary)
             .statusBarsPadding()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
     ) {
-        TikNpWordmark()
-        Spacer(Modifier.height(14.dp))
-        Text(stringResource(R.string.auth_title), style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary)
-        Spacer(Modifier.height(6.dp))
-        Text(stringResource(R.string.auth_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-        Spacer(Modifier.height(22.dp))
+        TikNpGlassCard(accentGlow = true) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                TikNpWordmark()
+                Spacer(Modifier.height(14.dp))
+                Text(stringResource(R.string.auth_title), style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary)
+                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.auth_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                Spacer(Modifier.height(18.dp))
 
-        if (isSignUp) {
-            OutlinedTextField(
-                value = displayName,
-                onValueChange = { displayName = it },
-                label = { Text("Display Name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(10.dp))
-        }
-        OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("auth_email_input")
-        )
-        Spacer(Modifier.height(10.dp))
-        OutlinedTextField(
-            value = password,
-            onValueChange = { password = it },
-            label = { Text("Password") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("auth_password_input")
-        )
-        Spacer(Modifier.height(16.dp))
+                if (!authUiState.errorMessage.isNullOrBlank()) {
+                    Surface(
+                        color = NeonPink.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, NeonPink.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .testTag("auth_error_banner")
+                    ) {
+                        Text(
+                            text = authUiState.errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = NeonPink,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
 
-        Button(
-            onClick = {
-                viewModel.signInStub(
-                    email = email,
-                    displayName = if (isSignUp) displayName else null,
-                    asGuest = false,
-                    onDone = onAuthenticated
+                if (isSignUp) {
+                    OutlinedTextField(
+                        value = displayName,
+                        onValueChange = {
+                            displayName = it
+                            viewModel.clearAuthError()
+                        },
+                        label = { Text("Display Name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = {
+                        email = it
+                        viewModel.clearAuthError()
+                    },
+                    label = { Text("Email") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("auth_email_input")
                 )
-            },
-            colors = ButtonDefaults.buttonColors(containerColor = NeonPink),
-            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("auth_submit_button")
-        ) {
-            Text(if (isSignUp) "Create Account (Local Demo)" else "Sign In (Local Demo)", fontWeight = FontWeight.Bold)
-        }
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        viewModel.clearAuthError()
+                    },
+                    label = { Text("Password") },
+                    leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("auth_password_input")
+                )
+                Spacer(Modifier.height(16.dp))
 
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = {
-                viewModel.signInStub(email = "guest@tiknp.np", asGuest = true, onDone = onAuthenticated)
-            },
-            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("auth_guest_button")
-        ) {
-            Text(stringResource(R.string.auth_continue_guest))
-        }
+                TikNpGradientButton(
+                    text = if (authUiState.isSubmitting) "Connecting to API :${uiState.backendConfig.apiPort}…" else if (isSignUp) "Create TikNP Account" else "Sign In to TikNP",
+                    enabled = !authUiState.isSubmitting && email.isNotBlank() && password.isNotBlank(),
+                    onClick = {
+                        viewModel.authenticateUser(
+                            isSignUp = isSignUp,
+                            email = email,
+                            password = password,
+                            displayName = if (isSignUp) displayName else null,
+                            asGuest = false,
+                            onDone = onAuthenticated
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("auth_submit_button")
+                )
 
-        Spacer(Modifier.height(10.dp))
-        TextButton(onClick = { isSignUp = !isSignUp }) {
-            Text(if (isSignUp) "Already have an account? Sign In" else "New to TikNP? Create Account")
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    enabled = !authUiState.isSubmitting,
+                    onClick = {
+                        viewModel.authenticateUser(
+                            isSignUp = false,
+                            email = "",
+                            password = "",
+                            displayName = null,
+                            asGuest = true,
+                            onDone = onAuthenticated
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("auth_guest_button")
+                ) {
+                    Text(stringResource(R.string.auth_continue_guest))
+                }
+
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = {
+                        isSignUp = !isSignUp
+                        viewModel.clearAuthError()
+                    }
+                ) {
+                    Text(if (isSignUp) "Already have an account? Sign In" else "New to TikNP? Create Account")
+                }
+                Text(
+                    text = "Auth Gateway: ${uiState.backendConfig.apiBaseUrl()}/api/v1/auth",
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 10.sp,
+                    color = NeonCyan
+                )
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "TODO: Connect Google Sign-In / JWT backend authentication endpoints.",
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.textSecondary
-        )
     }
 }

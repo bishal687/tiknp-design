@@ -39,6 +39,11 @@ android {
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("release")
+            buildConfigField("String", "TIKNP_ENV", "\"prod\"")
+            buildConfigField("String", "DEFAULT_API_BASE_URL", "\"https://api.tiknp.np/api/v1/\"")
+            buildConfigField("String", "DEFAULT_SOCKET_URL", "\"https://api.tiknp.np\"")
+            buildConfigField("String", "DEFAULT_MEDIAMTX_WEBRTC_URL", "\"https://rtc.tiknp.np\"")
+            buildConfigField("String", "DEFAULT_MEDIAMTX_HLS_URL", "\"https://hls.tiknp.np\"")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -46,6 +51,11 @@ android {
         }
         debug {
             signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("String", "TIKNP_ENV", "\"dev\"")
+            buildConfigField("String", "DEFAULT_API_BASE_URL", "\"http://10.0.2.2:3001/api/v1/\"")
+            buildConfigField("String", "DEFAULT_SOCKET_URL", "\"http://10.0.2.2:3001\"")
+            buildConfigField("String", "DEFAULT_MEDIAMTX_WEBRTC_URL", "\"http://10.0.2.2:8889\"")
+            buildConfigField("String", "DEFAULT_MEDIAMTX_HLS_URL", "\"http://10.0.2.2:8888\"")
         }
     }
 
@@ -91,8 +101,22 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.coil.compose)
     implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.media3.ui)
+    implementation(libs.androidx.camera.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.video)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging.interceptor)
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.kotlinx.serialization)
+    implementation(libs.stream.webrtc.android)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.socket.io.client) {
+        exclude(group = "org.json", module = "json")
+    }
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.LiveTv
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -68,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.GiftItem
 import com.example.data.model.PostComment
 import com.example.data.model.VideoPost
+import com.example.data.remote.PortHealthStatus
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.LocalTikNpColors
 import com.example.ui.theme.NeonPink
@@ -421,8 +424,12 @@ fun MoreMenuBottomSheet(
     themeKey: String,
     coinBalance: Int,
     unreadNotifications: Int,
+    backendHost: String,
+    portStatuses: List<PortHealthStatus>,
     onSelectTheme: (String) -> Unit,
     onNavigateLive: () -> Unit,
+    onNavigateGoLive: () -> Unit,
+    onNavigateBackend: () -> Unit,
     onNavigateNotifications: () -> Unit,
     onNavigateWallet: () -> Unit,
     onNavigateGifts: () -> Unit,
@@ -450,20 +457,31 @@ fun MoreMenuBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TikNpWordmark()
-                Surface(
-                    color = colors.bgTertiary,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.clickable {
-                        onDismiss()
-                        onNavigateWallet()
-                    }
-                ) {
-                    Text(
-                        text = "$coinBalance coins",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = CoinGold,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BackendHealthBadge(
+                        host = backendHost,
+                        portStatuses = portStatuses,
+                        onClick = {
+                            onDismiss()
+                            onNavigateBackend()
+                        },
+                        modifier = Modifier.testTag("more_backend_badge")
                     )
+                    Surface(
+                        color = colors.bgTertiary,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier.clickable {
+                            onDismiss()
+                            onNavigateWallet()
+                        }
+                    ) {
+                        Text(
+                            text = "$coinBalance 🪙",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = CoinGold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
 
@@ -482,6 +500,12 @@ fun MoreMenuBottomSheet(
 
             MoreActionItem(Icons.Filled.LiveTv, "LIVE Discovery", "Watch active Nepal streams", "more_live") {
                 onDismiss(); onNavigateLive()
+            }
+            MoreActionItem(Icons.Filled.Videocam, "Go LIVE Studio", "Start WebRTC WHIP live broadcast", "more_go_live") {
+                onDismiss(); onNavigateGoLive()
+            }
+            MoreActionItem(Icons.Filled.Dns, "Backend & MediaMTX Ports", "Probe & configure all 8 server ports", "more_backend_hub") {
+                onDismiss(); onNavigateBackend()
             }
             MoreActionItem(
                 Icons.Filled.Notifications,

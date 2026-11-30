@@ -68,10 +68,13 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.GiftRarity
 import com.example.data.model.PaymentProvider
+import com.example.ui.components.TikNpGradientButton
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.EsewaGreen
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.KhaltiPurple
 import com.example.ui.theme.LocalTikNpColors
+import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonPink
 import com.example.ui.theme.RarityCommon
 import com.example.ui.theme.RarityEpic
@@ -131,6 +134,11 @@ fun WalletScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .clip(RoundedCornerShape(22.dp))
+                    .border(
+                        1.5.dp,
+                        Brush.linearGradient(listOf(CoinGold.copy(alpha = 0.65f), NeonCyan.copy(alpha = 0.55f))),
+                        RoundedCornerShape(22.dp)
+                    )
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_wallet_orb),
@@ -141,7 +149,7 @@ fun WalletScreen(
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.85f))))
+                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.52f), Color.Black.copy(alpha = 0.88f))))
                 )
                 Column(modifier = Modifier.padding(18.dp)) {
                     Row(
@@ -151,7 +159,7 @@ fun WalletScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.wallet_balance_label),
-                            color = Color.White.copy(alpha = 0.8f),
+                            color = Color.White.copy(alpha = 0.82f),
                             style = MaterialTheme.typography.labelLarge
                         )
                         IconButton(
@@ -167,33 +175,31 @@ fun WalletScreen(
                     }
                     Text(
                         text = if (uiState.prefs.hideBalance) "•••••• coins" else "${uiState.prefs.coinBalance} coins",
+                        fontFamily = JetBrainsMonoFontFamily,
                         style = MaterialTheme.typography.displaySmall,
                         color = CoinGold
                     )
                     Text(
                         text = if (uiState.prefs.hideBalance) "NPR ••••" else "≈ NPR ${uiState.prefs.coinBalance}",
+                        fontFamily = JetBrainsMonoFontFamily,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.72f)
+                        color = Color.White.copy(alpha = 0.76f)
                     )
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                        TikNpGradientButton(
+                            text = stringResource(R.string.wallet_recharge),
+                            icon = Icons.Filled.AddCircle,
                             onClick = onOpenRecharge,
-                            colors = ButtonDefaults.buttonColors(containerColor = NeonPink),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
                                 .testTag("wallet_recharge_button")
-                        ) {
-                            Icon(Icons.Filled.AddCircle, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.wallet_recharge), fontWeight = FontWeight.Bold)
-                        }
+                        )
                         OutlinedButton(
                             onClick = onOpenGifts,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(46.dp)
+                                .height(50.dp)
                                 .testTag("wallet_gifts_button")
                         ) {
                             Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -319,7 +325,7 @@ fun WalletStatTile(label: String, value: String, modifier: Modifier = Modifier) 
         Column(modifier = Modifier.padding(12.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
             Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+            Text(value, fontFamily = JetBrainsMonoFontFamily, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
         }
     }
 }
@@ -490,7 +496,7 @@ fun CoinRechargeScreen(
             text = {
                 Text(
                     "Adding ${selectedPkg.coins + selectedPkg.bonusCoins} coins for NPR ${selectedPkg.priceNpr}.\n\n" +
-                        "TODO: Connect live ${selectedProvider.displayName} Khalti/eSewa merchant gateway verification."
+                        "Initiating payment via ${uiState.backendConfig.apiBaseUrl()}/api/v1/payments/${selectedProvider.name.lowercase()} (with automatic local ledger sync if server offline)."
                 )
             },
             confirmButton = {
@@ -501,7 +507,7 @@ fun CoinRechargeScreen(
                     },
                     modifier = Modifier.testTag("confirm_recharge_dialog")
                 ) {
-                    Text("Complete Demo Recharge")
+                    Text("Confirm Recharge")
                 }
             },
             dismissButton = {

@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Search
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -75,11 +78,14 @@ import com.example.data.model.formatCompactCount
 import com.example.data.model.genreCoverRes
 import com.example.ui.components.CommentsBottomSheet
 import com.example.ui.components.CreatorAvatar
+import com.example.ui.components.LivePulseBadge
+import com.example.ui.components.ReportBottomSheet
 import com.example.ui.components.SendCoinsBottomSheet
 import com.example.ui.components.TikNpEmptyState
 import com.example.ui.components.TikNpVideoPlayer
 import com.example.ui.components.VerifiedBadge
 import com.example.ui.theme.CoinGold
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonPink
 import com.example.ui.viewmodel.TikNpUiState
@@ -97,9 +103,11 @@ fun FeedScreen(
     onOpenRecharge: () -> Unit,
     onOpenMoreMenu: () -> Unit
 ) {
+    val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = For You, 1 = Following
     var activeCommentPost by remember { mutableStateOf<VideoPost?>(null) }
     var activeGiftPost by remember { mutableStateOf<VideoPost?>(null) }
+    var activeReportPost by remember { mutableStateOf<VideoPost?>(null) }
 
     val posts = remember(uiState.publishedPosts, uiState.followingCreatorIds, selectedTab) {
         if (selectedTab == 1) {
@@ -144,7 +152,7 @@ fun FeedScreen(
 
                 FeedVideoPage(
                     post = post,
-                    isActive = isCurrentPage && activeCommentPost == null && activeGiftPost == null,
+                    isActive = isCurrentPage && activeCommentPost == null && activeGiftPost == null && activeReportPost == null,
                     isMuted = uiState.isMuted,
                     isFollowing = isFollowing,
                     onToggleMute = { viewModel.toggleMute() },
@@ -154,8 +162,19 @@ fun FeedScreen(
                     },
                     onOpenComments = { activeCommentPost = post },
                     onSave = { viewModel.toggleSavePost(post.id) },
-                    onShare = { viewModel.sharePost(post.id) },
+                    onShare = {
+                        viewModel.sharePost(post.id)
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Watch @${post.creatorUsername} on TikNP: \"${post.caption}\""
+                            )
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Share TikNP Video"))
+                    },
                     onOpenGift = { activeGiftPost = post },
+                    onReport = { activeReportPost = post },
                     onFollow = { viewModel.toggleFollowCreator(post.creatorId) },
                     onOpenCreator = { onOpenCreatorProfile(post.creatorId) },
                     onOpenHashtag = onOpenHashtag
@@ -175,26 +194,20 @@ fun FeedScreen(
             IconButton(
                 onClick = onOpenLive,
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(56.dp, 48.dp)
                     .testTag("feed_top_live_button")
             ) {
-                Surface(
-                    color = NeonPink.copy(alpha = 0.88f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.feed_tab_live),
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
+                LivePulseBadge(label = stringResource(R.string.feed_tab_live))
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color.Black.copy(alpha = 0.36f))
+                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
             ) {
                 FeedTabLabel(
                     title = stringResource(R.string.feed_tab_following),
@@ -263,6 +276,16 @@ fun FeedScreen(
             onDismiss = { activeGiftPost = null }
         )
     }
+
+    activeReportPost?.let { post ->
+        ReportBottomSheet(
+            targetLabel = "@${post.creatorUsername}'s video",
+            onSubmitReport = { reason ->
+                viewModel.reportContent("@${post.creatorUsername}'s video", reason)
+            },
+            onDismiss = { activeReportPost = null }
+        )
+    }
 }
 
 @Composable
@@ -310,6 +333,7 @@ private fun FeedVideoPage(
     onSave: () -> Unit,
     onShare: () -> Unit,
     onOpenGift: () -> Unit,
+    onReport: () -> Unit,
     onFollow: () -> Unit,
     onOpenCreator: () -> Unit,
     onOpenHashtag: (String) -> Unit
@@ -479,6 +503,15 @@ private fun FeedVideoPage(
                 tag = "feed_share_${post.id}",
                 onClick = onShare
             )
+
+            FeedActionButton(
+                icon = Icons.Filled.Flag,
+                countText = "Report",
+                tint = Color.White.copy(alpha = 0.85f),
+                contentDesc = "Report video",
+                tag = "feed_report_${post.id}",
+                onClick = onReport
+            )
         }
 
         // Bottom-left Creator Info, Caption, Hashtags & Sound Pill
@@ -599,21 +632,23 @@ private fun FeedActionButton(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(46.dp)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.32f)),
+                .background(Color.Black.copy(alpha = 0.42f))
+                .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDesc,
                 tint = tint,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(25.dp)
             )
         }
         Spacer(Modifier.height(2.dp))
         Text(
             text = countText,
+            fontFamily = JetBrainsMonoFontFamily,
             color = Color.White,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold

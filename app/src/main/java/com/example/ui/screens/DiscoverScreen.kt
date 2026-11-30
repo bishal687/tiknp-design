@@ -74,9 +74,13 @@ import com.example.data.model.formatCompactCount
 import com.example.data.model.genreCoverRes
 import com.example.ui.components.CommentsBottomSheet
 import com.example.ui.components.CreatorAvatar
+import com.example.ui.components.LivePulseBadge
 import com.example.ui.components.TikNpEmptyState
+import com.example.ui.components.TikNpGradientButton
 import com.example.ui.components.TikNpVideoPlayer
 import com.example.ui.components.VerifiedBadge
+import com.example.ui.theme.AuroraOrange
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalTikNpColors
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonPink
@@ -149,16 +153,15 @@ fun DiscoverScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         color = colors.textPrimary
                     )
-                    Button(
+                    TikNpGradientButton(
+                        text = stringResource(R.string.discover_go_live),
+                        icon = Icons.Filled.LiveTv,
+                        gradientColors = listOf(NeonPink, AuroraOrange),
                         onClick = onGoLive,
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonPink),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        modifier = Modifier.testTag("discover_go_live_button")
-                    ) {
-                        Icon(Icons.Filled.LiveTv, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.discover_go_live), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    }
+                        modifier = Modifier
+                            .width(124.dp)
+                            .testTag("discover_go_live_button")
+                    )
                 }
 
                 Spacer(Modifier.height(12.dp))
@@ -225,20 +228,14 @@ fun DiscoverScreen(
                                     modifier = Modifier
                                         .padding(8.dp)
                                         .align(Alignment.TopStart),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Surface(color = NeonPink, shape = RoundedCornerShape(6.dp)) {
-                                        Text(
-                                            "LIVE",
-                                            color = Color.White,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
+                                    LivePulseBadge(label = "LIVE")
                                     Surface(color = Color.Black.copy(alpha = 0.65f), shape = RoundedCornerShape(6.dp)) {
                                         Text(
-                                            "${formatCompactCount(stream.viewerCount)} watching",
+                                            text = "${formatCompactCount(stream.viewerCount)} watching",
+                                            fontFamily = JetBrainsMonoFontFamily,
                                             color = Color.White,
                                             fontSize = 10.sp,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

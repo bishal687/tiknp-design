@@ -78,4 +78,11 @@
     <string name="auth_title">Welcome to TikNP</string>
     <string name="auth_subtitle">Discover Nepal\'s short videos, creators, and LIVE streams.</string>
     <string name="auth_continue_guest">Continue as Guest</string>
+    <string name="live_supporters">Supporters</string>
+    <string name="live_end_broadcast">End LIVE</string>
+    <string name="report_content">Report</string>
+    <string name="help_guidelines">Help &amp; Guidelines</string>
+    <string name="backend_center_title">Backend &amp; Streaming Ports</string>
+    <string name="backend_probe_all">Probe All Ports</string>
+    <string name="create_short_title">Create Short Studio</string>
 </resources>

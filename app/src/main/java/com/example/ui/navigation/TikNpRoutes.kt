@@ -62,4 +62,7 @@ sealed interface TikNpRoute {
 
     @Serializable
     data class VideoDetail(val postId: String) : TikNpRoute
+
+    @Serializable
+    data object BackendCenter : TikNpRoute
 }

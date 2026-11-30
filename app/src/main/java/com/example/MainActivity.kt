@@ -65,6 +65,7 @@ import androidx.navigation.toRoute
 import com.example.ui.components.MoreMenuBottomSheet
 import com.example.ui.navigation.TikNpRoute
 import com.example.ui.screens.AuthScreen
+import com.example.ui.screens.BackendCenterScreen
 import com.example.ui.screens.ChatThreadScreen
 import com.example.ui.screens.CoinRechargeScreen
 import com.example.ui.screens.CreateScreen
@@ -99,7 +100,14 @@ class MainActivity : ComponentActivity() {
         val app = application as TikNpApplication
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
-            val vm: TikNpViewModel = viewModel(factory = TikNpViewModel.Factory(app.repository))
+            val vm: TikNpViewModel = viewModel(
+                factory = TikNpViewModel.Factory(
+                    repository = app.repository,
+                    apiClient = app.apiClient,
+                    webSocketClient = app.webSocketClient,
+                    webRtcEngine = app.webRtcEngine
+                )
+            )
             val uiState by vm.uiState.collectAsStateWithLifecycle()
 
             TikNpTheme(themeMode = TikNpThemeMode.fromKey(uiState.prefs.themeKey)) {
@@ -118,6 +126,7 @@ private fun TikNpAppShell(
     isExpandedWidth: Boolean
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val portStatuses by viewModel.portStatuses.collectAsStateWithLifecycle()
     val colors = LocalTikNpColors.current
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -338,6 +347,7 @@ private fun TikNpAppShell(
                     CreateScreen(
                         uiState = uiState,
                         viewModel = viewModel,
+                        onOpenGoLive = { navController.navigate(TikNpRoute.GoLivePreview) },
                         onPublished = { navigateTopLevel(TikNpRoute.Home) },
                         onSavedDraft = { navigateTopLevel(TikNpRoute.Profile) }
                     )
@@ -359,7 +369,9 @@ private fun TikNpAppShell(
                         onOpenWallet = { navController.navigate(TikNpRoute.Wallet) },
                         onOpenStudio = { navController.navigate(TikNpRoute.Studio) },
                         onOpenSettings = { navController.navigate(TikNpRoute.Settings) },
-                        onOpenVideoDetail = { id -> navController.navigate(TikNpRoute.VideoDetail(id)) }
+                        onOpenVideoDetail = { id -> navController.navigate(TikNpRoute.VideoDetail(id)) },
+                        onOpenCreatorProfile = { id -> navController.navigate(TikNpRoute.UserProfile(id)) },
+                        onOpenChat = { id -> navController.navigate(TikNpRoute.ChatThread(id)) }
                     )
                 }
 
@@ -367,6 +379,7 @@ private fun TikNpAppShell(
                     LiveDiscoveryScreen(
                         uiState = uiState,
                         onBack = { navController.popBackStack() },
+                        onRefresh = { viewModel.refreshLiveSessions() },
                         onJoinRoom = { id -> navController.navigate(TikNpRoute.LiveRoom(id)) },
                         onGoLive = { navController.navigate(TikNpRoute.GoLivePreview) }
                     )
@@ -385,10 +398,22 @@ private fun TikNpAppShell(
 
                 composable<TikNpRoute.GoLivePreview> {
                     GoLivePreviewScreen(
+                        viewModel = viewModel,
                         onBack = { navController.popBackStack() },
-                        onStartDemoStream = {
-                            navController.navigate(TikNpRoute.LiveRoom(uiState.liveSessions.first().id))
+                        onOpenBackendCenter = { navController.navigate(TikNpRoute.BackendCenter) },
+                        onOpenAuth = { navController.navigate(TikNpRoute.Auth) },
+                        onBroadcastStarted = { sessionId ->
+                            navController.popBackStack()
+                            navController.navigate(TikNpRoute.LiveRoom(sessionId))
                         }
+                    )
+                }
+
+                composable<TikNpRoute.BackendCenter> {
+                    BackendCenterScreen(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        onBack = { navController.popBackStack() }
                     )
                 }
 
@@ -457,7 +482,8 @@ private fun TikNpAppShell(
                         uiState = uiState,
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() },
-                        onOpenAuth = { navController.navigate(TikNpRoute.Auth) }
+                        onOpenAuth = { navController.navigate(TikNpRoute.Auth) },
+                        onOpenBackend = { navController.navigate(TikNpRoute.BackendCenter) }
                     )
                 }
 
@@ -515,8 +541,12 @@ private fun TikNpAppShell(
             themeKey = uiState.prefs.themeKey,
             coinBalance = uiState.prefs.coinBalance,
             unreadNotifications = uiState.unreadNotificationsCount,
+            backendHost = uiState.prefs.backendHost,
+            portStatuses = portStatuses,
             onSelectTheme = { viewModel.setTheme(it) },
             onNavigateLive = { navController.navigate(TikNpRoute.LiveDiscovery) },
+            onNavigateGoLive = { navController.navigate(TikNpRoute.GoLivePreview) },
+            onNavigateBackend = { navController.navigate(TikNpRoute.BackendCenter) },
             onNavigateNotifications = { navController.navigate(TikNpRoute.Notifications) },
             onNavigateWallet = { navController.navigate(TikNpRoute.Wallet) },
             onNavigateGifts = { navController.navigate(TikNpRoute.GiftCatalog) },

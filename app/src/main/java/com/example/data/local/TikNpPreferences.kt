@@ -39,22 +39,33 @@ class TikNpPreferences(private val context: Context) {
         val PUSH_FOLLOWERS = booleanPreferencesKey("push_followers")
         val PUSH_LIVE = booleanPreferencesKey("push_live")
         val LANGUAGE = stringPreferencesKey("language")
+        val LEGACY_AUTH_TOKEN = stringPreferencesKey("auth_token")
+        val BACKEND_HOST = stringPreferencesKey("backend_host")
+        val BACKEND_USE_TLS = booleanPreferencesKey("backend_use_tls")
+        val API_PORT = intPreferencesKey("api_port")
+        val WS_PORT = intPreferencesKey("ws_port")
+        val WEBRTC_PORT = intPreferencesKey("webrtc_port")
+        val HLS_PORT = intPreferencesKey("hls_port")
+        val RTSP_PORT = intPreferencesKey("rtsp_port")
+        val RTMP_PORT = intPreferencesKey("rtmp_port")
+        val MEDIAMTX_API_PORT = intPreferencesKey("mediamtx_api_port")
+        val MINIO_PORT = intPreferencesKey("minio_port")
     }
 
     val preferencesFlow: Flow<UserPreferencesState> = context.tikNpDataStore.data.map { prefs ->
         UserPreferencesState(
             themeKey = prefs[Keys.THEME_KEY] ?: "dark",
-            isLoggedIn = prefs[Keys.IS_LOGGED_IN] ?: true,
-            isGuest = prefs[Keys.IS_GUEST] ?: false,
-            authEmail = prefs[Keys.AUTH_EMAIL] ?: "aarav.shrestha@tiknp.np",
-            myDisplayName = prefs[Keys.MY_DISPLAY_NAME] ?: "Aarav Shrestha",
-            myUsername = prefs[Keys.MY_USERNAME] ?: "aarav_ktm",
-            myBio = prefs[Keys.MY_BIO] ?: "Kathmandu storyteller • Travel, momo hunts & mountain beats 🇳🇵",
-            myLocation = prefs[Keys.MY_LOCATION] ?: "Kathmandu, Nepal",
-            coinBalance = prefs[Keys.COIN_BALANCE] ?: 2450,
-            totalPurchasedCoins = prefs[Keys.TOTAL_PURCHASED] ?: 3500,
-            totalSpentCoins = prefs[Keys.TOTAL_SPENT] ?: 1050,
-            creatorEarnedCoins = prefs[Keys.CREATOR_EARNED] ?: 4820,
+            isLoggedIn = prefs[Keys.IS_LOGGED_IN] ?: false,
+            isGuest = prefs[Keys.IS_GUEST] ?: true,
+            authEmail = prefs[Keys.AUTH_EMAIL] ?: "",
+            myDisplayName = prefs[Keys.MY_DISPLAY_NAME] ?: "Guest Creator",
+            myUsername = prefs[Keys.MY_USERNAME] ?: "guest_tiknp",
+            myBio = prefs[Keys.MY_BIO] ?: "Sign in to sync your profile, videos & wallet",
+            myLocation = prefs[Keys.MY_LOCATION] ?: "Nepal",
+            coinBalance = prefs[Keys.COIN_BALANCE] ?: 0,
+            totalPurchasedCoins = prefs[Keys.TOTAL_PURCHASED] ?: 0,
+            totalSpentCoins = prefs[Keys.TOTAL_SPENT] ?: 0,
+            creatorEarnedCoins = prefs[Keys.CREATOR_EARNED] ?: 0,
             hideBalance = prefs[Keys.HIDE_BALANCE] ?: false,
             privateAccount = prefs[Keys.PRIVATE_ACCOUNT] ?: false,
             allowComments = prefs[Keys.ALLOW_COMMENTS] ?: true,
@@ -64,7 +75,17 @@ class TikNpPreferences(private val context: Context) {
             pushComments = prefs[Keys.PUSH_COMMENTS] ?: true,
             pushFollowers = prefs[Keys.PUSH_FOLLOWERS] ?: true,
             pushLive = prefs[Keys.PUSH_LIVE] ?: true,
-            language = prefs[Keys.LANGUAGE] ?: "English (Nepal)"
+            language = prefs[Keys.LANGUAGE] ?: "English (Nepal)",
+            backendHost = prefs[Keys.BACKEND_HOST] ?: "10.0.2.2",
+            backendUseTls = prefs[Keys.BACKEND_USE_TLS] ?: false,
+            apiPort = prefs[Keys.API_PORT] ?: 3001,
+            wsPort = prefs[Keys.WS_PORT] ?: 3001,
+            webrtcPort = prefs[Keys.WEBRTC_PORT] ?: 8889,
+            hlsPort = prefs[Keys.HLS_PORT] ?: 8888,
+            rtspPort = prefs[Keys.RTSP_PORT] ?: 8554,
+            rtmpPort = prefs[Keys.RTMP_PORT] ?: 1935,
+            mediamtxApiPort = prefs[Keys.MEDIAMTX_API_PORT] ?: 9997,
+            minioPort = prefs[Keys.MINIO_PORT] ?: 9000
         )
     }
 
@@ -89,8 +110,8 @@ class TikNpPreferences(private val context: Context) {
 
     suspend fun addPurchasedCoins(coins: Int) {
         context.tikNpDataStore.edit { prefs ->
-            val current = prefs[Keys.COIN_BALANCE] ?: 2450
-            val purchased = prefs[Keys.TOTAL_PURCHASED] ?: 3500
+            val current = prefs[Keys.COIN_BALANCE] ?: 0
+            val purchased = prefs[Keys.TOTAL_PURCHASED] ?: 0
             prefs[Keys.COIN_BALANCE] = current + coins
             prefs[Keys.TOTAL_PURCHASED] = purchased + coins
         }
@@ -99,9 +120,9 @@ class TikNpPreferences(private val context: Context) {
     suspend fun spendCoins(coins: Int): Boolean {
         var success = false
         context.tikNpDataStore.edit { prefs ->
-            val current = prefs[Keys.COIN_BALANCE] ?: 2450
+            val current = prefs[Keys.COIN_BALANCE] ?: 0
             if (current >= coins) {
-                val spent = prefs[Keys.TOTAL_SPENT] ?: 1050
+                val spent = prefs[Keys.TOTAL_SPENT] ?: 0
                 prefs[Keys.COIN_BALANCE] = current - coins
                 prefs[Keys.TOTAL_SPENT] = spent + coins
                 success = true
@@ -134,14 +155,62 @@ class TikNpPreferences(private val context: Context) {
         }
     }
 
-    suspend fun setAuthState(isLoggedIn: Boolean, isGuest: Boolean, email: String, displayName: String? = null) {
+    suspend fun setAuthState(
+        isLoggedIn: Boolean,
+        isGuest: Boolean,
+        email: String,
+        displayName: String? = null,
+        username: String? = null,
+        bio: String? = null,
+        location: String? = null
+    ) {
         context.tikNpDataStore.edit { prefs ->
             prefs[Keys.IS_LOGGED_IN] = isLoggedIn
             prefs[Keys.IS_GUEST] = isGuest
             prefs[Keys.AUTH_EMAIL] = email
             if (!displayName.isNullOrBlank()) {
                 prefs[Keys.MY_DISPLAY_NAME] = displayName
+            } else if (!isLoggedIn) {
+                prefs[Keys.MY_DISPLAY_NAME] = "Guest Creator"
             }
+            if (!username.isNullOrBlank()) {
+                prefs[Keys.MY_USERNAME] = username
+            } else if (!isLoggedIn) {
+                prefs[Keys.MY_USERNAME] = "guest_tiknp"
+            }
+            if (!bio.isNullOrBlank()) {
+                prefs[Keys.MY_BIO] = bio
+            }
+            if (!location.isNullOrBlank()) {
+                prefs[Keys.MY_LOCATION] = location
+            }
+            prefs.remove(Keys.LEGACY_AUTH_TOKEN)
+        }
+    }
+
+    suspend fun updateBackendConfig(
+        host: String,
+        useTls: Boolean,
+        apiPort: Int,
+        wsPort: Int,
+        webrtcPort: Int,
+        hlsPort: Int,
+        rtspPort: Int,
+        rtmpPort: Int,
+        mediamtxApiPort: Int,
+        minioPort: Int
+    ) {
+        context.tikNpDataStore.edit { prefs ->
+            prefs[Keys.BACKEND_HOST] = host.trim().ifBlank { "10.0.2.2" }
+            prefs[Keys.BACKEND_USE_TLS] = useTls
+            prefs[Keys.API_PORT] = apiPort.coerceIn(1, 65535)
+            prefs[Keys.WS_PORT] = wsPort.coerceIn(1, 65535)
+            prefs[Keys.WEBRTC_PORT] = webrtcPort.coerceIn(1, 65535)
+            prefs[Keys.HLS_PORT] = hlsPort.coerceIn(1, 65535)
+            prefs[Keys.RTSP_PORT] = rtspPort.coerceIn(1, 65535)
+            prefs[Keys.RTMP_PORT] = rtmpPort.coerceIn(1, 65535)
+            prefs[Keys.MEDIAMTX_API_PORT] = mediamtxApiPort.coerceIn(1, 65535)
+            prefs[Keys.MINIO_PORT] = minioPort.coerceIn(1, 65535)
         }
     }
 }

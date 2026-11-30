@@ -9,6 +9,7 @@ import com.example.data.local.NotificationEntity
 import com.example.data.local.PostCommentEntity
 import com.example.data.local.TikNpPreferences
 import com.example.data.local.TikNpSeedData
+import com.example.data.local.TokenStorage
 import com.example.data.local.VideoPostEntity
 import com.example.data.local.WalletTransactionEntity
 import com.example.data.model.ChatMessage
@@ -36,7 +37,8 @@ import java.util.UUID
 
 class TikNpRepository(
     private val db: AppDatabase,
-    private val prefs: TikNpPreferences
+    private val prefs: TikNpPreferences,
+    private val tokenStorage: TokenStorage
 ) {
     private val postDao = db.videoPostDao()
     private val commentDao = db.postCommentDao()
@@ -460,20 +462,117 @@ class TikNpRepository(
         pushLikes, pushComments, pushFollowers, pushLive, language
     )
 
-    // TODO: Connect real OAuth / JWT auth backend endpoints
-    suspend fun signInStub(email: String, displayName: String? = null, asGuest: Boolean = false) {
+    suspend fun updateBackendConfig(
+        host: String,
+        useTls: Boolean,
+        apiPort: Int,
+        wsPort: Int,
+        webrtcPort: Int,
+        hlsPort: Int,
+        rtspPort: Int,
+        rtmpPort: Int,
+        mediamtxApiPort: Int,
+        minioPort: Int
+    ) = prefs.updateBackendConfig(
+        host, useTls, apiPort, wsPort, webrtcPort, hlsPort, rtspPort, rtmpPort, mediamtxApiPort, minioPort
+    )
+
+    suspend fun syncFeedFromRemote(remotePosts: List<com.example.data.remote.network.VideoPostDto>) {
+        if (remotePosts.isEmpty()) return
+        val entities = remotePosts.mapIndexed { idx, dto ->
+            VideoPostEntity(
+                id = dto.id,
+                creatorId = dto.creatorId.ifBlank { "remote_${dto.creatorUsername}" },
+                creatorUsername = dto.creatorUsername.ifBlank { "creator" },
+                creatorDisplayName = dto.creatorDisplayName.ifBlank { dto.creatorUsername.ifBlank { "Creator" } },
+                creatorVerified = dto.creatorVerified,
+                caption = dto.caption,
+                hashtagsCsv = dto.hashtags.joinToString(","),
+                soundTitle = dto.soundTitle.ifBlank { "Original Sound" },
+                soundArtist = dto.soundArtist.ifBlank { dto.creatorDisplayName },
+                durationSec = dto.durationSec.coerceAtLeast(5),
+                likesCount = dto.likesCount,
+                commentsCount = dto.commentsCount,
+                sharesCount = dto.sharesCount,
+                savesCount = dto.savesCount,
+                viewsCount = dto.viewsCount,
+                isLiked = dto.isLiked,
+                isSaved = dto.isSaved,
+                genreKey = dto.genreKey,
+                videoUri = dto.hlsUrl ?: dto.videoUrl,
+                isDraft = false,
+                visibility = dto.visibility,
+                createdAtLabel = dto.createdAt.ifBlank { "Synced" },
+                createdAtEpoch = System.currentTimeMillis() - (idx * 1000L)
+            )
+        }
+        postDao.insertPosts(entities)
+    }
+
+    suspend fun syncCommentsFromRemote(
+        postId: String,
+        remoteComments: List<com.example.data.remote.network.CommentDto>
+    ) {
+        if (remoteComments.isEmpty()) return
+        val entities = remoteComments.mapIndexed { idx, dto ->
+            PostCommentEntity(
+                id = dto.id,
+                postId = dto.postId.ifBlank { postId },
+                authorName = dto.authorName.ifBlank { dto.authorUsername },
+                authorUsername = dto.authorUsername.ifBlank { "user" },
+                text = dto.text,
+                likesCount = dto.likesCount,
+                isLiked = dto.isLiked,
+                createdAtLabel = dto.createdAt.ifBlank { "Synced" },
+                parentCommentId = dto.parentCommentId,
+                createdAtEpoch = System.currentTimeMillis() - (idx * 500L)
+            )
+        }
+        commentDao.insertComments(entities)
+    }
+
+    suspend fun signInAuthenticated(
+        email: String,
+        displayName: String?,
+        username: String?,
+        bio: String? = null,
+        location: String? = null,
+        accessToken: String,
+        refreshToken: String = "",
+        userId: String = "",
+        expiresAtEpochMs: Long = 0L
+    ) {
+        tokenStorage.saveTokens(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            userId = userId,
+            expiresAtEpochMs = expiresAtEpochMs
+        )
         prefs.setAuthState(
             isLoggedIn = true,
-            isGuest = asGuest,
-            email = email.ifBlank { "guest@tiknp.np" },
-            displayName = displayName
+            isGuest = false,
+            email = email,
+            displayName = displayName,
+            username = username,
+            bio = bio,
+            location = location
         )
     }
 
-    suspend fun signOutStub() {
+    suspend fun continueAsGuest() {
+        tokenStorage.clearTokens()
         prefs.setAuthState(
             isLoggedIn = false,
-            isGuest = false,
+            isGuest = true,
+            email = ""
+        )
+    }
+
+    suspend fun signOut() {
+        tokenStorage.clearTokens()
+        prefs.setAuthState(
+            isLoggedIn = false,
+            isGuest = true,
             email = ""
         )
     }

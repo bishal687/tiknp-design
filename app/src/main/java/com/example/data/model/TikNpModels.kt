@@ -87,6 +87,19 @@ data class LiveChatMessage(
     val giftEmoji: String? = null
 )
 
+data class LiveStageParticipant(
+    val userId: String,
+    val username: String,
+    val displayName: String,
+    val role: String = "GUEST",
+    val streamKey: String? = null,
+    val whepUrl: String? = null,
+    val micMuted: Boolean = false,
+    val cameraOff: Boolean = false,
+    val seatIndex: Int = 0,
+    val isLocal: Boolean = false
+)
+
 data class LiveSession(
     val id: String,
     val hostId: String,
@@ -100,7 +113,22 @@ data class LiveSession(
     val giftGoalTarget: Int,
     val isScheduled: Boolean = false,
     val scheduledTimeLabel: String? = null,
-    val genreKey: String = "music"
+    val genreKey: String = "music",
+    val streamKey: String = id,
+    val whipUrl: String? = null,
+    val whepUrl: String? = null,
+    val hlsUrl: String? = null,
+    val isBackendLive: Boolean = false,
+    val maxParticipants: Int = 16,
+    val participants: List<LiveStageParticipant> = emptyList(),
+    val publishReady: Boolean = false
+)
+
+data class SupporterEntry(
+    val username: String,
+    val displayName: String,
+    val coinsContributed: Int,
+    val topGiftEmoji: String
 )
 
 data class MusicTrack(
@@ -193,17 +221,17 @@ data class NotificationItem(
 
 data class UserPreferencesState(
     val themeKey: String = "dark",
-    val isLoggedIn: Boolean = true,
-    val isGuest: Boolean = false,
-    val authEmail: String = "aarav.shrestha@tiknp.np",
-    val myDisplayName: String = "Aarav Shrestha",
-    val myUsername: String = "aarav_ktm",
-    val myBio: String = "Kathmandu storyteller • Travel, momo hunts & mountain beats 🇳🇵",
-    val myLocation: String = "Kathmandu, Nepal",
-    val coinBalance: Int = 2450,
-    val totalPurchasedCoins: Int = 3500,
-    val totalSpentCoins: Int = 1050,
-    val creatorEarnedCoins: Int = 4820,
+    val isLoggedIn: Boolean = false,
+    val isGuest: Boolean = true,
+    val authEmail: String = "",
+    val myDisplayName: String = "Guest Creator",
+    val myUsername: String = "guest_tiknp",
+    val myBio: String = "Sign in to sync your profile, videos & wallet",
+    val myLocation: String = "Nepal",
+    val coinBalance: Int = 0,
+    val totalPurchasedCoins: Int = 0,
+    val totalSpentCoins: Int = 0,
+    val creatorEarnedCoins: Int = 0,
     val hideBalance: Boolean = false,
     val privateAccount: Boolean = false,
     val allowComments: Boolean = true,
@@ -213,7 +241,17 @@ data class UserPreferencesState(
     val pushComments: Boolean = true,
     val pushFollowers: Boolean = true,
     val pushLive: Boolean = true,
-    val language: String = "English (Nepal)"
+    val language: String = "English (Nepal)",
+    val backendHost: String = "10.0.2.2",
+    val backendUseTls: Boolean = false,
+    val apiPort: Int = 3001,
+    val wsPort: Int = 3001,
+    val webrtcPort: Int = 8889,
+    val hlsPort: Int = 8888,
+    val rtspPort: Int = 8554,
+    val rtmpPort: Int = 1935,
+    val mediamtxApiPort: Int = 9997,
+    val minioPort: Int = 9000
 )
 
 data class HashtagSummary(

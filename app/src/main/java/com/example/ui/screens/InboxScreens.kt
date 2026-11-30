@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -65,9 +66,12 @@ import com.example.R
 import com.example.data.model.NotificationCategory
 import com.example.ui.components.CreatorAvatar
 import com.example.ui.components.TikNpEmptyState
+import com.example.ui.components.TikNpGlassCard
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalTikNpColors
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonPink
+import com.example.ui.theme.SuccessGreen
 import com.example.ui.viewmodel.TikNpUiState
 import com.example.ui.viewmodel.TikNpViewModel
 
@@ -80,6 +84,7 @@ fun InboxScreen(
     onOpenChat: (String) -> Unit
 ) {
     val colors = LocalTikNpColors.current
+    val wsConnected by viewModel.wsConnected.collectAsStateWithLifecycle()
     var unreadOnly by remember { mutableStateOf(false) }
     var showNewMessageSheet by remember { mutableStateOf(false) }
 
@@ -100,7 +105,22 @@ fun InboxScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(stringResource(R.string.inbox_title), style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.inbox_title), style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary)
+                Surface(
+                    color = (if (wsConnected) SuccessGreen else NeonCyan).copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text(
+                        text = if (wsConnected) "WS :${uiState.backendConfig.wsPort}" else "Sync Ready",
+                        fontFamily = JetBrainsMonoFontFamily,
+                        fontSize = 10.sp,
+                        color = if (wsConnected) SuccessGreen else NeonCyan,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 IconButton(
                     onClick = { showNewMessageSheet = true },
@@ -114,25 +134,19 @@ fun InboxScreen(
         }
 
         // Activity / Notifications Banner Row
-        Surface(
-            color = colors.bgSecondary,
-            shape = RoundedCornerShape(16.dp),
+        TikNpGlassCard(
+            accentGlow = uiState.unreadNotificationsCount > 0,
+            onClick = onOpenNotifications,
             modifier = Modifier
-                .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 4.dp)
-                .border(1.dp, colors.border, RoundedCornerShape(16.dp))
-                .clickable(onClick = onOpenNotifications)
                 .testTag("inbox_activity_banner")
         ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(NeonPink.copy(alpha = 0.18f)),
+                        .background(Brush.linearGradient(listOf(NeonPink.copy(alpha = 0.25f), NeonCyan.copy(alpha = 0.2f)))),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Filled.Notifications, contentDescription = null, tint = NeonPink)
@@ -146,6 +160,7 @@ fun InboxScreen(
                     Surface(color = NeonPink, shape = CircleShape) {
                         Text(
                             text = uiState.unreadNotificationsCount.toString(),
+                            fontFamily = JetBrainsMonoFontFamily,
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
