@@ -14,9 +14,10 @@ import okhttp3.Route
 fun interface RefreshTokenHandler {
     /**
      * Exchanges the current refresh token with NestJS for fresh tokens.
-     * TODO(BLOCKED): Bind exact NestJS refresh endpoint/DTO in Stage 2 once backend contract is supplied.
+     * The refresh token is sent via the `refresh_token` HttpOnly cookie (attached by
+     * [AuthCookieInterceptor]); no request body is needed.
      */
-    suspend fun refresh(refreshToken: String): AuthSessionTokens?
+    suspend fun refresh(): AuthSessionTokens?
 }
 
 /**
@@ -67,14 +68,13 @@ class TokenRefreshAuthenticator(
             }
 
             val refreshed = runCatching {
-                runBlocking { handler.refresh(refreshToken) }
+                runBlocking { handler.refresh() }
             }.getOrNull()
 
             return if (refreshed != null && refreshed.accessToken.isNotBlank()) {
                 runBlocking {
                     tokenStorage.saveTokens(
                         accessToken = refreshed.accessToken,
-                        refreshToken = refreshed.refreshToken.ifBlank { refreshToken },
                         userId = refreshed.userId,
                         expiresAtEpochMs = refreshed.expiresAtEpochMs
                     )

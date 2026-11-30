@@ -30,6 +30,9 @@ import com.example.data.model.WalletTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -47,6 +50,24 @@ class TikNpRepository(
     private val inboxDao = db.inboxDao()
 
     val preferences: Flow<UserPreferencesState> = prefs.preferencesFlow
+
+    private fun parseEpoch(raw: String?): Long {
+        if (raw.isNullOrBlank()) return 0L
+        return runCatching { java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli() }
+            .recoverCatching { java.time.Instant.parse(raw).toEpochMilli() }
+            .getOrDefault(0L)
+    }
+
+    private fun JsonObject.str(vararg keys: String): String? {
+        for (k in keys) {
+            val v = (this[k] as? kotlinx.serialization.json.JsonPrimitive)?.content
+            if (!v.isNullOrBlank()) return v
+        }
+        return null
+    }
+
+    private fun JsonElement?.asObject(): JsonObject =
+        this?.let { runCatching { it.jsonObject }.getOrNull() } ?: JsonObject(emptyMap())
 
     val creators: Flow<List<CreatorProfile>> = combine(
         relationDao.observeRelations(),
@@ -327,11 +348,12 @@ class TikNpRepository(
         )
     }
 
-    suspend fun syncWalletTransactionsFromRemote(items: List<com.example.data.remote.network.WalletTransactionDto>) {
-        if (items.isEmpty()) return
+    suspend fun syncWalletTransactionsFromRemote(items: com.example.data.remote.network.WalletTransactionsResponseDto) {
+        val txList = items.items
+        if (txList.isEmpty()) return
         val now = System.currentTimeMillis()
         walletDao.insertTransactions(
-            items.mapIndexed { idx, dto ->
+            txList.mapIndexed { idx, dto ->
                 WalletTransactionEntity(
                     id = dto.id,
                     title = dto.title,
@@ -348,11 +370,12 @@ class TikNpRepository(
         )
     }
 
-    suspend fun syncGiftHistoryFromRemote(items: List<com.example.data.remote.network.GiftHistoryDto>) {
-        if (items.isEmpty()) return
+    suspend fun syncGiftHistoryFromRemote(items: com.example.data.remote.network.GiftHistoryResponseDto) {
+        val historyList = items.items
+        if (historyList.isEmpty()) return
         val now = System.currentTimeMillis()
         walletDao.insertGiftHistory(
-            items.mapIndexed { idx, dto ->
+            historyList.mapIndexed { idx, dto ->
                 GiftHistoryEntity(
                     id = dto.id,
                     giftName = dto.giftName,
@@ -370,13 +393,16 @@ class TikNpRepository(
     suspend fun recordServerVerifiedRecharge(
         pkg: CoinPackage,
         provider: PaymentProvider,
-        verifyResp: com.example.data.remote.network.PaymentVerifyResponseDto
+        verifyResp: Map<String, Any>
     ) {
+        val coinBalance = verifyResp["coinBalance"]?.toString()?.toInt() ?: 0
+        val totalPurchasedCoins = verifyResp["totalPurchasedCoins"]?.toString()?.toInt() ?: 0
         prefs.updateCoinBalanceFromServer(
-            coinBalance = verifyResp.coinBalance,
-            totalPurchasedCoins = verifyResp.totalPurchasedCoins
+            coinBalance = coinBalance,
+            totalPurchasedCoins = totalPurchasedCoins
         )
-        val credited = if (verifyResp.creditedCoins > 0) verifyResp.creditedCoins else (pkg.coins + pkg.bonusCoins)
+        val credited = verifyResp["creditedCoins"]?.toString()?.toInt()?.takeIf { it > 0 } ?: (pkg.coins + pkg.bonusCoins)
+        val status = verifyResp["status"]?.toString()?.ifBlank { "Completed" } ?: "Completed"
         val now = System.currentTimeMillis()
         walletDao.insertTransaction(
             WalletTransactionEntity(
@@ -387,7 +413,7 @@ class TikNpRepository(
                 amountNpr = pkg.priceNpr,
                 provider = provider.displayName,
                 txType = "credit",
-                status = verifyResp.status.ifBlank { "Completed" },
+                status = status,
                 createdAtLabel = "Just now",
                 timestamp = now
             )
@@ -397,17 +423,21 @@ class TikNpRepository(
     suspend fun recordServerVerifiedGift(
         gift: GiftItem,
         recipientUsername: String,
-        response: com.example.data.remote.network.SendGiftResponseDto
+        response: Map<String, Any>
     ) {
+        val coinBalance = response["coinBalance"]?.toString()?.toInt() ?: 0
+        val totalSpentCoins = response["totalSpentCoins"]?.toString()?.toInt() ?: 0
+        val creatorEarnedCoins = response["creatorEarnedCoins"]?.toString()?.toInt() ?: 0
         prefs.updateCoinBalanceFromServer(
-            coinBalance = response.coinBalance,
-            totalSpentCoins = response.totalSpentCoins,
-            creatorEarnedCoins = response.creatorEarnedCoins
+            coinBalance = coinBalance,
+            totalSpentCoins = totalSpentCoins,
+            creatorEarnedCoins = creatorEarnedCoins
         )
         val now = System.currentTimeMillis()
+        val transactionId = response["transactionId"]?.toString()?.ifBlank { "tx_${UUID.randomUUID().toString().take(8)}" } ?: "tx_${UUID.randomUUID().toString().take(8)}"
         walletDao.insertTransaction(
             WalletTransactionEntity(
-                id = response.transactionId.ifBlank { "tx_${UUID.randomUUID().toString().take(8)}" },
+                id = transactionId,
                 title = "Sent ${gift.name} ${gift.emoji}",
                 subtitle = "Verified gift to @$recipientUsername",
                 coinDelta = -gift.coinCost,
@@ -516,17 +546,22 @@ class TikNpRepository(
         val now = System.currentTimeMillis()
         inboxDao.insertConversations(
             items.mapIndexed { idx, dto ->
+                val peer = dto.otherParticipant.asObject()
+                val last = dto.lastMessage.asObject()
+                val peerUsername = peer.str("username").orEmpty()
+                val peerId = peer.str("id", "userId") ?: "remote_$peerUsername"
+                val peerName = peer.str("displayName", "name") ?: peerUsername.ifBlank { "Unknown" }
                 ConversationEntity(
                     id = dto.id,
-                    peerId = dto.peerId.ifBlank { "remote_${dto.peerUsername}" },
-                    peerName = dto.peerName.ifBlank { dto.peerUsername },
-                    peerUsername = dto.peerUsername,
-                    lastMessage = dto.lastMessage,
-                    lastTimestampLabel = dto.lastTimestampLabel.ifBlank { "Synced" },
+                    peerId = peerId,
+                    peerName = peerName,
+                    peerUsername = peerUsername,
+                    lastMessage = last.str("text", "content", "body").orEmpty(),
+                    lastTimestampLabel = dto.lastMessageAt?.takeIf { it.isNotBlank() } ?: "Synced",
                     unreadCount = dto.unreadCount,
-                    isMuted = dto.isMuted,
-                    isOnline = dto.isOnline,
-                    updatedAt = if (dto.updatedAtEpoch > 0L) dto.updatedAtEpoch else now - (idx * 1000L)
+                    isMuted = false,
+                    isOnline = false,
+                    updatedAt = parseEpoch(dto.createdAt).let { if (it > 0L) it else now - (idx * 1000L) }
                 )
             }
         )
@@ -535,16 +570,18 @@ class TikNpRepository(
     suspend fun syncMessagesFromRemote(conversationId: String, items: List<com.example.data.remote.network.ChatMessageDto>) {
         if (items.isEmpty()) return
         val now = System.currentTimeMillis()
+        val myId = tokenStorage.currentTokens().userId
         inboxDao.insertMessages(
             items.mapIndexed { idx, dto ->
+                val content = dto.content.asObject()
                 ChatMessageEntity(
                     id = dto.id,
                     conversationId = dto.conversationId.ifBlank { conversationId },
-                    senderIsMe = dto.senderIsMe,
-                    text = dto.text,
-                    timestampLabel = dto.timestampLabel.ifBlank { "Synced" },
-                    dayGroup = dto.dayGroup.ifBlank { "Today" },
-                    createdAt = if (dto.createdAtEpoch > 0L) dto.createdAtEpoch else now - ((items.size - idx) * 1000L)
+                    senderIsMe = myId.isNotBlank() && dto.senderId == myId,
+                    text = content.str("text", "body", "content").orEmpty(),
+                    timestampLabel = dto.createdAt?.takeIf { it.isNotBlank() } ?: "Synced",
+                    dayGroup = "Today",
+                    createdAt = parseEpoch(dto.createdAt).let { if (it > 0L) it else now - ((items.size - idx) * 1000L) }
                 )
             }
         )
@@ -599,24 +636,25 @@ class TikNpRepository(
         }
     }
 
-    suspend fun syncNotificationsFromRemote(items: List<com.example.data.remote.network.NotificationDto>) {
+    suspend fun syncNotificationsFromRemote(items: List<com.example.data.remote.network.NotificationItemDto>) {
         if (items.isEmpty()) return
         val now = System.currentTimeMillis()
         inboxDao.insertNotifications(
             items.mapIndexed { idx, dto ->
+                val actor = dto.actor.asObject()
                 NotificationEntity(
                     id = dto.id,
                     categoryName = NotificationCategory.entries
-                        .firstOrNull { it.name.equals(dto.category, ignoreCase = true) }?.name
+                        .firstOrNull { it.name.equals(dto.type, ignoreCase = true) }?.name
                         ?: NotificationCategory.LIKES.name,
-                    actorId = dto.actorId.ifBlank { "remote_${dto.actorUsername}" },
-                    actorName = dto.actorName.ifBlank { dto.actorUsername },
-                    actorUsername = dto.actorUsername,
-                    message = dto.message,
-                    previewText = dto.previewText,
-                    timeLabel = dto.timeLabel.ifBlank { "Recent" },
-                    isRead = dto.isRead,
-                    createdAt = if (dto.createdAtEpoch > 0L) dto.createdAtEpoch else now - (idx * 1000L)
+                    actorId = actor.str("id") ?: "remote",
+                    actorName = actor.str("name") ?: actor.str("username").orEmpty(),
+                    actorUsername = actor.str("username").orEmpty(),
+                    message = dto.targetType ?: dto.type,
+                    previewText = null,
+                    timeLabel = dto.createdAt?.takeIf { it.isNotBlank() } ?: "Recent",
+                    isRead = dto.read,
+                    createdAt = now - (idx * 1000L)
                 )
             }
         )
@@ -708,7 +746,7 @@ class TikNpRepository(
         host, useTls, apiPort, wsPort, webrtcPort, hlsPort, rtspPort, rtmpPort, mediamtxApiPort, minioPort
     )
 
-    suspend fun syncFeedFromRemote(remotePosts: List<com.example.data.remote.network.VideoPostDto>) {
+    suspend fun syncFeedFromRemote(remotePosts: List<com.example.data.remote.network.FeedItemDto>) {
         if (remotePosts.isEmpty()) return
         val entities = remotePosts.mapIndexed { idx, dto ->
             VideoPostEntity(
@@ -718,10 +756,10 @@ class TikNpRepository(
                 creatorDisplayName = dto.creatorDisplayName.ifBlank { dto.creatorUsername.ifBlank { "Creator" } },
                 creatorVerified = dto.creatorVerified,
                 caption = dto.caption,
-                hashtagsCsv = dto.hashtags.joinToString(","),
-                soundTitle = dto.soundTitle.ifBlank { "Original Sound" },
-                soundArtist = dto.soundArtist.ifBlank { dto.creatorDisplayName },
-                durationSec = dto.durationSec.coerceAtLeast(5),
+                hashtagsCsv = "",
+                soundTitle = "",
+                soundArtist = "",
+                durationSec = dto.durationSeconds.coerceAtLeast(5),
                 likesCount = dto.likesCount,
                 commentsCount = dto.commentsCount,
                 sharesCount = dto.sharesCount,
@@ -729,10 +767,10 @@ class TikNpRepository(
                 viewsCount = dto.viewsCount,
                 isLiked = dto.isLiked,
                 isSaved = dto.isSaved,
-                genreKey = dto.genreKey,
-                videoUri = dto.hlsUrl ?: dto.videoUrl,
+                genreKey = "",
+                videoUri = dto.hlsUrl ?: dto.mediaUrl,
                 isDraft = false,
-                visibility = dto.visibility,
+                visibility = "public",
                 createdAtLabel = dto.createdAt.ifBlank { "Synced" },
                 createdAtEpoch = System.currentTimeMillis() - (idx * 1000L)
             )
@@ -748,15 +786,15 @@ class TikNpRepository(
         val entities = remoteComments.mapIndexed { idx, dto ->
             PostCommentEntity(
                 id = dto.id,
-                postId = dto.postId.ifBlank { postId },
-                authorName = dto.authorName.ifBlank { dto.authorUsername },
+                postId = postId,
+                authorName = dto.authorDisplayName.ifBlank { dto.authorUsername },
                 authorUsername = dto.authorUsername.ifBlank { "user" },
-                text = dto.text,
-                likesCount = dto.likesCount,
+                text = dto.content.orEmpty(),
+                likesCount = dto.likeCount,
                 isLiked = dto.isLiked,
-                createdAtLabel = dto.createdAt.ifBlank { "Synced" },
-                parentCommentId = dto.parentCommentId,
-                createdAtEpoch = System.currentTimeMillis() - (idx * 500L)
+                createdAtLabel = dto.createdAt?.takeIf { it.isNotBlank() } ?: "Synced",
+                parentCommentId = null,
+                createdAtEpoch = parseEpoch(dto.createdAt).let { if (it > 0L) it else System.currentTimeMillis() - (idx * 500L) }
             )
         }
         commentDao.insertComments(entities)

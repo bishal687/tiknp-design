@@ -3,54 +3,66 @@ package com.example.data.remote
 import android.content.Context
 import android.net.Uri
 import com.example.data.remote.network.ApiResult
+import com.example.data.remote.network.ApiResponse
 import com.example.data.remote.network.AuthLoginRequestDto
 import com.example.data.remote.network.AuthMessageResponseDto
 import com.example.data.remote.network.AuthRegisterRequestDto
 import com.example.data.remote.network.AuthSessionResponseDto
 import com.example.data.remote.network.ChatMessageDto
 import com.example.data.remote.network.CommentDto
+import com.example.data.remote.network.CommentsPageResponseDto
 import com.example.data.remote.network.ConversationDto
+import com.example.data.remote.network.ConversationsPageResponseDto
 import com.example.data.remote.network.CreateCommentRequestDto
-import com.example.data.remote.network.CreatorAnalyticsDto
+import com.example.data.remote.network.CreateConversationRequestDto
+import com.example.data.remote.network.CreateDraftRequestDto
+import com.example.data.remote.network.CreatePurchaseRequestDto
+import com.example.data.remote.network.CreatePurchaseResponseDto
+import com.example.data.remote.network.CreateReportRequestDto
+import com.example.data.remote.network.CreateLiveSessionRequestDto
+import com.example.data.remote.network.AddParticipantRequestDto
+import com.example.data.remote.network.PaymentVerifyRequestDto
+import com.example.data.remote.network.DraftDto
 import com.example.data.remote.network.EarningsSummaryDto
+import com.example.data.remote.network.EditCommentRequestDto
 import com.example.data.remote.network.FacebookAuthRequestDto
 import com.example.data.remote.network.FeedPageResponseDto
 import com.example.data.remote.network.ForgotPasswordRequestDto
-import com.example.data.remote.network.GiftHistoryDto
+import com.example.data.remote.network.GiftHistoryResponseDto
 import com.example.data.remote.network.GoogleAuthRequestDto
 import com.example.data.remote.network.InspectedMediaFile
+import com.example.data.remote.network.JoinLiveSessionRequestDto
 import com.example.data.remote.network.JoinLiveResponseDto
+import com.example.data.remote.network.LeaveLiveSessionRequestDto
 import com.example.data.remote.network.LiveParticipantDto
 import com.example.data.remote.network.LiveSessionDto
-import com.example.data.remote.network.NotificationDto
-import com.example.data.remote.network.PaymentInitiateRequestDto
-import com.example.data.remote.network.PaymentInitiateResponseDto
-import com.example.data.remote.network.PaymentVerifyRequestDto
-import com.example.data.remote.network.PaymentVerifyResponseDto
-import com.example.data.remote.network.PublishReadyRequestDto
-import com.example.data.remote.network.ReportRequestDto
+import com.example.data.remote.network.MediaStateDto
+import com.example.data.remote.network.MediaStatusResponseDto
+import com.example.data.remote.network.MediaUploadInitResponseDto
+import com.example.data.remote.network.MessagesPageResponseDto
+import com.example.data.remote.network.NotificationsListResponseDto
+import com.example.data.remote.network.ParticipantListResponseDto
+import com.example.data.remote.network.PostLikeResponseDto
+import com.example.data.remote.network.PostSaveResponseDto
+import com.example.data.remote.network.PostShareResponseDto
+import com.example.data.remote.network.RecordViewRequestDto
+import com.example.data.remote.network.RecordViewResponseDto
 import com.example.data.remote.network.ResetPasswordRequestDto
-import com.example.data.remote.network.SendDirectMessageRequestDto
-import com.example.data.remote.network.SendGiftRequestDto
-import com.example.data.remote.network.SendGiftResponseDto
+import com.example.data.remote.network.RespondParticipationRequestDto
 import com.example.data.remote.network.StageInviteAcceptResponseDto
-import com.example.data.remote.network.StageInviteRequestDto
+import com.example.data.remote.network.SendMessageRequestDto
 import com.example.data.remote.network.StartLiveRequestDto
 import com.example.data.remote.network.StartLiveSessionResponseDto
+import com.example.data.remote.network.StopLiveRequestDto
 import com.example.data.remote.network.StreamingUriRequestBody
 import com.example.data.remote.network.TikNpNetworkModule
+import com.example.data.remote.network.UploadMediaRequestDto
 import com.example.data.remote.network.UpdatePrivacyRequestDto
 import com.example.data.remote.network.UpdateProfileRequestDto
 import com.example.data.remote.network.UserProfileDto
 import com.example.data.remote.network.VerifyEmailRequestDto
-import com.example.data.remote.network.VideoFinalizeRequestDto
-import com.example.data.remote.network.VideoPostDto
-import com.example.data.remote.network.VideoPresignRequestDto
-import com.example.data.remote.network.VideoPresignResponseDto
-import com.example.data.remote.network.VideoTranscodeStatusDto
-import com.example.data.remote.network.VideoUploadFinalizeResponseDto
 import com.example.data.remote.network.WalletSummaryDto
-import com.example.data.remote.network.WalletTransactionDto
+import com.example.data.remote.network.WalletTransactionsResponseDto
 import com.example.data.remote.network.safeApiCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -70,6 +82,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import retrofit2.Response
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.TimeUnit
@@ -337,7 +350,7 @@ class TikNpApiClient(
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
             val api = networkModule.authApi(env)
-            if (isSignUp) {
+            val response: Response<ApiResponse<AuthSessionResponseDto>> = if (isSignUp) {
                 val safeName = displayName?.trim().orEmpty().ifBlank { email.substringBefore("@") }
                 val safeUsername = username?.trim().orEmpty()
                     .lowercase()
@@ -346,20 +359,27 @@ class TikNpApiClient(
                     .ifBlank { safeName.lowercase().replace(Regex("[^a-z0-9_]"), "_").trim('_').ifBlank { "tiknp_user" } }
                 api.register(
                     AuthRegisterRequestDto(
-                        email = email.trim(),
+                        fullName = safeName,
+                        username = safeUsername,
+                        email = email.trim().takeIf { it.isNotBlank() },
+                        phoneNumber = null,
                         password = password,
-                        displayName = safeName,
-                        username = safeUsername
+                        dateOfBirth = null
                     )
                 )
             } else {
                 api.login(
                     AuthLoginRequestDto(
-                        email = email.trim(),
+                        identifier = email.trim(),
                         password = password
                     )
                 )
             }
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from auth endpoint")
         }
     }
 
@@ -371,9 +391,14 @@ class TikNpApiClient(
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.authApi(env).loginWithGoogle(
-                GoogleAuthRequestDto(idToken = idToken, nonce = nonce)
+            val response = networkModule.authApi(env).loginWithGoogle(
+                GoogleAuthRequestDto(token = idToken)
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from Google OAuth endpoint")
         }
     }
 
@@ -384,9 +409,14 @@ class TikNpApiClient(
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.authApi(env).loginWithFacebook(
-                FacebookAuthRequestDto(accessToken = accessToken)
+            val response = networkModule.authApi(env).loginWithFacebook(
+                FacebookAuthRequestDto(token = accessToken)
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from Facebook OAuth endpoint")
         }
     }
 
@@ -397,40 +427,52 @@ class TikNpApiClient(
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.authApi(env).forgotPassword(ForgotPasswordRequestDto(email = email.trim()))
+            val response = networkModule.authApi(env).forgotPassword(ForgotPasswordRequestDto(email = email.trim()))
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from forgot-password endpoint")
         }
     }
 
     suspend fun resetPasswordRemote(
         config: BackendConfig,
-        email: String,
         token: String,
         newPassword: String
     ): ApiResult<AuthMessageResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.authApi(env).resetPassword(
+            val response = networkModule.authApi(env).resetPassword(
                 ResetPasswordRequestDto(
-                    email = email.trim(),
                     token = token.trim(),
                     newPassword = newPassword
                 )
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from reset-password endpoint")
         }
     }
 
     suspend fun verifyEmailRemote(
         config: BackendConfig,
-        email: String,
         code: String
     ): ApiResult<AuthSessionResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.authApi(env).verifyEmail(
-                VerifyEmailRequestDto(email = email.trim(), code = code.trim())
+            val response = networkModule.authApi(env).verifyEmail(
+                VerifyEmailRequestDto(code = code.trim())
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from verify-email endpoint")
         }
     }
 
@@ -448,95 +490,155 @@ class TikNpApiClient(
     suspend fun fetchCurrentProfile(config: BackendConfig): ApiResult<UserProfileDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.authApi(env).me() }
+        safeApiCall(json) {
+            val response = networkModule.authApi(env).me()
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from auth/me endpoint")
+        }
     }
 
     suspend fun fetchFeed(
         config: BackendConfig,
         tab: String = "for_you",
         cursor: String? = null,
-        query: String? = null
+        limit: Int = 10,
+        sid: String? = null
     ): ApiResult<FeedPageResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.feedApi(env).getFeed(tab = tab, cursor = cursor, query = query) }
+        safeApiCall(json) {
+            val response = when (tab) {
+                "following" -> networkModule.feedApi(env).getFollowingFeed(cursor = cursor, limit = limit)
+                else -> networkModule.feedApi(env).getForYouFeed(cursor = cursor, limit = limit, sid = sid)
+            }
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from feed endpoint")
+        }
     }
 
     suspend fun fetchVideoByIdRemote(
         config: BackendConfig,
-        videoId: String
-    ): ApiResult<VideoPostDto> = withContext(Dispatchers.IO) {
+        postId: String
+    ): ApiResult<Map<String, Any>> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.feedApi(env).getVideo(videoId) }
+        safeApiCall(json) {
+            val response = networkModule.postsApi(env).getPostById(postId)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from post endpoint")
+        }
     }
 
     suspend fun deleteVideoRemote(
         config: BackendConfig,
-        videoId: String
+        postId: String
     ): ApiResult<Unit> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.feedApi(env).deleteVideo(videoId)
+            val resp = networkModule.postsApi(env).deletePost(postId)
             if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
         }
     }
 
     suspend fun fetchUserProfileRemote(
         config: BackendConfig,
-        userId: String
-    ): ApiResult<UserProfileDto> = withContext(Dispatchers.IO) {
-        val env = config.toEnvironment()
-        networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.userApi(env).getProfile(userId) }
-    }
-
-    suspend fun fetchCreatorAnalyticsRemote(
-        config: BackendConfig
-    ): ApiResult<CreatorAnalyticsDto> = withContext(Dispatchers.IO) {
-        val env = config.toEnvironment()
-        networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.userApi(env).getStudioAnalytics() }
-    }
-
-    suspend fun updateProfileRemote(
-        config: BackendConfig,
-        displayName: String,
-        username: String,
-        bio: String,
-        location: String
+        username: String
     ): ApiResult<UserProfileDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.userApi(env).updateProfile(
+            val response = networkModule.userApi(env).getProfile(username)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from user profile endpoint")
+        }
+    }
+
+    suspend fun fetchCreatorAnalyticsRemote(
+        config: BackendConfig
+    ): ApiResult<WalletSummaryDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.walletApi(env).getWalletSummary()
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from earnings summary endpoint")
+        }
+    }
+
+    suspend fun updateProfileRemote(
+        config: BackendConfig,
+        caption: String? = null,
+        visibility: String? = null
+    ): ApiResult<UserProfileDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.userApi(env).updateProfile(
                 UpdateProfileRequestDto(
-                    displayName = displayName.trim(),
-                    username = username.trim().lowercase().replace(" ", "_"),
-                    bio = bio.trim(),
-                    location = location.trim()
+                    caption = caption?.trim(),
+                    visibility = visibility?.trim()
                 )
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from update profile endpoint")
+        }
+    }
+
+    suspend fun createDraft(
+        config: BackendConfig,
+        caption: String? = null,
+        visibility: String? = null
+    ): ApiResult<DraftDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.postsApi(env).createDraft(
+                CreateDraftRequestDto(
+                    caption = caption?.trim(),
+                    visibility = visibility?.trim()
+                )
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from create draft endpoint")
         }
     }
 
     suspend fun updatePrivacyRemote(
         config: BackendConfig,
-        privateAccount: Boolean? = null,
-        allowComments: Boolean? = null,
-        allowDuets: Boolean? = null,
-        showActivityStatus: Boolean? = null
+        muted: Boolean? = null,
+        pinned: Boolean? = null,
+        archived: Boolean? = null
     ): ApiResult<Unit> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.userApi(env).updatePrivacy(
+            val resp = networkModule.userApi(env).updatePrivacySettings(
                 UpdatePrivacyRequestDto(
-                    privateAccount = privateAccount,
-                    allowComments = allowComments,
-                    allowDuets = allowDuets,
-                    showActivityStatus = showActivityStatus
+                    muted = muted,
+                    pinned = pinned,
+                    archived = archived
                 )
             )
             if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
@@ -547,7 +649,7 @@ class TikNpApiClient(
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.userApi(env).toggleFollow(userId)
+            val resp = networkModule.followsApi(env).followUser(userId)
             if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
         }
     }
@@ -556,183 +658,342 @@ class TikNpApiClient(
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val api = networkModule.userApi(env)
+            val api = networkModule.inboxApi(env)
             val resp = if (blocked) api.blockUser(userId) else api.unblockUser(userId)
             if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
         }
     }
 
-    suspend fun fetchCommentsRemote(config: BackendConfig, videoId: String): ApiResult<List<CommentDto>> = withContext(Dispatchers.IO) {
+    suspend fun fetchCommentsRemote(config: BackendConfig, postId: String): ApiResult<CommentsPageResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.engagementApi(env).getComments(videoId) }
+        safeApiCall(json) {
+            val response = networkModule.postsApi(env).getComments(postId)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from comments endpoint")
+        }
     }
 
     suspend fun createCommentRemote(
         config: BackendConfig,
-        videoId: String,
-        text: String,
-        parentCommentId: String? = null
+        postId: String,
+        content: String,
+        parentId: String? = null
     ): ApiResult<CommentDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.engagementApi(env).createComment(
-                videoId = videoId,
-                request = CreateCommentRequestDto(text = text.trim(), parentCommentId = parentCommentId)
+            val response = networkModule.postsApi(env).createComment(
+                postId = postId,
+                request = CreateCommentRequestDto(content = content.trim(), parentId = parentId)
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from create comment endpoint")
         }
     }
 
-    suspend fun toggleLikeCommentRemote(
+    suspend fun editCommentRemote(
         config: BackendConfig,
+        postId: String,
+        commentId: String,
+        content: String
+    ): ApiResult<CommentDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.postsApi(env).editComment(
+                postId = postId,
+                commentId = commentId,
+                request = EditCommentRequestDto(content = content.trim())
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from edit comment endpoint")
+        }
+    }
+
+    suspend fun deleteCommentRemote(
+        config: BackendConfig,
+        postId: String,
         commentId: String
     ): ApiResult<Unit> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.engagementApi(env).toggleLikeComment(commentId)
+            val resp = networkModule.postsApi(env).deleteComment(postId, commentId)
             if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
         }
     }
 
-    suspend fun fetchLiveSessions(config: BackendConfig): ApiResult<List<LiveSessionDto>> = withContext(Dispatchers.IO) {
+    suspend fun createReplyRemote(
+        config: BackendConfig,
+        postId: String,
+        commentId: String,
+        content: String
+    ): ApiResult<CommentDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.liveApi(env).listLiveSessions() }
+        safeApiCall(json) {
+            val response = networkModule.postsApi(env).createReply(
+                postId = postId,
+                commentId = commentId,
+                request = CreateCommentRequestDto(content = content.trim())
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from create reply endpoint")
+        }
+    }
+
+    suspend fun fetchLiveSessions(
+        config: BackendConfig,
+        status: String? = null,
+        limit: Int = 100,
+        offset: Int = 0,
+        q: String? = null,
+        category: String? = null,
+        following: Boolean? = null,
+        scheduled: Boolean? = null
+    ): ApiResult<Map<String, Any>> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.liveApi(env).listLiveSessions(
+                status = status,
+                limit = limit,
+                offset = offset,
+                q = q,
+                category = category,
+                following = following,
+                scheduled = scheduled
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from live sessions endpoint")
+        }
     }
 
     suspend fun startBackendLiveSession(
         config: BackendConfig,
         title: String,
-        category: String,
-        giftGoalTarget: Int
+        description: String? = null,
+        visibility: String? = null,
+        category: String? = null,
+        scheduledAt: String? = null
     ): ApiResult<StartLiveSessionResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.liveApi(env).startLive(
-                StartLiveRequestDto(
+            val response = networkModule.liveApi(env).createLiveSession(
+                CreateLiveSessionRequestDto(
                     title = title,
+                    description = description,
+                    visibility = visibility,
                     category = category,
-                    giftGoalTarget = giftGoalTarget,
-                    maxParticipants = MediaMtxWebRtcEngine.MAX_STAGE_PARTICIPANTS
+                    scheduledAt = scheduledAt
                 )
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from create live session endpoint")
         }
     }
 
     suspend fun markLivePublishReady(
         config: BackendConfig,
         sessionId: String,
-        streamKey: String
-    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        idempotencyKey: String? = null
+    ): ApiResult<StartLiveSessionResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.liveApi(env).markPublishReady(
+            val response = networkModule.liveApi(env).startLiveSession(
                 sessionId = sessionId,
-                request = PublishReadyRequestDto(streamKey = streamKey)
+                request = StartLiveRequestDto(idempotencyKey = idempotencyKey)
             )
-            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from start live session endpoint")
         }
     }
 
     suspend fun joinLiveAsViewer(
         config: BackendConfig,
-        sessionId: String
+        sessionId: String,
+        mode: String? = null
     ): ApiResult<JoinLiveResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.liveApi(env).joinAsViewer(sessionId) }
+        safeApiCall(json) {
+            val response = networkModule.liveApi(env).joinAsViewer(
+                sessionId = sessionId,
+                request = JoinLiveSessionRequestDto(mode = mode)
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from join live viewer endpoint")
+        }
     }
 
     suspend fun stopBackendLiveSession(
         config: BackendConfig,
-        sessionId: String
-    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        sessionId: String,
+        reason: String? = null
+    ): ApiResult<Map<String, Any>> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.liveApi(env).stopLive(sessionId)
-            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
+            val response = networkModule.liveApi(env).stopLiveSession(
+                sessionId = sessionId,
+                request = StopLiveRequestDto(reason = reason)
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from stop live session endpoint")
         }
     }
 
     suspend fun fetchStageParticipants(
         config: BackendConfig,
         sessionId: String
-    ): ApiResult<List<LiveParticipantDto>> = withContext(Dispatchers.IO) {
+    ): ApiResult<ParticipantListResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.liveApi(env).getStageParticipants(sessionId) }
+        safeApiCall(json) {
+            val response = networkModule.liveApi(env).listParticipants(sessionId)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from stage participants endpoint")
+        }
     }
 
     suspend fun inviteStageGuest(
         config: BackendConfig,
         sessionId: String,
         targetUserId: String,
-        seatIndex: Int? = null
-    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        role: String? = null
+    ): ApiResult<Map<String, Any>> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.liveApi(env).inviteToStage(
+            val response = networkModule.liveApi(env).addParticipant(
                 sessionId = sessionId,
-                request = StageInviteRequestDto(targetUserId = targetUserId, seatIndex = seatIndex)
+                request = AddParticipantRequestDto(userId = targetUserId, role = role)
             )
-            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from invite stage guest endpoint")
         }
     }
 
     suspend fun acceptStageInvite(
         config: BackendConfig,
-        sessionId: String
+        sessionId: String,
+        accept: Boolean
     ): ApiResult<StageInviteAcceptResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.liveApi(env).acceptStageInvite(sessionId) }
+        safeApiCall(json) {
+            val response = networkModule.liveApi(env).respondParticipation(
+                sessionId = sessionId,
+                request = RespondParticipationRequestDto(accept = accept)
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from accept stage invite endpoint")
+        }
     }
 
     suspend fun leaveStage(
         config: BackendConfig,
-        sessionId: String
-    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        sessionId: String,
+        viewerSessionId: String? = null
+    ): ApiResult<Map<String, Any>> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.liveApi(env).leaveStage(sessionId)
-            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
+            val response = networkModule.liveApi(env).leaveAsViewer(
+                sessionId = sessionId,
+                request = LeaveLiveSessionRequestDto(viewerSessionId = viewerSessionId)
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from leave stage endpoint")
         }
     }
 
     suspend fun removeStageGuest(
         config: BackendConfig,
         sessionId: String,
-        userId: String
-    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        participantId: String
+    ): ApiResult<Map<String, Any>> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.liveApi(env).removeFromStage(sessionId, userId)
-            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
+            val response = networkModule.liveApi(env).removeParticipant(
+                sessionId = sessionId,
+                participantId = participantId
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from remove stage guest endpoint")
         }
     }
 
     suspend fun requestPresignedUpload(
         config: BackendConfig,
-        media: InspectedMediaFile
-    ): ApiResult<VideoPresignResponseDto> = withContext(Dispatchers.IO) {
+        media: InspectedMediaFile,
+        postId: String,
+        displayOrder: Int = 0
+    ): ApiResult<MediaUploadInitResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.uploadApi(env).requestPresignedUpload(
-                VideoPresignRequestDto(
+            val response = networkModule.postsApi(env).initMediaUpload(
+                postId = postId,
+                request = UploadMediaRequestDto(
                     fileName = media.fileName,
-                    contentType = media.mimeType,
-                    fileSizeBytes = media.sizeBytes
+                    mimeType = media.mimeType,
+                    size = media.sizeBytes.toInt(),
+                    mediaType = if (media.mimeType.startsWith("video/")) "video" else "image",
+                    displayOrder = displayOrder
                 )
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from media upload init endpoint")
         }
     }
 
@@ -743,7 +1004,7 @@ class TikNpApiClient(
     suspend fun uploadStreamToPresignedUrl(
         context: Context,
         media: InspectedMediaFile,
-        presign: VideoPresignResponseDto,
+        presign: MediaUploadInitResponseDto,
         onProgress: (Float) -> Unit
     ): ApiResult<Unit> = withContext(Dispatchers.IO) {
         if (presign.uploadUrl.isBlank()) {
@@ -760,7 +1021,7 @@ class TikNpApiClient(
             val reqBuilder = Request.Builder()
                 .url(presign.uploadUrl)
                 .put(body)
-            presign.requiredHeaders.forEach { (k, v) ->
+            presign.headers?.forEach { (k, v) ->
                 if (!k.equals("Authorization", ignoreCase = true)) {
                     reqBuilder.header(k, v)
                 }
@@ -780,49 +1041,148 @@ class TikNpApiClient(
 
     suspend fun finalizePresignedUpload(
         config: BackendConfig,
-        request: VideoFinalizeRequestDto
-    ): ApiResult<VideoUploadFinalizeResponseDto> = withContext(Dispatchers.IO) {
+        postId: String
+    ): ApiResult<DraftDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.uploadApi(env).finalizeUpload(request)
+            val response = networkModule.postsApi(env).publishPost(postId)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from publish post endpoint")
         }
     }
 
     suspend fun getVideoTranscodeStatus(
         config: BackendConfig,
         postId: String
-    ): ApiResult<VideoTranscodeStatusDto> = withContext(Dispatchers.IO) {
+    ): ApiResult<MediaStatusResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.uploadApi(env).getTranscodeStatus(postId)
+            val response = networkModule.postsApi(env).getMediaStatus(postId)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from media status endpoint")
         }
     }
 
-    suspend fun postVideoInteraction(
+    suspend fun postVideoLike(
         config: BackendConfig,
-        videoId: String,
-        action: String
+        postId: String
+    ): ApiResult<PostLikeResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.postsApi(env).toggleLike(postId)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from post like endpoint")
+        }
+    }
+
+    suspend fun postVideoSave(
+        config: BackendConfig,
+        postId: String
+    ): ApiResult<PostSaveResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.postsApi(env).toggleSave(postId)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from post save endpoint")
+        }
+    }
+
+    suspend fun postVideoShare(
+        config: BackendConfig,
+        postId: String
+    ): ApiResult<PostShareResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.postsApi(env).toggleShare(postId)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from post share endpoint")
+        }
+    }
+
+    suspend fun postVideoView(
+        config: BackendConfig,
+        postId: String,
+        watchDurationSeconds: Int? = null,
+        completionPercentage: Int? = null
+    ): ApiResult<RecordViewResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.postsApi(env).recordView(
+                postId = postId,
+                request = RecordViewRequestDto(
+                    watchDurationSeconds = watchDurationSeconds,
+                    completionPercentage = completionPercentage
+                )
+            )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from record view endpoint")
+        }
+    }
+
+    suspend fun postVideoReport(
+        config: BackendConfig,
+        postId: String,
+        reason: String
     ): ApiResult<Unit> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.engagementApi(env).postVideoAction(videoId, action)
+            val resp = networkModule.postsApi(env).reportPost(
+                postId = postId,
+                request = CreateReportRequestDto(reason = reason.trim())
+            )
             if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
         }
     }
 
-    suspend fun fetchConversations(config: BackendConfig): ApiResult<List<ConversationDto>> = withContext(Dispatchers.IO) {
+    suspend fun fetchConversations(config: BackendConfig): ApiResult<ConversationsPageResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.inboxApi(env).getConversations() }
+        safeApiCall(json) {
+            val response = networkModule.inboxApi(env).getConversations()
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from conversations endpoint")
+        }
     }
 
-    suspend fun fetchMessages(config: BackendConfig, conversationId: String): ApiResult<List<ChatMessageDto>> = withContext(Dispatchers.IO) {
+    suspend fun fetchMessages(config: BackendConfig, conversationId: String): ApiResult<MessagesPageResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.inboxApi(env).getMessages(conversationId) }
+        safeApiCall(json) {
+            val response = networkModule.inboxApi(env).getMessages(conversationId)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from messages endpoint")
+        }
     }
 
     suspend fun sendDirectMessageRemote(
@@ -834,10 +1194,19 @@ class TikNpApiClient(
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.inboxApi(env).sendMessage(
+            val response = networkModule.inboxApi(env).sendMessage(
                 conversationId = conversationId,
-                request = SendDirectMessageRequestDto(text = text.trim(), recipientUserId = recipientUserId)
+                request = SendMessageRequestDto(
+                    clientMessageId = java.util.UUID.randomUUID().toString(),
+                    type = "text",
+                    content = text.trim()
+                )
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from send message endpoint")
         }
     }
 
@@ -850,17 +1219,24 @@ class TikNpApiClient(
         }
     }
 
-    suspend fun fetchNotifications(config: BackendConfig): ApiResult<List<NotificationDto>> = withContext(Dispatchers.IO) {
+    suspend fun fetchNotifications(config: BackendConfig): ApiResult<NotificationsListResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.inboxApi(env).getNotifications() }
+        safeApiCall(json) {
+            val response = networkModule.notificationsApi(env).getNotifications()
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from notifications endpoint")
+        }
     }
 
     suspend fun markNotificationReadRemote(config: BackendConfig, notificationId: String): ApiResult<Unit> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.inboxApi(env).markNotificationRead(notificationId)
+            val resp = networkModule.notificationsApi(env).markNotificationRead(notificationId)
             if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
         }
     }
@@ -869,7 +1245,7 @@ class TikNpApiClient(
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.inboxApi(env).markAllNotificationsRead()
+            val resp = networkModule.notificationsApi(env).markAllNotificationsRead()
             if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
         }
     }
@@ -877,100 +1253,143 @@ class TikNpApiClient(
     suspend fun fetchWalletSummary(config: BackendConfig): ApiResult<WalletSummaryDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.walletApi(env).getWalletSummary() }
+        safeApiCall(json) {
+            val response = networkModule.walletApi(env).getWalletSummary()
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from wallet summary endpoint")
+        }
     }
 
-    suspend fun fetchWalletTransactions(config: BackendConfig): ApiResult<List<WalletTransactionDto>> = withContext(Dispatchers.IO) {
+    suspend fun fetchWalletTransactions(config: BackendConfig): ApiResult<WalletTransactionsResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.walletApi(env).getTransactions() }
+        safeApiCall(json) {
+            val response = networkModule.walletApi(env).getTransactions()
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from wallet transactions endpoint")
+        }
     }
 
-    suspend fun fetchGiftHistoryRemote(config: BackendConfig): ApiResult<List<GiftHistoryDto>> = withContext(Dispatchers.IO) {
+    suspend fun fetchSentGiftHistoryRemote(config: BackendConfig, page: Int = 1, limit: Int = 20): ApiResult<GiftHistoryResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.walletApi(env).getGiftHistory() }
+        safeApiCall(json) {
+            val response = networkModule.giftsApi(env).getSentGiftHistory(page = page, limit = limit)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from sent gift history endpoint")
+        }
+    }
+
+    suspend fun fetchReceivedGiftHistoryRemote(config: BackendConfig, page: Int = 1, limit: Int = 20): ApiResult<GiftHistoryResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val response = networkModule.giftsApi(env).getReceivedGiftHistory(page = page, limit = limit)
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from received gift history endpoint")
+        }
     }
 
     suspend fun fetchEarningsSummaryRemote(config: BackendConfig): ApiResult<EarningsSummaryDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.walletApi(env).getEarningsSummary() }
+        safeApiCall(json) {
+            val response = networkModule.earningsApi(env).getEarningsSummary()
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from earnings summary endpoint")
+        }
     }
 
     suspend fun sendGiftRemote(
         config: BackendConfig,
+        postId: String,
         giftId: String,
-        giftName: String,
-        coinCost: Int,
-        recipientUsername: String,
-        liveSessionId: String? = null
-    ): ApiResult<SendGiftResponseDto> = withContext(Dispatchers.IO) {
+        idempotencyKey: String? = null
+    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.walletApi(env).sendGift(
-                SendGiftRequestDto(
-                    giftId = giftId,
-                    giftName = giftName,
-                    coinCost = coinCost,
-                    recipientUsername = recipientUsername,
-                    liveSessionId = liveSessionId
-                )
+            val response = networkModule.postsApi(env).sendGift(
+                postId = postId,
+                body = mapOf("giftId" to giftId, "idempotencyKey" to (idempotencyKey ?: ""))
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
         }
     }
 
     suspend fun initiatePaymentRemote(
         config: BackendConfig,
-        providerPath: String,
         packageId: String,
-        amountNpr: Int
-    ): ApiResult<PaymentInitiateResponseDto> = withContext(Dispatchers.IO) {
+        provider: String,
+        idempotencyKey: String
+    ): ApiResult<CreatePurchaseResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.walletApi(env).initiatePayment(
-                provider = providerPath,
-                request = PaymentInitiateRequestDto(
+            val response = networkModule.walletApi(env).createPurchase(
+                CreatePurchaseRequestDto(
                     packageId = packageId,
-                    amountNpr = amountNpr
+                    provider = provider,
+                    idempotencyKey = idempotencyKey
                 )
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from create purchase endpoint")
         }
     }
 
     suspend fun verifyPaymentRemote(
         config: BackendConfig,
-        providerPath: String,
-        transactionId: String,
-        pidx: String? = null,
-        refId: String? = null
-    ): ApiResult<PaymentVerifyResponseDto> = withContext(Dispatchers.IO) {
+        orderId: String,
+        provider: String,
+        data: Map<String, String>? = null
+    ): ApiResult<Map<String, Any>> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            networkModule.walletApi(env).verifyPayment(
-                provider = providerPath,
-                request = PaymentVerifyRequestDto(
-                    transactionId = transactionId,
-                    pidx = pidx,
-                    refId = refId
-                )
+            val response = networkModule.walletApi(env).verifyPayment(
+                orderId = orderId,
+                request = PaymentVerifyRequestDto(provider = provider, data = data)
             )
+            if (!response.isSuccessful) {
+                throw retrofit2.HttpException(response)
+            }
+            response.body()?.data
+                ?: throw IllegalStateException("Empty response body from verify payment endpoint")
         }
     }
 
     suspend fun submitReport(
         config: BackendConfig,
-        targetLabel: String,
+        postId: String,
         reason: String
     ): ApiResult<Unit> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
         safeApiCall(json) {
-            val resp = networkModule.moderationApi(env).submitReport(
-                ReportRequestDto(target = targetLabel, reason = reason)
+            val resp = networkModule.postsApi(env).reportPost(
+                postId = postId,
+                request = CreateReportRequestDto(reason = reason.trim())
             )
             if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
         }

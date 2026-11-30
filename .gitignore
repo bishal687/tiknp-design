@@ -19,3 +19,12 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+
+# Kotlin session/build artifacts
+.kotlin/
+
+# Local Gradle distribution (extracted by wrapper/updateDaemonJvm)
+gradle-dist/
+
+# Generated daemon JVM toolchain config
+gradle/gradle-daemon-jvm.properties

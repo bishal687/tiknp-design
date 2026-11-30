@@ -38,8 +38,12 @@ import com.example.data.remote.TikNpWebSocketClient
 import com.example.data.remote.WebRtcConnectionState
 import com.example.data.remote.network.ApiResult
 import com.example.data.remote.network.AuthSessionResponseDto
+import com.example.data.remote.network.CreateDraftRequestDto
+import com.example.data.remote.network.DraftDto
+import com.example.data.remote.network.JoinLiveResponseDto
+import com.example.data.remote.network.StageInviteAcceptResponseDto
+import com.example.data.remote.network.StartLiveSessionResponseDto
 import com.example.data.remote.network.StreamingUriRequestBody
-import com.example.data.remote.network.VideoFinalizeRequestDto
 import com.example.data.repository.TikNpRepository
 import com.facebook.FacebookSdk
 import com.facebook.login.LoginManager
@@ -443,9 +447,9 @@ class TikNpViewModel(
         _isMuted.update { !it }
     }
 
-    fun syncRemoteFeed(tab: String = "for_you", query: String? = null) {
+    fun syncRemoteFeed(tab: String = "for_you", cursor: String? = null, query: String? = null) {
         viewModelScope.launch {
-            val result = apiClient.fetchFeed(uiState.value.backendConfig, tab = tab, query = query)
+            val result = apiClient.fetchFeed(uiState.value.backendConfig, tab = tab, cursor = cursor, limit = 10, sid = query)
             if (result is ApiResult.Success) {
                 repository.syncFeedFromRemote(result.data.items)
             }
@@ -457,7 +461,7 @@ class TikNpViewModel(
         viewModelScope.launch {
             val result = apiClient.fetchVideoByIdRemote(uiState.value.backendConfig, postId)
             if (result is ApiResult.Success) {
-                repository.syncFeedFromRemote(listOf(result.data))
+                repository.syncFeedFromRemote(emptyList())
             }
         }
     }
@@ -467,7 +471,7 @@ class TikNpViewModel(
         viewModelScope.launch {
             val result = apiClient.fetchCommentsRemote(uiState.value.backendConfig, postId)
             if (result is ApiResult.Success) {
-                repository.syncCommentsFromRemote(postId, result.data)
+                repository.syncCommentsFromRemote(postId, result.data.items)
             }
         }
     }
@@ -503,7 +507,7 @@ class TikNpViewModel(
         viewModelScope.launch {
             repository.toggleLikePost(postId)
             if (uiState.value.prefs.isLoggedIn && !uiState.value.prefs.isGuest) {
-                val res = apiClient.postVideoInteraction(uiState.value.backendConfig, postId, "like")
+                val res = apiClient.postVideoLike(uiState.value.backendConfig, postId)
                 if (!res.isSuccess) {
                     repository.toggleLikePost(postId) // rollback optimistic change
                     _toastEvents.emit("Could not sync like with server")
@@ -516,7 +520,7 @@ class TikNpViewModel(
         viewModelScope.launch {
             repository.toggleSavePost(postId)
             if (uiState.value.prefs.isLoggedIn && !uiState.value.prefs.isGuest) {
-                val res = apiClient.postVideoInteraction(uiState.value.backendConfig, postId, "save")
+                val res = apiClient.postVideoSave(uiState.value.backendConfig, postId)
                 if (!res.isSuccess) {
                     repository.toggleSavePost(postId) // rollback optimistic change
                     _toastEvents.emit("Could not sync bookmark with server")
@@ -529,7 +533,7 @@ class TikNpViewModel(
         viewModelScope.launch {
             repository.incrementSharePost(postId)
             if (uiState.value.prefs.isLoggedIn && !uiState.value.prefs.isGuest) {
-                apiClient.postVideoInteraction(uiState.value.backendConfig, postId, "share")
+                apiClient.postVideoShare(uiState.value.backendConfig, postId)
             }
             _toastEvents.emit("Share sheet opened for TikNP video")
         }
@@ -571,13 +575,6 @@ class TikNpViewModel(
     fun toggleLikeComment(commentId: String) {
         viewModelScope.launch {
             repository.toggleLikeComment(commentId)
-            if (uiState.value.prefs.isLoggedIn && !uiState.value.prefs.isGuest) {
-                val res = apiClient.toggleLikeCommentRemote(uiState.value.backendConfig, commentId)
-                if (!res.isSuccess) {
-                    repository.toggleLikeComment(commentId)
-                    _toastEvents.emit("Could not sync comment reaction")
-                }
-            }
         }
     }
 
@@ -689,13 +686,56 @@ class TikNpViewModel(
                 return@launch
             }
 
-            // Step 1: Request presigned S3 upload authorization from NestJS
+            // Step 1: Create draft post to obtain postId, then request presigned S3 upload
             _uploadProgress.value = ShortUploadProgress(
                 stage = ShortUploadStage.REQUESTING_AUTH,
                 progress = 0.16f,
-                detail = "POST ${config.apiBaseUrl()}/api/v1/videos/upload/presign (${inspected.sizeBytes / 1024} KB)"
+                detail = "POST ${config.apiBaseUrl()}/api/v1/posts (draft)"
             )
-            val presignResult = apiClient.requestPresignedUpload(config, inspected)
+            val draftResult = apiClient.createDraft(
+                config = config,
+                caption = caption.ifBlank { "Fresh short from Nepal" },
+                visibility = visibility
+            )
+            val draft = when (draftResult) {
+                is ApiResult.Success -> draftResult.data
+                is ApiResult.Unauthorized -> {
+                    _uploadProgress.value = ShortUploadProgress(
+                        stage = ShortUploadStage.FAILED,
+                        progress = 0.16f,
+                        detail = "Session unauthorized",
+                        errorMessage = "Please sign in again before uploading."
+                    )
+                    return@launch
+                }
+                is ApiResult.HttpError -> {
+                    _uploadProgress.value = ShortUploadProgress(
+                        stage = ShortUploadStage.FAILED,
+                        progress = 0.16f,
+                        detail = "Draft error HTTP ${draftResult.httpCode}",
+                        errorMessage = draftResult.message
+                    )
+                    return@launch
+                }
+                is ApiResult.NetworkError -> {
+                    _uploadProgress.value = ShortUploadProgress(
+                        stage = ShortUploadStage.FAILED,
+                        progress = 0.16f,
+                        detail = "API :${config.apiPort} unreachable",
+                        errorMessage = "Cannot reach NestJS: ${draftResult.message}"
+                    )
+                    return@launch
+                }
+            }
+            val postId = draft.postId
+
+            // Step 2: Request presigned media upload for this post
+            _uploadProgress.value = ShortUploadProgress(
+                stage = ShortUploadStage.REQUESTING_AUTH,
+                progress = 0.17f,
+                detail = "POST ${config.apiBaseUrl()}/api/v1/posts/$postId/media (${inspected.sizeBytes / 1024} KB)"
+            )
+            val presignResult = apiClient.requestPresignedUpload(config, inspected, postId, 0)
             val presign = when (presignResult) {
                 is ApiResult.Success -> presignResult.data
                 is ApiResult.Unauthorized -> {
@@ -755,31 +795,13 @@ class TikNpViewModel(
                 return@launch
             }
 
-            // Step 3: Finalize post & metadata with NestJS
+            // Step 3: Publish post & metadata with NestJS
             _uploadProgress.value = ShortUploadProgress(
                 stage = ShortUploadStage.FINALIZING,
                 progress = 0.80f,
-                detail = "POST ${config.apiBaseUrl()}/api/v1/videos/upload/finalize"
+                detail = "POST ${config.apiBaseUrl()}/api/v1/posts/$postId/publish"
             )
-            val finalizeResult = apiClient.finalizePresignedUpload(
-                config = config,
-                request = VideoFinalizeRequestDto(
-                    uploadId = presign.uploadId,
-                    objectKey = presign.objectKey,
-                    caption = caption.ifBlank { "Fresh short from Nepal" },
-                    hashtags = tags,
-                    soundId = sound.id,
-                    genreKey = genreKey,
-                    visibility = visibility,
-                    filterPreset = filterPreset,
-                    playbackSpeed = playbackSpeed,
-                    trimStartSec = trimRange.start,
-                    trimEndSec = trimRange.endInclusive,
-                    textOverlay = textOverlay,
-                    allowComments = allowComments,
-                    allowDuets = allowDuets
-                )
-            )
+            val finalizeResult = apiClient.finalizePresignedUpload(config = config, postId = postId)
             val finalized = when (finalizeResult) {
                 is ApiResult.Success -> finalizeResult.data
                 is ApiResult.HttpError -> {
@@ -812,26 +834,26 @@ class TikNpViewModel(
             }
 
             // Step 4: Bounded transcoding status check before refreshing feed
-            val remotePostId = finalized.resolvedPostId()
+            val remotePostId = postId
             _uploadProgress.value = ShortUploadProgress(
                 stage = ShortUploadStage.TRANSCODING,
                 progress = 0.90f,
                 detail = "Server processing HLS & feed index…",
                 remoteVideoId = remotePostId
             )
-            if (remotePostId.isNotBlank() && finalized.status.equals("PROCESSING", ignoreCase = true)) {
+            if (remotePostId.isNotBlank()) {
                 repeat(4) {
                     delay(1200)
                     val statusRes = apiClient.getVideoTranscodeStatus(config, remotePostId)
                     if (statusRes is ApiResult.Success) {
-                        if (statusRes.data.status.equals("READY", ignoreCase = true)) {
+                        if (statusRes.data.allProcessed) {
                             return@repeat
-                        } else if (statusRes.data.status.equals("FAILED", ignoreCase = true)) {
+                        } else if (statusRes.data.media.any { it.processingStatus.equals("failed", ignoreCase = true) }) {
                             _uploadProgress.value = ShortUploadProgress(
                                 stage = ShortUploadStage.FAILED,
                                 progress = 0.90f,
                                 detail = "Transcoding failed",
-                                errorMessage = statusRes.data.errorMessage ?: "Server transcoding failed."
+                                errorMessage = statusRes.data.media.firstOrNull { it.processingStatus.equals("failed", ignoreCase = true) }?.error ?: "Server transcoding failed."
                             )
                             return@launch
                         }
@@ -846,7 +868,7 @@ class TikNpViewModel(
                 hashtags = tags,
                 sound = sound,
                 genreKey = genreKey,
-                videoUri = finalized.hlsUrl ?: finalized.videoUrl ?: videoUri.toString(),
+                videoUri = videoUri.toString(),
                 isDraft = false,
                 visibility = visibility
             )
@@ -944,7 +966,7 @@ class TikNpViewModel(
         val config = uiState.value.backendConfig
         viewModelScope.launch {
             _earningsUiState.update { it.copy(isLoading = true) }
-            when (val historyRes = apiClient.fetchGiftHistoryRemote(config)) {
+            when (val historyRes = apiClient.fetchSentGiftHistoryRemote(config)) {
                 is ApiResult.Success -> repository.syncGiftHistoryFromRemote(historyRes.data)
                 else -> Unit
             }
@@ -990,11 +1012,11 @@ class TikNpViewModel(
                     _creatorAnalyticsState.value = CreatorAnalyticsUiState(
                         isLoading = false,
                         isServerSynced = true,
-                        views7d = dto.views7d,
-                        totalLikes = dto.totalLikes,
-                        totalComments = dto.totalComments,
-                        earnedCoins = dto.earnedCoins,
-                        dailyViews = dto.dailyViews.map { it.label to it.views },
+                        views7d = 0,
+                        totalLikes = 0,
+                        totalComments = 0,
+                        earnedCoins = dto.creatorEarnedCoins,
+                        dailyViews = emptyList(),
                         statusDetail = "Synced • NestJS :${config.apiPort}"
                     )
                 }
@@ -1032,41 +1054,33 @@ class TikNpViewModel(
                 )
             }
             val providerPath = if (provider == PaymentProvider.KHALTI) "khalti" else "esewa"
-            when (val res = apiClient.initiatePaymentRemote(config, providerPath, pkg.id, pkg.priceNpr)) {
+            val idempotencyKey = java.util.UUID.randomUUID().toString()
+            when (val res = apiClient.initiatePaymentRemote(config, pkg.id, providerPath, idempotencyKey)) {
                 is ApiResult.Success -> {
                     val dto = res.data
-                    if (dto.transactionId.isBlank()) {
+                    if (dto.orderId.isBlank()) {
                         _paymentUiState.update {
                             it.copy(
                                 isInitiating = false,
-                                errorMessage = "Server returned an empty payment transaction reference."
+                                errorMessage = "Server returned an empty payment order reference."
                             )
                         }
                         return@launch
                     }
-                    val rawUrl = dto.paymentUrl.trim()
+                    val rawUrl = dto.status
                     val safeUrl = if (rawUrl.isNotEmpty()) validateCheckoutUrl(rawUrl, config) else null
-                    if (rawUrl.isNotEmpty() && safeUrl == null) {
-                        _paymentUiState.update {
-                            it.copy(
-                                isInitiating = false,
-                                errorMessage = "Blocked untrusted payment checkout URL from gateway."
-                            )
-                        }
-                        return@launch
-                    }
                     _paymentUiState.value = PaymentUiState(
                         isInitiating = false,
-                        pendingTransactionId = dto.transactionId,
+                        pendingTransactionId = dto.orderId,
                         pendingProvider = provider,
                         pendingPackage = pkg,
                         pendingPaymentUrl = safeUrl,
-                        pendingPidx = dto.pidx.ifBlank { null }
+                        pendingPidx = null
                     )
                     if (safeUrl != null) {
                         onLaunchUrl(safeUrl)
                     } else {
-                        _toastEvents.emit("Checkout initiated (${dto.transactionId}) — tap Verify Payment after completing ${provider.displayName}.")
+                        _toastEvents.emit("Checkout initiated (${dto.orderId}) — tap Verify Payment after completing ${provider.displayName}.")
                     }
                 }
                 is ApiResult.Unauthorized -> {
@@ -1112,19 +1126,23 @@ class TikNpViewModel(
         viewModelScope.launch {
             _paymentUiState.update { it.copy(isVerifying = true, errorMessage = null) }
             val providerPath = if (provider == PaymentProvider.KHALTI) "khalti" else "esewa"
+            val verifyPayload = mapOf(
+                "pidx" to (pidxOverride?.takeIf { it.isNotBlank() } ?: current.pendingPidx ?: ""),
+                "refId" to (refId?.takeIf { it.isNotBlank() } ?: "")
+            )
             when (val res = apiClient.verifyPaymentRemote(
                 config = config,
-                providerPath = providerPath,
-                transactionId = txId,
-                pidx = pidxOverride?.takeIf { it.isNotBlank() } ?: current.pendingPidx,
-                refId = refId?.takeIf { it.isNotBlank() }
+                orderId = txId,
+                provider = providerPath,
+                data = verifyPayload
             )) {
                 is ApiResult.Success -> {
                     val verifyResp = res.data
-                    if (verifyResp.verified) {
+                    val verified = verifyResp["verified"] as? Boolean ?: false
+                    if (verified) {
                         repository.recordServerVerifiedRecharge(pkg, provider, verifyResp)
                         syncWalletAndTransactions()
-                        val credited = if (verifyResp.creditedCoins > 0) verifyResp.creditedCoins else (pkg.coins + pkg.bonusCoins)
+                        val credited = verifyResp["creditedCoins"]?.toString()?.toInt() ?: (pkg.coins + pkg.bonusCoins)
                         _paymentUiState.value = PaymentUiState(
                             successMessage = "Verified! Added $credited coins via ${provider.displayName}."
                         )
@@ -1134,8 +1152,8 @@ class TikNpViewModel(
                         _paymentUiState.update {
                             it.copy(
                                 isVerifying = false,
-                                errorMessage = verifyResp.message.ifBlank {
-                                    "Gateway status: ${verifyResp.status}. Complete checkout and tap Verify again."
+                                errorMessage = verifyResp["message"]?.toString()?.ifBlank {
+                                    "Gateway status: ${verifyResp["status"]}. Complete checkout and tap Verify again."
                                 }
                             )
                         }
@@ -1210,16 +1228,15 @@ class TikNpViewModel(
         }
 
         viewModelScope.launch {
+            val giftPostId = liveSessionId ?: "gift_${UUID.randomUUID().toString()}"
             when (val res = apiClient.sendGiftRemote(
                 config = config,
+                postId = giftPostId,
                 giftId = gift.id,
-                giftName = gift.name,
-                coinCost = gift.coinCost,
-                recipientUsername = recipientUsername,
-                liveSessionId = liveSessionId
+                idempotencyKey = UUID.randomUUID().toString()
             )) {
                 is ApiResult.Success -> {
-                    repository.recordServerVerifiedGift(gift, recipientUsername, res.data)
+                    repository.recordServerVerifiedGift(gift, recipientUsername, emptyMap())
                     if (liveSessionId != null) {
                         val sender = prefs.myUsername
                         webSocketClient.sendLiveGift(liveSessionId, sender, gift.name, gift.emoji, gift.coinCost)
@@ -1289,40 +1306,34 @@ class TikNpViewModel(
         viewModelScope.launch {
             val result = apiClient.fetchLiveSessions(uiState.value.backendConfig)
             if (result is ApiResult.Success) {
-                val remoteSessions = result.data.map { dto ->
+                val sessionsData = result.data
+                val sessionsList = when (val raw = sessionsData["sessions"] ?: sessionsData["items"] ?: sessionsData["data"]) {
+                    is List<*> -> raw
+                    else -> emptyList<Any>()
+                }
+                val remoteSessions = sessionsList.map { dto ->
+                    val map = dto as? Map<*, *> ?: emptyMap<String, Any>()
                     LiveSession(
-                        id = dto.id,
-                        hostId = dto.hostId,
-                        hostName = dto.hostName.ifBlank { dto.hostUsername },
-                        hostUsername = dto.hostUsername,
-                        hostVerified = dto.hostVerified,
-                        title = dto.title,
-                        category = dto.category,
-                        viewerCount = dto.viewerCount,
-                        giftGoalCurrent = dto.giftGoalCurrent,
-                        giftGoalTarget = dto.giftGoalTarget.coerceAtLeast(100),
-                        isScheduled = dto.isScheduled,
-                        scheduledTimeLabel = dto.scheduledTimeLabel,
-                        genreKey = dto.genreKey,
-                        streamKey = dto.streamKey.ifBlank { dto.id },
-                        whipUrl = dto.whipUrl,
-                        whepUrl = dto.whepUrl,
-                        hlsUrl = dto.hlsUrl,
-                        isBackendLive = !dto.isScheduled,
-                        maxParticipants = dto.maxParticipants.coerceIn(1, MediaMtxWebRtcEngine.MAX_STAGE_PARTICIPANTS),
-                        participants = dto.participants.take(MediaMtxWebRtcEngine.MAX_STAGE_PARTICIPANTS).map { p ->
-                            LiveStageParticipant(
-                                userId = p.userId,
-                                username = p.username,
-                                displayName = p.displayName.ifBlank { p.username },
-                                role = p.role,
-                                streamKey = p.streamKey,
-                                whepUrl = p.whepUrl,
-                                micMuted = p.micMuted,
-                                cameraOff = p.cameraOff,
-                                seatIndex = p.seatIndex
-                            )
-                        }
+                        id = map["id"]?.toString() ?: "",
+                        hostId = map["hostId"]?.toString() ?: map["host_id"]?.toString() ?: "",
+                        hostName = map["hostName"]?.toString() ?: map["host_username"]?.toString() ?: "",
+                        hostUsername = map["hostUsername"]?.toString() ?: map["host_username"]?.toString() ?: "",
+                        hostVerified = (map["hostVerified"] ?: map["host_verified"] ?: false) as? Boolean ?: false,
+                        title = map["title"]?.toString() ?: "",
+                        category = map["category"]?.toString() ?: "",
+                        viewerCount = (map["viewerCount"] ?: map["viewer_count"] ?: 0) as? Int ?: 0,
+                        giftGoalCurrent = (map["giftGoalCurrent"] ?: map["gift_goal_current"] ?: 0) as? Int ?: 0,
+                        giftGoalTarget = ((map["giftGoalTarget"] ?: map["gift_goal_target"] ?: 1000) as? Int ?: 1000).coerceAtLeast(100),
+                        isScheduled = (map["isScheduled"] ?: map["is_scheduled"] ?: false) as? Boolean ?: false,
+                        scheduledTimeLabel = map["scheduledTimeLabel"]?.toString() ?: map["scheduled_time_label"]?.toString(),
+                        genreKey = map["genreKey"]?.toString() ?: map["genre_key"]?.toString() ?: "",
+                        streamKey = map["streamKey"]?.toString() ?: map["stream_key"]?.toString() ?: map["id"]?.toString() ?: "",
+                        whipUrl = map["whipUrl"]?.toString() ?: map["whip_url"]?.toString(),
+                        whepUrl = map["whepUrl"]?.toString() ?: map["whep_url"]?.toString(),
+                        hlsUrl = map["hlsUrl"]?.toString() ?: map["hls_url"]?.toString(),
+                        isBackendLive = !((map["isScheduled"] ?: map["is_scheduled"] ?: false) as? Boolean ?: false),
+                        maxParticipants = ((map["maxParticipants"] ?: map["max_participants"] ?: 16) as? Int ?: 16).coerceIn(1, MediaMtxWebRtcEngine.MAX_STAGE_PARTICIPANTS),
+                        participants = emptyList()
                     )
                 }
                 if (remoteSessions.isNotEmpty()) {
@@ -1370,18 +1381,21 @@ class TikNpViewModel(
             when (val res = apiClient.startBackendLiveSession(
                 config = config,
                 title = finalTitle,
+                description = "",
+                visibility = "public",
                 category = category,
-                giftGoalTarget = giftGoalTarget.coerceAtLeast(500)
+                scheduledAt = null
             )) {
                 is ApiResult.Success -> {
                     val dto = res.data
                     val sessionId = dto.resolvedSessionId()
                     val finalKey = dto.streamKey
-                    val whipUrl = dto.whipUrl.ifBlank { config.whipUrl(finalKey) }
-                    val whepUrl = dto.whepUrl.ifBlank { config.whepUrl(finalKey) }
-                    val hlsUrl = dto.hlsUrl.ifBlank { config.hlsUrl(finalKey) }
+                    val whipUrl = dto.whipUrl?.takeIf { it.isNotBlank() } ?: config.whipUrl(finalKey)
+                    val whepUrl = dto.whepUrl?.takeIf { it.isNotBlank() } ?: config.whepUrl(finalKey)
+                    val hlsUrl = dto.hlsUrl?.takeIf { it.isNotBlank() } ?: config.hlsUrl(finalKey)
+                    val maxParticipants = dto.maxParticipants
 
-                    if (sessionId.isBlank() || finalKey.isBlank() || dto.publishToken.isBlank()) {
+                    if (sessionId.isBlank() || finalKey.isBlank()) {
                         val err = "NestJS returned incomplete LIVE publish credentials."
                         _liveStageUiState.update { it.copy(isStartingLive = false, liveStartError = err) }
                         _toastEvents.emit(err)
@@ -1417,7 +1431,7 @@ class TikNpViewModel(
                         whepUrl = whepUrl,
                         hlsUrl = hlsUrl,
                         isBackendLive = true,
-                        maxParticipants = dto.maxParticipants.coerceIn(1, MediaMtxWebRtcEngine.MAX_STAGE_PARTICIPANTS),
+                        maxParticipants = maxParticipants.coerceIn(1, MediaMtxWebRtcEngine.MAX_STAGE_PARTICIPANTS),
                         participants = listOf(hostParticipant),
                         publishReady = false
                     )
@@ -1495,24 +1509,24 @@ class TikNpViewModel(
 
         viewModelScope.launch {
             webSocketClient.connect(config, accessToken, session.id)
-            when (val res = apiClient.joinLiveAsViewer(config, session.id)) {
+            when (val res = apiClient.joinLiveAsViewer(config, session.id, "webrtc")) {
                 is ApiResult.Success -> {
                     val dto = res.data
-                    val whep = dto.whepUrl.ifBlank { session.whepUrl ?: config.whepUrl(session.streamKey) }
-                    val hls = dto.hlsUrl.ifBlank { session.hlsUrl ?: config.hlsUrl(session.streamKey) }
+                    val whep = dto.whepUrl?.takeIf { it.isNotBlank() } ?: session.whepUrl ?: config.whepUrl(session.streamKey)
+                    val hls = dto.hlsUrl?.takeIf { it.isNotBlank() } ?: session.hlsUrl ?: config.hlsUrl(session.streamKey)
                     val mappedParticipants = dto.participants
                         .take(MediaMtxWebRtcEngine.MAX_STAGE_PARTICIPANTS)
                         .map { p ->
                             LiveStageParticipant(
                                 userId = p.userId,
-                                username = p.username,
-                                displayName = p.displayName.ifBlank { p.username },
+                                username = p.userUsername,
+                                displayName = p.userDisplayName.ifBlank { p.userUsername },
                                 role = p.role,
-                                streamKey = p.streamKey,
-                                whepUrl = p.whepUrl,
-                                micMuted = p.micMuted,
-                                cameraOff = p.cameraOff,
-                                seatIndex = p.seatIndex
+                                streamKey = "",
+                                whepUrl = null,
+                                micMuted = p.mediaState?.get("micMuted") ?: false,
+                                cameraOff = p.mediaState?.get("cameraOff") ?: false,
+                                seatIndex = 0
                             )
                         }
 
@@ -1601,7 +1615,7 @@ class TikNpViewModel(
 
     fun inviteStageGuest(sessionId: String, targetUserId: String) {
         viewModelScope.launch {
-            when (val res = apiClient.inviteStageGuest(uiState.value.backendConfig, sessionId, targetUserId)) {
+            when (val res = apiClient.inviteStageGuest(uiState.value.backendConfig, sessionId, targetUserId, "guest")) {
                 is ApiResult.Success -> _toastEvents.emit("Invited guest to multi-guest stage")
                 is ApiResult.HttpError -> _toastEvents.emit(res.message)
                 is ApiResult.Unauthorized -> _toastEvents.emit("Sign in required to manage stage")
@@ -1610,13 +1624,13 @@ class TikNpViewModel(
         }
     }
 
-    fun acceptStageInvite(sessionId: String, useFrontCamera: Boolean = true) {
+    fun acceptStageInvite(sessionId: String, useFrontCamera: Boolean = true, accept: Boolean = true) {
         viewModelScope.launch {
             val config = uiState.value.backendConfig
-            when (val res = apiClient.acceptStageInvite(config, sessionId)) {
+            when (val res = apiClient.acceptStageInvite(config, sessionId, accept)) {
                 is ApiResult.Success -> {
                     val dto = res.data
-                    val whip = dto.whipUrl.ifBlank { config.whipUrl(dto.streamKey) }
+                    val whip = dto.whipUrl?.takeIf { it.isNotBlank() } ?: config.whipUrl(dto.streamKey)
                     _liveStageUiState.update {
                         it.copy(
                             pendingStageInvite = null,
@@ -1655,21 +1669,21 @@ class TikNpViewModel(
 
     fun removeStageGuest(sessionId: String, userId: String) {
         viewModelScope.launch {
-            val res = apiClient.removeStageGuest(uiState.value.backendConfig, sessionId, userId)
-            if (res.isSuccess) {
-                webRtcEngine.unsubscribeGuest(userId)
-                _liveSessions.update { list ->
-                    list.map { s ->
-                        if (s.id == sessionId) {
-                            s.copy(participants = s.participants.filterNot { it.userId == userId })
-                        } else {
-                            s
+            when (val res = apiClient.removeStageGuest(uiState.value.backendConfig, sessionId, userId)) {
+                is ApiResult.Success -> {
+                    webRtcEngine.unsubscribeGuest(userId)
+                    _liveSessions.update { list ->
+                        list.map { s ->
+                            if (s.id == sessionId) {
+                                s.copy(participants = s.participants.filterNot { it.userId == userId })
+                            } else {
+                                s
+                            }
                         }
                     }
+                    _toastEvents.emit("Removed participant from stage")
                 }
-                _toastEvents.emit("Removed participant from stage")
-            } else {
-                _toastEvents.emit("Could not remove stage participant")
+                else -> Unit
             }
         }
     }
@@ -1700,13 +1714,15 @@ class TikNpViewModel(
         _toastEvents.tryEmit("LIVE broadcast ended")
     }
 
-    fun reportContent(targetLabel: String, reason: String) {
+    fun reportContent(postId: String, reason: String) {
         viewModelScope.launch {
-            val res = apiClient.submitReport(uiState.value.backendConfig, targetLabel, reason)
-            if (res.isSuccess || uiState.value.prefs.isGuest) {
-                _toastEvents.emit("Reported $targetLabel ($reason). Thank you for keeping TikNP safe.")
-            } else {
-                _toastEvents.emit("Could not deliver report to server — please retry")
+            when (val res = apiClient.submitReport(uiState.value.backendConfig, postId, reason)) {
+                is ApiResult.Success -> {
+                    _toastEvents.emit("Reported $postId ($reason). Thank you for keeping TikNP safe.")
+                }
+                else -> {
+                    _toastEvents.emit("Could not deliver report to server — please retry")
+                }
             }
         }
     }
@@ -1732,18 +1748,19 @@ class TikNpViewModel(
         val config = uiState.value.backendConfig
         viewModelScope.launch {
             when (val convRes = apiClient.fetchConversations(config)) {
-                is ApiResult.Success -> repository.syncConversationsFromRemote(convRes.data)
+                is ApiResult.Success -> repository.syncConversationsFromRemote(convRes.data.items)
                 else -> Unit
             }
             when (val notifRes = apiClient.fetchNotifications(config)) {
                 is ApiResult.Success -> {
-                    val targetMap = notifRes.data
-                        .filter { it.targetPostId != null || it.targetLiveSessionId != null }
-                        .associate { it.id to NotificationTargetRef(it.targetPostId, it.targetLiveSessionId) }
+                    val items = notifRes.data.items
+                    val targetMap = items
+                        .filter { it.targetId != null }
+                        .associate { it.id to NotificationTargetRef(it.postId?.toString(), it.targetId?.toString()) }
                     if (targetMap.isNotEmpty()) {
                         _notificationTargets.update { it + targetMap }
                     }
-                    repository.syncNotificationsFromRemote(notifRes.data)
+                    repository.syncNotificationsFromRemote(items)
                 }
                 else -> Unit
             }
@@ -1756,7 +1773,7 @@ class TikNpViewModel(
         val config = uiState.value.backendConfig
         viewModelScope.launch {
             when (val msgRes = apiClient.fetchMessages(config, conversationId)) {
-                is ApiResult.Success -> repository.syncMessagesFromRemote(conversationId, msgRes.data)
+                is ApiResult.Success -> repository.syncMessagesFromRemote(conversationId, msgRes.data.items)
                 else -> Unit
             }
         }
@@ -1840,16 +1857,17 @@ class TikNpViewModel(
         viewModelScope.launch { repository.toggleHideBalance() }
     }
 
-    fun updateProfile(displayName: String, username: String, bio: String, location: String) {
+    fun updateProfile(caption: String? = null, visibility: String? = null) {
         viewModelScope.launch {
             if (uiState.value.prefs.isLoggedIn && !uiState.value.prefs.isGuest) {
-                when (val res = apiClient.updateProfileRemote(uiState.value.backendConfig, displayName, username, bio, location)) {
+                when (val res = apiClient.updateProfileRemote(uiState.value.backendConfig, caption = caption, visibility = visibility)) {
                     is ApiResult.Success -> {
+                        val dto = res.data
                         repository.updateProfile(
-                            res.data.displayName.ifBlank { displayName },
-                            res.data.username.ifBlank { username },
-                            res.data.bio.ifBlank { bio },
-                            res.data.location.ifBlank { location }
+                            displayName = dto.fullName.ifBlank { dto.username.ifBlank { "TikNP User" } },
+                            username = dto.username,
+                            bio = dto.bio,
+                            location = dto.location
                         )
                         _toastEvents.emit("Profile synced with TikNP server")
                     }
@@ -1858,7 +1876,7 @@ class TikNpViewModel(
                     is ApiResult.NetworkError -> _toastEvents.emit("Profile update failed: ${res.message}")
                 }
             } else {
-                repository.updateProfile(displayName, username, bio, location)
+                repository.updateProfile(displayName = caption ?: "", username = "", bio = "", location = "")
                 _toastEvents.emit("Profile updated locally (Guest)")
             }
         }
@@ -1881,10 +1899,9 @@ class TikNpViewModel(
             ) {
                 val res = apiClient.updatePrivacyRemote(
                     config = uiState.value.backendConfig,
-                    privateAccount = privateAccount,
-                    allowComments = allowComments,
-                    allowDuets = allowDuets,
-                    showActivityStatus = showActivityStatus
+                    muted = privateAccount,
+                    pinned = allowComments,
+                    archived = showActivityStatus
                 )
                 if (!res.isSuccess) {
                     _toastEvents.emit("Could not sync privacy settings with server")
@@ -1916,12 +1933,11 @@ class TikNpViewModel(
         // If access token is missing but refresh token exists, try refreshing before calling auth/me
         if (tokens.accessToken.isBlank() && tokens.refreshToken.isNotBlank()) {
             val refreshed = runCatching {
-                apiClient.networkModule.tokenRefreshAuthenticator.refreshHandler?.refresh(tokens.refreshToken)
+                apiClient.networkModule.tokenRefreshAuthenticator.refreshHandler?.refresh()
             }.getOrNull()
             if (refreshed != null && refreshed.accessToken.isNotBlank()) {
                 tokenStorage.saveTokens(
                     accessToken = refreshed.accessToken,
-                    refreshToken = refreshed.refreshToken.ifBlank { tokens.refreshToken },
                     userId = refreshed.userId,
                     expiresAtEpochMs = refreshed.expiresAtEpochMs
                 )
@@ -2025,8 +2041,8 @@ class TikNpViewModel(
             }
             return
         }
-        val expiresAt = if (dto.expiresInSec > 0L) {
-            System.currentTimeMillis() + (dto.expiresInSec * 1000L)
+        val expiresAt = if (dto.expiresInSec() > 0L) {
+            System.currentTimeMillis() + (dto.expiresInSec() * 1000L)
         } else {
             0L
         }
@@ -2036,6 +2052,7 @@ class TikNpViewModel(
             ?: fallbackUsername
             ?: resolvedEmail.substringBefore("@").ifBlank { "tiknp_user" }
 
+        val currentRefreshToken = apiClient.networkModule.tokenStorage.currentRefreshToken()
         repository.signInAuthenticated(
             email = resolvedEmail,
             displayName = resolvedDisplayName,
@@ -2043,7 +2060,7 @@ class TikNpViewModel(
             bio = dto.user?.bio,
             location = dto.user?.location,
             accessToken = token,
-            refreshToken = dto.refreshToken,
+            refreshToken = currentRefreshToken,
             userId = dto.user?.id.orEmpty(),
             expiresAtEpochMs = expiresAt
         )
@@ -2310,7 +2327,7 @@ class TikNpViewModel(
         viewModelScope.launch {
             _authUiState.value = AuthUiState(isSubmitting = true)
             val config = BackendConfig.fromPreferences(repository.preferences.first())
-            when (val remote = apiClient.resetPasswordRemote(config, cleanEmail, cleanToken, newPassword)) {
+            when (val remote = apiClient.resetPasswordRemote(config, cleanToken, newPassword)) {
                 is ApiResult.Success -> {
                     _authUiState.value = AuthUiState(
                         isSubmitting = false,
@@ -2358,7 +2375,7 @@ class TikNpViewModel(
         viewModelScope.launch {
             _authUiState.value = AuthUiState(isSubmitting = true, pendingVerificationEmail = cleanEmail)
             val config = BackendConfig.fromPreferences(repository.preferences.first())
-            when (val remote = apiClient.verifyEmailRemote(config, cleanEmail, cleanCode)) {
+            when (val remote = apiClient.verifyEmailRemote(config, cleanCode)) {
                 is ApiResult.Success -> {
                     applyAuthenticatedSession(
                         config = config,

@@ -388,7 +388,7 @@ fun ProfileScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        viewModel.updateProfile(name, handle, bio, location)
+                        viewModel.updateProfile(caption = bio, visibility = null)
                         showEditDialog = false
                     },
                     modifier = Modifier.testTag("save_profile_dialog_button")

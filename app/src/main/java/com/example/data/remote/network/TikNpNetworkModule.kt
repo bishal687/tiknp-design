@@ -36,23 +36,26 @@ class TikNpNetworkModule(
         private set
 
     val tokenRefreshAuthenticator = TokenRefreshAuthenticator(tokenStorage).apply {
-        refreshHandler = RefreshTokenHandler { refreshToken ->
-            val dto = authApi(currentEnvironment).refresh(AuthRefreshRequestDto(refreshToken))
-            val newAccess = dto.resolvedAccessToken()
-            if (newAccess.isBlank()) {
+        refreshHandler = RefreshTokenHandler {
+            val response = authApi(currentEnvironment).refresh()
+            if (!response.isSuccessful) {
                 null
             } else {
-                val expiresAt = if (dto.expiresInSec > 0L) {
-                    System.currentTimeMillis() + (dto.expiresInSec * 1000L)
+                val dto = response.body()?.data
+                val newAccess = dto?.resolvedAccessToken()
+                if (newAccess.isNullOrBlank()) {
+                    null
                 } else {
-                    0L
+                    val expiresAt = (dto?.expiresInSec() ?: 0L).let { exp ->
+                        if (exp > 0L) System.currentTimeMillis() + exp * 1000L else 0L
+                    }
+                    com.example.data.local.AuthSessionTokens(
+                        accessToken = newAccess,
+                        refreshToken = "", // refresh_token arrives via cookie (captured by AuthCookieInterceptor)
+                        userId = dto?.user?.id.orEmpty(),
+                        expiresAtEpochMs = expiresAt
+                    )
                 }
-                com.example.data.local.AuthSessionTokens(
-                    accessToken = newAccess,
-                    refreshToken = dto.refreshToken.ifBlank { refreshToken },
-                    userId = dto.user?.id.orEmpty(),
-                    expiresAtEpochMs = expiresAt
-                )
             }
         }
     }
@@ -82,6 +85,7 @@ class TikNpNetworkModule(
      */
     val apiHttpClient: OkHttpClient = plainHttpClient.newBuilder()
         .addInterceptor(AuthInterceptor(tokenStorage) { currentEnvironment.apiOrigin })
+        .addInterceptor(AuthCookieInterceptor(tokenStorage) { currentEnvironment.apiOrigin })
         .authenticator(tokenRefreshAuthenticator)
         .build()
 
@@ -129,8 +133,20 @@ class TikNpNetworkModule(
     fun feedApi(environment: TikNpEnvironment = currentEnvironment): TikNpFeedApi =
         retrofit(environment).create(TikNpFeedApi::class.java)
 
-    fun engagementApi(environment: TikNpEnvironment = currentEnvironment): TikNpEngagementApi =
-        retrofit(environment).create(TikNpEngagementApi::class.java)
+    fun postsApi(environment: TikNpEnvironment = currentEnvironment): TikNpPostsApi =
+        retrofit(environment).create(TikNpPostsApi::class.java)
+
+    fun followsApi(environment: TikNpEnvironment = currentEnvironment): TikNpFollowsApi =
+        retrofit(environment).create(TikNpFollowsApi::class.java)
+
+    fun notificationsApi(environment: TikNpEnvironment = currentEnvironment): TikNpNotificationsApi =
+        retrofit(environment).create(TikNpNotificationsApi::class.java)
+
+    fun earningsApi(environment: TikNpEnvironment = currentEnvironment): TikNpEarningsApi =
+        retrofit(environment).create(TikNpEarningsApi::class.java)
+
+    fun giftsApi(environment: TikNpEnvironment = currentEnvironment): TikNpGiftsApi =
+        retrofit(environment).create(TikNpGiftsApi::class.java)
 
     fun uploadApi(environment: TikNpEnvironment = currentEnvironment): TikNpUploadApi =
         retrofit(environment).create(TikNpUploadApi::class.java)
@@ -143,7 +159,4 @@ class TikNpNetworkModule(
 
     fun walletApi(environment: TikNpEnvironment = currentEnvironment): TikNpWalletApi =
         retrofit(environment).create(TikNpWalletApi::class.java)
-
-    fun moderationApi(environment: TikNpEnvironment = currentEnvironment): TikNpModerationApi =
-        retrofit(environment).create(TikNpModerationApi::class.java)
 }

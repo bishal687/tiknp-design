@@ -112,6 +112,32 @@ class TokenStorage(private val context: Context) {
         }
     }
 
+    /**
+     * Updates only the refresh token in place, preserving the current access token.
+     * Used by [AuthCookieInterceptor] when NestJS issues a new refresh_token cookie
+     * without returning it in the response body.
+     */
+    suspend fun saveRefreshToken(refreshToken: String) {
+        val current = currentTokens()
+        val next = AuthSessionTokens(
+            accessToken = current.accessToken,
+            refreshToken = refreshToken.trim(),
+            userId = current.userId,
+            expiresAtEpochMs = current.expiresAtEpochMs
+        )
+        _tokensFlow.value = next
+        hydrated = true
+        if (next.accessToken.isBlank() && next.refreshToken.isBlank()) {
+            clearTokens()
+            return
+        }
+        val payload = json.encodeToString(next)
+        val encrypted = encrypt(payload)
+        context.secureTokenStore.edit { prefs ->
+            prefs[Keys.ENCRYPTED_SESSION] = encrypted
+        }
+    }
+
     suspend fun clearTokens() {
         _tokensFlow.value = AuthSessionTokens()
         hydrated = true

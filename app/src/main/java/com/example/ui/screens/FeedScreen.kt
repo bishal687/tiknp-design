@@ -297,7 +297,7 @@ fun FeedScreen(
         ReportBottomSheet(
             targetLabel = "@${post.creatorUsername}'s video",
             onSubmitReport = { reason ->
-                viewModel.reportContent("@${post.creatorUsername}'s video", reason)
+                viewModel.reportContent(post.id, reason)
             },
             onDismiss = { activeReportPost = null }
         )
