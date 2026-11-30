@@ -63,7 +63,7 @@
     <string name="wallet_gifts">Gift Catalog</string>
     <string name="wallet_earnings">Earnings</string>
     <string name="recharge_title">Buy Coins (NPR)</string>
-    <string name="recharge_fee_note">Includes 10% platform service fee notice. Payment gateway checkout is stubbed in local mode.</string>
+    <string name="recharge_fee_note">Includes 10% platform service fee notice. Coins are credited only after NestJS verifies the Khalti or eSewa transaction.</string>
     <string name="recharge_confirm">Proceed to Checkout</string>
     <string name="earnings_title">Creator Earnings</string>
     <string name="earnings_policy_notice">Automated NPR payouts are currently paused pending Nepal creator monetization policy rollout.</string>
@@ -85,4 +85,16 @@
     <string name="backend_center_title">Backend &amp; Streaming Ports</string>
     <string name="backend_probe_all">Probe All Ports</string>
     <string name="create_short_title">Create Short Studio</string>
+
+    <!-- Stage 1 Splash & Authentication -->
+    <string name="splash_tagline">NEPAL-FIRST VIDEO</string>
+    <string name="splash_restoring">Restoring your TikNP session…</string>
+    <string name="auth_headline">Welcome to TikNP</string>
+    <string name="auth_tagline">Discover. Create. Connect.</string>
+    <string name="auth_continue_google">Continue with Google</string>
+    <string name="auth_continue_facebook">Continue with Facebook</string>
+    <string name="auth_forgot_password">Forgot password?</string>
+    <string name="auth_reset_password">Reset Password</string>
+    <string name="auth_verify_email">Verify Email</string>
+    <string name="auth_terms_notice">By continuing, you agree to TikNP\'s Terms of Service and Privacy Policy.</string>
 </resources>

@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -50,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +79,7 @@ import com.example.ui.components.CreatorAvatar
 import com.example.ui.components.LivePulseBadge
 import com.example.ui.components.TikNpEmptyState
 import com.example.ui.components.TikNpGradientButton
+import com.example.ui.components.TikNpResponsiveContainer
 import com.example.ui.components.TikNpVideoPlayer
 import com.example.ui.components.VerifiedBadge
 import com.example.ui.theme.AuroraOrange
@@ -86,6 +89,7 @@ import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonPink
 import com.example.ui.viewmodel.TikNpUiState
 import com.example.ui.viewmodel.TikNpViewModel
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -97,6 +101,7 @@ fun DiscoverScreen(
     onGoLive: () -> Unit,
     onOpenCreatorProfile: (String) -> Unit,
     onOpenHashtag: (String) -> Unit,
+    onOpenSoundDetail: (String) -> Unit = {},
     onOpenVideoDetail: (String) -> Unit
 ) {
     val colors = LocalTikNpColors.current
@@ -106,6 +111,20 @@ fun DiscoverScreen(
 
     val sortOptions = listOf("Trending", "Most Viewed", "Most Liked", "Newest")
     val genreOptions = listOf("All", "Travel", "Food", "Music", "Comedy", "Gaming", "Sports", "Fashion", "Technology")
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshLiveSessions()
+    }
+
+    LaunchedEffect(query) {
+        val trimmed = query.trim()
+        if (trimmed.isNotEmpty()) {
+            delay(350)
+            viewModel.syncRemoteFeed(query = trimmed)
+        } else {
+            viewModel.syncRemoteFeed()
+        }
+    }
 
     val filteredPosts = remember(uiState.publishedPosts, query, selectedSort, selectedGenre) {
         uiState.publishedPosts
@@ -134,25 +153,34 @@ fun DiscoverScreen(
         uiState.liveSessions.filter { !it.isScheduled }
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 24.dp)
-    ) {
-        item {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Discover",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = colors.textPrimary
-                    )
+    TikNpResponsiveContainer(maxWidth = 920.dp) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val gridColumns = if (maxWidth >= 600.dp) 3 else 2
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding(),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                item {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Discover & Explore",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = "Nepal shorts, sounds & live stages",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
                     TikNpGradientButton(
                         text = stringResource(R.string.discover_go_live),
                         icon = Icons.Filled.LiveTv,
@@ -346,7 +374,8 @@ fun DiscoverScreen(
                         color = colors.bgSecondary,
                         modifier = Modifier
                             .border(1.dp, colors.border, RoundedCornerShape(14.dp))
-                            .clickable { query = track.title }
+                            .clickable { onOpenSoundDetail(track.id) }
+                            .testTag("discover_sound_${track.id}")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -454,25 +483,27 @@ fun DiscoverScreen(
                 )
             }
         } else {
-            val rows = filteredPosts.chunked(2)
-            items(rows) { pair ->
+            val rows = filteredPosts.chunked(gridColumns)
+            items(rows) { rowPosts ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    pair.forEach { post ->
+                    rowPosts.forEach { post ->
                         DiscoverPostTile(
                             post = post,
                             onClick = { onOpenVideoDetail(post.id) },
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    if (pair.size == 1) {
+                    repeat(gridColumns - rowPosts.size) {
                         Spacer(Modifier.weight(1f))
                     }
                 }
+            }
+        }
             }
         }
     }
@@ -589,12 +620,12 @@ fun HashtagDetailScreen(
     }
     val summary = TikNpSeedData.trendingHashtags.firstOrNull { it.tag.equals(normalized, ignoreCase = true) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding()
-    ) {
+    TikNpResponsiveContainer(maxWidth = 920.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -664,6 +695,7 @@ fun HashtagDetailScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -678,6 +710,10 @@ fun VideoDetailScreen(
     val post = uiState.posts.firstOrNull { it.id == postId }
     val colors = LocalTikNpColors.current
     var showComments by remember { mutableStateOf(false) }
+
+    LaunchedEffect(postId) {
+        viewModel.fetchRemoteVideoDetail(postId)
+    }
 
     if (post == null) {
         Column(
@@ -759,5 +795,124 @@ fun VideoDetailScreen(
 
     if (showComments) {
         CommentsBottomSheet(post = post, viewModel = viewModel, onDismiss = { showComments = false })
+    }
+}
+
+@Composable
+fun SoundDetailScreen(
+    soundId: String,
+    uiState: TikNpUiState,
+    onBack: () -> Unit,
+    onOpenVideoDetail: (String) -> Unit,
+    onUseSound: (String) -> Unit
+) {
+    val colors = LocalTikNpColors.current
+    val track = uiState.musicTracks.firstOrNull {
+        it.id == soundId || it.title.equals(soundId, ignoreCase = true)
+    } ?: uiState.musicTracks.firstOrNull()
+
+    val matchingPosts = remember(uiState.publishedPosts, track, soundId) {
+        val targetTitle = track?.title ?: soundId
+        uiState.publishedPosts.filter { post ->
+            post.soundTitle.equals(targetTitle, ignoreCase = true)
+        }
+    }
+
+    TikNpResponsiveContainer(maxWidth = 920.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("sound_back_button")) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+            }
+            Text("Sound", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+        }
+
+        Surface(
+            color = colors.bgSecondary,
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .border(1.dp, colors.border, RoundedCornerShape(18.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Brush.linearGradient(listOf(NeonPink.copy(alpha = 0.25f), NeonCyan.copy(alpha = 0.2f)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.MusicNote, contentDescription = null, tint = colors.accent, modifier = Modifier.size(32.dp))
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = track?.title ?: soundId,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = track?.artist ?: "TikNP Sound",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "${formatCompactCount(track?.usesCount ?: matchingPosts.size)} videos • ${track?.durationSec ?: 30}s",
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontSize = 11.sp,
+                            color = NeonCyan
+                        )
+                    }
+                }
+                TikNpGradientButton(
+                    text = "Use This Sound",
+                    icon = Icons.Filled.MusicNote,
+                    onClick = { onUseSound(track?.id ?: soundId) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sound_use_button")
+                )
+            }
+        }
+
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (matchingPosts.isEmpty()) {
+                item {
+                    TikNpEmptyState(
+                        title = "No shorts with this sound yet",
+                        subtitle = "Tap \"Use This Sound\" to create the first short!",
+                        actionLabel = "Create Short",
+                        onAction = { onUseSound(track?.id ?: soundId) }
+                    )
+                }
+            } else {
+                val rows = matchingPosts.chunked(2)
+                items(rows) { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { post ->
+                            DiscoverPostTile(
+                                post = post,
+                                onClick = { onOpenVideoDetail(post.id) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        }
     }
 }

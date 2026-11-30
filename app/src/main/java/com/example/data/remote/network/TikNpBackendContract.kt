@@ -27,6 +27,11 @@ object TikNpContractAudit {
     val authRefresh = BackendContractStatus.BLOCKED
     val authLogout = BackendContractStatus.BLOCKED
     val authMe = BackendContractStatus.BLOCKED
+    val authGoogle = BackendContractStatus.BLOCKED
+    val authFacebook = BackendContractStatus.BLOCKED
+    val authForgotPassword = BackendContractStatus.BLOCKED
+    val authResetPassword = BackendContractStatus.BLOCKED
+    val authVerifyEmail = BackendContractStatus.BLOCKED
     val userProfile = BackendContractStatus.BLOCKED
     val userFollow = BackendContractStatus.BLOCKED
     val userBlock = BackendContractStatus.BLOCKED
@@ -46,6 +51,24 @@ object TikNpContractAudit {
     val liveStageAccept = BackendContractStatus.BLOCKED
     val liveStageLeave = BackendContractStatus.BLOCKED
     val liveStageKick = BackendContractStatus.BLOCKED
+    val inboxConversations = BackendContractStatus.BLOCKED
+    val inboxMessages = BackendContractStatus.BLOCKED
+    val inboxSendMessage = BackendContractStatus.BLOCKED
+    val inboxMarkRead = BackendContractStatus.BLOCKED
+    val notificationsList = BackendContractStatus.BLOCKED
+    val notificationsRead = BackendContractStatus.BLOCKED
+    val notificationsReadAll = BackendContractStatus.BLOCKED
+    val walletSummary = BackendContractStatus.BLOCKED
+    val walletTransactions = BackendContractStatus.BLOCKED
+    val walletSendGift = BackendContractStatus.BLOCKED
+    val giftHistory = BackendContractStatus.BLOCKED
+    val walletEarnings = BackendContractStatus.BLOCKED
+    val paymentInitiate = BackendContractStatus.BLOCKED
+    val paymentVerify = BackendContractStatus.BLOCKED
+    val studioAnalytics = BackendContractStatus.BLOCKED
+    val videoSearch = BackendContractStatus.BLOCKED
+    val videoDelete = BackendContractStatus.BLOCKED
+    val commentLike = BackendContractStatus.BLOCKED
     val reports = BackendContractStatus.BLOCKED
 }
 
@@ -88,11 +111,48 @@ data class UserProfileDto(
 )
 
 @Serializable
+data class GoogleAuthRequestDto(
+    val idToken: String,
+    val nonce: String? = null
+)
+
+@Serializable
+data class FacebookAuthRequestDto(
+    val accessToken: String
+)
+
+@Serializable
+data class ForgotPasswordRequestDto(
+    val email: String
+)
+
+@Serializable
+data class ResetPasswordRequestDto(
+    val email: String,
+    val token: String,
+    val newPassword: String
+)
+
+@Serializable
+data class VerifyEmailRequestDto(
+    val email: String,
+    val code: String
+)
+
+@Serializable
+data class AuthMessageResponseDto(
+    val message: String = "",
+    val ok: Boolean = true
+)
+
+@Serializable
 data class AuthSessionResponseDto(
     val accessToken: String = "",
     val token: String = "",
     val refreshToken: String = "",
     val expiresInSec: Long = 0L,
+    val requiresEmailVerification: Boolean = false,
+    val message: String? = null,
     val user: UserProfileDto? = null
 ) {
     fun resolvedAccessToken(): String = accessToken.ifBlank { token }
@@ -334,6 +394,167 @@ data class StageInviteAcceptResponseDto(
     val iceServers: List<IceServerDto> = emptyList()
 )
 
+// --- Messaging, Notifications, Wallet & Khalti/eSewa Payment DTOs (TODO(BLOCKED): verify exact NestJS DTOs) ---
+
+@Serializable
+data class ConversationDto(
+    val id: String,
+    val peerId: String = "",
+    val peerName: String = "",
+    val peerUsername: String = "",
+    val lastMessage: String = "",
+    val lastTimestampLabel: String = "",
+    val unreadCount: Int = 0,
+    val isMuted: Boolean = false,
+    val isOnline: Boolean = false,
+    val updatedAtEpoch: Long = 0L
+)
+
+@Serializable
+data class ChatMessageDto(
+    val id: String,
+    val conversationId: String = "",
+    val senderId: String = "",
+    val senderIsMe: Boolean = false,
+    val text: String = "",
+    val timestampLabel: String = "",
+    val dayGroup: String = "Today",
+    val createdAtEpoch: Long = 0L
+)
+
+@Serializable
+data class SendDirectMessageRequestDto(
+    val text: String,
+    val recipientUserId: String? = null
+)
+
+@Serializable
+data class NotificationDto(
+    val id: String,
+    val category: String = "LIKES",
+    val actorId: String = "",
+    val actorName: String = "",
+    val actorUsername: String = "",
+    val message: String = "",
+    val previewText: String? = null,
+    val targetPostId: String? = null,
+    val targetLiveSessionId: String? = null,
+    val timeLabel: String = "",
+    val isRead: Boolean = false,
+    val createdAtEpoch: Long = 0L
+)
+
+@Serializable
+data class WalletSummaryDto(
+    val coinBalance: Int = 0,
+    val totalPurchasedCoins: Int = 0,
+    val totalSpentCoins: Int = 0,
+    val creatorEarnedCoins: Int = 0
+)
+
+@Serializable
+data class WalletTransactionDto(
+    val id: String,
+    val title: String = "",
+    val subtitle: String = "",
+    val coinDelta: Int = 0,
+    val amountNpr: Int? = null,
+    val provider: String? = null,
+    val txType: String = "credit",
+    val status: String = "Completed",
+    val createdAtLabel: String = "",
+    val timestampEpoch: Long = 0L
+)
+
+@Serializable
+data class SendGiftRequestDto(
+    val giftId: String,
+    val giftName: String,
+    val coinCost: Int,
+    val recipientUsername: String,
+    val liveSessionId: String? = null
+)
+
+@Serializable
+data class SendGiftResponseDto(
+    val transactionId: String = "",
+    val coinBalance: Int = 0,
+    val totalSpentCoins: Int = 0,
+    val creatorEarnedCoins: Int = 0
+)
+
+@Serializable
+data class PaymentInitiateRequestDto(
+    val packageId: String,
+    val amountNpr: Int,
+    val returnUrl: String = "tiknp://payment/callback"
+)
+
+@Serializable
+data class PaymentInitiateResponseDto(
+    val transactionId: String = "",
+    val paymentUrl: String = "",
+    val pidx: String = "",
+    val status: String = "INITIATED"
+)
+
+@Serializable
+data class PaymentVerifyRequestDto(
+    val transactionId: String,
+    val pidx: String? = null,
+    val refId: String? = null
+)
+
+@Serializable
+data class PaymentVerifyResponseDto(
+    val verified: Boolean = false,
+    val status: String = "PENDING",
+    val creditedCoins: Int = 0,
+    val coinBalance: Int = 0,
+    val totalPurchasedCoins: Int = 0,
+    val message: String = ""
+)
+
+@Serializable
+data class DailyViewStatDto(
+    val label: String = "",
+    val views: Int = 0
+)
+
+@Serializable
+data class CreatorAnalyticsDto(
+    val views7d: Int = 0,
+    val totalLikes: Int = 0,
+    val totalComments: Int = 0,
+    val earnedCoins: Int = 0,
+    val followersCount: Int = 0,
+    val dailyViews: List<DailyViewStatDto> = emptyList()
+)
+
+@Serializable
+data class GiftHistoryDto(
+    val id: String,
+    val giftName: String = "",
+    val giftEmoji: String = "🎁",
+    val coinCost: Int = 0,
+    val peerUsername: String = "",
+    val direction: String = "sent",
+    val createdAtLabel: String = "",
+    val timestampEpoch: Long = 0L
+)
+
+@Serializable
+data class EarningsSummaryDto(
+    val earnedCoins: Int = 0,
+    val estimatedNpr: Int = 0,
+    val availableNpr: Int = 0,
+    val pendingNpr: Int = 0,
+    val minimumCoinsThreshold: Int = 2000,
+    val payoutStatus: String = "Policy Pending",
+    val policyNotice: String = "",
+    val supportedRails: List<String> = emptyList()
+)
+
 // --- Typed Retrofit Service Interfaces (TODO(BLOCKED): verify paths when backend source is available) ---
 
 interface TikNpAuthApi {
@@ -348,6 +569,26 @@ interface TikNpAuthApi {
     @Headers("${AuthInterceptor.HEADER_NO_AUTH}: true")
     @POST("auth/refresh")
     suspend fun refresh(@Body request: AuthRefreshRequestDto): AuthSessionResponseDto
+
+    @Headers("${AuthInterceptor.HEADER_NO_AUTH}: true")
+    @POST("auth/google")
+    suspend fun loginWithGoogle(@Body request: GoogleAuthRequestDto): AuthSessionResponseDto
+
+    @Headers("${AuthInterceptor.HEADER_NO_AUTH}: true")
+    @POST("auth/facebook")
+    suspend fun loginWithFacebook(@Body request: FacebookAuthRequestDto): AuthSessionResponseDto
+
+    @Headers("${AuthInterceptor.HEADER_NO_AUTH}: true")
+    @POST("auth/forgot-password")
+    suspend fun forgotPassword(@Body request: ForgotPasswordRequestDto): AuthMessageResponseDto
+
+    @Headers("${AuthInterceptor.HEADER_NO_AUTH}: true")
+    @POST("auth/reset-password")
+    suspend fun resetPassword(@Body request: ResetPasswordRequestDto): AuthMessageResponseDto
+
+    @Headers("${AuthInterceptor.HEADER_NO_AUTH}: true")
+    @POST("auth/verify-email")
+    suspend fun verifyEmail(@Body request: VerifyEmailRequestDto): AuthSessionResponseDto
 
     @POST("auth/logout")
     suspend fun logout(): Response<Unit>
@@ -374,6 +615,9 @@ interface TikNpUserApi {
 
     @DELETE("users/{userId}/block")
     suspend fun unblockUser(@Path("userId") userId: String): Response<Unit>
+
+    @GET("studio/analytics")
+    suspend fun getStudioAnalytics(): CreatorAnalyticsDto
 }
 
 interface TikNpFeedApi {
@@ -381,11 +625,15 @@ interface TikNpFeedApi {
     suspend fun getFeed(
         @Query("tab") tab: String = "for_you",
         @Query("cursor") cursor: String? = null,
-        @Query("limit") limit: Int = 20
+        @Query("limit") limit: Int = 20,
+        @Query("q") query: String? = null
     ): FeedPageResponseDto
 
     @GET("videos/{videoId}")
     suspend fun getVideo(@Path("videoId") videoId: String): VideoPostDto
+
+    @DELETE("videos/{videoId}")
+    suspend fun deleteVideo(@Path("videoId") videoId: String): Response<Unit>
 }
 
 interface TikNpEngagementApi {
@@ -403,6 +651,9 @@ interface TikNpEngagementApi {
         @Path("videoId") videoId: String,
         @Body request: CreateCommentRequestDto
     ): CommentDto
+
+    @POST("comments/{commentId}/like")
+    suspend fun toggleLikeComment(@Path("commentId") commentId: String): Response<Unit>
 }
 
 interface TikNpUploadApi {
@@ -455,6 +706,61 @@ interface TikNpLiveApi {
         @Path("sessionId") sessionId: String,
         @Path("userId") userId: String
     ): Response<Unit>
+}
+
+interface TikNpInboxApi {
+    @GET("conversations")
+    suspend fun getConversations(): List<ConversationDto>
+
+    @GET("conversations/{conversationId}/messages")
+    suspend fun getMessages(@Path("conversationId") conversationId: String): List<ChatMessageDto>
+
+    @POST("conversations/{conversationId}/messages")
+    suspend fun sendMessage(
+        @Path("conversationId") conversationId: String,
+        @Body request: SendDirectMessageRequestDto
+    ): ChatMessageDto
+
+    @POST("conversations/{conversationId}/read")
+    suspend fun markConversationRead(@Path("conversationId") conversationId: String): Response<Unit>
+
+    @GET("notifications")
+    suspend fun getNotifications(): List<NotificationDto>
+
+    @POST("notifications/{notificationId}/read")
+    suspend fun markNotificationRead(@Path("notificationId") notificationId: String): Response<Unit>
+
+    @POST("notifications/read-all")
+    suspend fun markAllNotificationsRead(): Response<Unit>
+}
+
+interface TikNpWalletApi {
+    @GET("wallet")
+    suspend fun getWalletSummary(): WalletSummaryDto
+
+    @GET("wallet/transactions")
+    suspend fun getTransactions(): List<WalletTransactionDto>
+
+    @GET("wallet/gifts/history")
+    suspend fun getGiftHistory(): List<GiftHistoryDto>
+
+    @GET("wallet/earnings")
+    suspend fun getEarningsSummary(): EarningsSummaryDto
+
+    @POST("wallet/gifts/send")
+    suspend fun sendGift(@Body request: SendGiftRequestDto): SendGiftResponseDto
+
+    @POST("payments/{provider}/initiate")
+    suspend fun initiatePayment(
+        @Path("provider") provider: String,
+        @Body request: PaymentInitiateRequestDto
+    ): PaymentInitiateResponseDto
+
+    @POST("payments/{provider}/verify")
+    suspend fun verifyPayment(
+        @Path("provider") provider: String,
+        @Body request: PaymentVerifyRequestDto
+    ): PaymentVerifyResponseDto
 }
 
 interface TikNpModerationApi {

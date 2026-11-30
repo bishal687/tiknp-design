@@ -4,17 +4,35 @@ import android.content.Context
 import android.net.Uri
 import com.example.data.remote.network.ApiResult
 import com.example.data.remote.network.AuthLoginRequestDto
+import com.example.data.remote.network.AuthMessageResponseDto
 import com.example.data.remote.network.AuthRegisterRequestDto
 import com.example.data.remote.network.AuthSessionResponseDto
+import com.example.data.remote.network.ChatMessageDto
 import com.example.data.remote.network.CommentDto
+import com.example.data.remote.network.ConversationDto
 import com.example.data.remote.network.CreateCommentRequestDto
+import com.example.data.remote.network.CreatorAnalyticsDto
+import com.example.data.remote.network.EarningsSummaryDto
+import com.example.data.remote.network.FacebookAuthRequestDto
 import com.example.data.remote.network.FeedPageResponseDto
+import com.example.data.remote.network.ForgotPasswordRequestDto
+import com.example.data.remote.network.GiftHistoryDto
+import com.example.data.remote.network.GoogleAuthRequestDto
 import com.example.data.remote.network.InspectedMediaFile
 import com.example.data.remote.network.JoinLiveResponseDto
 import com.example.data.remote.network.LiveParticipantDto
 import com.example.data.remote.network.LiveSessionDto
+import com.example.data.remote.network.NotificationDto
+import com.example.data.remote.network.PaymentInitiateRequestDto
+import com.example.data.remote.network.PaymentInitiateResponseDto
+import com.example.data.remote.network.PaymentVerifyRequestDto
+import com.example.data.remote.network.PaymentVerifyResponseDto
 import com.example.data.remote.network.PublishReadyRequestDto
 import com.example.data.remote.network.ReportRequestDto
+import com.example.data.remote.network.ResetPasswordRequestDto
+import com.example.data.remote.network.SendDirectMessageRequestDto
+import com.example.data.remote.network.SendGiftRequestDto
+import com.example.data.remote.network.SendGiftResponseDto
 import com.example.data.remote.network.StageInviteAcceptResponseDto
 import com.example.data.remote.network.StageInviteRequestDto
 import com.example.data.remote.network.StartLiveRequestDto
@@ -24,11 +42,15 @@ import com.example.data.remote.network.TikNpNetworkModule
 import com.example.data.remote.network.UpdatePrivacyRequestDto
 import com.example.data.remote.network.UpdateProfileRequestDto
 import com.example.data.remote.network.UserProfileDto
+import com.example.data.remote.network.VerifyEmailRequestDto
 import com.example.data.remote.network.VideoFinalizeRequestDto
+import com.example.data.remote.network.VideoPostDto
 import com.example.data.remote.network.VideoPresignRequestDto
 import com.example.data.remote.network.VideoPresignResponseDto
 import com.example.data.remote.network.VideoTranscodeStatusDto
 import com.example.data.remote.network.VideoUploadFinalizeResponseDto
+import com.example.data.remote.network.WalletSummaryDto
+import com.example.data.remote.network.WalletTransactionDto
 import com.example.data.remote.network.safeApiCall
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -308,7 +330,8 @@ class TikNpApiClient(
         isSignUp: Boolean,
         email: String,
         password: String,
-        displayName: String?
+        displayName: String?,
+        username: String? = null
     ): ApiResult<AuthSessionResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
@@ -316,12 +339,17 @@ class TikNpApiClient(
             val api = networkModule.authApi(env)
             if (isSignUp) {
                 val safeName = displayName?.trim().orEmpty().ifBlank { email.substringBefore("@") }
+                val safeUsername = username?.trim().orEmpty()
+                    .lowercase()
+                    .replace(Regex("[^a-z0-9_]"), "_")
+                    .trim('_')
+                    .ifBlank { safeName.lowercase().replace(Regex("[^a-z0-9_]"), "_").trim('_').ifBlank { "tiknp_user" } }
                 api.register(
                     AuthRegisterRequestDto(
                         email = email.trim(),
                         password = password,
                         displayName = safeName,
-                        username = safeName.lowercase().replace(" ", "_")
+                        username = safeUsername
                     )
                 )
             } else {
@@ -332,6 +360,77 @@ class TikNpApiClient(
                     )
                 )
             }
+        }
+    }
+
+    suspend fun loginWithGoogleRemote(
+        config: BackendConfig,
+        idToken: String,
+        nonce: String? = null
+    ): ApiResult<AuthSessionResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            networkModule.authApi(env).loginWithGoogle(
+                GoogleAuthRequestDto(idToken = idToken, nonce = nonce)
+            )
+        }
+    }
+
+    suspend fun loginWithFacebookRemote(
+        config: BackendConfig,
+        accessToken: String
+    ): ApiResult<AuthSessionResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            networkModule.authApi(env).loginWithFacebook(
+                FacebookAuthRequestDto(accessToken = accessToken)
+            )
+        }
+    }
+
+    suspend fun forgotPasswordRemote(
+        config: BackendConfig,
+        email: String
+    ): ApiResult<AuthMessageResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            networkModule.authApi(env).forgotPassword(ForgotPasswordRequestDto(email = email.trim()))
+        }
+    }
+
+    suspend fun resetPasswordRemote(
+        config: BackendConfig,
+        email: String,
+        token: String,
+        newPassword: String
+    ): ApiResult<AuthMessageResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            networkModule.authApi(env).resetPassword(
+                ResetPasswordRequestDto(
+                    email = email.trim(),
+                    token = token.trim(),
+                    newPassword = newPassword
+                )
+            )
+        }
+    }
+
+    suspend fun verifyEmailRemote(
+        config: BackendConfig,
+        email: String,
+        code: String
+    ): ApiResult<AuthSessionResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            networkModule.authApi(env).verifyEmail(
+                VerifyEmailRequestDto(email = email.trim(), code = code.trim())
+            )
         }
     }
 
@@ -355,11 +454,50 @@ class TikNpApiClient(
     suspend fun fetchFeed(
         config: BackendConfig,
         tab: String = "for_you",
-        cursor: String? = null
+        cursor: String? = null,
+        query: String? = null
     ): ApiResult<FeedPageResponseDto> = withContext(Dispatchers.IO) {
         val env = config.toEnvironment()
         networkModule.updateEnvironment(env)
-        safeApiCall(json) { networkModule.feedApi(env).getFeed(tab = tab, cursor = cursor) }
+        safeApiCall(json) { networkModule.feedApi(env).getFeed(tab = tab, cursor = cursor, query = query) }
+    }
+
+    suspend fun fetchVideoByIdRemote(
+        config: BackendConfig,
+        videoId: String
+    ): ApiResult<VideoPostDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.feedApi(env).getVideo(videoId) }
+    }
+
+    suspend fun deleteVideoRemote(
+        config: BackendConfig,
+        videoId: String
+    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val resp = networkModule.feedApi(env).deleteVideo(videoId)
+            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
+        }
+    }
+
+    suspend fun fetchUserProfileRemote(
+        config: BackendConfig,
+        userId: String
+    ): ApiResult<UserProfileDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.userApi(env).getProfile(userId) }
+    }
+
+    suspend fun fetchCreatorAnalyticsRemote(
+        config: BackendConfig
+    ): ApiResult<CreatorAnalyticsDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.userApi(env).getStudioAnalytics() }
     }
 
     suspend fun updateProfileRemote(
@@ -443,6 +581,18 @@ class TikNpApiClient(
                 videoId = videoId,
                 request = CreateCommentRequestDto(text = text.trim(), parentCommentId = parentCommentId)
             )
+        }
+    }
+
+    suspend fun toggleLikeCommentRemote(
+        config: BackendConfig,
+        commentId: String
+    ): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val resp = networkModule.engagementApi(env).toggleLikeComment(commentId)
+            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
         }
     }
 
@@ -663,29 +813,151 @@ class TikNpApiClient(
         }
     }
 
-    suspend fun initiatePayment(
+    suspend fun fetchConversations(config: BackendConfig): ApiResult<List<ConversationDto>> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.inboxApi(env).getConversations() }
+    }
+
+    suspend fun fetchMessages(config: BackendConfig, conversationId: String): ApiResult<List<ChatMessageDto>> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.inboxApi(env).getMessages(conversationId) }
+    }
+
+    suspend fun sendDirectMessageRemote(
         config: BackendConfig,
-        token: String,
+        conversationId: String,
+        text: String,
+        recipientUserId: String? = null
+    ): ApiResult<ChatMessageDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            networkModule.inboxApi(env).sendMessage(
+                conversationId = conversationId,
+                request = SendDirectMessageRequestDto(text = text.trim(), recipientUserId = recipientUserId)
+            )
+        }
+    }
+
+    suspend fun markConversationReadRemote(config: BackendConfig, conversationId: String): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val resp = networkModule.inboxApi(env).markConversationRead(conversationId)
+            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
+        }
+    }
+
+    suspend fun fetchNotifications(config: BackendConfig): ApiResult<List<NotificationDto>> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.inboxApi(env).getNotifications() }
+    }
+
+    suspend fun markNotificationReadRemote(config: BackendConfig, notificationId: String): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val resp = networkModule.inboxApi(env).markNotificationRead(notificationId)
+            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
+        }
+    }
+
+    suspend fun markAllNotificationsReadRemote(config: BackendConfig): ApiResult<Unit> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            val resp = networkModule.inboxApi(env).markAllNotificationsRead()
+            if (!resp.isSuccessful) throw retrofit2.HttpException(resp)
+        }
+    }
+
+    suspend fun fetchWalletSummary(config: BackendConfig): ApiResult<WalletSummaryDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.walletApi(env).getWalletSummary() }
+    }
+
+    suspend fun fetchWalletTransactions(config: BackendConfig): ApiResult<List<WalletTransactionDto>> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.walletApi(env).getTransactions() }
+    }
+
+    suspend fun fetchGiftHistoryRemote(config: BackendConfig): ApiResult<List<GiftHistoryDto>> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.walletApi(env).getGiftHistory() }
+    }
+
+    suspend fun fetchEarningsSummaryRemote(config: BackendConfig): ApiResult<EarningsSummaryDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) { networkModule.walletApi(env).getEarningsSummary() }
+    }
+
+    suspend fun sendGiftRemote(
+        config: BackendConfig,
+        giftId: String,
+        giftName: String,
+        coinCost: Int,
+        recipientUsername: String,
+        liveSessionId: String? = null
+    ): ApiResult<SendGiftResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            networkModule.walletApi(env).sendGift(
+                SendGiftRequestDto(
+                    giftId = giftId,
+                    giftName = giftName,
+                    coinCost = coinCost,
+                    recipientUsername = recipientUsername,
+                    liveSessionId = liveSessionId
+                )
+            )
+        }
+    }
+
+    suspend fun initiatePaymentRemote(
+        config: BackendConfig,
         providerPath: String,
         packageId: String,
         amountNpr: Int
-    ): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
-            val payload = buildJsonObject {
-                put("packageId", packageId)
-                put("amountNpr", amountNpr)
-            }.toString()
-            val req = Request.Builder()
-                .url("${config.apiBaseUrl()}/api/v1/payments/$providerPath/initiate")
-                .apply { if (token.isNotBlank()) header("Authorization", "Bearer $token") }
-                .post(payload.toRequestBody(jsonMediaType))
-                .build()
-            httpClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) error("HTTP ${resp.code}")
-                val raw = resp.body?.string().orEmpty()
-                val obj = json.parseToJsonElement(raw).jsonObject
-                obj["paymentUrl"]?.jsonPrimitive?.content ?: obj["transactionId"]?.jsonPrimitive?.content ?: "verified"
-            }
+    ): ApiResult<PaymentInitiateResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            networkModule.walletApi(env).initiatePayment(
+                provider = providerPath,
+                request = PaymentInitiateRequestDto(
+                    packageId = packageId,
+                    amountNpr = amountNpr
+                )
+            )
+        }
+    }
+
+    suspend fun verifyPaymentRemote(
+        config: BackendConfig,
+        providerPath: String,
+        transactionId: String,
+        pidx: String? = null,
+        refId: String? = null
+    ): ApiResult<PaymentVerifyResponseDto> = withContext(Dispatchers.IO) {
+        val env = config.toEnvironment()
+        networkModule.updateEnvironment(env)
+        safeApiCall(json) {
+            networkModule.walletApi(env).verifyPayment(
+                provider = providerPath,
+                request = PaymentVerifyRequestDto(
+                    transactionId = transactionId,
+                    pidx = pidx,
+                    refId = refId
+                )
+            )
         }
     }
 

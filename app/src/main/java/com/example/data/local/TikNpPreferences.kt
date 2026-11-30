@@ -108,27 +108,32 @@ class TikNpPreferences(private val context: Context) {
         }
     }
 
-    suspend fun addPurchasedCoins(coins: Int) {
+    suspend fun syncWalletSummary(
+        coinBalance: Int,
+        totalPurchasedCoins: Int,
+        totalSpentCoins: Int,
+        creatorEarnedCoins: Int
+    ) {
         context.tikNpDataStore.edit { prefs ->
-            val current = prefs[Keys.COIN_BALANCE] ?: 0
-            val purchased = prefs[Keys.TOTAL_PURCHASED] ?: 0
-            prefs[Keys.COIN_BALANCE] = current + coins
-            prefs[Keys.TOTAL_PURCHASED] = purchased + coins
+            prefs[Keys.COIN_BALANCE] = coinBalance.coerceAtLeast(0)
+            prefs[Keys.TOTAL_PURCHASED] = totalPurchasedCoins.coerceAtLeast(0)
+            prefs[Keys.TOTAL_SPENT] = totalSpentCoins.coerceAtLeast(0)
+            prefs[Keys.CREATOR_EARNED] = creatorEarnedCoins.coerceAtLeast(0)
         }
     }
 
-    suspend fun spendCoins(coins: Int): Boolean {
-        var success = false
+    suspend fun updateCoinBalanceFromServer(
+        coinBalance: Int,
+        totalPurchasedCoins: Int? = null,
+        totalSpentCoins: Int? = null,
+        creatorEarnedCoins: Int? = null
+    ) {
         context.tikNpDataStore.edit { prefs ->
-            val current = prefs[Keys.COIN_BALANCE] ?: 0
-            if (current >= coins) {
-                val spent = prefs[Keys.TOTAL_SPENT] ?: 0
-                prefs[Keys.COIN_BALANCE] = current - coins
-                prefs[Keys.TOTAL_SPENT] = spent + coins
-                success = true
-            }
+            prefs[Keys.COIN_BALANCE] = coinBalance.coerceAtLeast(0)
+            totalPurchasedCoins?.let { prefs[Keys.TOTAL_PURCHASED] = it.coerceAtLeast(0) }
+            totalSpentCoins?.let { prefs[Keys.TOTAL_SPENT] = it.coerceAtLeast(0) }
+            creatorEarnedCoins?.let { prefs[Keys.CREATOR_EARNED] = it.coerceAtLeast(0) }
         }
-        return success
     }
 
     suspend fun updatePrivacy(
@@ -183,6 +188,12 @@ class TikNpPreferences(private val context: Context) {
             }
             if (!location.isNullOrBlank()) {
                 prefs[Keys.MY_LOCATION] = location
+            }
+            if (!isLoggedIn) {
+                prefs[Keys.COIN_BALANCE] = 0
+                prefs[Keys.TOTAL_PURCHASED] = 0
+                prefs[Keys.TOTAL_SPENT] = 0
+                prefs[Keys.CREATOR_EARNED] = 0
             }
             prefs.remove(Keys.LEGACY_AUTH_TOKEN)
         }

@@ -138,6 +138,12 @@ class TikNpNetworkModule(
     fun liveApi(environment: TikNpEnvironment = currentEnvironment): TikNpLiveApi =
         retrofit(environment).create(TikNpLiveApi::class.java)
 
+    fun inboxApi(environment: TikNpEnvironment = currentEnvironment): TikNpInboxApi =
+        retrofit(environment).create(TikNpInboxApi::class.java)
+
+    fun walletApi(environment: TikNpEnvironment = currentEnvironment): TikNpWalletApi =
+        retrofit(environment).create(TikNpWalletApi::class.java)
+
     fun moderationApi(environment: TikNpEnvironment = currentEnvironment): TikNpModerationApi =
         retrofit(environment).create(TikNpModerationApi::class.java)
 }

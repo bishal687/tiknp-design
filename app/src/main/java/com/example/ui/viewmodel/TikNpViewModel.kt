@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.local.TikNpSeedData
 import com.example.data.model.ChatMessage
 import com.example.data.model.CoinPackage
@@ -24,19 +25,24 @@ import com.example.data.model.UserPreferencesState
 import com.example.data.model.VideoPost
 import com.example.data.model.WalletTransaction
 import com.example.data.remote.BackendConfig
+import com.example.data.remote.GoogleSignInCredentialResult
 import com.example.data.remote.LiveRealtimeEvent
 import com.example.data.remote.MediaMtxWebRtcEngine
 import com.example.data.remote.PortHealthStatus
 import com.example.data.remote.ShortUploadProgress
 import com.example.data.remote.ShortUploadStage
+import com.example.data.remote.SocialAuthHelper
 import com.example.data.remote.SocketConnectionState
 import com.example.data.remote.TikNpApiClient
 import com.example.data.remote.TikNpWebSocketClient
 import com.example.data.remote.WebRtcConnectionState
 import com.example.data.remote.network.ApiResult
+import com.example.data.remote.network.AuthSessionResponseDto
 import com.example.data.remote.network.StreamingUriRequestBody
 import com.example.data.remote.network.VideoFinalizeRequestDto
 import com.example.data.repository.TikNpRepository
+import com.facebook.FacebookSdk
+import com.facebook.login.LoginManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -47,14 +53,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+enum class StartupDestination {
+    CHECKING,
+    AUTH,
+    HOME
+}
+
 data class AuthUiState(
     val isSubmitting: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val infoMessage: String? = null,
+    val pendingVerificationEmail: String? = null,
+    val resetRequestedEmail: String? = null
 )
 
 data class PendingStageInvite(
@@ -73,6 +89,47 @@ data class LiveStageUiState(
     val pendingStageInvite: PendingStageInvite? = null,
     val lastIceServers: List<com.example.data.remote.network.IceServerDto> = emptyList(),
     val lastViewerToken: String = ""
+)
+
+data class PaymentUiState(
+    val isInitiating: Boolean = false,
+    val isVerifying: Boolean = false,
+    val pendingTransactionId: String? = null,
+    val pendingProvider: PaymentProvider? = null,
+    val pendingPackage: CoinPackage? = null,
+    val pendingPaymentUrl: String? = null,
+    val pendingPidx: String? = null,
+    val errorMessage: String? = null,
+    val successMessage: String? = null
+)
+
+data class CreatorAnalyticsUiState(
+    val isLoading: Boolean = false,
+    val isServerSynced: Boolean = false,
+    val views7d: Int? = null,
+    val totalLikes: Int? = null,
+    val totalComments: Int? = null,
+    val earnedCoins: Int? = null,
+    val dailyViews: List<Pair<String, Int>> = emptyList(),
+    val statusDetail: String = ""
+)
+
+data class EarningsUiState(
+    val isLoading: Boolean = false,
+    val isServerSynced: Boolean = false,
+    val earnedCoins: Int? = null,
+    val estimatedNpr: Int? = null,
+    val availableNpr: Int = 0,
+    val pendingNpr: Int = 0,
+    val minimumCoinsThreshold: Int = 2000,
+    val payoutStatus: String = "Policy Pending",
+    val policyNotice: String = "",
+    val supportedRails: List<String> = emptyList()
+)
+
+data class NotificationTargetRef(
+    val postId: String? = null,
+    val liveSessionId: String? = null
 )
 
 data class TikNpUiState(
@@ -159,8 +216,24 @@ class TikNpViewModel(
     private val _authUiState = MutableStateFlow(AuthUiState())
     val authUiState: StateFlow<AuthUiState> = _authUiState.asStateFlow()
 
+    private val _startupDestination = MutableStateFlow(StartupDestination.CHECKING)
+    val startupDestination: StateFlow<StartupDestination> = _startupDestination.asStateFlow()
+
     private val _liveStageUiState = MutableStateFlow(LiveStageUiState())
     val liveStageUiState: StateFlow<LiveStageUiState> = _liveStageUiState.asStateFlow()
+
+    private val _paymentUiState = MutableStateFlow(PaymentUiState())
+    val paymentUiState: StateFlow<PaymentUiState> = _paymentUiState.asStateFlow()
+
+    private val _remoteProfiles = MutableStateFlow<Map<String, CreatorProfile>>(emptyMap())
+    private val _creatorAnalyticsState = MutableStateFlow(CreatorAnalyticsUiState())
+    val creatorAnalyticsState: StateFlow<CreatorAnalyticsUiState> = _creatorAnalyticsState.asStateFlow()
+
+    private val _earningsUiState = MutableStateFlow(EarningsUiState())
+    val earningsUiState: StateFlow<EarningsUiState> = _earningsUiState.asStateFlow()
+
+    private val _notificationTargets = MutableStateFlow<Map<String, NotificationTargetRef>>(emptyMap())
+    val notificationTargets: StateFlow<Map<String, NotificationTargetRef>> = _notificationTargets.asStateFlow()
 
     private val tokenStorage get() = apiClient.networkModule.tokenStorage
 
@@ -173,6 +246,9 @@ class TikNpViewModel(
     private val _toastEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val toastEvents: SharedFlow<String> = _toastEvents.asSharedFlow()
 
+    private val _sessionExpiredNav = MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+    val sessionExpiredNav: SharedFlow<Unit> = _sessionExpiredNav.asSharedFlow()
+
     val uiState: StateFlow<TikNpUiState> = combine(
         repository.preferences,
         repository.creators,
@@ -183,12 +259,24 @@ class TikNpViewModel(
         repository.notifications,
         _liveSessions,
         _isMuted,
-        _isSeeded
+        _isSeeded,
+        _remoteProfiles
     ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val repoCreators = values[1] as List<CreatorProfile>
+        @Suppress("UNCHECKED_CAST")
+        val remoteMap = values[10] as Map<String, CreatorProfile>
+        val mergedCreators = repoCreators.map { existing ->
+            remoteMap[existing.id]?.copy(
+                isFollowing = existing.isFollowing,
+                isBlocked = existing.isBlocked
+            ) ?: existing
+        } + remoteMap.values.filter { remote -> repoCreators.none { it.id == remote.id } }
+
         @Suppress("UNCHECKED_CAST")
         TikNpUiState(
             prefs = values[0] as UserPreferencesState,
-            creators = values[1] as List<CreatorProfile>,
+            creators = mergedCreators,
             posts = values[2] as List<VideoPost>,
             transactions = values[3] as List<WalletTransaction>,
             giftHistory = values[4] as List<GiftHistoryRecord>,
@@ -206,19 +294,31 @@ class TikNpViewModel(
 
     init {
         viewModelScope.launch {
-            tokenStorage.ensureHydrated()
+            restoreStartupSession()
+        }
+        viewModelScope.launch {
             repository.ensureSeeded()
             _isSeeded.value = true
-            apiClient.networkModule.updateEnvironment(uiState.value.backendConfig.toEnvironment())
+            val prefs = repository.preferences.first()
+            val config = BackendConfig.fromPreferences(prefs)
+            apiClient.networkModule.updateEnvironment(config.toEnvironment())
             probeBackendPorts()
-            if (tokenStorage.currentAccessToken().isNotBlank()) {
-                syncRemoteFeed()
-            }
+            syncRemoteFeed()
+            refreshLiveSessions()
         }
         viewModelScope.launch {
             apiClient.networkModule.tokenRefreshAuthenticator.sessionExpiredEvents.collect {
                 webSocketClient.disconnect()
+                webRtcEngine.stop()
                 repository.signOut()
+                _paymentUiState.value = PaymentUiState()
+                _authUiState.value = AuthUiState(
+                    errorMessage = "Your session expired. Please sign in again."
+                )
+                if (_startupDestination.value == StartupDestination.HOME) {
+                    _startupDestination.value = StartupDestination.AUTH
+                    _sessionExpiredNav.tryEmit(Unit)
+                }
                 _toastEvents.emit("Session expired — please sign in again")
             }
         }
@@ -274,8 +374,31 @@ class TikNpViewModel(
                         }
                         _toastEvents.emit(event.reason)
                     }
+                    is LiveRealtimeEvent.DirectMessageReceived -> {
+                        repository.receiveRemoteDirectMessage(
+                            conversationId = event.conversationId,
+                            senderName = event.senderName,
+                            text = event.text,
+                            messageId = event.messageId
+                        )
+                    }
+                    is LiveRealtimeEvent.NotificationReceived -> {
+                        if (event.targetPostId != null || event.targetLiveSessionId != null) {
+                            _notificationTargets.update { map ->
+                                map + (event.id to NotificationTargetRef(event.targetPostId, event.targetLiveSessionId))
+                            }
+                        }
+                        repository.receiveRemoteNotification(
+                            id = event.id,
+                            category = event.category,
+                            actorId = event.actorId,
+                            actorName = event.actorName,
+                            actorUsername = event.actorUsername,
+                            message = event.message,
+                            previewText = event.previewText
+                        )
+                    }
                     is LiveRealtimeEvent.ConnectionChanged -> Unit
-                    is LiveRealtimeEvent.DirectMessageReceived -> Unit
                 }
             }
         }
@@ -320,11 +443,58 @@ class TikNpViewModel(
         _isMuted.update { !it }
     }
 
-    fun syncRemoteFeed(tab: String = "for_you") {
+    fun syncRemoteFeed(tab: String = "for_you", query: String? = null) {
         viewModelScope.launch {
-            val result = apiClient.fetchFeed(uiState.value.backendConfig, tab = tab)
+            val result = apiClient.fetchFeed(uiState.value.backendConfig, tab = tab, query = query)
             if (result is ApiResult.Success) {
                 repository.syncFeedFromRemote(result.data.items)
+            }
+        }
+    }
+
+    fun fetchRemoteVideoDetail(postId: String) {
+        if (postId.isBlank()) return
+        viewModelScope.launch {
+            val result = apiClient.fetchVideoByIdRemote(uiState.value.backendConfig, postId)
+            if (result is ApiResult.Success) {
+                repository.syncFeedFromRemote(listOf(result.data))
+            }
+        }
+    }
+
+    fun syncPostComments(postId: String) {
+        if (postId.isBlank()) return
+        viewModelScope.launch {
+            val result = apiClient.fetchCommentsRemote(uiState.value.backendConfig, postId)
+            if (result is ApiResult.Success) {
+                repository.syncCommentsFromRemote(postId, result.data)
+            }
+        }
+    }
+
+    fun loadCreatorProfile(creatorId: String) {
+        if (creatorId.isBlank() || creatorId == TikNpSeedData.MY_USER_ID) return
+        viewModelScope.launch {
+            val result = apiClient.fetchUserProfileRemote(uiState.value.backendConfig, creatorId)
+            if (result is ApiResult.Success) {
+                val dto = result.data
+                val resolvedId = dto.id.ifBlank { creatorId }
+                val profile = CreatorProfile(
+                    id = resolvedId,
+                    username = dto.username.ifBlank { resolvedId },
+                    displayName = dto.displayName.ifBlank { dto.username.ifBlank { "Creator" } },
+                    bio = dto.bio.ifBlank { "TikNP Creator" },
+                    location = dto.location.ifBlank { "Nepal" },
+                    verified = dto.verified,
+                    followersCount = dto.followersCount,
+                    followingCount = dto.followingCount,
+                    likesCount = dto.likesCount,
+                    isFollowing = dto.isFollowing,
+                    isBlocked = dto.isBlocked,
+                    isLiveNow = uiState.value.liveSessions.any { it.hostId == resolvedId }
+                )
+                _remoteProfiles.update { it + (resolvedId to profile) }
+                repository.syncCreatorRelation(resolvedId, dto.isFollowing, dto.isBlocked)
             }
         }
     }
@@ -399,7 +569,16 @@ class TikNpViewModel(
     }
 
     fun toggleLikeComment(commentId: String) {
-        viewModelScope.launch { repository.toggleLikeComment(commentId) }
+        viewModelScope.launch {
+            repository.toggleLikeComment(commentId)
+            if (uiState.value.prefs.isLoggedIn && !uiState.value.prefs.isGuest) {
+                val res = apiClient.toggleLikeCommentRemote(uiState.value.backendConfig, commentId)
+                if (!res.isSuccess) {
+                    repository.toggleLikeComment(commentId)
+                    _toastEvents.emit("Could not sync comment reaction")
+                }
+            }
+        }
     }
 
     fun toggleFollowCreator(creatorId: String) {
@@ -699,26 +878,322 @@ class TikNpViewModel(
 
     fun deletePost(postId: String) {
         viewModelScope.launch {
+            val prefs = uiState.value.prefs
+            if (prefs.isLoggedIn && !prefs.isGuest && !postId.startsWith("p_user_") && tokenStorage.currentAccessToken().isNotBlank()) {
+                val res = apiClient.deleteVideoRemote(uiState.value.backendConfig, postId)
+                if (!res.isSuccess) {
+                    _toastEvents.emit("Could not delete video from server")
+                    return@launch
+                }
+            }
             repository.deletePost(postId)
             _toastEvents.emit("Video deleted")
         }
     }
 
-    fun rechargeCoins(pkg: CoinPackage, provider: PaymentProvider, onDone: () -> Unit = {}) {
-        viewModelScope.launch {
-            val providerPath = if (provider == PaymentProvider.KHALTI) "khalti" else "esewa"
-            val remote = apiClient.initiatePayment(
-                config = uiState.value.backendConfig,
-                token = tokenStorage.currentAccessToken(),
-                providerPath = providerPath,
-                packageId = pkg.id,
-                amountNpr = pkg.priceNpr
-            )
-            repository.rechargeCoins(pkg, provider)
-            val modeLabel = if (remote.isSuccess) "${provider.displayName} API" else "${provider.displayName} local"
-            _toastEvents.emit("Added ${pkg.coins + pkg.bonusCoins} coins ($modeLabel)")
-            onDone()
+    fun clearPaymentError() {
+        _paymentUiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun clearPaymentSuccess() {
+        _paymentUiState.update { it.copy(successMessage = null) }
+    }
+
+    fun cancelPendingPayment() {
+        _paymentUiState.value = PaymentUiState()
+    }
+
+    private fun validateCheckoutUrl(rawUrl: String, config: BackendConfig): String? {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return null
+        val parsed = runCatching { Uri.parse(trimmed) }.getOrNull() ?: return null
+        val scheme = parsed.scheme?.lowercase().orEmpty()
+        val host = parsed.host?.lowercase().orEmpty()
+        if (host.isBlank()) return null
+        return when {
+            scheme == "https" -> trimmed
+            scheme == "http" && BuildConfig.DEBUG && host == config.host.lowercase() -> trimmed
+            else -> null
         }
+    }
+
+    fun syncWalletAndTransactions() {
+        val prefs = uiState.value.prefs
+        if (!prefs.isLoggedIn || prefs.isGuest || tokenStorage.currentAccessToken().isBlank()) return
+        val config = uiState.value.backendConfig
+        viewModelScope.launch {
+            when (val summary = apiClient.fetchWalletSummary(config)) {
+                is ApiResult.Success -> repository.syncWalletSummaryFromRemote(summary.data)
+                else -> Unit
+            }
+            when (val txRes = apiClient.fetchWalletTransactions(config)) {
+                is ApiResult.Success -> repository.syncWalletTransactionsFromRemote(txRes.data)
+                else -> Unit
+            }
+        }
+    }
+
+    fun syncEarningsAndGiftHistory() {
+        val prefs = uiState.value.prefs
+        if (!prefs.isLoggedIn || prefs.isGuest || tokenStorage.currentAccessToken().isBlank()) {
+            _earningsUiState.update {
+                it.copy(isLoading = false, isServerSynced = false)
+            }
+            return
+        }
+        val config = uiState.value.backendConfig
+        viewModelScope.launch {
+            _earningsUiState.update { it.copy(isLoading = true) }
+            when (val historyRes = apiClient.fetchGiftHistoryRemote(config)) {
+                is ApiResult.Success -> repository.syncGiftHistoryFromRemote(historyRes.data)
+                else -> Unit
+            }
+            when (val earnRes = apiClient.fetchEarningsSummaryRemote(config)) {
+                is ApiResult.Success -> {
+                    val dto = earnRes.data
+                    _earningsUiState.value = EarningsUiState(
+                        isLoading = false,
+                        isServerSynced = true,
+                        earnedCoins = dto.earnedCoins,
+                        estimatedNpr = dto.estimatedNpr,
+                        availableNpr = dto.availableNpr,
+                        pendingNpr = dto.pendingNpr,
+                        minimumCoinsThreshold = dto.minimumCoinsThreshold.coerceAtLeast(1),
+                        payoutStatus = dto.payoutStatus.ifBlank { "Policy Pending" },
+                        policyNotice = dto.policyNotice,
+                        supportedRails = dto.supportedRails
+                    )
+                }
+                else -> {
+                    _earningsUiState.update { it.copy(isLoading = false, isServerSynced = false) }
+                }
+            }
+        }
+    }
+
+    fun refreshCreatorAnalytics() {
+        val prefs = uiState.value.prefs
+        if (!prefs.isLoggedIn || prefs.isGuest || tokenStorage.currentAccessToken().isBlank()) {
+            _creatorAnalyticsState.value = CreatorAnalyticsUiState(
+                isLoading = false,
+                isServerSynced = false,
+                statusDetail = "Sign in to sync Creator Studio analytics"
+            )
+            return
+        }
+        val config = uiState.value.backendConfig
+        viewModelScope.launch {
+            _creatorAnalyticsState.update { it.copy(isLoading = true, statusDetail = "Syncing with NestJS…") }
+            when (val res = apiClient.fetchCreatorAnalyticsRemote(config)) {
+                is ApiResult.Success -> {
+                    val dto = res.data
+                    _creatorAnalyticsState.value = CreatorAnalyticsUiState(
+                        isLoading = false,
+                        isServerSynced = true,
+                        views7d = dto.views7d,
+                        totalLikes = dto.totalLikes,
+                        totalComments = dto.totalComments,
+                        earnedCoins = dto.earnedCoins,
+                        dailyViews = dto.dailyViews.map { it.label to it.views },
+                        statusDetail = "Synced • NestJS :${config.apiPort}"
+                    )
+                }
+                else -> {
+                    _creatorAnalyticsState.value = CreatorAnalyticsUiState(
+                        isLoading = false,
+                        isServerSynced = false,
+                        statusDetail = "Showing published post totals (analytics API unavailable)"
+                    )
+                }
+            }
+        }
+    }
+
+    fun initiateCoinRecharge(
+        pkg: CoinPackage,
+        provider: PaymentProvider,
+        onLaunchUrl: (String) -> Unit
+    ) {
+        val prefs = uiState.value.prefs
+        val config = uiState.value.backendConfig
+        if (!prefs.isLoggedIn || prefs.isGuest || tokenStorage.currentAccessToken().isBlank()) {
+            val msg = "Sign in with a TikNP account to recharge coins."
+            _paymentUiState.update { it.copy(isInitiating = false, errorMessage = msg) }
+            _toastEvents.tryEmit(msg)
+            return
+        }
+
+        viewModelScope.launch {
+            _paymentUiState.update {
+                it.copy(
+                    isInitiating = true,
+                    errorMessage = null,
+                    successMessage = null
+                )
+            }
+            val providerPath = if (provider == PaymentProvider.KHALTI) "khalti" else "esewa"
+            when (val res = apiClient.initiatePaymentRemote(config, providerPath, pkg.id, pkg.priceNpr)) {
+                is ApiResult.Success -> {
+                    val dto = res.data
+                    if (dto.transactionId.isBlank()) {
+                        _paymentUiState.update {
+                            it.copy(
+                                isInitiating = false,
+                                errorMessage = "Server returned an empty payment transaction reference."
+                            )
+                        }
+                        return@launch
+                    }
+                    val rawUrl = dto.paymentUrl.trim()
+                    val safeUrl = if (rawUrl.isNotEmpty()) validateCheckoutUrl(rawUrl, config) else null
+                    if (rawUrl.isNotEmpty() && safeUrl == null) {
+                        _paymentUiState.update {
+                            it.copy(
+                                isInitiating = false,
+                                errorMessage = "Blocked untrusted payment checkout URL from gateway."
+                            )
+                        }
+                        return@launch
+                    }
+                    _paymentUiState.value = PaymentUiState(
+                        isInitiating = false,
+                        pendingTransactionId = dto.transactionId,
+                        pendingProvider = provider,
+                        pendingPackage = pkg,
+                        pendingPaymentUrl = safeUrl,
+                        pendingPidx = dto.pidx.ifBlank { null }
+                    )
+                    if (safeUrl != null) {
+                        onLaunchUrl(safeUrl)
+                    } else {
+                        _toastEvents.emit("Checkout initiated (${dto.transactionId}) — tap Verify Payment after completing ${provider.displayName}.")
+                    }
+                }
+                is ApiResult.Unauthorized -> {
+                    _paymentUiState.update {
+                        it.copy(isInitiating = false, errorMessage = "Session expired — sign in again to recharge coins.")
+                    }
+                }
+                is ApiResult.HttpError -> {
+                    _paymentUiState.update {
+                        it.copy(isInitiating = false, errorMessage = "Checkout failed (HTTP ${res.httpCode}): ${res.message}")
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _paymentUiState.update {
+                        it.copy(isInitiating = false, errorMessage = "Cannot reach NestJS payment gateway: ${res.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    fun verifyPendingPayment(
+        transactionIdOverride: String? = null,
+        pidxOverride: String? = null,
+        refId: String? = null,
+        onVerified: () -> Unit = {}
+    ) {
+        val current = _paymentUiState.value
+        val prefs = uiState.value.prefs
+        val config = uiState.value.backendConfig
+        if (!prefs.isLoggedIn || prefs.isGuest || tokenStorage.currentAccessToken().isBlank()) {
+            _paymentUiState.update { it.copy(errorMessage = "Sign in required to verify payment.") }
+            return
+        }
+        val txId = transactionIdOverride?.takeIf { it.isNotBlank() } ?: current.pendingTransactionId
+        val provider = current.pendingProvider
+        val pkg = current.pendingPackage
+        if (txId.isNullOrBlank() || provider == null || pkg == null) {
+            _paymentUiState.update { it.copy(errorMessage = "No pending payment transaction to verify.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _paymentUiState.update { it.copy(isVerifying = true, errorMessage = null) }
+            val providerPath = if (provider == PaymentProvider.KHALTI) "khalti" else "esewa"
+            when (val res = apiClient.verifyPaymentRemote(
+                config = config,
+                providerPath = providerPath,
+                transactionId = txId,
+                pidx = pidxOverride?.takeIf { it.isNotBlank() } ?: current.pendingPidx,
+                refId = refId?.takeIf { it.isNotBlank() }
+            )) {
+                is ApiResult.Success -> {
+                    val verifyResp = res.data
+                    if (verifyResp.verified) {
+                        repository.recordServerVerifiedRecharge(pkg, provider, verifyResp)
+                        syncWalletAndTransactions()
+                        val credited = if (verifyResp.creditedCoins > 0) verifyResp.creditedCoins else (pkg.coins + pkg.bonusCoins)
+                        _paymentUiState.value = PaymentUiState(
+                            successMessage = "Verified! Added $credited coins via ${provider.displayName}."
+                        )
+                        _toastEvents.emit("Verified +$credited coins via ${provider.displayName}")
+                        onVerified()
+                    } else {
+                        _paymentUiState.update {
+                            it.copy(
+                                isVerifying = false,
+                                errorMessage = verifyResp.message.ifBlank {
+                                    "Gateway status: ${verifyResp.status}. Complete checkout and tap Verify again."
+                                }
+                            )
+                        }
+                    }
+                }
+                is ApiResult.Unauthorized -> {
+                    _paymentUiState.update {
+                        it.copy(isVerifying = false, errorMessage = "Session expired — sign in again to verify payment.")
+                    }
+                }
+                is ApiResult.HttpError -> {
+                    _paymentUiState.update {
+                        it.copy(isVerifying = false, errorMessage = "Verification failed (HTTP ${res.httpCode}): ${res.message}")
+                    }
+                }
+                is ApiResult.NetworkError -> {
+                    _paymentUiState.update {
+                        it.copy(isVerifying = false, errorMessage = "Cannot reach NestJS verify endpoint: ${res.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    fun handlePaymentCallbackUri(uri: Uri) {
+        if (!uri.scheme.equals("tiknp", ignoreCase = true) ||
+            !uri.host.equals("payment", ignoreCase = true)
+        ) {
+            return
+        }
+        val status = uri.getQueryParameter("status").orEmpty()
+        if (status.equals("User canceled", ignoreCase = true) ||
+            status.equals("FAILED", ignoreCase = true) ||
+            status.equals("CANCELED", ignoreCase = true)
+        ) {
+            _paymentUiState.update {
+                it.copy(
+                    isInitiating = false,
+                    isVerifying = false,
+                    errorMessage = "Payment cancelled by user ($status)."
+                )
+            }
+            _toastEvents.tryEmit("Payment cancelled")
+            return
+        }
+        val txId = uri.getQueryParameter("transactionId")
+            ?: uri.getQueryParameter("transaction_id")
+            ?: uri.getQueryParameter("purchase_order_id")
+            ?: uri.getQueryParameter("oid")
+        val pidx = uri.getQueryParameter("pidx")
+        val refId = uri.getQueryParameter("refId")
+            ?: uri.getQueryParameter("ref_id")
+            ?: uri.getQueryParameter("transaction_code")
+        verifyPendingPayment(
+            transactionIdOverride = txId,
+            pidxOverride = pidx,
+            refId = refId
+        )
     }
 
     fun sendGift(
@@ -727,52 +1202,82 @@ class TikNpViewModel(
         liveSessionId: String? = null,
         onInsufficientCoins: () -> Unit = {}
     ) {
+        val prefs = uiState.value.prefs
+        val config = uiState.value.backendConfig
+        if (!prefs.isLoggedIn || prefs.isGuest || tokenStorage.currentAccessToken().isBlank()) {
+            _toastEvents.tryEmit("Sign in with a TikNP account to send gifts")
+            return
+        }
+
         viewModelScope.launch {
-            val ok = repository.sendGift(gift, recipientUsername)
-            if (!ok) {
-                _toastEvents.emit("Insufficient coins — recharge in Wallet")
-                onInsufficientCoins()
-                return@launch
-            }
-            if (liveSessionId != null) {
-                val sender = uiState.value.prefs.myUsername
-                webSocketClient.sendLiveGift(liveSessionId, sender, gift.name, gift.emoji, gift.coinCost)
-                _liveChats.update { map ->
-                    val list = map[liveSessionId].orEmpty() + LiveChatMessage(
-                        id = "lc_${UUID.randomUUID().toString().take(6)}",
-                        senderName = sender,
-                        message = "sent ${gift.name}",
-                        isGift = true,
-                        giftEmoji = gift.emoji
-                    )
-                    map + (liveSessionId to list)
-                }
-                _liveGoalProgress.update { map ->
-                    val current = map[liveSessionId] ?: 0
-                    map + (liveSessionId to (current + gift.coinCost))
-                }
-                val displayName = uiState.value.prefs.myDisplayName
-                _liveSupporters.update { map ->
-                    val currentList = map[liveSessionId].orEmpty()
-                    val existing = currentList.firstOrNull { it.username == sender }
-                    val updated = if (existing != null) {
-                        currentList.map {
-                            if (it.username == sender) {
-                                it.copy(
-                                    coinsContributed = it.coinsContributed + gift.coinCost,
-                                    topGiftEmoji = gift.emoji
-                                )
-                            } else {
-                                it
-                            }
+            when (val res = apiClient.sendGiftRemote(
+                config = config,
+                giftId = gift.id,
+                giftName = gift.name,
+                coinCost = gift.coinCost,
+                recipientUsername = recipientUsername,
+                liveSessionId = liveSessionId
+            )) {
+                is ApiResult.Success -> {
+                    repository.recordServerVerifiedGift(gift, recipientUsername, res.data)
+                    if (liveSessionId != null) {
+                        val sender = prefs.myUsername
+                        webSocketClient.sendLiveGift(liveSessionId, sender, gift.name, gift.emoji, gift.coinCost)
+                        _liveChats.update { map ->
+                            val list = map[liveSessionId].orEmpty() + LiveChatMessage(
+                                id = "lc_${UUID.randomUUID().toString().take(6)}",
+                                senderName = sender,
+                                message = "sent ${gift.name}",
+                                isGift = true,
+                                giftEmoji = gift.emoji
+                            )
+                            map + (liveSessionId to list)
                         }
+                        _liveGoalProgress.update { map ->
+                            val current = map[liveSessionId] ?: 0
+                            map + (liveSessionId to (current + gift.coinCost))
+                        }
+                        val displayName = prefs.myDisplayName
+                        _liveSupporters.update { map ->
+                            val currentList = map[liveSessionId].orEmpty()
+                            val existing = currentList.firstOrNull { it.username == sender }
+                            val updated = if (existing != null) {
+                                currentList.map {
+                                    if (it.username == sender) {
+                                        it.copy(
+                                            coinsContributed = it.coinsContributed + gift.coinCost,
+                                            topGiftEmoji = gift.emoji
+                                        )
+                                    } else {
+                                        it
+                                    }
+                                }
+                            } else {
+                                currentList + SupporterEntry(sender, displayName, gift.coinCost, gift.emoji)
+                            }.sortedByDescending { it.coinsContributed }
+                            map + (liveSessionId to updated)
+                        }
+                    }
+                    _toastEvents.emit("Sent ${gift.emoji} ${gift.name} to @$recipientUsername")
+                }
+                is ApiResult.HttpError -> {
+                    if (res.httpCode == 400 || res.httpCode == 402 ||
+                        res.message.contains("insufficient", ignoreCase = true) ||
+                        res.message.contains("balance", ignoreCase = true)
+                    ) {
+                        _toastEvents.emit("Insufficient coins — recharge in Wallet")
+                        onInsufficientCoins()
                     } else {
-                        currentList + SupporterEntry(sender, displayName, gift.coinCost, gift.emoji)
-                    }.sortedByDescending { it.coinsContributed }
-                    map + (liveSessionId to updated)
+                        _toastEvents.emit("Gift rejected: ${res.message}")
+                    }
+                }
+                is ApiResult.Unauthorized -> {
+                    _toastEvents.emit("Session expired — sign in again to send gifts")
+                }
+                is ApiResult.NetworkError -> {
+                    _toastEvents.emit("Cannot reach server to send gift: ${res.message}")
                 }
             }
-            _toastEvents.emit("Sent ${gift.emoji} ${gift.name} to @$recipientUsername")
         }
     }
 
@@ -1221,10 +1726,65 @@ class TikNpViewModel(
         }
     }
 
+    fun syncInboxAndNotifications() {
+        val prefs = uiState.value.prefs
+        if (!prefs.isLoggedIn || prefs.isGuest || tokenStorage.currentAccessToken().isBlank()) return
+        val config = uiState.value.backendConfig
+        viewModelScope.launch {
+            when (val convRes = apiClient.fetchConversations(config)) {
+                is ApiResult.Success -> repository.syncConversationsFromRemote(convRes.data)
+                else -> Unit
+            }
+            when (val notifRes = apiClient.fetchNotifications(config)) {
+                is ApiResult.Success -> {
+                    val targetMap = notifRes.data
+                        .filter { it.targetPostId != null || it.targetLiveSessionId != null }
+                        .associate { it.id to NotificationTargetRef(it.targetPostId, it.targetLiveSessionId) }
+                    if (targetMap.isNotEmpty()) {
+                        _notificationTargets.update { it + targetMap }
+                    }
+                    repository.syncNotificationsFromRemote(notifRes.data)
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    fun syncConversationMessages(conversationId: String) {
+        val prefs = uiState.value.prefs
+        if (!prefs.isLoggedIn || prefs.isGuest || tokenStorage.currentAccessToken().isBlank()) return
+        val config = uiState.value.backendConfig
+        viewModelScope.launch {
+            when (val msgRes = apiClient.fetchMessages(config, conversationId)) {
+                is ApiResult.Success -> repository.syncMessagesFromRemote(conversationId, msgRes.data)
+                else -> Unit
+            }
+        }
+    }
+
     fun sendDirectMessage(conversationId: String, text: String) {
-        val sender = uiState.value.prefs.myUsername
-        webSocketClient.sendDirectMessage(conversationId, sender, text)
-        viewModelScope.launch { repository.sendDirectMessage(conversationId, text) }
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        val prefs = uiState.value.prefs
+        val sender = prefs.myUsername
+        val config = uiState.value.backendConfig
+        viewModelScope.launch {
+            if (prefs.isLoggedIn && !prefs.isGuest && tokenStorage.currentAccessToken().isNotBlank()) {
+                val peerId = uiState.value.conversations.firstOrNull { it.id == conversationId }?.peerId
+                when (val res = apiClient.sendDirectMessageRemote(config, conversationId, trimmed, peerId)) {
+                    is ApiResult.Success -> {
+                        repository.sendDirectMessage(conversationId, trimmed)
+                        webSocketClient.sendDirectMessage(conversationId, sender, trimmed)
+                    }
+                    is ApiResult.Unauthorized -> _toastEvents.emit("Sign in again to send messages")
+                    is ApiResult.HttpError -> _toastEvents.emit("Message rejected: ${res.message}")
+                    is ApiResult.NetworkError -> _toastEvents.emit("Message failed: cannot reach server")
+                }
+            } else {
+                repository.sendDirectMessage(conversationId, trimmed)
+                _toastEvents.emit("Saved locally (sign in to send over server)")
+            }
+        }
     }
 
     fun openChatWithCreator(creator: CreatorProfile, onOpened: (String) -> Unit) {
@@ -1235,7 +1795,13 @@ class TikNpViewModel(
     }
 
     fun markConversationRead(conversationId: String) {
-        viewModelScope.launch { repository.markConversationRead(conversationId) }
+        viewModelScope.launch {
+            repository.markConversationRead(conversationId)
+            val prefs = uiState.value.prefs
+            if (prefs.isLoggedIn && !prefs.isGuest && tokenStorage.currentAccessToken().isNotBlank()) {
+                apiClient.markConversationReadRemote(uiState.value.backendConfig, conversationId)
+            }
+        }
     }
 
     fun toggleMuteConversation(conversationId: String) {
@@ -1247,11 +1813,23 @@ class TikNpViewModel(
     }
 
     fun markNotificationRead(item: NotificationItem) {
-        viewModelScope.launch { repository.markNotificationReadItem(item) }
+        viewModelScope.launch {
+            repository.markNotificationReadItem(item)
+            val prefs = uiState.value.prefs
+            if (prefs.isLoggedIn && !prefs.isGuest && tokenStorage.currentAccessToken().isNotBlank()) {
+                apiClient.markNotificationReadRemote(uiState.value.backendConfig, item.id)
+            }
+        }
     }
 
     fun markAllNotificationsRead() {
-        viewModelScope.launch { repository.markAllNotificationsRead() }
+        viewModelScope.launch {
+            repository.markAllNotificationsRead()
+            val prefs = uiState.value.prefs
+            if (prefs.isLoggedIn && !prefs.isGuest && tokenStorage.currentAccessToken().isNotBlank()) {
+                apiClient.markAllNotificationsReadRemote(uiState.value.backendConfig)
+            }
+        }
     }
 
     fun setTheme(themeKey: String) {
@@ -1320,8 +1898,165 @@ class TikNpViewModel(
         }
     }
 
+    private suspend fun restoreStartupSession() {
+        tokenStorage.ensureHydrated()
+        val prefs = repository.preferences.first()
+        val config = BackendConfig.fromPreferences(prefs)
+        apiClient.networkModule.updateEnvironment(config.toEnvironment())
+
+        var tokens = tokenStorage.currentTokens()
+        if (tokens.accessToken.isBlank() && tokens.refreshToken.isBlank()) {
+            if (prefs.isLoggedIn) {
+                repository.signOut()
+            }
+            _startupDestination.value = StartupDestination.AUTH
+            return
+        }
+
+        // If access token is missing but refresh token exists, try refreshing before calling auth/me
+        if (tokens.accessToken.isBlank() && tokens.refreshToken.isNotBlank()) {
+            val refreshed = runCatching {
+                apiClient.networkModule.tokenRefreshAuthenticator.refreshHandler?.refresh(tokens.refreshToken)
+            }.getOrNull()
+            if (refreshed != null && refreshed.accessToken.isNotBlank()) {
+                tokenStorage.saveTokens(
+                    accessToken = refreshed.accessToken,
+                    refreshToken = refreshed.refreshToken.ifBlank { tokens.refreshToken },
+                    userId = refreshed.userId,
+                    expiresAtEpochMs = refreshed.expiresAtEpochMs
+                )
+                tokens = tokenStorage.currentTokens()
+            } else {
+                repository.signOut()
+                _authUiState.value = AuthUiState(errorMessage = "Your session expired. Please sign in again.")
+                _startupDestination.value = StartupDestination.AUTH
+                return
+            }
+        }
+
+        when (val meResult = apiClient.fetchCurrentProfile(config)) {
+            is ApiResult.Success -> {
+                val profile = meResult.data
+                val latestTokens = tokenStorage.currentTokens()
+                repository.signInAuthenticated(
+                    email = profile.email.ifBlank { prefs.authEmail },
+                    displayName = profile.displayName.ifBlank { prefs.myDisplayName },
+                    username = profile.username.ifBlank { prefs.myUsername },
+                    bio = profile.bio.ifBlank { prefs.myBio },
+                    location = profile.location.ifBlank { prefs.myLocation },
+                    accessToken = latestTokens.accessToken,
+                    refreshToken = latestTokens.refreshToken,
+                    userId = profile.id.ifBlank { latestTokens.userId },
+                    expiresAtEpochMs = latestTokens.expiresAtEpochMs
+                )
+                _startupDestination.value = StartupDestination.HOME
+                if (latestTokens.accessToken.isNotBlank()) {
+                    webSocketClient.connect(config, latestTokens.accessToken)
+                    syncInboxAndNotifications()
+                    syncWalletAndTransactions()
+                    syncEarningsAndGiftHistory()
+                }
+            }
+            is ApiResult.Unauthorized -> {
+                repository.signOut()
+                _authUiState.value = AuthUiState(errorMessage = "Your session expired. Please sign in again.")
+                _startupDestination.value = StartupDestination.AUTH
+            }
+            is ApiResult.HttpError -> {
+                if (meResult.httpCode == 401 || meResult.httpCode == 403) {
+                    repository.signOut()
+                    _authUiState.value = AuthUiState(errorMessage = "Your session expired. Please sign in again.")
+                    _startupDestination.value = StartupDestination.AUTH
+                } else if (prefs.isLoggedIn && !prefs.isGuest && tokens.accessToken.isNotBlank()) {
+                    _startupDestination.value = StartupDestination.HOME
+                    _toastEvents.emit("Using cached TikNP session (server ${meResult.httpCode})")
+                } else {
+                    _startupDestination.value = StartupDestination.AUTH
+                }
+            }
+            is ApiResult.NetworkError -> {
+                if (prefs.isLoggedIn && !prefs.isGuest && tokens.accessToken.isNotBlank()) {
+                    _startupDestination.value = StartupDestination.HOME
+                    _toastEvents.emit("Offline mode — restored cached TikNP session")
+                } else {
+                    _startupDestination.value = StartupDestination.AUTH
+                }
+            }
+        }
+    }
+
     fun clearAuthError() {
         _authUiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun clearAuthNotice() {
+        _authUiState.update { it.copy(errorMessage = null, infoMessage = null) }
+    }
+
+    fun reportAuthError(message: String) {
+        _authUiState.update { it.copy(isSubmitting = false, errorMessage = message, infoMessage = null) }
+    }
+
+    private suspend fun applyAuthenticatedSession(
+        config: BackendConfig,
+        dto: AuthSessionResponseDto,
+        fallbackEmail: String,
+        fallbackDisplayName: String?,
+        fallbackUsername: String?,
+        successToast: String,
+        onDone: () -> Unit
+    ) {
+        val token = dto.resolvedAccessToken()
+        if (dto.requiresEmailVerification || token.isBlank()) {
+            val pendingEmail = dto.user?.email?.ifBlank { fallbackEmail } ?: fallbackEmail
+            if (dto.requiresEmailVerification) {
+                _authUiState.value = AuthUiState(
+                    isSubmitting = false,
+                    infoMessage = dto.message?.ifBlank { null }
+                        ?: "Verification code sent to $pendingEmail. Enter your code to continue.",
+                    pendingVerificationEmail = pendingEmail
+                )
+            } else {
+                _authUiState.value = AuthUiState(
+                    isSubmitting = false,
+                    errorMessage = dto.message?.ifBlank { null }
+                        ?: "Server returned an empty access token. Verify backend auth contract."
+                )
+            }
+            return
+        }
+        val expiresAt = if (dto.expiresInSec > 0L) {
+            System.currentTimeMillis() + (dto.expiresInSec * 1000L)
+        } else {
+            0L
+        }
+        val resolvedEmail = dto.user?.email?.ifBlank { fallbackEmail } ?: fallbackEmail
+        val resolvedDisplayName = dto.user?.displayName?.ifBlank { fallbackDisplayName } ?: fallbackDisplayName
+        val resolvedUsername = dto.user?.username?.ifBlank { fallbackUsername }
+            ?: fallbackUsername
+            ?: resolvedEmail.substringBefore("@").ifBlank { "tiknp_user" }
+
+        repository.signInAuthenticated(
+            email = resolvedEmail,
+            displayName = resolvedDisplayName,
+            username = resolvedUsername,
+            bio = dto.user?.bio,
+            location = dto.user?.location,
+            accessToken = token,
+            refreshToken = dto.refreshToken,
+            userId = dto.user?.id.orEmpty(),
+            expiresAtEpochMs = expiresAt
+        )
+        _startupDestination.value = StartupDestination.HOME
+        webSocketClient.connect(config, token)
+        syncRemoteFeed()
+        refreshLiveSessions()
+        syncInboxAndNotifications()
+        syncWalletAndTransactions()
+        syncEarningsAndGiftHistory()
+        _authUiState.value = AuthUiState(isSubmitting = false)
+        _toastEvents.emit(successToast)
+        onDone()
     }
 
     fun authenticateUser(
@@ -1329,6 +2064,7 @@ class TikNpViewModel(
         email: String,
         password: String,
         displayName: String?,
+        username: String? = null,
         asGuest: Boolean = false,
         onDone: () -> Unit = {}
     ) {
@@ -1336,13 +2072,26 @@ class TikNpViewModel(
             if (asGuest) {
                 _authUiState.value = AuthUiState()
                 repository.continueAsGuest()
+                _startupDestination.value = StartupDestination.HOME
                 _toastEvents.emit("Browsing as Guest")
                 onDone()
                 return@launch
             }
             val cleanEmail = email.trim()
-            if (cleanEmail.isBlank() || !cleanEmail.contains("@")) {
+            if (cleanEmail.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
                 _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = "Enter a valid email address.")
+                return@launch
+            }
+            if (isSignUp && displayName.isNullOrBlank()) {
+                _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = "Enter a display name.")
+                return@launch
+            }
+            val cleanUsername = username?.trim()?.lowercase()?.removePrefix("@")
+            if (isSignUp && !cleanUsername.isNullOrBlank() && !cleanUsername.matches(Regex("^[a-z0-9_]{3,24}$"))) {
+                _authUiState.value = AuthUiState(
+                    isSubmitting = false,
+                    errorMessage = "Username must be 3–24 characters using lowercase letters, numbers, or _."
+                )
                 return@launch
             }
             if (password.length < 6) {
@@ -1350,41 +2099,28 @@ class TikNpViewModel(
                 return@launch
             }
 
-            _authUiState.value = AuthUiState(isSubmitting = true, errorMessage = null)
-            val config = uiState.value.backendConfig
-            when (val remote = apiClient.authenticateWithResult(config, isSignUp, cleanEmail, password, displayName)) {
+            _authUiState.value = AuthUiState(isSubmitting = true, errorMessage = null, infoMessage = null)
+            val config = BackendConfig.fromPreferences(repository.preferences.first())
+            when (
+                val remote = apiClient.authenticateWithResult(
+                    config = config,
+                    isSignUp = isSignUp,
+                    email = cleanEmail,
+                    password = password,
+                    displayName = displayName,
+                    username = cleanUsername
+                )
+            ) {
                 is ApiResult.Success -> {
-                    val dto = remote.data
-                    val token = dto.resolvedAccessToken()
-                    if (token.isBlank()) {
-                        _authUiState.value = AuthUiState(
-                            isSubmitting = false,
-                            errorMessage = "Server returned an empty access token. Verify backend auth contract."
-                        )
-                        return@launch
-                    }
-                    val expiresAt = if (dto.expiresInSec > 0L) {
-                        System.currentTimeMillis() + (dto.expiresInSec * 1000L)
-                    } else {
-                        0L
-                    }
-                    repository.signInAuthenticated(
-                        email = dto.user?.email?.ifBlank { cleanEmail } ?: cleanEmail,
-                        displayName = dto.user?.displayName?.ifBlank { displayName } ?: displayName,
-                        username = dto.user?.username?.ifBlank { cleanEmail.substringBefore("@") }
-                            ?: cleanEmail.substringBefore("@"),
-                        bio = dto.user?.bio,
-                        location = dto.user?.location,
-                        accessToken = token,
-                        refreshToken = dto.refreshToken,
-                        userId = dto.user?.id.orEmpty(),
-                        expiresAtEpochMs = expiresAt
+                    applyAuthenticatedSession(
+                        config = config,
+                        dto = remote.data,
+                        fallbackEmail = cleanEmail,
+                        fallbackDisplayName = displayName,
+                        fallbackUsername = cleanUsername,
+                        successToast = "Signed in via TikNP API :${config.apiPort}",
+                        onDone = onDone
                     )
-                    webSocketClient.connect(config, token)
-                    syncRemoteFeed()
-                    _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = null)
-                    _toastEvents.emit("Signed in via TikNP API :${config.apiPort}")
-                    onDone()
                 }
                 is ApiResult.HttpError -> {
                     _authUiState.value = AuthUiState(
@@ -1408,16 +2144,275 @@ class TikNpViewModel(
         }
     }
 
-    fun signOut() {
-        val config = uiState.value.backendConfig
+    fun signInWithGoogle(
+        activityContext: Context,
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _authUiState.value = AuthUiState(isSubmitting = true)
+            when (val cred = SocialAuthHelper.requestGoogleIdToken(activityContext)) {
+                is GoogleSignInCredentialResult.Cancelled -> {
+                    _authUiState.value = AuthUiState(isSubmitting = false)
+                }
+                is GoogleSignInCredentialResult.Error -> {
+                    _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = cred.message)
+                }
+                is GoogleSignInCredentialResult.Success -> {
+                    val config = BackendConfig.fromPreferences(repository.preferences.first())
+                    when (val remote = apiClient.loginWithGoogleRemote(config, cred.idToken, cred.nonce)) {
+                        is ApiResult.Success -> {
+                            applyAuthenticatedSession(
+                                config = config,
+                                dto = remote.data,
+                                fallbackEmail = remote.data.user?.email.orEmpty(),
+                                fallbackDisplayName = remote.data.user?.displayName,
+                                fallbackUsername = remote.data.user?.username,
+                                successToast = "Signed in with Google",
+                                onDone = onDone
+                            )
+                        }
+                        is ApiResult.HttpError -> {
+                            _authUiState.value = AuthUiState(
+                                isSubmitting = false,
+                                errorMessage = "Google sign-in failed: ${remote.message} (HTTP ${remote.httpCode})"
+                            )
+                        }
+                        is ApiResult.Unauthorized -> {
+                            _authUiState.value = AuthUiState(
+                                isSubmitting = false,
+                                errorMessage = "Google ID token rejected by TikNP backend (HTTP 401)."
+                            )
+                        }
+                        is ApiResult.NetworkError -> {
+                            _authUiState.value = AuthUiState(
+                                isSubmitting = false,
+                                errorMessage = "Cannot verify Google sign-in at ${config.apiBaseUrl()}: ${remote.message}"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun signInWithFacebookAccessToken(
+        accessToken: String,
+        onDone: () -> Unit = {}
+    ) {
+        val cleanToken = accessToken.trim()
+        if (cleanToken.isBlank()) {
+            _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = "Facebook returned an empty access token.")
+            return
+        }
+        viewModelScope.launch {
+            _authUiState.value = AuthUiState(isSubmitting = true)
+            val config = BackendConfig.fromPreferences(repository.preferences.first())
+            when (val remote = apiClient.loginWithFacebookRemote(config, cleanToken)) {
+                is ApiResult.Success -> {
+                    applyAuthenticatedSession(
+                        config = config,
+                        dto = remote.data,
+                        fallbackEmail = remote.data.user?.email.orEmpty(),
+                        fallbackDisplayName = remote.data.user?.displayName,
+                        fallbackUsername = remote.data.user?.username,
+                        successToast = "Signed in with Facebook",
+                        onDone = onDone
+                    )
+                }
+                is ApiResult.HttpError -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "Facebook sign-in failed: ${remote.message} (HTTP ${remote.httpCode})"
+                    )
+                }
+                is ApiResult.Unauthorized -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "Facebook token rejected by TikNP backend (HTTP 401)."
+                    )
+                }
+                is ApiResult.NetworkError -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "Cannot verify Facebook sign-in at ${config.apiBaseUrl()}: ${remote.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun requestPasswordReset(
+        email: String,
+        onSent: () -> Unit = {}
+    ) {
+        val cleanEmail = email.trim()
+        if (cleanEmail.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = "Enter a valid email address.")
+            return
+        }
+        viewModelScope.launch {
+            _authUiState.value = AuthUiState(isSubmitting = true)
+            val config = BackendConfig.fromPreferences(repository.preferences.first())
+            when (val remote = apiClient.forgotPasswordRemote(config, cleanEmail)) {
+                is ApiResult.Success -> {
+                    val msg = remote.data.message.ifBlank {
+                        "If an account exists for $cleanEmail, a reset code has been sent."
+                    }
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        infoMessage = msg,
+                        resetRequestedEmail = cleanEmail
+                    )
+                    onSent()
+                }
+                is ApiResult.HttpError -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "${remote.message} (HTTP ${remote.httpCode})"
+                    )
+                }
+                is ApiResult.Unauthorized -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "Password reset rejected (HTTP 401)."
+                    )
+                }
+                is ApiResult.NetworkError -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "Cannot reach NestJS API at ${config.apiBaseUrl()}: ${remote.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun confirmPasswordReset(
+        email: String,
+        token: String,
+        newPassword: String,
+        onResetDone: () -> Unit = {}
+    ) {
+        val cleanEmail = email.trim()
+        val cleanToken = token.trim()
+        if (cleanEmail.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = "Enter a valid email address.")
+            return
+        }
+        if (cleanToken.isBlank()) {
+            _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = "Enter the reset token or code.")
+            return
+        }
+        if (newPassword.length < 6) {
+            _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = "New password must be at least 6 characters.")
+            return
+        }
+        viewModelScope.launch {
+            _authUiState.value = AuthUiState(isSubmitting = true)
+            val config = BackendConfig.fromPreferences(repository.preferences.first())
+            when (val remote = apiClient.resetPasswordRemote(config, cleanEmail, cleanToken, newPassword)) {
+                is ApiResult.Success -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        infoMessage = remote.data.message.ifBlank { "Password updated. Sign in with your new password." }
+                    )
+                    onResetDone()
+                }
+                is ApiResult.HttpError -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "${remote.message} (HTTP ${remote.httpCode})"
+                    )
+                }
+                is ApiResult.Unauthorized -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "Invalid or expired reset code (HTTP 401)."
+                    )
+                }
+                is ApiResult.NetworkError -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "Cannot reach NestJS API at ${config.apiBaseUrl()}: ${remote.message}"
+                    )
+                }
+            }
+        }
+    }
+
+    fun verifyEmailCode(
+        email: String,
+        code: String,
+        onVerified: () -> Unit = {}
+    ) {
+        val cleanEmail = email.trim()
+        val cleanCode = code.trim()
+        if (cleanEmail.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
+            _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = "Enter a valid email address.")
+            return
+        }
+        if (cleanCode.isBlank()) {
+            _authUiState.value = AuthUiState(isSubmitting = false, errorMessage = "Enter the verification code.")
+            return
+        }
+        viewModelScope.launch {
+            _authUiState.value = AuthUiState(isSubmitting = true, pendingVerificationEmail = cleanEmail)
+            val config = BackendConfig.fromPreferences(repository.preferences.first())
+            when (val remote = apiClient.verifyEmailRemote(config, cleanEmail, cleanCode)) {
+                is ApiResult.Success -> {
+                    applyAuthenticatedSession(
+                        config = config,
+                        dto = remote.data,
+                        fallbackEmail = cleanEmail,
+                        fallbackDisplayName = remote.data.user?.displayName,
+                        fallbackUsername = remote.data.user?.username,
+                        successToast = "Email verified — welcome to TikNP!",
+                        onDone = onVerified
+                    )
+                }
+                is ApiResult.HttpError -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "${remote.message} (HTTP ${remote.httpCode})",
+                        pendingVerificationEmail = cleanEmail
+                    )
+                }
+                is ApiResult.Unauthorized -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "Verification code rejected (HTTP 401).",
+                        pendingVerificationEmail = cleanEmail
+                    )
+                }
+                is ApiResult.NetworkError -> {
+                    _authUiState.value = AuthUiState(
+                        isSubmitting = false,
+                        errorMessage = "Cannot reach NestJS API at ${config.apiBaseUrl()}: ${remote.message}",
+                        pendingVerificationEmail = cleanEmail
+                    )
+                }
+            }
+        }
+    }
+
+    fun signOut(context: Context? = null) {
         webSocketClient.disconnect()
         webRtcEngine.stop()
         viewModelScope.launch {
+            val config = BackendConfig.fromPreferences(repository.preferences.first())
             if (tokenStorage.currentAccessToken().isNotBlank()) {
                 apiClient.logoutRemote(config)
             }
+            if (context != null) {
+                SocialAuthHelper.clearGoogleCredentialState(context)
+            }
+            if (FacebookSdk.isInitialized()) {
+                runCatching { LoginManager.getInstance().logOut() }
+            }
             repository.signOut()
             _authUiState.value = AuthUiState()
+            _paymentUiState.value = PaymentUiState()
+            _startupDestination.value = StartupDestination.AUTH
             _toastEvents.emit("Signed out")
         }
     }

@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,13 +40,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.GridOn
-import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Publish
 import androidx.compose.material.icons.filled.Save
@@ -54,6 +55,8 @@ import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -66,6 +69,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -94,6 +98,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.genreCoverRes
 import com.example.data.remote.ShortUploadStage
+import com.example.ui.components.TikNpAuroraBackdrop
 import com.example.ui.components.TikNpCameraPreview
 import com.example.ui.components.TikNpGlassCard
 import com.example.ui.components.TikNpGradientButton
@@ -115,7 +120,9 @@ import java.io.File
 fun CreateScreen(
     uiState: TikNpUiState,
     viewModel: TikNpViewModel,
-    onOpenGoLive: () -> Unit,
+    initialSoundId: String? = null,
+    onBack: () -> Unit = {},
+    onOpenAuth: () -> Unit = {},
     onPublished: () -> Unit,
     onSavedDraft: () -> Unit
 ) {
@@ -124,6 +131,7 @@ fun CreateScreen(
     val uploadProgress by viewModel.uploadProgress.collectAsStateWithLifecycle()
 
     var currentStep by remember { mutableIntStateOf(0) } // 0 = Capture, 1 = Edit & Sound, 2 = Details & Cover
+    var showPublishConfirmation by remember { mutableStateOf(false) }
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
     var useSampleVideo by remember { mutableStateOf(true) }
     var useFrontCamera by remember { mutableStateOf(true) }
@@ -145,7 +153,21 @@ fun CreateScreen(
     var trimRange by remember { mutableStateOf(0f..18f) }
     var textOverlay by remember { mutableStateOf("") }
     var audioMixBalance by remember { mutableFloatStateOf(0.75f) } // 0 = Original mic, 1 = Soundtrack
-    var selectedSound by remember(uiState.musicTracks) { mutableStateOf(uiState.musicTracks.first()) }
+    var selectedSound by remember(uiState.musicTracks, initialSoundId) {
+        val matched = initialSoundId?.let { target ->
+            uiState.musicTracks.firstOrNull {
+                it.id.equals(target, ignoreCase = true) || it.title.equals(target, ignoreCase = true)
+            }
+        }
+        mutableStateOf(matched ?: uiState.musicTracks.first())
+    }
+
+    BackHandler(enabled = currentStep > 0 || showPublishConfirmation) {
+        when {
+            showPublishConfirmation -> showPublishConfirmation = false
+            currentStep > 0 -> currentStep--
+        }
+    }
 
     // Details & Cover state
     var caption by remember { mutableStateOf("") }
@@ -283,10 +305,7 @@ fun CreateScreen(
         "Everest Gold" to listOf(AuroraOrange, NeonPink)
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary),
+    TikNpAuroraBackdrop(
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
@@ -298,35 +317,57 @@ fun CreateScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Studio Header + Mode Switch + 3-Step Indicator
+            // Studio Header + Back + 3-Step Indicator
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        IconButton(
+                            onClick = { if (currentStep > 0) currentStep-- else onBack() },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("create_back_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = colors.textPrimary
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = stringResource(R.string.create_short_title),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "NestJS :${uiState.backendConfig.apiPort} -> Presigned S3 :${uiState.backendConfig.minioPort}",
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 11.sp,
+                                color = NeonCyan
+                            )
+                        }
+                    }
+                    Surface(
+                        color = NeonPink.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.border(1.dp, NeonPink.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                    ) {
                         Text(
-                            text = stringResource(R.string.create_short_title),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = colors.textPrimary
-                        )
-                        Text(
-                            text = "NestJS :${uiState.backendConfig.apiPort} -> Presigned S3 :${uiState.backendConfig.minioPort}",
+                            text = "Step ${currentStep + 1}/3",
                             fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.sp,
-                            color = NeonCyan
+                            fontWeight = FontWeight.Bold,
+                            color = NeonPink,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         )
                     }
-                    TikNpGradientButton(
-                        text = "Go LIVE",
-                        icon = Icons.Filled.LiveTv,
-                        gradientColors = listOf(NeonPink, AuroraOrange),
-                        onClick = onOpenGoLive,
-                        modifier = Modifier
-                            .width(126.dp)
-                            .testTag("create_go_live_button")
-                    )
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -952,6 +993,37 @@ fun CreateScreen(
                     }
                 }
 
+                if (!uiState.prefs.isLoggedIn || uiState.prefs.isGuest) {
+                    item {
+                        TikNpGlassCard(accentGlow = true) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                    Text(
+                                        text = "Sign in to publish to TikNP",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "Guest mode saves drafts locally. Sign in to sync videos across Android and Web.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
+                                }
+                                TextButton(
+                                    onClick = onOpenAuth,
+                                    modifier = Modifier.testTag("create_signin_button")
+                                ) {
+                                    Text("Sign In", color = NeonCyan, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item {
                     val isBusy = uploadProgress.stage != ShortUploadStage.IDLE &&
                         uploadProgress.stage != ShortUploadStage.FAILED &&
@@ -1007,7 +1079,7 @@ fun CreateScreen(
                                     textOverlay = textOverlay,
                                     allowComments = allowComments,
                                     allowDuets = allowDuets,
-                                    onComplete = onPublished
+                                    onComplete = { showPublishConfirmation = true }
                                 )
                             },
                             modifier = Modifier.weight(1f).testTag("create_publish_button")
@@ -1016,5 +1088,57 @@ fun CreateScreen(
                 }
             }
         }
+    }
+
+    if (showPublishConfirmation) {
+        AlertDialog(
+            onDismissRequest = {
+                showPublishConfirmation = false
+                viewModel.resetUploadProgress()
+                onPublished()
+            },
+            title = { Text("Short Published to TikNP!") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = if (caption.isBlank()) "Your Short is now ready in the feed." else "\"$caption\"",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = "Visibility: $selectedVisibility • Sound: ${selectedSound.title}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPublishConfirmation = false
+                        viewModel.resetUploadProgress()
+                        onPublished()
+                    },
+                    modifier = Modifier.testTag("create_confirm_view_feed")
+                ) {
+                    Text("View in Feed")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showPublishConfirmation = false
+                        viewModel.resetUploadProgress()
+                        currentStep = 0
+                        pickedUri = null
+                        useSampleVideo = true
+                        caption = ""
+                        textOverlay = ""
+                    },
+                    modifier = Modifier.testTag("create_confirm_another")
+                ) {
+                    Text("Create Another")
+                }
+            }
+        )
     }
 }

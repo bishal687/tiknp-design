@@ -45,6 +45,7 @@ class TikNpSocketManager(
         const val STAGE_INVITE = "stage_invite"
         const val STAGE_MUTE_UPDATED = "stage_mute_updated"
         const val DIRECT_MESSAGE = "direct_message"
+        const val NOTIFICATION_RECEIVED = "notification"
     }
 
     private var socket: Socket? = null
@@ -317,8 +318,30 @@ class TikNpSocketManager(
             val convId = obj.optString("conversationId")
             val sender = obj.optString("senderName", "creator")
             val text = obj.optString("text")
+            val msgId = obj.optString("messageId", obj.optString("id", ""))
             if (convId.isNotBlank() && text.isNotBlank()) {
-                _events.tryEmit(LiveRealtimeEvent.DirectMessageReceived(convId, sender, text))
+                _events.tryEmit(LiveRealtimeEvent.DirectMessageReceived(convId, sender, text, msgId))
+            }
+        }
+        target.on(SocketContractEvents.NOTIFICATION_RECEIVED) { args ->
+            val obj = (args.firstOrNull() as? JSONObject) ?: return@on
+            val id = obj.optString("id")
+            val actorName = obj.optString("actorName", obj.optString("actorUsername", "Creator"))
+            val message = obj.optString("message")
+            if (id.isNotBlank() && message.isNotBlank()) {
+                _events.tryEmit(
+                    LiveRealtimeEvent.NotificationReceived(
+                        id = id,
+                        category = obj.optString("category", "LIKES"),
+                        actorId = obj.optString("actorId", "remote_actor"),
+                        actorName = actorName,
+                        actorUsername = obj.optString("actorUsername", actorName.lowercase()),
+                        message = message,
+                        previewText = obj.optString("previewText").takeIf { it.isNotBlank() },
+                        targetPostId = obj.optString("targetPostId").takeIf { it.isNotBlank() },
+                        targetLiveSessionId = obj.optString("targetLiveSessionId").takeIf { it.isNotBlank() }
+                    )
+                )
             }
         }
     }

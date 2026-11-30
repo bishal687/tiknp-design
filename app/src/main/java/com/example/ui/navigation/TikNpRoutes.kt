@@ -4,13 +4,16 @@ import kotlinx.serialization.Serializable
 
 sealed interface TikNpRoute {
     @Serializable
+    data object Splash : TikNpRoute
+
+    @Serializable
     data object Home : TikNpRoute
 
     @Serializable
     data object Discover : TikNpRoute
 
     @Serializable
-    data object Create : TikNpRoute
+    data class Create(val initialSoundId: String? = null) : TikNpRoute
 
     @Serializable
     data object Inbox : TikNpRoute
@@ -59,6 +62,9 @@ sealed interface TikNpRoute {
 
     @Serializable
     data class HashtagDetail(val tag: String) : TikNpRoute
+
+    @Serializable
+    data class SoundDetail(val soundId: String) : TikNpRoute
 
     @Serializable
     data class VideoDetail(val postId: String) : TikNpRoute

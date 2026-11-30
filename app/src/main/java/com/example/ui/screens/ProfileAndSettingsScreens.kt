@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Publish
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -50,6 +52,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,9 +81,11 @@ import com.example.ui.components.ConnectionsBottomSheet
 import com.example.ui.components.CreatorAvatar
 import com.example.ui.components.HelpGuidelinesDialog
 import com.example.ui.components.ThemeSelectorRow
+import com.example.ui.components.TikNpAuroraBackdrop
 import com.example.ui.components.TikNpEmptyState
 import com.example.ui.components.TikNpGlassCard
 import com.example.ui.components.TikNpGradientButton
+import com.example.ui.components.TikNpResponsiveContainer
 import com.example.ui.components.TikNpWordmark
 import com.example.ui.components.VerifiedBadge
 import com.example.ui.theme.ElectricViolet
@@ -100,7 +105,8 @@ fun ProfileScreen(
     onOpenSettings: () -> Unit,
     onOpenVideoDetail: (String) -> Unit,
     onOpenCreatorProfile: (String) -> Unit,
-    onOpenChat: (String) -> Unit
+    onOpenChat: (String) -> Unit,
+    onOpenAuth: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val colors = LocalTikNpColors.current
@@ -121,13 +127,13 @@ fun ProfileScreen(
         uiState.myPublishedPosts.sumOf { it.likesCount }
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 28.dp)
-    ) {
+    TikNpResponsiveContainer(maxWidth = 840.dp) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(bottom = 28.dp)
+        ) {
         item {
             Row(
                 modifier = Modifier
@@ -174,44 +180,49 @@ fun ProfileScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(92.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    NeonPink.copy(alpha = 0.72f),
-                                    ElectricViolet.copy(alpha = 0.72f),
-                                    NeonCyan.copy(alpha = 0.65f)
-                                )
-                            )
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(22.dp))
-                        .padding(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.BottomCenter
                 ) {
-                    Text(
-                        text = "TikNP Creator • Nepal 🇳🇵",
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontSize = 11.sp,
-                        color = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.align(Alignment.TopEnd)
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .border(2.5.dp, Brush.linearGradient(listOf(NeonPink, NeonCyan)), CircleShape)
-                        .padding(4.dp)
-                ) {
-                    CreatorAvatar(displayName = uiState.prefs.myDisplayName, size = 84.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 42.dp)
+                            .height(108.dp)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        NeonPink.copy(alpha = 0.80f),
+                                        ElectricViolet.copy(alpha = 0.78f),
+                                        NeonCyan.copy(alpha = 0.68f)
+                                    )
+                                )
+                            )
+                            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
+                            .padding(14.dp)
+                    ) {
+                        Text(
+                            text = "TikNP Creator • Nepal 🇳🇵",
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontSize = 11.sp,
+                            color = Color.White.copy(alpha = 0.92f),
+                            modifier = Modifier.align(Alignment.TopEnd)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.bgPrimary)
+                            .border(2.5.dp, Brush.linearGradient(listOf(NeonPink, NeonCyan)), CircleShape)
+                            .padding(4.dp)
+                    ) {
+                        CreatorAvatar(displayName = uiState.prefs.myDisplayName, size = 84.dp)
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(uiState.prefs.myDisplayName, style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                 Text(uiState.prefs.myLocation, style = MaterialTheme.typography.bodySmall, color = NeonCyan)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(uiState.prefs.myBio, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                 Spacer(Modifier.height(14.dp))
 
@@ -239,6 +250,30 @@ fun ProfileScreen(
                 }
 
                 Spacer(Modifier.height(14.dp))
+                if (!uiState.prefs.isLoggedIn || uiState.prefs.isGuest) {
+                    TikNpGlassCard(
+                        accentGlow = true,
+                        modifier = Modifier.padding(bottom = 12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text("Guest Account", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text("Sign in to sync shorts, followers, coins & studio metrics.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            }
+                            Button(
+                                onClick = onOpenAuth,
+                                colors = ButtonDefaults.buttonColors(containerColor = NeonPink),
+                                modifier = Modifier.testTag("profile_signin_button")
+                            ) {
+                                Text("Sign In", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -330,6 +365,7 @@ fun ProfileScreen(
                 }
             }
         }
+        }
     }
 
     if (showEditDialog) {
@@ -408,9 +444,15 @@ fun UserProfileScreen(
     viewModel: TikNpViewModel,
     onBack: () -> Unit,
     onOpenChat: (String) -> Unit,
-    onOpenVideoDetail: (String) -> Unit
+    onOpenVideoDetail: (String) -> Unit,
+    onOpenAuth: () -> Unit = {}
 ) {
     val colors = LocalTikNpColors.current
+
+    LaunchedEffect(creatorId) {
+        viewModel.loadCreatorProfile(creatorId)
+    }
+
     val creator = uiState.creators.firstOrNull { it.id == creatorId }
     val creatorPosts = remember(uiState.publishedPosts, creatorId) {
         uiState.publishedPosts.filter { it.creatorId == creatorId }
@@ -424,13 +466,13 @@ fun UserProfileScreen(
         return
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 28.dp)
-    ) {
+    TikNpResponsiveContainer(maxWidth = 840.dp) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(bottom = 28.dp)
+        ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -493,6 +535,26 @@ fun UserProfileScreen(
                         Text("Message")
                     }
                 }
+                if (!uiState.prefs.isLoggedIn || uiState.prefs.isGuest) {
+                    Spacer(Modifier.height(10.dp))
+                    TikNpGlassCard(modifier = Modifier.testTag("creator_signin_banner")) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Sign in to follow creators & send DMs across devices.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            TextButton(onClick = onOpenAuth) {
+                                Text("Sign In", color = NeonCyan, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -509,41 +571,77 @@ fun UserProfileScreen(
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+        }
     }
 }
 
 @Composable
 fun CreatorStudioScreen(
     uiState: TikNpUiState,
+    viewModel: TikNpViewModel,
     onBack: () -> Unit
 ) {
     val colors = LocalTikNpColors.current
-    val weeklyViews = listOf(1200, 1950, 1680, 2840, 3420, 4150, 5200)
-    val dayLabels = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+    val analyticsState by viewModel.creatorAnalyticsState.collectAsStateWithLifecycle()
     val myPosts = uiState.myPublishedPosts
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    LaunchedEffect(uiState.prefs.isLoggedIn, uiState.prefs.isGuest) {
+        viewModel.refreshCreatorAnalytics()
+    }
+
+    val computedViews = myPosts.sumOf { it.viewsCount }
+    val computedLikes = myPosts.sumOf { it.likesCount }
+    val displayViews = analyticsState.views7d ?: computedViews
+    val displayLikes = analyticsState.totalLikes ?: computedLikes
+    val displayCoins = analyticsState.earnedCoins ?: uiState.prefs.creatorEarnedCoins
+    val dailySeries = analyticsState.dailyViews
+
+    TikNpResponsiveContainer(maxWidth = 840.dp) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("studio_back")) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("studio_back")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+                    }
+                    Text(stringResource(R.string.studio_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                 }
-                Text(stringResource(R.string.studio_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                IconButton(
+                    onClick = { viewModel.refreshCreatorAnalytics() },
+                    modifier = Modifier.testTag("studio_refresh")
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh analytics", tint = colors.textPrimary)
+                }
+            }
+            if (analyticsState.statusDetail.isNotBlank()) {
+                Text(
+                    text = analyticsState.statusDetail,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (analyticsState.isServerSynced) NeonCyan else colors.textSecondary,
+                    modifier = Modifier.padding(start = 12.dp)
+                )
             }
         }
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WalletStatTile("7D Views", "20.4K", Modifier.weight(1f))
-                WalletStatTile("Likes", formatCompactCount(myPosts.sumOf { it.likesCount }), Modifier.weight(1f))
-                WalletStatTile("Gifts", "${uiState.prefs.creatorEarnedCoins}", Modifier.weight(1f))
+                WalletStatTile(
+                    label = if (analyticsState.views7d != null) "7D Views" else "Total Views",
+                    value = formatCompactCount(displayViews),
+                    modifier = Modifier.weight(1f)
+                )
+                WalletStatTile("Likes", formatCompactCount(displayLikes), Modifier.weight(1f))
+                WalletStatTile("Gifts", "$displayCoins", Modifier.weight(1f))
             }
         }
 
@@ -558,28 +656,40 @@ fun CreatorStudioScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("7-Day Video Views", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                     Spacer(Modifier.height(14.dp))
-                    val maxVal = weeklyViews.maxOrNull()?.toFloat() ?: 1f
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(140.dp)
-                    ) {
-                        val barWidth = size.width / (weeklyViews.size * 2f)
-                        weeklyViews.forEachIndexed { idx, value ->
-                            val barHeight = (value / maxVal) * (size.height - 16f)
-                            val left = idx * (size.width / weeklyViews.size) + barWidth * 0.5f
-                            drawRoundRect(
-                                brush = Brush.verticalGradient(listOf(NeonPink, NeonCyan)),
-                                topLeft = Offset(left, size.height - barHeight),
-                                size = Size(barWidth, barHeight),
-                                cornerRadius = CornerRadius(12f, 12f)
-                            )
+                    if (dailySeries.isEmpty()) {
+                        Text(
+                            text = if (uiState.prefs.isLoggedIn && !uiState.prefs.isGuest) {
+                                "Daily analytics breakdown is awaiting backend studio metrics (/api/v1/users/me/analytics). Total post views: ${formatCompactCount(computedViews)}."
+                            } else {
+                                "Sign in to sync 7-day creator analytics from the TikNP backend."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    } else {
+                        val maxVal = (dailySeries.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1).toFloat()
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(140.dp)
+                        ) {
+                            val barWidth = size.width / (dailySeries.size * 2f)
+                            dailySeries.forEachIndexed { idx, (_, value) ->
+                                val barHeight = (value / maxVal) * (size.height - 16f)
+                                val left = idx * (size.width / dailySeries.size) + barWidth * 0.5f
+                                drawRoundRect(
+                                    brush = Brush.verticalGradient(listOf(NeonPink, NeonCyan)),
+                                    topLeft = Offset(left, size.height - barHeight),
+                                    size = Size(barWidth, barHeight),
+                                    cornerRadius = CornerRadius(12f, 12f)
+                                )
+                            }
                         }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                        dayLabels.forEach { day ->
-                            Text(day, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                        Spacer(Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                            dailySeries.forEach { (day, _) ->
+                                Text(day, style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            }
                         }
                     }
                 }
@@ -609,6 +719,7 @@ fun CreatorStudioScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -618,22 +729,24 @@ fun SettingsScreen(
     viewModel: TikNpViewModel,
     onBack: () -> Unit,
     onOpenAuth: () -> Unit,
-    onOpenBackend: () -> Unit
+    onOpenBackend: () -> Unit,
+    onSignedOut: () -> Unit = onOpenAuth
 ) {
+    val context = LocalContext.current
     val colors = LocalTikNpColors.current
     val prefs = uiState.prefs
     val portStatuses by viewModel.portStatuses.collectAsStateWithLifecycle()
     val blockedCreators = remember(uiState.creators) { uiState.creators.filter { it.isBlocked } }
     var showHelpDialog by remember { mutableStateOf(false) }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    TikNpResponsiveContainer(maxWidth = 840.dp) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back")) {
@@ -766,8 +879,8 @@ fun SettingsScreen(
                         }
                         Button(
                             onClick = {
-                                viewModel.signOut()
-                                onOpenAuth()
+                                viewModel.signOut(context)
+                                onSignedOut()
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = NeonPink),
                             modifier = Modifier.weight(1f)
@@ -810,6 +923,7 @@ fun SettingsScreen(
                 }
             }
         }
+        }
     }
 
     if (showHelpDialog) {
@@ -837,149 +951,5 @@ private fun SettingSwitchRow(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
         }
         Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-fun AuthScreen(
-    viewModel: TikNpViewModel,
-    onAuthenticated: () -> Unit
-) {
-    val colors = LocalTikNpColors.current
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val authUiState by viewModel.authUiState.collectAsStateWithLifecycle()
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var displayName by remember { mutableStateOf("") }
-    var isSignUp by remember { mutableStateOf(false) }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding()
-            .padding(20.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        TikNpGlassCard(accentGlow = true) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                TikNpWordmark()
-                Spacer(Modifier.height(14.dp))
-                Text(stringResource(R.string.auth_title), style = MaterialTheme.typography.headlineMedium, color = colors.textPrimary)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.auth_subtitle), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                Spacer(Modifier.height(18.dp))
-
-                if (!authUiState.errorMessage.isNullOrBlank()) {
-                    Surface(
-                        color = NeonPink.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .border(1.dp, NeonPink.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                            .testTag("auth_error_banner")
-                    ) {
-                        Text(
-                            text = authUiState.errorMessage.orEmpty(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = NeonPink,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
-
-                if (isSignUp) {
-                    OutlinedTextField(
-                        value = displayName,
-                        onValueChange = {
-                            displayName = it
-                            viewModel.clearAuthError()
-                        },
-                        label = { Text("Display Name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(10.dp))
-                }
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = {
-                        email = it
-                        viewModel.clearAuthError()
-                    },
-                    label = { Text("Email") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("auth_email_input")
-                )
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = {
-                        password = it
-                        viewModel.clearAuthError()
-                    },
-                    label = { Text("Password") },
-                    leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("auth_password_input")
-                )
-                Spacer(Modifier.height(16.dp))
-
-                TikNpGradientButton(
-                    text = if (authUiState.isSubmitting) "Connecting to API :${uiState.backendConfig.apiPort}…" else if (isSignUp) "Create TikNP Account" else "Sign In to TikNP",
-                    enabled = !authUiState.isSubmitting && email.isNotBlank() && password.isNotBlank(),
-                    onClick = {
-                        viewModel.authenticateUser(
-                            isSignUp = isSignUp,
-                            email = email,
-                            password = password,
-                            displayName = if (isSignUp) displayName else null,
-                            asGuest = false,
-                            onDone = onAuthenticated
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth().testTag("auth_submit_button")
-                )
-
-                Spacer(Modifier.height(10.dp))
-                OutlinedButton(
-                    enabled = !authUiState.isSubmitting,
-                    onClick = {
-                        viewModel.authenticateUser(
-                            isSignUp = false,
-                            email = "",
-                            password = "",
-                            displayName = null,
-                            asGuest = true,
-                            onDone = onAuthenticated
-                        )
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("auth_guest_button")
-                ) {
-                    Text(stringResource(R.string.auth_continue_guest))
-                }
-
-                Spacer(Modifier.height(8.dp))
-                TextButton(
-                    onClick = {
-                        isSignUp = !isSignUp
-                        viewModel.clearAuthError()
-                    }
-                ) {
-                    Text(if (isSignUp) "Already have an account? Sign In" else "New to TikNP? Create Account")
-                }
-                Text(
-                    text = "Auth Gateway: ${uiState.backendConfig.apiBaseUrl()}/api/v1/auth",
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 10.sp,
-                    color = NeonCyan
-                )
-            }
-        }
     }
 }

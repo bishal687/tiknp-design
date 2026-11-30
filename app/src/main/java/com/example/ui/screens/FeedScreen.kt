@@ -3,6 +3,8 @@ package com.example.ui.screens
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +13,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -100,6 +105,7 @@ fun FeedScreen(
     onOpenLive: () -> Unit,
     onOpenCreatorProfile: (String) -> Unit,
     onOpenHashtag: (String) -> Unit,
+    onOpenSound: (String) -> Unit = {},
     onOpenRecharge: () -> Unit,
     onOpenMoreMenu: () -> Unit
 ) {
@@ -108,6 +114,10 @@ fun FeedScreen(
     var activeCommentPost by remember { mutableStateOf<VideoPost?>(null) }
     var activeGiftPost by remember { mutableStateOf<VideoPost?>(null) }
     var activeReportPost by remember { mutableStateOf<VideoPost?>(null) }
+
+    LaunchedEffect(selectedTab, uiState.prefs.isLoggedIn, uiState.prefs.isGuest) {
+        viewModel.syncRemoteFeed(if (selectedTab == 1) "following" else "for_you")
+    }
 
     val posts = remember(uiState.publishedPosts, uiState.followingCreatorIds, selectedTab) {
         if (selectedTab == 1) {
@@ -177,7 +187,13 @@ fun FeedScreen(
                     onReport = { activeReportPost = post },
                     onFollow = { viewModel.toggleFollowCreator(post.creatorId) },
                     onOpenCreator = { onOpenCreatorProfile(post.creatorId) },
-                    onOpenHashtag = onOpenHashtag
+                    onOpenHashtag = onOpenHashtag,
+                    onOpenSound = {
+                        val matchedId = uiState.musicTracks
+                            .firstOrNull { it.title.equals(post.soundTitle, ignoreCase = true) }
+                            ?.id ?: post.soundTitle
+                        onOpenSound(matchedId)
+                    }
                 )
             }
         }
@@ -298,23 +314,27 @@ private fun FeedTabLabel(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag(testTag)
     ) {
         Text(
             text = title,
             color = if (selected) Color.White else Color.White.copy(alpha = 0.65f),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 16.sp
+            fontSize = 15.sp
         )
         Spacer(Modifier.height(4.dp))
         Box(
             modifier = Modifier
-                .width(24.dp)
+                .width(if (selected) 26.dp else 0.dp)
                 .height(3.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(if (selected) Color.White else Color.Transparent)
+                .background(
+                    if (selected) Brush.horizontalGradient(listOf(NeonPink, NeonCyan))
+                    else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
+                )
         )
     }
 }
@@ -336,7 +356,8 @@ private fun FeedVideoPage(
     onReport: () -> Unit,
     onFollow: () -> Unit,
     onOpenCreator: () -> Unit,
-    onOpenHashtag: (String) -> Unit
+    onOpenHashtag: (String) -> Unit,
+    onOpenSound: () -> Unit = {}
 ) {
     var isPausedByUser by remember(post.id) { mutableStateOf(false) }
     var showHeartBurst by remember { mutableStateOf(false) }
@@ -586,8 +607,13 @@ private fun FeedVideoPage(
 
             Spacer(Modifier.height(8.dp))
             Surface(
-                color = Color.Black.copy(alpha = 0.48f),
-                shape = RoundedCornerShape(20.dp)
+                color = Color.Black.copy(alpha = 0.52f),
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(onClick = onOpenSound)
+                    .testTag("feed_sound_${post.id}")
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -595,8 +621,8 @@ private fun FeedVideoPage(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.MusicNote,
-                        contentDescription = null,
-                        tint = Color.White,
+                        contentDescription = "Open sound",
+                        tint = NeonCyan,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(Modifier.width(6.dp))
@@ -622,27 +648,35 @@ private fun FeedActionButton(
     tag: String,
     onClick: () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(stiffness = 550f),
+        label = "feedActionScale"
+    )
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .scale(scale)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 4.dp)
             .testTag(tag)
     ) {
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(48.dp)
                 .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.42f))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), CircleShape),
+                .background(Color.Black.copy(alpha = 0.44f))
+                .border(1.dp, Color.White.copy(alpha = 0.18f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDesc,
                 tint = tint,
-                modifier = Modifier.size(25.dp)
+                modifier = Modifier.size(24.dp)
             )
         }
         Spacer(Modifier.height(2.dp))

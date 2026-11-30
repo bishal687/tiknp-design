@@ -109,7 +109,23 @@ sealed interface LiveRealtimeEvent {
         val giftEmoji: String? = null
     ) : LiveRealtimeEvent
     data class ViewerCountUpdated(val sessionId: String, val viewerCount: Int) : LiveRealtimeEvent
-    data class DirectMessageReceived(val conversationId: String, val senderName: String, val text: String) : LiveRealtimeEvent
+    data class DirectMessageReceived(
+        val conversationId: String,
+        val senderName: String,
+        val text: String,
+        val messageId: String = ""
+    ) : LiveRealtimeEvent
+    data class NotificationReceived(
+        val id: String,
+        val category: String,
+        val actorId: String,
+        val actorName: String,
+        val actorUsername: String,
+        val message: String,
+        val previewText: String? = null,
+        val targetPostId: String? = null,
+        val targetLiveSessionId: String? = null
+    ) : LiveRealtimeEvent
     data class LiveSessionEnded(val sessionId: String, val reason: String = "Host ended LIVE broadcast") : LiveRealtimeEvent
     data class StageParticipantsUpdated(
         val sessionId: String,

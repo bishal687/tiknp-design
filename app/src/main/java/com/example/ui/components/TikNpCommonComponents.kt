@@ -84,30 +84,39 @@ import org.webrtc.SurfaceViewRenderer
 
 @Composable
 fun TikNpWordmark(modifier: Modifier = Modifier) {
+    val colors = LocalTikNpColors.current
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Brush.linearGradient(listOf(NeonPink, NeonCyan))),
+                .size(32.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Brush.linearGradient(listOf(NeonPink, com.example.ui.theme.ElectricViolet, NeonCyan)))
+                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Filled.PlayArrow,
                 contentDescription = "TikNP emblem",
                 tint = Color.White,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(19.dp)
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = "TikNP",
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        Spacer(Modifier.width(9.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(
+                text = "Tik",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = colors.textPrimary
+            )
+            Text(
+                text = "NP",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = colors.accent
+            )
+        }
     }
 }
 

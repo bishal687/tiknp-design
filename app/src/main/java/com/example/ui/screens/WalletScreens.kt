@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,16 +32,22 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -47,6 +56,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -65,10 +76,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.GiftRarity
 import com.example.data.model.PaymentProvider
 import com.example.ui.components.TikNpGradientButton
+import com.example.ui.components.TikNpResponsiveContainer
 import com.example.ui.theme.CoinGold
 import com.example.ui.theme.EsewaGreen
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -93,10 +106,18 @@ fun WalletScreen(
     onBack: () -> Unit,
     onOpenRecharge: () -> Unit,
     onOpenGifts: () -> Unit,
-    onOpenEarnings: () -> Unit
+    onOpenEarnings: () -> Unit,
+    onOpenAuth: () -> Unit = {}
 ) {
     val colors = LocalTikNpColors.current
     var txFilter by remember { mutableStateOf("All") }
+    val isSignedIn = uiState.prefs.isLoggedIn && !uiState.prefs.isGuest
+
+    LaunchedEffect(uiState.prefs.isLoggedIn, uiState.prefs.isGuest) {
+        if (isSignedIn) {
+            viewModel.syncWalletAndTransactions()
+        }
+    }
 
     val filteredTx = remember(uiState.transactions, txFilter) {
         when (txFilter) {
@@ -106,24 +127,39 @@ fun WalletScreen(
         }
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 28.dp)
-    ) {
+    TikNpResponsiveContainer(maxWidth = 760.dp) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
+            contentPadding = PaddingValues(bottom = 28.dp)
+        ) {
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 8.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("wallet_back")) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("wallet_back")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+                    }
+                    Text(stringResource(R.string.wallet_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                 }
-                Text(stringResource(R.string.wallet_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                if (isSignedIn) {
+                    IconButton(
+                        onClick = { viewModel.syncWalletAndTransactions() },
+                        modifier = Modifier.testTag("wallet_refresh_button")
+                    ) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Sync Wallet", tint = colors.textPrimary)
+                    }
+                } else {
+                    TextButton(onClick = onOpenAuth, modifier = Modifier.testTag("wallet_signin_button")) {
+                        Text("Sign In", color = colors.accent, fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
 
@@ -311,6 +347,7 @@ fun WalletScreen(
                 }
             }
         }
+        }
     }
 }
 
@@ -334,19 +371,33 @@ fun WalletStatTile(label: String, value: String, modifier: Modifier = Modifier) 
 fun CoinRechargeScreen(
     uiState: TikNpUiState,
     viewModel: TikNpViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenAuth: () -> Unit = {}
 ) {
     val colors = LocalTikNpColors.current
+    val context = LocalContext.current
+    val paymentState by viewModel.paymentUiState.collectAsStateWithLifecycle()
+    val isSignedIn = uiState.prefs.isLoggedIn && !uiState.prefs.isGuest
     var selectedPkg by remember(uiState.coinPackages) { mutableStateOf(uiState.coinPackages[1]) }
     var selectedProvider by remember { mutableStateOf(PaymentProvider.KHALTI) }
     var showConfirmDialog by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding()
-    ) {
+    fun launchCheckoutUrl(url: String) {
+        runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            context.startActivity(intent)
+        }.onFailure {
+            viewModel.showMessage("Open checkout in browser: $url")
+        }
+    }
+
+    TikNpResponsiveContainer(maxWidth = 760.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -364,6 +415,139 @@ fun CoinRechargeScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (!isSignedIn) {
+                item {
+                    Surface(
+                        color = WarningAmber.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, WarningAmber.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = WarningAmber)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Account Required", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(
+                                    "Sign in with a TikNP account before initiating Khalti or eSewa checkout.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            TextButton(onClick = onOpenAuth, modifier = Modifier.testTag("recharge_signin_button")) {
+                                Text("Sign In", color = colors.accent, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+
+            paymentState.errorMessage?.let { err ->
+                item {
+                    Surface(
+                        color = NeonPink.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, NeonPink.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = NeonPink)
+                            Text(err, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { viewModel.clearPaymentError() }) {
+                                Text("Dismiss", color = NeonPink)
+                            }
+                        }
+                    }
+                }
+            }
+
+            paymentState.successMessage?.let { msg ->
+                item {
+                    Surface(
+                        color = SuccessGreen.copy(alpha = 0.14f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.dp, SuccessGreen.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(Icons.Filled.Verified, contentDescription = null, tint = SuccessGreen)
+                            Text(msg, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { viewModel.clearPaymentSuccess() }) {
+                                Text("OK", color = SuccessGreen)
+                            }
+                        }
+                    }
+                }
+            }
+
+            val pendingTxId = paymentState.pendingTransactionId
+            val pendingProvider = paymentState.pendingProvider
+            val pendingPkg = paymentState.pendingPackage
+            if (!pendingTxId.isNullOrBlank() && pendingProvider != null && pendingPkg != null) {
+                item {
+                    Surface(
+                        color = colors.bgSecondary,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(1.5.dp, NeonCyan.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                            .testTag("pending_payment_card")
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                "Pending ${pendingProvider.displayName} Verification",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                "Transaction $pendingTxId • ${pendingPkg.coins + pendingPkg.bonusCoins} coins (NPR ${pendingPkg.priceNpr})",
+                                fontFamily = JetBrainsMonoFontFamily,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = { viewModel.verifyPendingPayment(onVerified = onBack) },
+                                    enabled = !paymentState.isVerifying,
+                                    colors = ButtonDefaults.buttonColors(containerColor = SuccessGreen),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("verify_payment_button")
+                                ) {
+                                    if (paymentState.isVerifying) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    Text(if (paymentState.isVerifying) "Verifying…" else "Verify Payment", color = Color.White)
+                                }
+                                paymentState.pendingPaymentUrl?.let { url ->
+                                    OutlinedButton(onClick = { launchCheckoutUrl(url) }) {
+                                        Text("Open Checkout")
+                                    }
+                                }
+                                TextButton(onClick = { viewModel.cancelPendingPayment() }) {
+                                    Text("Cancel", color = colors.textSecondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item {
                 Text("Select NPR Coin Package", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
             }
@@ -443,7 +627,7 @@ fun CoinRechargeScreen(
                                 Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = brandColor)
                                 Spacer(Modifier.height(6.dp))
                                 Text(provider.displayName, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text("Wallet Checkout", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Text("Server-Verified", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                             }
                         }
                     }
@@ -472,7 +656,10 @@ fun CoinRechargeScreen(
         }
 
         Button(
-            onClick = { showConfirmDialog = true },
+            onClick = {
+                if (!isSignedIn) onOpenAuth() else showConfirmDialog = true
+            },
+            enabled = !paymentState.isInitiating && !paymentState.isVerifying,
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (selectedProvider == PaymentProvider.KHALTI) KhaltiPurple else EsewaGreen
             ),
@@ -482,10 +669,21 @@ fun CoinRechargeScreen(
                 .height(52.dp)
                 .testTag("recharge_checkout_button")
         ) {
-            Text(
-                text = "Pay NPR ${selectedPkg.priceNpr} via ${selectedProvider.displayName}",
-                fontWeight = FontWeight.Bold
-            )
+            if (paymentState.isInitiating) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
+                Spacer(Modifier.width(8.dp))
+                Text("Initiating ${selectedProvider.displayName}…", fontWeight = FontWeight.Bold)
+            } else {
+                Text(
+                    text = if (isSignedIn) {
+                        "Pay NPR ${selectedPkg.priceNpr} via ${selectedProvider.displayName}"
+                    } else {
+                        "Sign In to Recharge Coins"
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
         }
     }
 
@@ -495,19 +693,21 @@ fun CoinRechargeScreen(
             title = { Text("Confirm ${selectedProvider.displayName} Checkout") },
             text = {
                 Text(
-                    "Adding ${selectedPkg.coins + selectedPkg.bonusCoins} coins for NPR ${selectedPkg.priceNpr}.\n\n" +
-                        "Initiating payment via ${uiState.backendConfig.apiBaseUrl()}/api/v1/payments/${selectedProvider.name.lowercase()} (with automatic local ledger sync if server offline)."
+                    "Purchasing ${selectedPkg.coins + selectedPkg.bonusCoins} coins for NPR ${selectedPkg.priceNpr}.\n\n" +
+                        "NestJS (${uiState.backendConfig.apiBaseUrl()}) will create a ${selectedProvider.displayName} checkout session and credit coins only after gateway verification succeeds."
                 )
             },
             confirmButton = {
                 Button(
                     onClick = {
                         showConfirmDialog = false
-                        viewModel.rechargeCoins(selectedPkg, selectedProvider, onBack)
+                        viewModel.initiateCoinRecharge(selectedPkg, selectedProvider) { url ->
+                            launchCheckoutUrl(url)
+                        }
                     },
                     modifier = Modifier.testTag("confirm_recharge_dialog")
                 ) {
-                    Text("Confirm Recharge")
+                    Text("Proceed to ${selectedProvider.displayName}")
                 }
             },
             dismissButton = {
@@ -520,6 +720,7 @@ fun CoinRechargeScreen(
 @Composable
 fun GiftCatalogScreen(
     uiState: TikNpUiState,
+    viewModel: TikNpViewModel,
     onBack: () -> Unit,
     onOpenRecharge: () -> Unit
 ) {
@@ -527,17 +728,21 @@ fun GiftCatalogScreen(
     var tabIndex by remember { mutableIntStateOf(0) }
     var selectedRarity by remember { mutableStateOf<GiftRarity?>(null) }
 
+    LaunchedEffect(uiState.prefs.isLoggedIn, uiState.prefs.isGuest) {
+        viewModel.syncEarningsAndGiftHistory()
+    }
+
     val filteredGifts = remember(uiState.giftCatalog, selectedRarity) {
         if (selectedRarity == null) uiState.giftCatalog
         else uiState.giftCatalog.filter { it.rarity == selectedRarity }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding()
-    ) {
+    TikNpResponsiveContainer(maxWidth = 840.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -551,8 +756,16 @@ fun GiftCatalogScreen(
                 }
                 Text("Gift Catalog", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
             }
-            TextButton(onClick = onOpenRecharge) {
-                Text("${uiState.prefs.coinBalance} 🪙 +", color = CoinGold, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { viewModel.syncEarningsAndGiftHistory() },
+                    modifier = Modifier.testTag("gifts_refresh")
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh gifts", tint = colors.textPrimary)
+                }
+                TextButton(onClick = onOpenRecharge) {
+                    Text("${uiState.prefs.coinBalance} 🪙 +", color = CoinGold, fontWeight = FontWeight.Bold)
+                }
             }
         }
 
@@ -657,31 +870,56 @@ fun GiftCatalogScreen(
                 }
             }
         }
+        }
     }
 }
 
 @Composable
 fun EarningsScreen(
     uiState: TikNpUiState,
+    viewModel: TikNpViewModel,
     onBack: () -> Unit
 ) {
     val colors = LocalTikNpColors.current
-    val earnedCoins = uiState.prefs.creatorEarnedCoins
-    val estimatedNpr = (earnedCoins * 0.5).toInt()
+    val earningsState by viewModel.earningsUiState.collectAsStateWithLifecycle()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("earnings_back")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+    LaunchedEffect(uiState.prefs.isLoggedIn, uiState.prefs.isGuest) {
+        viewModel.syncEarningsAndGiftHistory()
+    }
+
+    val earnedCoins = earningsState.earnedCoins ?: uiState.prefs.creatorEarnedCoins
+    val estimatedNpr = earningsState.estimatedNpr ?: (earnedCoins * 0.5).toInt()
+    val rails = earningsState.supportedRails.ifEmpty {
+        listOf("Khalti Merchant Settlement (Nepal)", "eSewa Creator Payouts (Nepal)")
+    }
+
+    val thresholdProgress = (earnedCoins.toFloat() / earningsState.minimumCoinsThreshold.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+
+    TikNpResponsiveContainer(maxWidth = 760.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack, modifier = Modifier.testTag("earnings_back")) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.textPrimary)
+                }
+                Text(stringResource(R.string.earnings_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
             }
-            Text(stringResource(R.string.earnings_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+            IconButton(
+                onClick = { viewModel.syncEarningsAndGiftHistory() },
+                modifier = Modifier.testTag("earnings_refresh")
+            ) {
+                Icon(Icons.Filled.Refresh, contentDescription = "Refresh earnings", tint = colors.textPrimary)
+            }
         }
 
         Surface(
@@ -695,9 +933,17 @@ fun EarningsScreen(
                 Icon(Icons.Filled.Info, contentDescription = null, tint = WarningAmber)
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text("Payout Policy Pending", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                    Text(
+                        text = earningsState.payoutStatus.ifBlank { "Payout Policy Pending" },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary
+                    )
                     Spacer(Modifier.height(4.dp))
-                    Text(stringResource(R.string.earnings_policy_notice), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(
+                        text = earningsState.policyNotice.ifBlank { stringResource(R.string.earnings_policy_notice) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
                 }
             }
         }
@@ -710,10 +956,49 @@ fun EarningsScreen(
                 .border(1.dp, colors.border, RoundedCornerShape(18.dp))
         ) {
             Column(modifier = Modifier.padding(18.dp)) {
-                Text("Accumulated Creator Gifts", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+                Text(
+                    text = if (earningsState.isServerSynced) "Accumulated Creator Gifts (Synced)" else "Accumulated Creator Gifts",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.textSecondary
+                )
                 Spacer(Modifier.height(6.dp))
                 Text("$earnedCoins coins", style = MaterialTheme.typography.displaySmall, color = CoinGold)
                 Text("Estimated Gross Share: NPR $estimatedNpr", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                if (earningsState.isServerSynced && (earningsState.availableNpr > 0 || earningsState.pendingNpr > 0)) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Available: NPR ${earningsState.availableNpr} • Pending: NPR ${earningsState.pendingNpr}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "Threshold Progress",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        text = "${(thresholdProgress * 100).toInt()}% of ${earningsState.minimumCoinsThreshold} coins",
+                        fontFamily = JetBrainsMonoFontFamily,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NeonCyan
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { thresholdProgress },
+                    color = CoinGold,
+                    trackColor = colors.bgTertiary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                )
             }
         }
 
@@ -726,10 +1011,16 @@ fun EarningsScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Supported Payout Rails (When Enabled)", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                Text("• Khalti Merchant Settlement (Nepal)", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                Text("• eSewa Creator Payouts (Nepal)", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                Text("• Minimum threshold: 2,000 coins", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                rails.forEach { rail ->
+                    Text("• $rail", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                }
+                Text(
+                    text = "• Minimum threshold: ${earningsState.minimumCoinsThreshold} coins",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
             }
+        }
         }
     }
 }

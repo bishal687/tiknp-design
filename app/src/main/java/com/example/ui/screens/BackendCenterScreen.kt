@@ -67,6 +67,7 @@ import com.example.data.remote.BackendConfig
 import com.example.data.remote.PortHealthStatus
 import com.example.data.remote.TikNpEnvironment
 import com.example.data.remote.TikNpEnvironmentMode
+import com.example.ui.components.TikNpAuroraBackdrop
 import com.example.ui.components.TikNpGlassCard
 import com.example.ui.components.TikNpGradientButton
 import com.example.ui.theme.ElectricViolet
@@ -132,10 +133,7 @@ fun BackendCenterScreen(
     val onlineCount = portStatuses.count { it.isReachable }
     val totalCount = if (portStatuses.isEmpty()) 8 else portStatuses.size
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary),
+    TikNpAuroraBackdrop(
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(

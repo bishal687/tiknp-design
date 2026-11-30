@@ -93,6 +93,7 @@ import com.example.ui.components.CreatorAvatar
 import com.example.ui.components.LivePulseBadge
 import com.example.ui.components.SendCoinsBottomSheet
 import com.example.ui.components.SupportersBottomSheet
+import com.example.ui.components.TikNpAuroraBackdrop
 import com.example.ui.components.TikNpCameraPreview
 import com.example.ui.components.TikNpGlassCard
 import com.example.ui.components.TikNpGradientButton
@@ -135,10 +136,7 @@ fun LiveDiscoveryScreen(
         uiState.liveSessions.filter { it.isScheduled }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary),
+    TikNpAuroraBackdrop(
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
@@ -388,7 +386,8 @@ fun LiveRoomScreen(
     uiState: TikNpUiState,
     viewModel: TikNpViewModel,
     onBack: () -> Unit,
-    onOpenRecharge: () -> Unit
+    onOpenRecharge: () -> Unit,
+    onOpenAuth: () -> Unit = {}
 ) {
     val session = uiState.liveSessions.firstOrNull { it.id == sessionId } ?: uiState.liveSessions.first()
     val isHostMode = session.hostId == TikNpSeedData.MY_USER_ID
@@ -714,6 +713,15 @@ fun LiveRoomScreen(
                             fontSize = 11.sp,
                             modifier = Modifier.weight(1f)
                         )
+                        val errText = liveStageState.activeRoomError.orEmpty()
+                        if (!uiState.prefs.isLoggedIn || uiState.prefs.isGuest || errText.contains("sign in", ignoreCase = true) || errText.contains("401")) {
+                            TextButton(
+                                onClick = onOpenAuth,
+                                modifier = Modifier.testTag("live_error_signin")
+                            ) {
+                                Text("Sign In", color = NeonCyan, fontSize = 11.sp)
+                            }
+                        }
                         TextButton(onClick = { viewModel.retryWhepPlayback(session) }) {
                             Text("Retry", color = NeonCyan, fontSize = 11.sp)
                         }

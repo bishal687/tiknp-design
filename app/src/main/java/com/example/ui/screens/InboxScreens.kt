@@ -67,6 +67,7 @@ import com.example.data.model.NotificationCategory
 import com.example.ui.components.CreatorAvatar
 import com.example.ui.components.TikNpEmptyState
 import com.example.ui.components.TikNpGlassCard
+import com.example.ui.components.TikNpResponsiveContainer
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalTikNpColors
 import com.example.ui.theme.NeonCyan
@@ -81,7 +82,8 @@ fun InboxScreen(
     uiState: TikNpUiState,
     viewModel: TikNpViewModel,
     onOpenNotifications: () -> Unit,
-    onOpenChat: (String) -> Unit
+    onOpenChat: (String) -> Unit,
+    onOpenAuth: () -> Unit = {}
 ) {
     val colors = LocalTikNpColors.current
     val wsConnected by viewModel.wsConnected.collectAsStateWithLifecycle()
@@ -92,12 +94,18 @@ fun InboxScreen(
         if (unreadOnly) uiState.conversations.filter { it.unreadCount > 0 } else uiState.conversations
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding()
-    ) {
+    LaunchedEffect(uiState.prefs.isLoggedIn, uiState.prefs.isGuest) {
+        if (uiState.prefs.isLoggedIn && !uiState.prefs.isGuest) {
+            viewModel.syncInboxAndNotifications()
+        }
+    }
+
+    TikNpResponsiveContainer(maxWidth = 760.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -129,6 +137,30 @@ fun InboxScreen(
                         .testTag("inbox_new_message_button")
                 ) {
                     Icon(Icons.Filled.AddComment, contentDescription = stringResource(R.string.inbox_new_message), tint = colors.textPrimary)
+                }
+            }
+        }
+
+        if (!uiState.prefs.isLoggedIn || uiState.prefs.isGuest) {
+            TikNpGlassCard(
+                accentGlow = true,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Sign in to sync DMs & notifications", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text("Real-time messaging and activity alerts require an active account.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    }
+                    TextButton(
+                        onClick = onOpenAuth,
+                        modifier = Modifier.testTag("inbox_signin_button")
+                    ) {
+                        Text("Sign In", color = NeonCyan, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
         }
@@ -299,6 +331,7 @@ fun InboxScreen(
                 }
             }
         }
+        }
     }
 
     if (showNewMessageSheet) {
@@ -352,17 +385,20 @@ fun ChatThreadScreen(
     val messages by viewModel.observeMessages(conversationId).collectAsStateWithLifecycle(initialValue = emptyList())
     var draft by remember { mutableStateOf("") }
 
-    LaunchedEffect(conversationId) {
+    LaunchedEffect(conversationId, uiState.prefs.isLoggedIn, uiState.prefs.isGuest) {
+        if (uiState.prefs.isLoggedIn && !uiState.prefs.isGuest) {
+            viewModel.syncConversationMessages(conversationId)
+        }
         viewModel.markConversationRead(conversationId)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-    ) {
+    TikNpResponsiveContainer(maxWidth = 760.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -472,6 +508,7 @@ fun ChatThreadScreen(
                 )
             }
         }
+        }
     }
 }
 
@@ -480,10 +517,13 @@ fun NotificationsScreen(
     uiState: TikNpUiState,
     viewModel: TikNpViewModel,
     onBack: () -> Unit,
-    onOpenCreatorProfile: (String) -> Unit
+    onOpenCreatorProfile: (String) -> Unit,
+    onOpenVideoDetail: (String) -> Unit = {},
+    onOpenLiveRoom: (String) -> Unit = {}
 ) {
     val colors = LocalTikNpColors.current
     var selectedCategory by remember { mutableStateOf(NotificationCategory.ALL) }
+    val notificationTargets by viewModel.notificationTargets.collectAsStateWithLifecycle()
 
     val items = remember(uiState.notifications, selectedCategory) {
         if (selectedCategory == NotificationCategory.ALL) {
@@ -493,12 +533,18 @@ fun NotificationsScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bgPrimary)
-            .statusBarsPadding()
-    ) {
+    LaunchedEffect(uiState.prefs.isLoggedIn, uiState.prefs.isGuest) {
+        if (uiState.prefs.isLoggedIn && !uiState.prefs.isGuest) {
+            viewModel.syncInboxAndNotifications()
+        }
+    }
+
+    TikNpResponsiveContainer(maxWidth = 760.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -558,7 +604,38 @@ fun NotificationsScreen(
                             .border(1.dp, if (item.isRead) colors.border else colors.accent.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
                             .clickable {
                                 viewModel.markNotificationRead(item)
-                                onOpenCreatorProfile(item.actorId)
+                                val target = notificationTargets[item.id]
+                                when {
+                                    target?.liveSessionId != null -> onOpenLiveRoom(target.liveSessionId)
+                                    target?.postId != null -> onOpenVideoDetail(target.postId)
+                                    item.category == NotificationCategory.LIVE -> {
+                                        val liveSession = uiState.liveSessions.firstOrNull {
+                                            it.hostId == item.actorId ||
+                                                it.hostName.equals(item.actorName, ignoreCase = true)
+                                        }
+                                        if (liveSession != null) {
+                                            onOpenLiveRoom(liveSession.id)
+                                        } else {
+                                            onOpenCreatorProfile(item.actorId)
+                                        }
+                                    }
+                                    item.category == NotificationCategory.LIKES ||
+                                    item.category == NotificationCategory.COMMENTS ||
+                                    item.category == NotificationCategory.MENTIONS -> {
+                                        val matchedPost = uiState.publishedPosts.firstOrNull { post ->
+                                            val previewMatch = item.previewText?.takeIf { it.length >= 4 }?.let { snippet ->
+                                                post.caption.contains(snippet.take(18), ignoreCase = true)
+                                            } == true
+                                            previewMatch || post.creatorId == item.actorId
+                                        }
+                                        if (matchedPost != null) {
+                                            onOpenVideoDetail(matchedPost.id)
+                                        } else {
+                                            onOpenCreatorProfile(item.actorId)
+                                        }
+                                    }
+                                    else -> onOpenCreatorProfile(item.actorId)
+                                }
                             }
                             .testTag("notification_item_${item.id}")
                     ) {
@@ -604,6 +681,7 @@ fun NotificationsScreen(
                     }
                 }
             }
+        }
         }
     }
 }
