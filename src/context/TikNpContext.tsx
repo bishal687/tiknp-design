@@ -5,7 +5,9 @@ import {
   ChatMessage,
   CoinPackage,
   Conversation,
+  CreatorGender,
   CreatorProfile,
+  ExpenseGiftPackage,
   GiftCelebrationEvent,
   GiftHistoryRecord,
   GiftItem,
@@ -36,10 +38,14 @@ import {
   createSeedWalletTransactions,
   DEFAULT_USER_PREFERENCES,
   DEMO_VIDEO_URL,
+  EXPENSE_GIFT_PACKAGES,
   GIFT_CATALOG,
+  GIFT_CATEGORIES,
   INITIAL_LIVE_CHAT,
   INITIAL_SUPPORTERS,
   MY_USER_ID,
+  resolveCreatorGender,
+  resolveGiftCategory,
   SEED_CREATORS,
   SEED_LIVE_SESSIONS,
 } from '../data/seedData';
@@ -117,16 +123,41 @@ function loadPersistedState(): PersistedTikNpState {
           })
         : fallback.liveSessions;
 
+    const hydratedCreators =
+      Array.isArray(parsed.creators) && parsed.creators.length > 0
+        ? [
+            ...parsed.creators.map((c) => {
+              const seedMatch = fallback.creators.find((fc) => fc.id === c.id);
+              return {
+                ...c,
+                gender: c.gender ?? seedMatch?.gender ?? resolveCreatorGender(c.username, fallback.creators),
+              };
+            }),
+            ...fallback.creators.filter(
+              (fc) => !parsed.creators!.some((pc) => pc.id === fc.id)
+            ),
+          ]
+        : fallback.creators;
+
+    const hydratedGiftHistory = Array.isArray(parsed.giftHistory)
+      ? parsed.giftHistory.map((gh) => ({
+          ...gh,
+          giftCategory: gh.giftCategory ?? resolveGiftCategory(gh.giftName, gh.coinCost),
+          recipientGender:
+            gh.recipientGender ?? resolveCreatorGender(gh.peerUsername, hydratedCreators),
+        }))
+      : fallback.giftHistory;
+
     return {
       preferences: { ...fallback.preferences, ...(parsed.preferences ?? {}) },
-      creators: Array.isArray(parsed.creators) && parsed.creators.length > 0 ? parsed.creators : fallback.creators,
+      creators: hydratedCreators,
       posts: Array.isArray(parsed.posts) && parsed.posts.length > 0 ? parsed.posts : fallback.posts,
       comments: Array.isArray(parsed.comments) ? parsed.comments : fallback.comments,
       liveSessions: hydratedLiveSessions,
       liveChats: parsed.liveChats ?? fallback.liveChats,
       supportersByRoom: parsed.supportersByRoom ?? fallback.supportersByRoom,
       walletTransactions: Array.isArray(parsed.walletTransactions) ? parsed.walletTransactions : fallback.walletTransactions,
-      giftHistory: Array.isArray(parsed.giftHistory) ? parsed.giftHistory : fallback.giftHistory,
+      giftHistory: hydratedGiftHistory,
       conversations: Array.isArray(parsed.conversations) ? parsed.conversations : fallback.conversations,
       chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : fallback.chatMessages,
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : fallback.notifications,
@@ -221,9 +252,18 @@ interface TikNpContextValue {
     gift: GiftItem;
     recipientName: string;
     recipientUsername: string;
+    recipientGender?: CreatorGender;
     liveSessionId?: string;
     pkSide?: 'host' | 'opponent';
     quantity?: number;
+  }) => boolean;
+  sendGiftPackage: (params: {
+    pkg: ExpenseGiftPackage;
+    recipientName: string;
+    recipientUsername: string;
+    recipientGender?: CreatorGender;
+    liveSessionId?: string;
+    pkSide?: 'host' | 'opponent';
   }) => boolean;
 
   // LIVE & Studio
@@ -1024,6 +1064,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       gift,
       recipientName,
       recipientUsername,
+      recipientGender,
       liveSessionId,
       pkSide,
       quantity = 1,
@@ -1031,6 +1072,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       gift: GiftItem;
       recipientName: string;
       recipientUsername: string;
+      recipientGender?: CreatorGender;
       liveSessionId?: string;
       pkSide?: 'host' | 'opponent';
       quantity?: number;
@@ -1043,10 +1085,14 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       const now = Date.now();
       const qtySuffix = qty > 1 ? ` ×${qty}` : '';
+      const resolvedGender =
+        recipientGender ?? resolveCreatorGender(recipientUsername, state.creators);
+      const genderLabel =
+        resolvedGender === 'female' ? 'Female' : resolvedGender === 'male' ? 'Male' : 'Duo';
       const tx: WalletTransaction = {
         id: `tx_${now}`,
         title: `Sent ${gift.name}${qtySuffix} ${gift.emoji}`,
-        subtitle: `To @${recipientUsername}${liveSessionId ? ' in LIVE Room' : ' on Short Feed'}`,
+        subtitle: `To @${recipientUsername} (${genderLabel} • ${gift.category})${liveSessionId ? ' in LIVE Room' : ' on Short Feed'}`,
         coinDelta: -totalCost,
         amountNpr: null,
         provider: null,
@@ -1059,8 +1105,10 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         id: `gh_${now}`,
         giftName: `${gift.name}${qtySuffix}`,
         giftEmoji: gift.emoji,
+        giftCategory: gift.category,
         coinCost: totalCost,
         peerUsername: recipientUsername,
+        recipientGender: resolvedGender,
         direction: 'sent',
         createdAtLabel: 'Just now',
         timestamp: now,
@@ -1150,7 +1198,159 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       showMessage(`Sent ${gift.name}${qtySuffix} ${gift.emoji} to ${recipientName}!`);
       return true;
     },
-    [showMessage, state.preferences.coinBalance, state.preferences.myUsername]
+    [showMessage, state.creators, state.preferences.coinBalance, state.preferences.myUsername]
+  );
+
+  const sendGiftPackage = useCallback(
+    ({
+      pkg,
+      recipientName,
+      recipientUsername,
+      recipientGender,
+      liveSessionId,
+      pkSide,
+    }: {
+      pkg: ExpenseGiftPackage;
+      recipientName: string;
+      recipientUsername: string;
+      recipientGender?: CreatorGender;
+      liveSessionId?: string;
+      pkSide?: 'host' | 'opponent';
+    }): boolean => {
+      if (state.preferences.coinBalance < pkg.totalCoins) {
+        showMessage(`Need ${pkg.totalCoins} coins for ${pkg.name} — recharge in Wallet`);
+        return false;
+      }
+      const items = pkg.giftIds
+        .map((id) => GIFT_CATALOG.find((g) => g.id === id))
+        .filter((g): g is GiftItem => Boolean(g));
+      if (items.length === 0) return false;
+
+      const now = Date.now();
+      const resolvedGender =
+        recipientGender ?? resolveCreatorGender(recipientUsername, state.creators);
+      const genderLabel =
+        resolvedGender === 'female' ? 'Female' : resolvedGender === 'male' ? 'Male' : 'Duo';
+      const leadEmoji = items[0].emoji;
+
+      const tx: WalletTransaction = {
+        id: `tx_${now}`,
+        title: `Sent ${pkg.name} Pack ${leadEmoji}`,
+        subtitle: `To @${recipientUsername} (${genderLabel} • ${pkg.expenseBand} • ${pkg.dominantCategory})`,
+        coinDelta: -pkg.totalCoins,
+        amountNpr: null,
+        provider: null,
+        txType: 'debit',
+        status: 'Completed',
+        createdAtLabel: 'Just now',
+        timestamp: now,
+      };
+
+      const historyEntries: GiftHistoryRecord[] = items.map((item, idx) => ({
+        id: `gh_${now}_${idx}`,
+        giftName: item.name,
+        giftEmoji: item.emoji,
+        giftCategory: item.category,
+        coinCost: item.coinCost,
+        peerUsername: recipientUsername,
+        recipientGender: resolvedGender,
+        direction: 'sent',
+        createdAtLabel: 'Just now',
+        timestamp: now + idx,
+      }));
+
+      setState((prev) => {
+        const nextLiveChats = { ...prev.liveChats };
+        const nextSupporters = { ...prev.supportersByRoom };
+        const nextSessions = prev.liveSessions.map((s) => {
+          if (s.id !== liveSessionId) return s;
+          const updatedPk =
+            s.pkBattle && s.pkBattle.isActive && s.pkBattle.status === 'active'
+              ? {
+                  ...s.pkBattle,
+                  hostScore:
+                    (pkSide ?? 'host') === 'host'
+                      ? s.pkBattle.hostScore + pkg.totalCoins
+                      : s.pkBattle.hostScore,
+                  opponentScore:
+                    pkSide === 'opponent'
+                      ? s.pkBattle.opponentScore + pkg.totalCoins
+                      : s.pkBattle.opponentScore,
+                }
+              : s.pkBattle;
+          return {
+            ...s,
+            giftGoalCurrent: s.giftGoalCurrent + pkg.totalCoins,
+            pkBattle: updatedPk,
+          };
+        });
+
+        if (liveSessionId) {
+          const chatEntry: LiveChatMessage = {
+            id: `lc_${now}`,
+            senderName: prev.preferences.myUsername,
+            message: `sent ${pkg.name} Pack (${pkg.totalCoins} coins)`,
+            isGift: true,
+            giftEmoji: leadEmoji,
+          };
+          nextLiveChats[liveSessionId] = [...(nextLiveChats[liveSessionId] ?? []), chatEntry];
+
+          const existingList = nextSupporters[liveSessionId] ?? [];
+          const idx = existingList.findIndex((s) => s.username === prev.preferences.myUsername);
+          if (idx >= 0) {
+            nextSupporters[liveSessionId] = existingList
+              .map((s, i) =>
+                i === idx
+                  ? {
+                      ...s,
+                      coinsContributed: s.coinsContributed + pkg.totalCoins,
+                      topGiftEmoji: leadEmoji,
+                    }
+                  : s
+              )
+              .sort((a, b) => b.coinsContributed - a.coinsContributed);
+          } else {
+            nextSupporters[liveSessionId] = [
+              ...existingList,
+              {
+                username: prev.preferences.myUsername,
+                displayName: prev.preferences.myDisplayName,
+                coinsContributed: pkg.totalCoins,
+                topGiftEmoji: leadEmoji,
+              },
+            ].sort((a, b) => b.coinsContributed - a.coinsContributed);
+          }
+        }
+
+        return {
+          ...prev,
+          preferences: {
+            ...prev.preferences,
+            coinBalance: prev.preferences.coinBalance - pkg.totalCoins,
+            totalSpentCoins: prev.preferences.totalSpentCoins + pkg.totalCoins,
+          },
+          walletTransactions: [tx, ...prev.walletTransactions],
+          giftHistory: [...historyEntries, ...prev.giftHistory],
+          liveSessions: nextSessions,
+          liveChats: nextLiveChats,
+          supportersByRoom: nextSupporters,
+        };
+      });
+
+      setLatestGiftCelebration({
+        id: now,
+        senderUsername: state.preferences.myUsername,
+        recipientName,
+        giftName: `${pkg.name} (${items.length} gifts)`,
+        giftEmoji: leadEmoji,
+        quantity: 1,
+        totalCoins: pkg.totalCoins,
+        isPremium: pkg.expenseBand !== 'Daily Micro',
+      });
+      showMessage(`Sent ${pkg.name} (${pkg.totalCoins} coins) to ${recipientName}!`);
+      return true;
+    },
+    [showMessage, state.creators, state.preferences.coinBalance, state.preferences.myUsername]
   );
 
   const getLiveChat = useCallback(
@@ -1815,6 +2015,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       deletePost,
       purchaseCoins,
       sendGift,
+      sendGiftPackage,
       getLiveChat,
       getSupporters,
       sendLiveChat,
@@ -1890,6 +2091,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       deletePost,
       purchaseCoins,
       sendGift,
+      sendGiftPackage,
       getLiveChat,
       getSupporters,
       sendLiveChat,
@@ -1930,4 +2132,4 @@ export function useTikNp(): TikNpContextValue {
   return ctx;
 }
 
-export { COIN_PACKAGES, GIFT_CATALOG, NotificationCategory };
+export { COIN_PACKAGES, EXPENSE_GIFT_PACKAGES, GIFT_CATALOG, GIFT_CATEGORIES, NotificationCategory };

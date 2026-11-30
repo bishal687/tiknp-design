@@ -9,6 +9,7 @@ import {
   Edit3,
   Eye,
   Film,
+  Gift,
   Heart,
   HelpCircle,
   Lock,
@@ -17,8 +18,10 @@ import {
   MessageCircle,
   Play,
   RotateCcw,
+  Send,
   Settings,
   ShieldBan,
+  Sparkles,
   Trash2,
   UserCheck,
   Video,
@@ -26,7 +29,13 @@ import {
   X,
 } from 'lucide-react';
 import { AppRoute } from '../types/tiknp';
-import { formatCompactCount, getGenreCoverUrl, MY_USER_ID } from '../data/seedData';
+import {
+  EXPENSE_GIFT_PACKAGES,
+  formatCompactCount,
+  getGenreCoverUrl,
+  MY_USER_ID,
+  resolveGiftCategory,
+} from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import {
   CreatorAvatar,
@@ -399,11 +408,46 @@ export const UserProfileScreen: React.FC<{
     blockCreator,
     unblockCreator,
     openOrCreateConversation,
+    sendGiftPackage,
   } = useTikNp();
 
   const creator = state.creators.find((c) => c.id === creatorId);
   const [showGift, setShowGift] = useState(false);
   const [showReport, setShowReport] = useState(false);
+
+  const creatorGiftStats = useMemo(() => {
+    if (!creator) {
+      return {
+        totalCoins: 0,
+        giftCount: 0,
+        topCategory: null as string | null,
+        targetGender: 'male' as 'female' | 'male',
+        packages: EXPENSE_GIFT_PACKAGES.filter((p) => p.targetGender === 'male'),
+      };
+    }
+    const sentToCreator = state.giftHistory.filter(
+      (g) =>
+        g.direction === 'sent' &&
+        g.peerUsername.toLowerCase() === creator.username.toLowerCase()
+    );
+    const totalCoins = sentToCreator.reduce((s, g) => s + g.coinCost, 0);
+    const catCounts: Record<string, number> = {};
+    for (const g of sentToCreator) {
+      const cat = g.giftCategory ?? resolveGiftCategory(g.giftName, g.coinCost);
+      catCounts[cat] = (catCounts[cat] ?? 0) + g.coinCost;
+    }
+    const topCategory =
+      Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    const targetGender: 'female' | 'male' = creator.gender === 'female' ? 'female' : 'male';
+    const packages = EXPENSE_GIFT_PACKAGES.filter((p) => p.targetGender === targetGender);
+    return {
+      totalCoins,
+      giftCount: sentToCreator.length,
+      topCategory,
+      targetGender,
+      packages,
+    };
+  }, [creator, state.giftHistory]);
 
   if (!creator) {
     return (
@@ -470,6 +514,24 @@ export const UserProfileScreen: React.FC<{
           <div className="text-xs text-[var(--text-secondary)]">
             @{creator.username} • {creator.location}
           </div>
+          <div className="flex items-center justify-center gap-1.5 mt-1.5 flex-wrap">
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                creator.gender === 'female'
+                  ? 'bg-[#F23868]/15 text-[#FF7AA2] border border-[#F23868]/35'
+                  : 'bg-[#25F4EE]/15 text-[#25F4EE] border border-[#25F4EE]/35'
+              }`}
+            >
+              {creator.gender === 'female'
+                ? '♀ Female Creator'
+                : creator.gender === 'duo'
+                  ? '👥 Co-Ed Duo'
+                  : '♂ Male Creator'}
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-[10px] font-semibold text-[var(--text-secondary)] capitalize">
+              {creator.genreKey}
+            </span>
+          </div>
         </div>
         <p className="text-sm text-[var(--text-secondary)] max-w-md">{creator.bio}</p>
 
@@ -519,9 +581,9 @@ export const UserProfileScreen: React.FC<{
           <button
             type="button"
             onClick={() => setShowGift(true)}
-            className="px-4 py-2 rounded-full bg-[#FFD166] text-[#0A0A0F] text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FFD166] text-[#0A0A0F] text-xs font-bold cursor-pointer"
           >
-            Send Gift
+            <Gift size={14} /> Send Gift
           </button>
           {liveSession && (
             <button
@@ -532,6 +594,66 @@ export const UserProfileScreen: React.FC<{
               <LivePulseBadge label="Join LIVE" />
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Creator Expense & Gift Package Match */}
+      <div className="p-4 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Sparkles size={15} className="text-[#FFD166]" />
+            <span className="font-display text-sm font-bold text-[var(--text-primary)]">
+              Gift Analysis & Expense Packages ({creator.gender === 'female' ? '♀ Female' : '♂ Male'})
+            </span>
+          </div>
+          <span className="text-xs font-mono-num text-[#FFD166] font-bold">
+            {creatorGiftStats.giftCount > 0
+              ? `Gifted ${creatorGiftStats.totalCoins.toLocaleString()}🪙 (${creatorGiftStats.topCategory})`
+              : 'No gifts sent yet'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {creatorGiftStats.packages.map((pkg) => (
+            <div
+              key={pkg.id}
+              className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-2"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-1">
+                  <span
+                    className="text-[10px] font-extrabold uppercase"
+                    style={{ color: pkg.accentColor }}
+                  >
+                    {pkg.expenseBand}
+                  </span>
+                  <span className="text-[10px] text-[var(--text-secondary)]">
+                    {pkg.dominantCategory}
+                  </span>
+                </div>
+                <div className="font-display text-xs font-bold text-[var(--text-primary)] mt-1">
+                  {pkg.name}
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)] line-clamp-2 mt-0.5">
+                  {pkg.tagline}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  sendGiftPackage({
+                    pkg,
+                    recipientName: creator.displayName,
+                    recipientUsername: creator.username,
+                    recipientGender: creator.gender,
+                  })
+                }
+                className="w-full py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+              >
+                <Send size={11} /> Send • {pkg.totalCoins}🪙
+              </button>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -561,6 +683,7 @@ export const UserProfileScreen: React.FC<{
         open={showGift}
         recipientName={creator.displayName}
         recipientUsername={creator.username}
+        recipientGender={creator.gender}
         defaultTier="short_feed"
         onClose={() => setShowGift(false)}
         onNavigateWallet={() => onNavigate({ name: 'Wallet' })}

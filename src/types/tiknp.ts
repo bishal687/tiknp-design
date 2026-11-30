@@ -26,6 +26,15 @@ export enum NotificationCategory {
   MENTIONS = 'Mentions',
 }
 
+export type CreatorGender = 'female' | 'male' | 'duo';
+
+export type GiftCategory =
+  | 'Nepali Snacks'
+  | 'Floral & Love'
+  | 'Culture & Music'
+  | 'Luxury & Rides'
+  | 'Himalayan VIP';
+
 export interface CreatorProfile {
   id: string;
   username: string;
@@ -39,6 +48,7 @@ export interface CreatorProfile {
   isFollowing: boolean;
   isBlocked: boolean;
   genreKey: string;
+  gender: CreatorGender;
   isLiveNow: boolean;
 }
 
@@ -210,11 +220,27 @@ export interface GiftItem {
   name: string;
   emoji: string;
   coinCost: number;
-  category: string;
+  category: GiftCategory;
   tier: 'short_feed' | 'live_premium';
+  recommendedFor?: 'female' | 'male' | 'all';
   animated?: boolean;
   rarity: GiftRarity;
   description: string;
+}
+
+export interface ExpenseGiftPackage {
+  id: string;
+  name: string;
+  tagline: string;
+  targetGender: 'female' | 'male';
+  expenseBand: 'Daily Micro' | 'Weekly Social' | 'Monthly VIP';
+  giftIds: string[];
+  totalCoins: number;
+  priceNprEst: number;
+  dominantCategory: GiftCategory;
+  badge: string;
+  accentColor: string;
+  reason: string;
 }
 
 export interface GiftCelebrationEvent {
@@ -245,8 +271,10 @@ export interface GiftHistoryRecord {
   id: string;
   giftName: string;
   giftEmoji: string;
+  giftCategory?: GiftCategory;
   coinCost: number;
   peerUsername: string;
+  recipientGender?: CreatorGender;
   direction: 'sent' | 'received';
   createdAtLabel: string;
   timestamp: number;

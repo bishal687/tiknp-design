@@ -12,27 +12,195 @@ import {
   EyeOff,
   Gift,
   Info,
+  Send,
   ShieldAlert,
   Sparkles,
   TrendingUp,
+  Users,
   Wallet,
+  X,
 } from 'lucide-react';
-import { AppRoute, CoinPackage, GiftRarity, PaymentProvider } from '../types/tiknp';
+import {
+  AppRoute,
+  CoinPackage,
+  CreatorProfile,
+  ExpenseGiftPackage,
+  GiftCategory,
+  GiftItem,
+  GiftRarity,
+  PaymentProvider,
+} from '../types/tiknp';
 import {
   COIN_PACKAGES,
+  EXPENSE_GIFT_PACKAGES,
   getRarityColor,
   GIFT_CATALOG,
+  GIFT_CATEGORIES,
+  resolveCreatorGender,
+  resolveGiftCategory,
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
-import { TikNpEmptyState } from '../components/CommonComponents';
+import { CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
+
+const CreatorPackagePickerModal: React.FC<{
+  open: boolean;
+  pkg: ExpenseGiftPackage | null;
+  gift: GiftItem | null;
+  creators: CreatorProfile[];
+  coinBalance: number;
+  onClose: () => void;
+  onSelectCreator: (creator: CreatorProfile) => void;
+  onGoRecharge: () => void;
+}> = ({
+  open,
+  pkg,
+  gift,
+  creators,
+  coinBalance,
+  onClose,
+  onSelectCreator,
+  onGoRecharge,
+}) => {
+  const [genderTab, setGenderTab] = useState<'all' | 'female' | 'male'>(
+    pkg?.targetGender ?? (gift?.recommendedFor === 'female' ? 'female' : gift?.recommendedFor === 'male' ? 'male' : 'all')
+  );
+
+  React.useEffect(() => {
+    if (pkg) setGenderTab(pkg.targetGender);
+    else if (gift?.recommendedFor === 'female' || gift?.recommendedFor === 'male') {
+      setGenderTab(gift.recommendedFor);
+    } else {
+      setGenderTab('all');
+    }
+  }, [pkg, gift, open]);
+
+  if (!open || (!pkg && !gift)) return null;
+
+  const cost = pkg ? pkg.totalCoins : gift!.coinCost;
+  const canAfford = coinBalance >= cost;
+  const filteredCreators = creators.filter((c) => {
+    if (c.isBlocked) return false;
+    if (genderTab === 'all') return true;
+    return c.gender === genderTab;
+  });
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-md max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] shadow-2xl overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-color)]">
+          <div className="min-w-0">
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)] truncate">
+              {pkg ? `Send ${pkg.name}` : `Send ${gift!.emoji} ${gift!.name}`}
+            </h3>
+            <p className="text-xs text-[var(--text-secondary)] truncate">
+              {cost.toLocaleString()} coins • Choose a creator to gift
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close creator picker"
+            className="w-8 h-8 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        <div className="p-4 space-y-3 overflow-y-auto">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+            {[
+              { id: 'all' as const, label: 'All Creators' },
+              { id: 'female' as const, label: '♀ Female' },
+              { id: 'male' as const, label: '♂ Male' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setGenderTab(t.id)}
+                className={`py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                  genderTab === t.id
+                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {!canAfford && (
+            <div className="p-3 rounded-2xl bg-[#FFD166]/15 border border-[#FFD166]/40 flex items-center justify-between gap-2 text-xs">
+              <span className="text-[#FFD166] font-bold">
+                Need {(cost - coinBalance).toLocaleString()} more coins
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onGoRecharge();
+                }}
+                className="px-3 py-1 rounded-full bg-[#FFD166] text-[#090612] font-extrabold cursor-pointer"
+              >
+                Recharge
+              </button>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            {filteredCreators.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                disabled={!canAfford}
+                onClick={() => onSelectCreator(c)}
+                className="w-full p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#F23868] disabled:opacity-50 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <CreatorAvatar
+                    displayName={c.displayName}
+                    size={40}
+                    isLive={c.isLiveNow}
+                    genreKey={c.genreKey}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1">
+                      <span className="text-sm font-bold text-[var(--text-primary)] truncate">
+                        {c.displayName}
+                      </span>
+                      {c.verified && <VerifiedBadge size={13} />}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                      @{c.username} • {c.gender === 'female' ? '♀ Female' : c.gender === 'male' ? '♂ Male' : '👥 Duo'} • {c.genreKey}
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-extrabold">
+                  <Send size={11} /> {cost}🪙
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 export const WalletScreen: React.FC<{
   onBack: () => void;
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
-  const { state, preferences, toggleHideBalance } = useTikNp();
+  const { state, preferences, toggleHideBalance, sendGiftPackage } = useTikNp();
   const [txFilter, setTxFilter] = useState<'all' | 'credit' | 'debit'>('all');
-  const [expensePeriod, setExpensePeriod] = useState<'daily' | 'monthly'>('daily');
+  const [expensePeriod, setExpensePeriod] = useState<'daily' | 'monthly'>('monthly');
+  const [packageGenderTab, setPackageGenderTab] = useState<'female' | 'male'>('female');
+  const [pickerPkg, setPickerPkg] = useState<ExpenseGiftPackage | null>(null);
 
   const filteredTx = useMemo(() => {
     if (txFilter === 'all') return state.walletTransactions;
@@ -71,15 +239,35 @@ export const WalletScreen: React.FC<{
     const rechargedCoins = recharges.reduce((sum, t) => sum + t.coinDelta, 0);
     const receivedCoins = receivedGifts.reduce((sum, g) => sum + g.coinCost, 0);
 
-    // Split gift spend into Short Feed Small (<= 30 coins), LIVE Premium (>= 50 coins), and Other/Fees
     let shortFeedCoins = 0;
     let shortFeedCount = 0;
     let livePremiumCoins = 0;
     let livePremiumCount = 0;
 
+    let femaleCoins = 0;
+    let femaleCount = 0;
+    let maleCoins = 0;
+    let maleCount = 0;
+    let duoCoins = 0;
+
+    const categoryMap: Record<
+      GiftCategory,
+      { coins: number; count: number; femaleCoins: number; maleCoins: number }
+    > = {
+      'Nepali Snacks': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
+      'Floral & Love': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
+      'Culture & Music': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
+      'Luxury & Rides': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
+      'Himalayan VIP': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
+    };
+
+    const femaleCatCoins: Record<string, number> = {};
+    const maleCatCoins: Record<string, number> = {};
+
     for (const gh of sentGifts) {
+      const cleanName = gh.giftName.replace(/\s*×\d+$/, '').toLowerCase();
       const catalogItem = GIFT_CATALOG.find(
-        (c) => c.name.toLowerCase() === gh.giftName.toLowerCase()
+        (c) => c.name.toLowerCase() === cleanName
       );
       const isShortFeed = catalogItem
         ? catalogItem.tier === 'short_feed'
@@ -91,12 +279,50 @@ export const WalletScreen: React.FC<{
         livePremiumCoins += gh.coinCost;
         livePremiumCount += 1;
       }
+
+      const category =
+        gh.giftCategory ?? resolveGiftCategory(gh.giftName, gh.coinCost);
+      const gender =
+        gh.recipientGender ?? resolveCreatorGender(gh.peerUsername, state.creators);
+
+      categoryMap[category].coins += gh.coinCost;
+      categoryMap[category].count += 1;
+
+      if (gender === 'female') {
+        femaleCoins += gh.coinCost;
+        femaleCount += 1;
+        categoryMap[category].femaleCoins += gh.coinCost;
+        femaleCatCoins[category] = (femaleCatCoins[category] ?? 0) + gh.coinCost;
+      } else if (gender === 'male') {
+        maleCoins += gh.coinCost;
+        maleCount += 1;
+        categoryMap[category].maleCoins += gh.coinCost;
+        maleCatCoins[category] = (maleCatCoins[category] ?? 0) + gh.coinCost;
+      } else {
+        duoCoins += gh.coinCost;
+      }
     }
+
+    const totalGenderCoins = Math.max(1, femaleCoins + maleCoins);
+    const femalePct = Math.round((femaleCoins / totalGenderCoins) * 100);
+    const malePct = femaleCoins + maleCoins === 0 ? 0 : 100 - femalePct;
+    const femaleTopCat =
+      Object.entries(femaleCatCoins).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Floral & Love';
+    const maleTopCat =
+      Object.entries(maleCatCoins).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Nepali Snacks';
+
+    const categoriesSorted = GIFT_CATEGORIES.map((cat) => ({
+      category: cat,
+      ...categoryMap[cat],
+    })).sort((a, b) => b.coins - a.coins);
+    const totalCatCoins = Math.max(
+      1,
+      categoriesSorted.reduce((s, c) => s + c.coins, 0)
+    );
 
     const otherDebitCoins = Math.max(0, spentCoins - (shortFeedCoins + livePremiumCoins));
     const serviceFeeNpr = Math.round(rechargedNpr * 0.1);
 
-    // 7-day daily spending bars
     const last7Days = Array.from({ length: 7 }, (_, i) => {
       const daysAgo = 6 - i;
       const start = now - (daysAgo + 1) * dayMs;
@@ -114,12 +340,14 @@ export const WalletScreen: React.FC<{
 
     const maxBar = Math.max(100, ...last7Days.map((d) => d.coins));
 
-    // Gift package affordability from current balance
     const chiyaCount = Math.floor(preferences.coinBalance / 1);
     const momoCount = Math.floor(preferences.coinBalance / 5);
     const roseCount = Math.floor(preferences.coinBalance / 10);
     const crownCount = Math.floor(preferences.coinBalance / 50);
     const supercarCount = Math.floor(preferences.coinBalance / 500);
+
+    const femaleCreatorCount = state.creators.filter((c) => c.gender === 'female').length;
+    const maleCreatorCount = state.creators.filter((c) => c.gender === 'male').length;
 
     return {
       spentCoins,
@@ -134,6 +362,21 @@ export const WalletScreen: React.FC<{
       otherDebitCoins,
       serviceFeeNpr,
       sentGiftCount: sentGifts.length,
+      femaleCoins,
+      femaleCount,
+      femalePct,
+      femaleAvg: femaleCount > 0 ? Math.round(femaleCoins / femaleCount) : 0,
+      femaleTopCat,
+      femaleCreatorCount,
+      maleCoins,
+      maleCount,
+      malePct,
+      maleAvg: maleCount > 0 ? Math.round(maleCoins / maleCount) : 0,
+      maleTopCat,
+      maleCreatorCount,
+      duoCoins,
+      categoriesSorted,
+      totalCatCoins,
       last7Days,
       maxBar,
       chiyaCount,
@@ -145,6 +388,7 @@ export const WalletScreen: React.FC<{
   }, [
     expensePeriod,
     preferences.coinBalance,
+    state.creators,
     state.giftHistory,
     state.walletTransactions,
   ]);
@@ -154,6 +398,11 @@ export const WalletScreen: React.FC<{
     expenseAnalytics.shortFeedCoins +
       expenseAnalytics.livePremiumCoins +
       expenseAnalytics.otherDebitCoins
+  );
+
+  const visibleExpensePackages = useMemo(
+    () => EXPENSE_GIFT_PACKAGES.filter((p) => p.targetGender === packageGenderTab),
+    [packageGenderTab]
   );
 
   return (
@@ -527,6 +776,226 @@ export const WalletScreen: React.FC<{
             </div>
           </div>
         </div>
+
+        {/* Male vs Female Expense Split (Analyzed from Creator Details) */}
+        <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Users size={15} className="text-[#25F4EE]" />
+              <span className="text-xs font-bold text-[var(--text-primary)]">
+                Male vs. Female Expense Analysis (By Creator Detail)
+              </span>
+            </div>
+            <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
+              ♀ {expenseAnalytics.femaleCreatorCount} Female • ♂ {expenseAnalytics.maleCreatorCount} Male Creators
+            </span>
+          </div>
+
+          {/* Visual Male vs Female Share Bar */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold">
+              <span className="text-[#FF7AA2]">
+                ♀ Female Creators ({expenseAnalytics.femalePct}%)
+              </span>
+              <span className="text-[#25F4EE]">
+                ♂ Male Creators ({expenseAnalytics.malePct}%)
+              </span>
+            </div>
+            <div className="h-3 rounded-full bg-[var(--bg-secondary)] overflow-hidden flex">
+              <div
+                className="h-full bg-gradient-to-r from-[#F23868] to-[#FF7AA2] transition-all"
+                style={{ width: `${Math.max(expenseAnalytics.femaleCoins > 0 ? 8 : 0, expenseAnalytics.femalePct)}%` }}
+              />
+              <div
+                className="h-full bg-gradient-to-r from-[#38BDF8] to-[#25F4EE] transition-all"
+                style={{ width: `${Math.max(expenseAnalytics.maleCoins > 0 ? 8 : 0, expenseAnalytics.malePct)}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[#F23868]/30 space-y-1">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span className="text-[#FF7AA2]">♀ Female Creator Spend</span>
+                <span className="font-mono-num text-white">
+                  {expenseAnalytics.femaleCoins.toLocaleString()} coins
+                </span>
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                {expenseAnalytics.femaleCount} gift{expenseAnalytics.femaleCount === 1 ? '' : 's'} • Avg{' '}
+                {expenseAnalytics.femaleAvg} coins • ≈ NPR{' '}
+                {Math.round(expenseAnalytics.femaleCoins * 0.9).toLocaleString()}
+              </div>
+              <div className="text-[11px] text-[#FFD166] font-semibold">
+                Top Category: {expenseAnalytics.femaleTopCat}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[#25F4EE]/30 space-y-1">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span className="text-[#25F4EE]">♂ Male Creator Spend</span>
+                <span className="font-mono-num text-white">
+                  {expenseAnalytics.maleCoins.toLocaleString()} coins
+                </span>
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                {expenseAnalytics.maleCount} gift{expenseAnalytics.maleCount === 1 ? '' : 's'} • Avg{' '}
+                {expenseAnalytics.maleAvg} coins • ≈ NPR{' '}
+                {Math.round(expenseAnalytics.maleCoins * 0.9).toLocaleString()}
+              </div>
+              <div className="text-[11px] text-[#FFD166] font-semibold">
+                Top Category: {expenseAnalytics.maleTopCat}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Categories Gifted Analysis */}
+        <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-[var(--text-primary)]">
+              Categories Gifted Analysis ({expensePeriod === 'daily' ? '24h' : '30d'})
+            </span>
+            <span className="text-[10px] text-[var(--text-secondary)]">
+              Coins • Female vs Male split
+            </span>
+          </div>
+          <div className="space-y-2.5">
+            {expenseAnalytics.categoriesSorted.map((row) => {
+              const pct = Math.round((row.coins / expenseAnalytics.totalCatCoins) * 100);
+              return (
+                <div key={row.category} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-semibold text-[var(--text-primary)] truncate">
+                        {row.category}
+                      </span>
+                      <span className="text-[10px] text-[var(--text-secondary)] shrink-0">
+                        ({row.count} gift{row.count === 1 ? '' : 's'})
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 font-mono-num text-[11px]">
+                      <span className="text-[#FF7AA2]">♀ {row.femaleCoins}</span>
+                      <span className="text-[#25F4EE]">♂ {row.maleCoins}</span>
+                      <span className="font-extrabold text-[#FFD166]">
+                        {row.coins} ({pct}%)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[var(--bg-secondary)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#F23868] via-[#9B5DE5] to-[#25F4EE]"
+                      style={{ width: `${Math.max(row.coins > 0 ? 5 : 0, pct)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Expense-Based Packages for Female & Male Creators */}
+      <section className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+              Expense Packages • Male & Female Creators
+            </h2>
+            <p className="text-[11px] text-[var(--text-secondary)]">
+              Tailored bundles from creator details & your daily/monthly gifting expenses
+            </p>
+          </div>
+          <div className="flex p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+            {[
+              { id: 'female' as const, label: '♀ Female Creators' },
+              { id: 'male' as const, label: '♂ Male Creators' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setPackageGenderTab(t.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  packageGenderTab === t.id
+                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
+                    : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {visibleExpensePackages.map((pkg) => {
+            const packItems = pkg.giftIds
+              .map((id) => GIFT_CATALOG.find((g) => g.id === id))
+              .filter((g): g is GiftItem => Boolean(g));
+            return (
+              <div
+                key={pkg.id}
+                className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-extrabold"
+                      style={{
+                        backgroundColor: `${pkg.accentColor}22`,
+                        color: pkg.accentColor,
+                      }}
+                    >
+                      {pkg.expenseBand}
+                    </span>
+                    <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                      {pkg.dominantCategory}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 py-1">
+                    {packItems.map((it) => (
+                      <span
+                        key={it.id}
+                        title={`${it.name} (${it.coinCost} coins)`}
+                        className="w-9 h-9 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-xl"
+                      >
+                        {it.emoji}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div>
+                    <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+                      {pkg.name}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                      {pkg.reason}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-[var(--border-color)] flex items-center justify-between gap-2">
+                  <div>
+                    <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
+                      🪙 {pkg.totalCoins.toLocaleString()}
+                    </div>
+                    <div className="text-[10px] font-mono-num text-[var(--text-secondary)]">
+                      ≈ NPR {pkg.priceNprEst.toLocaleString()}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPickerPkg(pkg)}
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold hover:opacity-95 cursor-pointer"
+                  >
+                    <Send size={12} /> Gift Now
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       {/* Policy Notice */}
@@ -625,6 +1094,26 @@ export const WalletScreen: React.FC<{
           </div>
         )}
       </section>
+
+      <CreatorPackagePickerModal
+        open={Boolean(pickerPkg)}
+        pkg={pickerPkg}
+        gift={null}
+        creators={state.creators}
+        coinBalance={preferences.coinBalance}
+        onClose={() => setPickerPkg(null)}
+        onGoRecharge={() => onNavigate({ name: 'CoinRecharge' })}
+        onSelectCreator={(creator) => {
+          if (!pickerPkg) return;
+          const ok = sendGiftPackage({
+            pkg: pickerPkg,
+            recipientName: creator.displayName,
+            recipientUsername: creator.username,
+            recipientGender: creator.gender,
+          });
+          if (ok) setPickerPkg(null);
+        }}
+      />
     </div>
   );
 };
@@ -837,19 +1326,32 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
 };
 
 export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
-  const { state } = useTikNp();
-  const [tab, setTab] = useState<'catalog' | 'history'>('catalog');
+  const { state, preferences, sendGift, sendGiftPackage } = useTikNp();
+  const [tab, setTab] = useState<'catalog' | 'packages' | 'history'>('catalog');
   const [tierFilter, setTierFilter] = useState<'all' | 'short_feed' | 'live_premium'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'All' | GiftCategory>('All');
+  const [genderFilter, setGenderFilter] = useState<'all' | 'female' | 'male'>('all');
   const [rarityFilter, setRarityFilter] = useState<'All' | GiftRarity>('All');
   const [historyFilter, setHistoryFilter] = useState<'received' | 'sent' | 'all'>('received');
+  const [pickerGift, setPickerGift] = useState<GiftItem | null>(null);
+  const [pickerPkg, setPickerPkg] = useState<ExpenseGiftPackage | null>(null);
 
   const filteredGifts = useMemo(() => {
     return GIFT_CATALOG.filter((g) => {
       if (tierFilter !== 'all' && g.tier !== tierFilter) return false;
+      if (categoryFilter !== 'All' && g.category !== categoryFilter) return false;
+      if (genderFilter !== 'all' && g.recommendedFor !== genderFilter && g.recommendedFor !== 'all') {
+        return false;
+      }
       if (rarityFilter !== 'All' && g.rarity !== rarityFilter) return false;
       return true;
     });
-  }, [tierFilter, rarityFilter]);
+  }, [tierFilter, categoryFilter, genderFilter, rarityFilter]);
+
+  const filteredPackages = useMemo(() => {
+    if (genderFilter === 'all') return EXPENSE_GIFT_PACKAGES;
+    return EXPENSE_GIFT_PACKAGES.filter((p) => p.targetGender === genderFilter);
+  }, [genderFilter]);
 
   const filteredHistory = useMemo(() => {
     if (historyFilter === 'all') return state.giftHistory;
@@ -858,7 +1360,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-5 pb-24 space-y-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -867,21 +1369,37 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           >
             <ArrowLeft size={16} />
           </button>
-          <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-            {tab === 'catalog' ? 'Nepal Gift Packages' : 'Gift History'}
-          </h1>
+          <div>
+            <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
+              {tab === 'catalog'
+                ? 'Nepal Gift Catalog'
+                : tab === 'packages'
+                  ? 'Male & Female Packages'
+                  : 'Gift History'}
+            </h1>
+            <p className="text-[11px] text-[var(--text-secondary)]">
+              Balance:{' '}
+              <span className="font-mono-num font-bold text-[#FFD166]">
+                {preferences.coinBalance.toLocaleString()} coins
+              </span>
+            </p>
+          </div>
         </div>
         <div className="flex p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
-          {(['catalog', 'history'] as const).map((t) => (
+          {[
+            { id: 'catalog' as const, label: 'Gifts' },
+            { id: 'packages' as const, label: 'Packages' },
+            { id: 'history' as const, label: 'History' },
+          ].map((t) => (
             <button
-              key={t}
+              key={t.id}
               type="button"
-              onClick={() => setTab(t)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize cursor-pointer ${
-                tab === t ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)]'
+              onClick={() => setTab(t.id)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                tab === t.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)]'
               }`}
             >
-              {t}
+              {t.label}
             </button>
           ))}
         </div>
@@ -892,7 +1410,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           {/* Short Feed Small vs LIVE Premium Tier Selector */}
           <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
             {[
-              { id: 'all' as const, label: 'All Packages' },
+              { id: 'all' as const, label: 'All Tiers' },
               { id: 'short_feed' as const, label: 'Short Feed (Small)' },
               { id: 'live_premium' as const, label: 'LIVE Premium' },
             ].map((t) => (
@@ -911,21 +1429,63 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             ))}
           </div>
 
+          {/* Gifted Category Filter Chips */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-            {(['All', ...Object.values(GiftRarity)] as const).map((r) => (
+            {(['All', ...GIFT_CATEGORIES] as const).map((cat) => (
               <button
-                key={r}
+                key={cat}
                 type="button"
-                onClick={() => setRarityFilter(r)}
+                onClick={() => setCategoryFilter(cat)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
-                  rarityFilter === r
-                    ? 'bg-[var(--accent)] text-white'
+                  categoryFilter === cat
+                    ? 'bg-[#25F4EE] text-[#090612]'
                     : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
                 }`}
               >
-                {r}
+                {cat}
               </button>
             ))}
+          </div>
+
+          {/* Gender Recommendation + Rarity Filter Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              {[
+                { id: 'all' as const, label: 'All Creators' },
+                { id: 'female' as const, label: '♀ Female Match' },
+                { id: 'male' as const, label: '♂ Male Match' },
+              ].map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGenderFilter(g.id)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                    genderFilter === g.id
+                      ? 'bg-[#F23868] text-white'
+                      : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {(['All', ...Object.values(GiftRarity)] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRarityFilter(r)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                    rarityFilter === r
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -948,13 +1508,24 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
                         style={{ backgroundColor: `${color}22`, color }}
                       >
-                        {g.tier === 'short_feed' ? 'Short Feed' : g.rarity}
+                        {g.category}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--text-secondary)] mt-1">{g.description}</p>
-                    <div className="mt-2 font-mono-num text-xs font-extrabold text-[#FFD166]">
-                      🪙 {g.coinCost.toLocaleString()} coins • {g.category}
-                      {g.animated ? ' • Animated' : ''}
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <span className="font-mono-num text-xs font-extrabold text-[#FFD166]">
+                        🪙 {g.coinCost.toLocaleString()} coins
+                        {g.recommendedFor && g.recommendedFor !== 'all'
+                          ? ` • ${g.recommendedFor === 'female' ? '♀ Female' : '♂ Male'}`
+                          : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPickerGift(g)}
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <Send size={11} /> Send
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -962,6 +1533,93 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             })}
           </div>
         </>
+      ) : tab === 'packages' ? (
+        <div className="space-y-4">
+          <div className="flex items-center gap-2">
+            {[
+              { id: 'all' as const, label: 'All Expense Packs' },
+              { id: 'female' as const, label: '♀ Female Creator Packs' },
+              { id: 'male' as const, label: '♂ Male Creator Packs' },
+            ].map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => setGenderFilter(g.id)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                  genderFilter === g.id
+                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
+                    : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {g.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {filteredPackages.map((pkg) => {
+              const items = pkg.giftIds
+                .map((id) => GIFT_CATALOG.find((g) => g.id === id))
+                .filter((g): g is GiftItem => Boolean(g));
+              return (
+                <div
+                  key={pkg.id}
+                  className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold"
+                      style={{ backgroundColor: `${pkg.accentColor}22`, color: pkg.accentColor }}
+                    >
+                      {pkg.badge} • {pkg.expenseBand}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#25F4EE]">
+                      {pkg.dominantCategory}
+                    </span>
+                  </div>
+
+                  <div>
+                    <div className="font-display text-base font-bold text-[var(--text-primary)]">
+                      {pkg.name}
+                    </div>
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">{pkg.reason}</p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {items.map((it) => (
+                      <span
+                        key={it.id}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
+                      >
+                        <span>{it.emoji}</span>
+                        <span className="font-semibold text-[var(--text-primary)]">{it.name}</span>
+                        <span className="font-mono-num text-[#FFD166] font-bold">
+                          {it.coinCost}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="pt-2 border-t border-[var(--border-color)] flex items-center justify-between">
+                    <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
+                      🪙 {pkg.totalCoins.toLocaleString()} coins{' '}
+                      <span className="text-xs text-[var(--text-secondary)] font-normal">
+                        (≈ NPR {pkg.priceNprEst.toLocaleString()})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPickerPkg(pkg)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold cursor-pointer"
+                    >
+                      <Send size={12} /> Send Pack
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       ) : (
         <div className="space-y-4">
           {/* Received | Sent Tabs matching Reference Gift History */}
@@ -989,37 +1647,90 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             />
           ) : (
             <div className="space-y-2.5">
-              {filteredHistory.map((gh) => (
-                <div
-                  key={gh.id}
-                  className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">{gh.giftEmoji}</span>
-                    <div>
-                      <div className="text-sm font-bold text-[var(--text-primary)]">
-                        @{gh.peerUsername}
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)]">
-                        {gh.direction === 'sent' ? `Sent ${gh.giftName}` : `Sent you ${gh.giftName}`} •{' '}
-                        {gh.createdAtLabel}
+              {filteredHistory.map((gh) => {
+                const cat = gh.giftCategory ?? resolveGiftCategory(gh.giftName, gh.coinCost);
+                const gender =
+                  gh.recipientGender ?? resolveCreatorGender(gh.peerUsername, state.creators);
+                return (
+                  <div
+                    key={gh.id}
+                    className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="text-2xl shrink-0">{gh.giftEmoji}</span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-bold text-[var(--text-primary)]">
+                            @{gh.peerUsername}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
+                              gender === 'female'
+                                ? 'bg-[#F23868]/15 text-[#FF7AA2]'
+                                : 'bg-[#25F4EE]/15 text-[#25F4EE]'
+                            }`}
+                          >
+                            {gender === 'female' ? '♀ Female' : gender === 'male' ? '♂ Male' : '👥 Duo'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-[9px] font-semibold text-[var(--text-secondary)]">
+                            {cat}
+                          </span>
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                          {gh.direction === 'sent'
+                            ? `Sent ${gh.giftName}`
+                            : `Sent you ${gh.giftName}`}{' '}
+                          • {gh.createdAtLabel}
+                        </div>
                       </div>
                     </div>
+                    <span
+                      className={`font-mono-num text-xs font-bold shrink-0 ${
+                        gh.direction === 'received' ? 'text-[#22C55E]' : 'text-[#F23868]'
+                      }`}
+                    >
+                      {gh.direction === 'received' ? '+' : '-'}
+                      {gh.coinCost}
+                    </span>
                   </div>
-                  <span
-                    className={`font-mono-num text-xs font-bold ${
-                      gh.direction === 'received' ? 'text-[#22C55E]' : 'text-[#F23868]'
-                    }`}
-                  >
-                    {gh.direction === 'received' ? '+' : '-'}
-                    {gh.coinCost}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
       )}
+
+      <CreatorPackagePickerModal
+        open={Boolean(pickerGift || pickerPkg)}
+        pkg={pickerPkg}
+        gift={pickerGift}
+        creators={state.creators}
+        coinBalance={preferences.coinBalance}
+        onClose={() => {
+          setPickerGift(null);
+          setPickerPkg(null);
+        }}
+        onGoRecharge={onBack}
+        onSelectCreator={(creator) => {
+          if (pickerPkg) {
+            const ok = sendGiftPackage({
+              pkg: pickerPkg,
+              recipientName: creator.displayName,
+              recipientUsername: creator.username,
+              recipientGender: creator.gender,
+            });
+            if (ok) setPickerPkg(null);
+          } else if (pickerGift) {
+            const ok = sendGift({
+              gift: pickerGift,
+              recipientName: creator.displayName,
+              recipientUsername: creator.username,
+              recipientGender: creator.gender,
+            });
+            if (ok) setPickerGift(null);
+          }
+        }}
+      />
     </div>
   );
 };

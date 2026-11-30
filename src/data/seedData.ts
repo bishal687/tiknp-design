@@ -2,7 +2,10 @@ import {
   ChatMessage,
   CoinPackage,
   Conversation,
+  CreatorGender,
   CreatorProfile,
+  ExpenseGiftPackage,
+  GiftCategory,
   GiftHistoryRecord,
   GiftItem,
   GiftRarity,
@@ -83,9 +86,9 @@ export const DEFAULT_USER_PREFERENCES: UserPreferencesState = {
   myUsername: 'aarav_ktm',
   myBio: 'Kathmandu creator • Morning chiya, Himalayan trails & acoustic jams',
   myLocation: 'Kathmandu, Nepal',
-  coinBalance: 1000,
-  totalPurchasedCoins: 1700,
-  totalSpentCoins: 700,
+  coinBalance: 2500,
+  totalPurchasedCoins: 3500,
+  totalSpentCoins: 1000,
   creatorEarnedCoins: 2410,
   hideBalance: false,
   privateAccount: false,
@@ -123,6 +126,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     isFollowing: true,
     isBlocked: false,
     genreKey: 'travel',
+    gender: 'female',
     isLiveNow: true,
   },
   {
@@ -138,6 +142,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     isFollowing: true,
     isBlocked: false,
     genreKey: 'food',
+    gender: 'male',
     isLiveNow: false,
   },
   {
@@ -153,6 +158,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     isFollowing: false,
     isBlocked: false,
     genreKey: 'music',
+    gender: 'male',
     isLiveNow: true,
   },
   {
@@ -168,6 +174,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     isFollowing: false,
     isBlocked: false,
     genreKey: 'travel',
+    gender: 'male',
     isLiveNow: false,
   },
   {
@@ -183,6 +190,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     isFollowing: true,
     isBlocked: false,
     genreKey: 'comedy',
+    gender: 'duo',
     isLiveNow: false,
   },
   {
@@ -198,6 +206,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     isFollowing: false,
     isBlocked: false,
     genreKey: 'technology',
+    gender: 'male',
     isLiveNow: true,
   },
   {
@@ -213,6 +222,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     isFollowing: false,
     isBlocked: false,
     genreKey: 'sports',
+    gender: 'male',
     isLiveNow: false,
   },
   {
@@ -228,6 +238,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     isFollowing: false,
     isBlocked: false,
     genreKey: 'fashion',
+    gender: 'female',
     isLiveNow: false,
   },
   {
@@ -243,7 +254,24 @@ export const SEED_CREATORS: CreatorProfile[] = [
     isFollowing: false,
     isBlocked: false,
     genreKey: 'gaming',
+    gender: 'male',
     isLiveNow: true,
+  },
+  {
+    id: 'c10',
+    username: 'maya_melodies',
+    displayName: 'Maya Rai',
+    bio: 'Folk-pop acoustic covers, Dharan tea hills & studio sessions.',
+    location: 'Dharan, Nepal',
+    verified: true,
+    followersCount: 138400,
+    followingCount: 164,
+    likesCount: 2180000,
+    isFollowing: true,
+    isBlocked: false,
+    genreKey: 'music',
+    gender: 'female',
+    isLiveNow: false,
   },
 ];
 
@@ -858,57 +886,219 @@ export const COIN_PACKAGES: CoinPackage[] = [
   { id: 'pkg_10000', name: 'Everest VIP', coins: 10000, bonusCoins: 2500, priceNpr: 6500, badge: 'Creator Tier' },
 ];
 
+export const GIFT_CATEGORIES: GiftCategory[] = [
+  'Nepali Snacks',
+  'Floral & Love',
+  'Culture & Music',
+  'Luxury & Rides',
+  'Himalayan VIP',
+];
+
 export const GIFT_CATALOG: GiftItem[] = [
   // Short Feed Small Packages (1 - 30 coins)
-  { id: 'g_chiya', name: 'Himalayan Chiya', emoji: '☕', coinCost: 1, category: 'Short Feed', tier: 'short_feed', rarity: GiftRarity.COMMON, description: 'Steaming cup of spiced Nepali masala chiya for quick cheers.' },
-  { id: 'g_momo', name: 'Chicken Momo', emoji: '🥟', coinCost: 5, category: 'Short Feed', tier: 'short_feed', rarity: GiftRarity.COMMON, description: 'Hot plate of Kathmandu steamed chicken momo with jhol achar.' },
-  { id: 'g_rose', name: 'Laligurans Rose', emoji: '🌹', coinCost: 10, category: 'Short Feed', tier: 'short_feed', rarity: GiftRarity.COMMON, description: "Nepal's national rhododendron bloom to brighten any short clip." },
-  { id: 'g_selroti', name: 'Sel Roti & Achar', emoji: '🍩', coinCost: 15, category: 'Short Feed', tier: 'short_feed', rarity: GiftRarity.RARE, description: 'Crispy festive Nepali ring bread bite for rising creators.' },
-  { id: 'g_laphing', name: 'Boudha Laphing', emoji: '🌶️', coinCost: 20, category: 'Short Feed', tier: 'short_feed', rarity: GiftRarity.RARE, description: 'Spicy Kathmandu street treat to fire up the comment section.' },
-  { id: 'g_khukuri', name: 'Khukuri Charm', emoji: '⚔️', coinCost: 30, category: 'Short Feed', tier: 'short_feed', rarity: GiftRarity.RARE, description: 'Heroic Gorkha crest salute for clutch reels and skills.' },
+  { id: 'g_chiya', name: 'Himalayan Chiya', emoji: '☕', coinCost: 1, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'all', rarity: GiftRarity.COMMON, description: 'Steaming cup of spiced Nepali masala chiya for quick cheers.' },
+  { id: 'g_momo', name: 'Chicken Momo', emoji: '🥟', coinCost: 5, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'male', rarity: GiftRarity.COMMON, description: 'Hot plate of Kathmandu steamed chicken momo with jhol achar.' },
+  { id: 'g_rose', name: 'Laligurans Rose', emoji: '🌹', coinCost: 10, category: 'Floral & Love', tier: 'short_feed', recommendedFor: 'female', rarity: GiftRarity.COMMON, description: "Nepal's national rhododendron bloom to brighten any short clip." },
+  { id: 'g_selroti', name: 'Sel Roti & Achar', emoji: '🍩', coinCost: 15, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'all', rarity: GiftRarity.RARE, description: 'Crispy festive Nepali ring bread bite for rising creators.' },
+  { id: 'g_laphing', name: 'Boudha Laphing', emoji: '🌶️', coinCost: 20, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'male', rarity: GiftRarity.RARE, description: 'Spicy Kathmandu street treat to fire up the comment section.' },
+  { id: 'g_marigold', name: 'Marigold Garland', emoji: '🌼', coinCost: 25, category: 'Floral & Love', tier: 'short_feed', recommendedFor: 'female', rarity: GiftRarity.RARE, description: 'Golden Sayapatri garland honoring style, travel, and festive clips.' },
+  { id: 'g_khukuri', name: 'Khukuri Charm', emoji: '⚔️', coinCost: 30, category: 'Culture & Music', tier: 'short_feed', recommendedFor: 'male', rarity: GiftRarity.RARE, description: 'Heroic Gorkha crest salute for clutch reels and skills.' },
 
   // LIVE Premium & Animated Packages (50 - 5,000 coins)
-  { id: 'g_dhaka', name: 'Dhaka Topi Crown', emoji: '👑', coinCost: 50, category: 'LIVE Classic', tier: 'live_premium', animated: true, rarity: GiftRarity.RARE, description: 'Handwoven Palpali Dhaka royalty badge for LIVE hosts.' },
-  { id: 'g_sarangi', name: 'Sarangi Encore', emoji: '🎻', coinCost: 100, category: 'LIVE Music', tier: 'live_premium', animated: true, rarity: GiftRarity.EPIC, description: 'Golden Himalayan folk strings serenade across the stage.' },
-  { id: 'g_yacht', name: 'Phewa Yacht', emoji: '⛵', coinCost: 299, category: 'LIVE Premium', tier: 'live_premium', animated: true, rarity: GiftRarity.EPIC, description: 'Luxury lakeside cruise animation across Pokhara.' },
-  { id: 'g_supercar', name: 'Thamel Supercar', emoji: '🏎️', coinCost: 500, category: 'LIVE Premium', tier: 'live_premium', animated: true, rarity: GiftRarity.LEGENDARY, description: 'Neon purple supercar stage entrance with laser trail.' },
-  { id: 'g_palace', name: 'Patan Royal Palace', emoji: '🏰', coinCost: 1000, category: 'LIVE VIP', tier: 'live_premium', animated: true, rarity: GiftRarity.LEGENDARY, description: 'Golden heritage palace celebration with full-screen fireworks.' },
-  { id: 'g_everest', name: 'Sagarmatha Summit', emoji: '🏔️', coinCost: 2500, category: 'LIVE VIP', tier: 'live_premium', animated: true, rarity: GiftRarity.EXCLUSIVE, description: 'Summit of Everest golden crown storm for PK champions.' },
-  { id: 'g_galaxy', name: 'Annapurna Galaxy', emoji: '🌌', coinCost: 5000, category: 'LIVE VIP', tier: 'live_premium', animated: true, rarity: GiftRarity.EXCLUSIVE, description: 'Full-screen cosmic Himalayan nebula aurora drop.' },
+  { id: 'g_dhaka', name: 'Dhaka Topi Crown', emoji: '👑', coinCost: 50, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.RARE, description: 'Handwoven Palpali Dhaka royalty badge for LIVE hosts.' },
+  { id: 'g_lantern', name: 'Swayambhu Lanterns', emoji: '🏮', coinCost: 75, category: 'Floral & Love', tier: 'live_premium', recommendedFor: 'female', animated: true, rarity: GiftRarity.EPIC, description: 'Glowing golden temple lanterns floating across the LIVE stage.' },
+  { id: 'g_sarangi', name: 'Sarangi Encore', emoji: '🎻', coinCost: 100, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.EPIC, description: 'Golden Himalayan folk strings serenade across the stage.' },
+  { id: 'g_yacht', name: 'Phewa Yacht', emoji: '⛵', coinCost: 299, category: 'Luxury & Rides', tier: 'live_premium', recommendedFor: 'female', animated: true, rarity: GiftRarity.EPIC, description: 'Luxury lakeside cruise animation across Pokhara.' },
+  { id: 'g_supercar', name: 'Thamel Supercar', emoji: '🏎️', coinCost: 500, category: 'Luxury & Rides', tier: 'live_premium', recommendedFor: 'male', animated: true, rarity: GiftRarity.LEGENDARY, description: 'Neon purple supercar stage entrance with laser trail.' },
+  { id: 'g_palace', name: 'Patan Royal Palace', emoji: '🏰', coinCost: 1000, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'female', animated: true, rarity: GiftRarity.LEGENDARY, description: 'Golden heritage palace celebration with full-screen fireworks.' },
+  { id: 'g_everest', name: 'Sagarmatha Summit', emoji: '🏔️', coinCost: 2500, category: 'Himalayan VIP', tier: 'live_premium', recommendedFor: 'male', animated: true, rarity: GiftRarity.EXCLUSIVE, description: 'Summit of Everest golden crown storm for PK champions.' },
+  { id: 'g_galaxy', name: 'Annapurna Galaxy', emoji: '🌌', coinCost: 5000, category: 'Himalayan VIP', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.EXCLUSIVE, description: 'Full-screen cosmic Himalayan nebula aurora drop.' },
 ];
+
+export const EXPENSE_GIFT_PACKAGES: ExpenseGiftPackage[] = [
+  {
+    id: 'pkg_female_daily',
+    name: 'Chiya & Laligurans Daily',
+    tagline: '1× Himalayan Chiya + 1× Laligurans Rose',
+    targetGender: 'female',
+    expenseBand: 'Daily Micro',
+    giftIds: ['g_chiya', 'g_rose'],
+    totalCoins: 11,
+    priceNprEst: 10,
+    dominantCategory: 'Floral & Love',
+    badge: 'Female Daily',
+    accentColor: '#F23868',
+    reason: 'Built for everyday Short Feed support to female travel, fashion & music creators.',
+  },
+  {
+    id: 'pkg_female_weekly',
+    name: 'Sayapatri & Lantern Pack',
+    tagline: '1× Marigold Garland + 1× Swayambhu Lanterns + 1× Dhaka Crown',
+    targetGender: 'female',
+    expenseBand: 'Weekly Social',
+    giftIds: ['g_marigold', 'g_lantern', 'g_dhaka'],
+    totalCoins: 150,
+    priceNprEst: 135,
+    dominantCategory: 'Floral & Love',
+    badge: 'Female Weekly',
+    accentColor: '#FF6B9D',
+    reason: 'Matches mid-week LIVE room gratitude with Floral & Love + Heritage flair.',
+  },
+  {
+    id: 'pkg_female_monthly',
+    name: 'Patan Queen Royal VIP',
+    tagline: '1× Patan Royal Palace + 1× Phewa Yacht + 1× Sarangi Encore',
+    targetGender: 'female',
+    expenseBand: 'Monthly VIP',
+    giftIds: ['g_palace', 'g_yacht', 'g_sarangi'],
+    totalCoins: 1399,
+    priceNprEst: 1259,
+    dominantCategory: 'Culture & Music',
+    badge: 'Female Monthly VIP',
+    accentColor: '#B388FF',
+    reason: 'Signature monthly milestone package for top female LIVE hosts & musicians.',
+  },
+  {
+    id: 'pkg_male_daily',
+    name: 'Chiya & Momo Bro Pack',
+    tagline: '1× Himalayan Chiya + 1× Chicken Momo + 1× Boudha Laphing',
+    targetGender: 'male',
+    expenseBand: 'Daily Micro',
+    giftIds: ['g_chiya', 'g_momo', 'g_laphing'],
+    totalCoins: 26,
+    priceNprEst: 23,
+    dominantCategory: 'Nepali Snacks',
+    badge: 'Male Daily',
+    accentColor: '#25F4EE',
+    reason: 'Matches daily micro-gifting for male food, moto-vlog & comedy creators.',
+  },
+  {
+    id: 'pkg_male_weekly',
+    name: 'Khukuri & Sarangi Hustle',
+    tagline: '1× Khukuri Charm + 1× Dhaka Crown + 1× Sarangi Encore',
+    targetGender: 'male',
+    expenseBand: 'Weekly Social',
+    giftIds: ['g_khukuri', 'g_dhaka', 'g_sarangi'],
+    totalCoins: 180,
+    priceNprEst: 162,
+    dominantCategory: 'Culture & Music',
+    badge: 'Male Weekly',
+    accentColor: '#FFD166',
+    reason: 'Designed for weekend acoustic LIVE sessions, sports runs & tech streams.',
+  },
+  {
+    id: 'pkg_male_monthly',
+    name: 'Thamel Supercar PK Boss',
+    tagline: '1× Thamel Supercar + 1× Dhaka Topi Crown',
+    targetGender: 'male',
+    expenseBand: 'Monthly VIP',
+    giftIds: ['g_supercar', 'g_dhaka'],
+    totalCoins: 550,
+    priceNprEst: 495,
+    dominantCategory: 'Luxury & Rides',
+    badge: 'Male Monthly VIP',
+    accentColor: '#38BDF8',
+    reason: 'High-impact monthly PK battle & gaming scrim stage drop for male creators.',
+  },
+];
+
+export function resolveCreatorGender(
+  usernameOrId: string,
+  creators: CreatorProfile[] = SEED_CREATORS
+): CreatorGender {
+  const clean = usernameOrId.trim().toLowerCase().replace(/^@/, '');
+  const match = creators.find(
+    (c) => c.username.toLowerCase() === clean || c.id.toLowerCase() === clean
+  );
+  if (match?.gender) return match.gender;
+  if (
+    clean.includes('sita') ||
+    clean.includes('anisha') ||
+    clean.includes('maya') ||
+    clean.includes('priya') ||
+    clean.includes('thamel_threads')
+  ) {
+    return 'female';
+  }
+  if (clean.includes('club') || clean.includes('&')) return 'duo';
+  return 'male';
+}
+
+export function resolveGiftCategory(giftName: string, coinCost: number): GiftCategory {
+  const clean = giftName.toLowerCase().replace(/\s*×\d+$/, '').trim();
+  const found = GIFT_CATALOG.find((g) => g.name.toLowerCase() === clean);
+  if (found) return found.category;
+  if (clean.includes('momo') || clean.includes('chiya') || clean.includes('laphing') || clean.includes('roti')) {
+    return 'Nepali Snacks';
+  }
+  if (clean.includes('rose') || clean.includes('star') || clean.includes('marigold') || clean.includes('lantern')) {
+    return 'Floral & Love';
+  }
+  if (clean.includes('car') || clean.includes('yacht')) {
+    return 'Luxury & Rides';
+  }
+  if (clean.includes('bonfire') || clean.includes('summit') || clean.includes('galaxy') || coinCost >= 2000) {
+    return 'Himalayan VIP';
+  }
+  return 'Culture & Music';
+}
 
 export function createSeedWalletTransactions(now = Date.now()): WalletTransaction[] {
   return [
     {
       id: 'tx1',
-      title: 'Coin Recharge (1,000 + 150 Bonus)',
-      subtitle: 'Paid via Khalti • NPR 850 (incl. 10% fee notice)',
-      coinDelta: 1150,
-      amountNpr: 850,
+      title: 'Coin Recharge (2,000 + 350 Bonus)',
+      subtitle: 'Paid via Khalti • NPR 1,500 (incl. 10% fee notice)',
+      coinDelta: 2350,
+      amountNpr: 1500,
       provider: 'Khalti',
       txType: 'credit',
       status: 'Completed',
-      createdAtLabel: 'Yesterday',
-      timestamp: now - 86_400_000,
+      createdAtLabel: 'Today',
+      timestamp: now - 14_400_000,
     },
     {
       id: 'tx2',
-      title: 'Sent Himalayan Crown 👑',
-      subtitle: 'To @sarangi_sessions in LIVE Room',
+      title: 'Sent Thamel Supercar 🏎️',
+      subtitle: 'To @pubg_nepal_pro (Male • Gaming) in LIVE Room',
       coinDelta: -500,
       amountNpr: null,
       provider: null,
       txType: 'debit',
       status: 'Completed',
-      createdAtLabel: 'Yesterday',
-      timestamp: now - 72_000_000,
+      createdAtLabel: '12h ago',
+      timestamp: now - 43_200_000,
     },
     {
       id: 'tx3',
-      title: 'Coin Recharge (500 + 50 Bonus)',
-      subtitle: 'Paid via eSewa • NPR 450 (incl. 10% fee notice)',
-      coinDelta: 550,
-      amountNpr: 450,
+      title: 'Sent Phewa Yacht ⛵',
+      subtitle: 'To @sita_pokhara (Female • Travel) in LIVE Room',
+      coinDelta: -299,
+      amountNpr: null,
+      provider: null,
+      txType: 'debit',
+      status: 'Completed',
+      createdAtLabel: '20h ago',
+      timestamp: now - 72_000_000,
+    },
+    {
+      id: 'tx4',
+      title: 'Sent Sarangi Encore 🎻',
+      subtitle: 'To @sarangi_sessions (Male • Music) in LIVE Room',
+      coinDelta: -100,
+      amountNpr: null,
+      provider: null,
+      txType: 'debit',
+      status: 'Completed',
+      createdAtLabel: '2 days ago',
+      timestamp: now - 172_800_000,
+    },
+    {
+      id: 'tx5',
+      title: 'Coin Recharge (1,000 + 150 Bonus)',
+      subtitle: 'Paid via eSewa • NPR 800 (incl. 10% fee notice)',
+      coinDelta: 1150,
+      amountNpr: 800,
       provider: 'eSewa',
       txType: 'credit',
       status: 'Completed',
@@ -916,10 +1106,10 @@ export function createSeedWalletTransactions(now = Date.now()): WalletTransactio
       timestamp: now - 259_200_000,
     },
     {
-      id: 'tx4',
-      title: 'Sent Shooting Star 🌟',
-      subtitle: 'To @sita_pokhara',
-      coinDelta: -200,
+      id: 'tx6',
+      title: 'Sent Swayambhu Lanterns 🏮',
+      subtitle: 'To @thamel_threads (Female • Fashion) on Short Feed',
+      coinDelta: -75,
       amountNpr: null,
       provider: null,
       txType: 'debit',
@@ -928,7 +1118,31 @@ export function createSeedWalletTransactions(now = Date.now()): WalletTransactio
       timestamp: now - 345_600_000,
     },
     {
-      id: 'tx5',
+      id: 'tx7',
+      title: 'Sent Chicken Momo ×4 🥟',
+      subtitle: 'To @momo_dai (Male • Food) on Short Feed',
+      coinDelta: -20,
+      amountNpr: null,
+      provider: null,
+      txType: 'debit',
+      status: 'Completed',
+      createdAtLabel: '5 days ago',
+      timestamp: now - 432_000_000,
+    },
+    {
+      id: 'tx8',
+      title: 'Sent Laligurans Rose 🌹',
+      subtitle: 'To @maya_melodies (Female • Music) on Short Feed',
+      coinDelta: -10,
+      amountNpr: null,
+      provider: null,
+      txType: 'debit',
+      status: 'Completed',
+      createdAtLabel: '6 days ago',
+      timestamp: now - 518_400_000,
+    },
+    {
+      id: 'tx9',
       title: 'Creator Gift Earnings Summary',
       subtitle: 'Creator payouts paused under policy review',
       coinDelta: 0,
@@ -936,18 +1150,22 @@ export function createSeedWalletTransactions(now = Date.now()): WalletTransactio
       provider: 'TikNP Policy',
       txType: 'credit',
       status: 'Pending Policy',
-      createdAtLabel: '5 days ago',
-      timestamp: now - 432_000_000,
+      createdAtLabel: '1 week ago',
+      timestamp: now - 604_800_000,
     },
   ];
 }
 
 export function createSeedGiftHistory(now = Date.now()): GiftHistoryRecord[] {
   return [
-    { id: 'gh1', giftName: 'Himalayan Crown', giftEmoji: '👑', coinCost: 500, peerUsername: 'sarangi_sessions', direction: 'sent', createdAtLabel: 'Yesterday', timestamp: now - 72_000_000 },
-    { id: 'gh2', giftName: 'Shooting Star', giftEmoji: '🌟', coinCost: 200, peerUsername: 'sita_pokhara', direction: 'sent', createdAtLabel: '4 days ago', timestamp: now - 345_600_000 },
-    { id: 'gh3', giftName: 'Golden Momo Plate', giftEmoji: '🥟', coinCost: 100, peerUsername: 'momo_dai', direction: 'received', createdAtLabel: '5 days ago', timestamp: now - 432_000_000 },
-    { id: 'gh4', giftName: 'Dashain Bonfire', giftEmoji: '🔥', coinCost: 1000, peerUsername: 'ktm_comedy_club', direction: 'received', createdAtLabel: '1 week ago', timestamp: now - 604_800_000 },
+    { id: 'gh1', giftName: 'Thamel Supercar', giftEmoji: '🏎️', giftCategory: 'Luxury & Rides', coinCost: 500, peerUsername: 'pubg_nepal_pro', recipientGender: 'male', direction: 'sent', createdAtLabel: '12h ago', timestamp: now - 43_200_000 },
+    { id: 'gh2', giftName: 'Phewa Yacht', giftEmoji: '⛵', giftCategory: 'Luxury & Rides', coinCost: 299, peerUsername: 'sita_pokhara', recipientGender: 'female', direction: 'sent', createdAtLabel: '20h ago', timestamp: now - 72_000_000 },
+    { id: 'gh3', giftName: 'Sarangi Encore', giftEmoji: '🎻', giftCategory: 'Culture & Music', coinCost: 100, peerUsername: 'sarangi_sessions', recipientGender: 'male', direction: 'sent', createdAtLabel: '2 days ago', timestamp: now - 172_800_000 },
+    { id: 'gh4', giftName: 'Swayambhu Lanterns', giftEmoji: '🏮', giftCategory: 'Floral & Love', coinCost: 75, peerUsername: 'thamel_threads', recipientGender: 'female', direction: 'sent', createdAtLabel: '4 days ago', timestamp: now - 345_600_000 },
+    { id: 'gh5', giftName: 'Chicken Momo ×4', giftEmoji: '🥟', giftCategory: 'Nepali Snacks', coinCost: 20, peerUsername: 'momo_dai', recipientGender: 'male', direction: 'sent', createdAtLabel: '5 days ago', timestamp: now - 432_000_000 },
+    { id: 'gh6', giftName: 'Laligurans Rose', giftEmoji: '🌹', giftCategory: 'Floral & Love', coinCost: 10, peerUsername: 'maya_melodies', recipientGender: 'female', direction: 'sent', createdAtLabel: '6 days ago', timestamp: now - 518_400_000 },
+    { id: 'gh7', giftName: 'Chicken Momo ×10', giftEmoji: '🥟', giftCategory: 'Nepali Snacks', coinCost: 50, peerUsername: 'momo_dai', recipientGender: 'male', direction: 'received', createdAtLabel: '5 days ago', timestamp: now - 432_000_000 },
+    { id: 'gh8', giftName: 'Patan Royal Palace', giftEmoji: '🏰', giftCategory: 'Culture & Music', coinCost: 1000, peerUsername: 'ktm_comedy_club', recipientGender: 'duo', direction: 'received', createdAtLabel: '1 week ago', timestamp: now - 604_800_000 },
   ];
 }
 

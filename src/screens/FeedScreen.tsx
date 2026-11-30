@@ -393,23 +393,31 @@ export const FeedScreen: React.FC<{
                         </span>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const chiya = GIFT_CATALOG[0];
-                          sendGift({
-                            gift: chiya,
-                            recipientName: post.creatorDisplayName,
-                            recipientUsername: post.creatorUsername,
-                            quantity: 1,
-                          });
-                        }}
-                        title="Quick send 1 coin Himalayan Chiya"
-                        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#140F24]/85 border border-[#FFD166]/45 text-[11px] font-bold text-[#FFD166] hover:border-[#FFD166] cursor-pointer"
-                      >
-                        <span>☕</span>
-                        <span className="font-mono-num">1🪙</span>
-                      </button>
+                      {(() => {
+                        const isFemale = creator?.gender === 'female';
+                        const quickGift = isFemale
+                          ? GIFT_CATALOG.find((g) => g.id === 'g_rose') ?? GIFT_CATALOG[0]
+                          : GIFT_CATALOG.find((g) => g.id === 'g_momo') ?? GIFT_CATALOG[0];
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sendGift({
+                                gift: quickGift,
+                                recipientName: post.creatorDisplayName,
+                                recipientUsername: post.creatorUsername,
+                                recipientGender: creator?.gender,
+                                quantity: 1,
+                              });
+                            }}
+                            title={`Quick send ${quickGift.name} (${quickGift.coinCost} coins)`}
+                            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#140F24]/85 border border-[#FFD166]/45 text-[11px] font-bold text-[#FFD166] hover:border-[#FFD166] cursor-pointer"
+                          >
+                            <span>{quickGift.emoji}</span>
+                            <span className="font-mono-num">{quickGift.coinCost}🪙</span>
+                          </button>
+                        );
+                      })()}
 
                       <button
                         type="button"
@@ -435,6 +443,7 @@ export const FeedScreen: React.FC<{
         open={Boolean(giftPost)}
         recipientName={giftPost?.creatorDisplayName ?? ''}
         recipientUsername={giftPost?.creatorUsername ?? ''}
+        recipientGender={giftPost ? creatorsById[giftPost.creatorId]?.gender : undefined}
         defaultTier="short_feed"
         onClose={() => setGiftPost(null)}
         onNavigateWallet={() => onNavigate({ name: 'Wallet' })}
