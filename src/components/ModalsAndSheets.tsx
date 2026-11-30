@@ -1,0 +1,727 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Activity,
+  Award,
+  Bell,
+  Clapperboard,
+  Coins,
+  Compass,
+  Flag,
+  Gift,
+  Heart,
+  Radio,
+  Reply,
+  Send,
+  Settings,
+  ShieldCheck,
+  TrendingUp,
+  UserPlus,
+  Users,
+  Video,
+  Wallet,
+  X,
+} from 'lucide-react';
+import { AppRoute, CreatorProfile, GiftItem, VideoPost } from '../types/tiknp';
+import { formatCompactCount, getRarityColor, GIFT_CATALOG } from '../data/seedData';
+import { useTikNp } from '../context/TikNpContext';
+import {
+  BackendHealthBadge,
+  CreatorAvatar,
+  ThemeSelectorRow,
+  VerifiedBadge,
+} from './CommonComponents';
+
+const SheetOverlay: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+}> = ({ open, onClose, title, subtitle, children }) => {
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] shadow-2xl overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-color)] shrink-0">
+          <div className="min-w-0">
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)] truncate">
+              {title}
+            </h3>
+            {subtitle && (
+              <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">{subtitle}</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <div className="overflow-y-auto flex-1">{children}</div>
+      </div>
+    </div>
+  );
+};
+
+export const CommentsBottomSheet: React.FC<{
+  post: VideoPost | null;
+  onClose: () => void;
+}> = ({ post, onClose }) => {
+  const { state, addComment, toggleCommentLike } = useTikNp();
+  const [text, setText] = useState('');
+  const [replyTarget, setReplyTarget] = useState<{ id: string; username: string } | null>(null);
+
+  const postComments = useMemo(() => {
+    if (!post) return [];
+    return state.comments.filter((c) => c.postId === post.id);
+  }, [post, state.comments]);
+
+  const topLevel = useMemo(
+    () => postComments.filter((c) => !c.parentCommentId),
+    [postComments]
+  );
+
+  const repliesByParent = useMemo(() => {
+    const map: Record<string, typeof postComments> = {};
+    for (const c of postComments) {
+      if (c.parentCommentId) {
+        map[c.parentCommentId] = [...(map[c.parentCommentId] ?? []), c];
+      }
+    }
+    return map;
+  }, [postComments]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!post || !text.trim()) return;
+    addComment(post.id, text, replyTarget?.id ?? null);
+    setText('');
+    setReplyTarget(null);
+  };
+
+  return (
+    <SheetOverlay
+      open={Boolean(post)}
+      onClose={onClose}
+      title={`${postComments.length} Comments`}
+      subtitle={post ? `On @${post.creatorUsername}'s video` : undefined}
+    >
+      <div className="flex flex-col h-full max-h-[70vh]">
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {topLevel.length === 0 ? (
+            <div className="text-center py-10 text-sm text-[var(--text-secondary)]">
+              Be the first to drop a comment!
+            </div>
+          ) : (
+            topLevel.map((comment) => {
+              const replies = repliesByParent[comment.id] ?? [];
+              return (
+                <div key={comment.id} className="space-y-2.5">
+                  <div className="flex items-start gap-3">
+                    <CreatorAvatar displayName={comment.authorName} size={34} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 text-xs">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          @{comment.authorUsername}
+                        </span>
+                        <span className="text-[var(--text-secondary)]">{comment.createdAtLabel}</span>
+                      </div>
+                      <p className="text-sm text-[var(--text-primary)] mt-1 break-words">
+                        {comment.text}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setReplyTarget({ id: comment.id, username: comment.authorUsername })
+                        }
+                        className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] cursor-pointer"
+                      >
+                        <Reply size={12} /> Reply
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleCommentLike(comment.id)}
+                      className="flex flex-col items-center gap-0.5 text-xs text-[var(--text-secondary)] cursor-pointer shrink-0"
+                    >
+                      <Heart
+                        size={15}
+                        className={comment.isLiked ? 'text-[#F23868]' : ''}
+                        fill={comment.isLiked ? '#F23868' : 'none'}
+                      />
+                      <span className="font-mono-num text-[11px]">{comment.likesCount}</span>
+                    </button>
+                  </div>
+
+                  {replies.length > 0 && (
+                    <div className="pl-11 space-y-2 border-l border-[var(--border-color)] ml-4">
+                      {replies.map((reply) => (
+                        <div key={reply.id} className="flex items-start gap-2.5">
+                          <CreatorAvatar displayName={reply.authorName} size={26} />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="font-semibold text-[var(--text-primary)]">
+                                @{reply.authorUsername}
+                              </span>
+                              <span className="text-[var(--text-secondary)]">
+                                {reply.createdAtLabel}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[var(--text-primary)] mt-0.5 break-words">
+                              {reply.text}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleCommentLike(reply.id)}
+                            className="flex items-center gap-1 text-xs text-[var(--text-secondary)] cursor-pointer"
+                          >
+                            <Heart
+                              size={13}
+                              className={reply.isLiked ? 'text-[#F23868]' : ''}
+                              fill={reply.isLiked ? '#F23868' : 'none'}
+                            />
+                            <span className="font-mono-num text-[11px]">{reply.likesCount}</span>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="border-t border-[var(--border-color)] bg-[var(--bg-primary)] px-4 py-3 space-y-2"
+        >
+          {replyTarget && (
+            <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[var(--bg-tertiary)] text-xs text-[var(--text-secondary)]">
+              <span>Replying to @{replyTarget.username}</span>
+              <button
+                type="button"
+                onClick={() => setReplyTarget(null)}
+                className="text-[var(--accent)] font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder={replyTarget ? `Reply to @${replyTarget.username}...` : 'Add a comment...'}
+              className="flex-1 px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
+            />
+            <button
+              type="submit"
+              disabled={!text.trim()}
+              className="w-10 h-10 rounded-full bg-[var(--accent)] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+            >
+              <Send size={16} />
+            </button>
+          </div>
+        </form>
+      </div>
+    </SheetOverlay>
+  );
+};
+
+export const SendCoinsBottomSheet: React.FC<{
+  open: boolean;
+  recipientName: string;
+  recipientUsername: string;
+  liveSessionId?: string;
+  onClose: () => void;
+  onNavigateWallet: () => void;
+}> = ({ open, recipientName, recipientUsername, liveSessionId, onClose, onNavigateWallet }) => {
+  const { preferences, sendGift } = useTikNp();
+  const [selectedGift, setSelectedGift] = useState<GiftItem>(GIFT_CATALOG[0]);
+
+  const handleSend = () => {
+    const ok = sendGift({
+      gift: selectedGift,
+      recipientName,
+      recipientUsername,
+      liveSessionId,
+    });
+    if (ok) {
+      onClose();
+    }
+  };
+
+  return (
+    <SheetOverlay
+      open={open}
+      onClose={onClose}
+      title={`Send Gift to ${recipientName}`}
+      subtitle={`@${recipientUsername}`}
+    >
+      <div className="p-5 space-y-4">
+        <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--bg-tertiary)] border border-[var(--border-color)]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-full bg-[#FFD166]/20 text-[#FFD166] flex items-center justify-center">
+              <Coins size={18} />
+            </div>
+            <div>
+              <div className="text-xs text-[var(--text-secondary)]">Your Coin Balance</div>
+              <div className="font-mono-num font-bold text-base text-[var(--text-primary)]">
+                {preferences.coinBalance.toLocaleString()} coins
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onNavigateWallet();
+            }}
+            className="px-3.5 py-1.5 rounded-full bg-[#FFD166] text-[#0A0A0F] text-xs font-bold hover:opacity-90 whitespace-nowrap cursor-pointer"
+          >
+            + Recharge
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          {GIFT_CATALOG.map((gift) => {
+            const selected = selectedGift.id === gift.id;
+            const rarityColor = getRarityColor(gift.rarity);
+            return (
+              <button
+                key={gift.id}
+                type="button"
+                onClick={() => setSelectedGift(gift)}
+                className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                  selected
+                    ? 'border-[var(--accent)] bg-[var(--accent)]/12 shadow-md'
+                    : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--text-secondary)]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-2xl">{gift.emoji}</span>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                    style={{ backgroundColor: `${rarityColor}24`, color: rarityColor }}
+                  >
+                    {gift.rarity}
+                  </span>
+                </div>
+                <div className="mt-2 font-semibold text-xs text-[var(--text-primary)] truncate">
+                  {gift.name}
+                </div>
+                <div className="mt-0.5 font-mono-num text-xs font-bold text-[#FFD166]">
+                  {gift.coinCost.toLocaleString()} coins
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between gap-3 pt-2">
+          <div className="text-xs text-[var(--text-secondary)] min-w-0">
+            Selected: <span className="text-[var(--text-primary)] font-semibold">{selectedGift.emoji} {selectedGift.name}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleSend}
+            className="px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-sm font-bold hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Send ({selectedGift.coinCost} coins)
+          </button>
+        </div>
+      </div>
+    </SheetOverlay>
+  );
+};
+
+export const CreateMenuBottomSheet: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  onNavigate: (route: AppRoute) => void;
+}> = ({ open, onClose, onNavigate }) => (
+  <SheetOverlay
+    open={open}
+    onClose={onClose}
+    title="Create on TikNP"
+    subtitle="Share a Nepal short video or start a LIVE stage"
+  >
+    <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <button
+        type="button"
+        onClick={() => {
+          onClose();
+          onNavigate({ name: 'Create' });
+        }}
+        className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] text-left transition-colors cursor-pointer"
+      >
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F23868] to-[#FF7B54] text-white flex items-center justify-center shrink-0">
+          <Video size={22} />
+        </div>
+        <div>
+          <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+            Create Short Video
+          </div>
+          <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+            Record clip, upload video, LUT filters & Nepali sounds
+          </div>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => {
+          onClose();
+          onNavigate({ name: 'GoLivePreview' });
+        }}
+        className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#25F4EE] text-left transition-colors cursor-pointer"
+      >
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#9B5DE5] to-[#25F4EE] text-white flex items-center justify-center shrink-0">
+          <Radio size={22} />
+        </div>
+        <div>
+          <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+            Go LIVE Studio
+          </div>
+          <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+            Host live stage, set gift goal & invite up to 16 guests
+          </div>
+        </div>
+      </button>
+    </div>
+  </SheetOverlay>
+);
+
+export const MoreMenuBottomSheet: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  onNavigate: (route: AppRoute) => void;
+}> = ({ open, onClose, onNavigate }) => {
+  const { preferences, unreadNotificationsCount } = useTikNp();
+
+  const shortcuts: { label: string; route: AppRoute; icon: React.ReactNode; badge?: string }[] = [
+    { label: 'Discover', route: { name: 'Discover' }, icon: <Compass size={18} /> },
+    { label: 'LIVE Rooms', route: { name: 'LiveDiscovery' }, icon: <Radio size={18} className="text-[#F23868]" /> },
+    { label: 'Notifications', route: { name: 'Notifications' }, icon: <Bell size={18} />, badge: unreadNotificationsCount > 0 ? String(unreadNotificationsCount) : undefined },
+    { label: 'Coin Wallet', route: { name: 'Wallet' }, icon: <Wallet size={18} className="text-[#FFD166]" /> },
+    { label: 'Gift Catalog', route: { name: 'GiftCatalog' }, icon: <Gift size={18} className="text-[#9B5DE5]" /> },
+    { label: 'Creator Studio', route: { name: 'Studio' }, icon: <Clapperboard size={18} className="text-[#25F4EE]" /> },
+    { label: 'Earnings', route: { name: 'Earnings' }, icon: <TrendingUp size={18} className="text-[#22C55E]" /> },
+    { label: 'Settings', route: { name: 'Settings' }, icon: <Settings size={18} /> },
+    { label: 'Backend Center', route: { name: 'BackendCenter' }, icon: <Activity size={18} /> },
+  ];
+
+  return (
+    <SheetOverlay
+      open={open}
+      onClose={onClose}
+      title="TikNP Quick Menu"
+      subtitle={`@${preferences.myUsername} • ${preferences.isGuest ? 'Guest Preview' : 'Signed In'}`}
+    >
+      <div className="p-5 space-y-5">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FFD166]/15 border border-[#FFD166]/35 text-xs font-bold text-[#FFD166]">
+            <Coins size={14} />
+            <span className="font-mono-num">
+              {preferences.hideBalance ? '••••••' : `${preferences.coinBalance.toLocaleString()} coins`}
+            </span>
+          </div>
+          <BackendHealthBadge
+            onClick={() => {
+              onClose();
+              onNavigate({ name: 'BackendCenter' });
+            }}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+            Theme Appearance
+          </div>
+          <ThemeSelectorRow />
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5">
+          {shortcuts.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => {
+                onClose();
+                onNavigate(item.route);
+              }}
+              className="relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] transition-colors cursor-pointer"
+            >
+              {item.badge && (
+                <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-[#F23868] text-white text-[10px] font-bold">
+                  {item.badge}
+                </span>
+              )}
+              <div className="text-[var(--text-primary)]">{item.icon}</div>
+              <span className="text-xs font-medium text-[var(--text-primary)] whitespace-nowrap">
+                {item.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </SheetOverlay>
+  );
+};
+
+export const SupportersBottomSheet: React.FC<{
+  open: boolean;
+  sessionId: string;
+  onClose: () => void;
+}> = ({ open, sessionId, onClose }) => {
+  const { getSupporters } = useTikNp();
+  const supporters = getSupporters(sessionId);
+
+  return (
+    <SheetOverlay
+      open={open}
+      onClose={onClose}
+      title="Top Room Supporters"
+      subtitle="Coin contributions during this LIVE session"
+    >
+      <div className="p-5 space-y-3">
+        {supporters.length === 0 ? (
+          <div className="text-center py-8 text-sm text-[var(--text-secondary)]">
+            No gifts sent yet. Be the first supporter!
+          </div>
+        ) : (
+          supporters.map((s, idx) => (
+            <div
+              key={s.username}
+              className="flex items-center justify-between p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-7 h-7 rounded-full bg-[var(--bg-tertiary)] font-mono-num text-xs font-bold flex items-center justify-center text-[var(--text-primary)] shrink-0">
+                  #{idx + 1}
+                </div>
+                <CreatorAvatar displayName={s.displayName} size={36} />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                    {s.displayName}
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)] truncate">@{s.username}</div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-lg">{s.topGiftEmoji}</span>
+                <span className="font-mono-num text-xs font-bold text-[#FFD166]">
+                  {s.coinsContributed.toLocaleString()} coins
+                </span>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </SheetOverlay>
+  );
+};
+
+const REPORT_REASONS = [
+  'Spam or misleading engagement',
+  'Harassment or hate speech',
+  'Intellectual property or repost',
+  'Unsafe or dangerous challenge',
+  'Scam or fraudulent promotion',
+];
+
+export const ReportBottomSheet: React.FC<{
+  open: boolean;
+  targetLabel: string;
+  onClose: () => void;
+}> = ({ open, targetLabel, onClose }) => {
+  const { reportContent } = useTikNp();
+  const [selected, setSelected] = useState(REPORT_REASONS[0]);
+
+  return (
+    <SheetOverlay
+      open={open}
+      onClose={onClose}
+      title="Report Content"
+      subtitle={`Target: ${targetLabel}`}
+    >
+      <div className="p-5 space-y-4">
+        <div className="space-y-2">
+          {REPORT_REASONS.map((reason) => (
+            <button
+              key={reason}
+              type="button"
+              onClick={() => setSelected(reason)}
+              className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border text-left text-sm cursor-pointer ${
+                selected === reason
+                  ? 'border-[#EF4444] bg-[#EF4444]/10 text-[var(--text-primary)] font-semibold'
+                  : 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+              }`}
+            >
+              <span>{reason}</span>
+              <Flag size={14} className={selected === reason ? 'text-[#EF4444]' : 'opacity-40'} />
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            reportContent(targetLabel, selected);
+            onClose();
+          }}
+          className="w-full py-3 rounded-full bg-[#EF4444] text-white text-sm font-bold hover:opacity-90 cursor-pointer"
+        >
+          Submit Safety Report
+        </button>
+      </div>
+    </SheetOverlay>
+  );
+};
+
+export const ConnectionsBottomSheet: React.FC<{
+  open: boolean;
+  initialTab?: 'followers' | 'following';
+  onClose: () => void;
+  onOpenCreator: (creator: CreatorProfile) => void;
+}> = ({ open, initialTab = 'following', onClose, onOpenCreator }) => {
+  const { state, toggleFollow } = useTikNp();
+  const [tab, setTab] = useState<'followers' | 'following'>(initialTab);
+
+  const list = useMemo(() => {
+    if (tab === 'following') return state.creators.filter((c) => c.isFollowing && !c.isBlocked);
+    return state.creators.filter((c) => !c.isBlocked);
+  }, [state.creators, tab]);
+
+  return (
+    <SheetOverlay open={open} onClose={onClose} title="Creator Connections">
+      <div className="p-5 space-y-4">
+        <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+          {(['following', 'followers'] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={`py-2 rounded-xl text-xs font-bold capitalize cursor-pointer ${
+                tab === t
+                  ? 'bg-[var(--accent)] text-white'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+
+        <div className="space-y-2.5">
+          {list.length === 0 ? (
+            <div className="text-center py-8 text-sm text-[var(--text-secondary)]">
+              No creators in this list yet.
+            </div>
+          ) : (
+            list.map((c) => (
+              <div
+                key={c.id}
+                className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenCreator(c);
+                  }}
+                  className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                >
+                  <CreatorAvatar displayName={c.displayName} size={40} isLive={c.isLiveNow} />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                        {c.displayName}
+                      </span>
+                      {c.verified && <VerifiedBadge size={13} />}
+                    </div>
+                    <div className="text-xs text-[var(--text-secondary)] truncate">
+                      @{c.username} • {formatCompactCount(c.followersCount)} followers
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleFollow(c.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                    c.isFollowing
+                      ? 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-color)]'
+                      : 'bg-[var(--accent)] text-white'
+                  }`}
+                >
+                  {c.isFollowing ? 'Following' : 'Follow'}
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </SheetOverlay>
+  );
+};
+
+export const HelpGuidelinesDialog: React.FC<{
+  open: boolean;
+  onClose: () => void;
+}> = ({ open, onClose }) => (
+  <SheetOverlay
+    open={open}
+    onClose={onClose}
+    title="TikNP Safety & Creator Guidelines"
+    subtitle="Community standards for Nepal creators & viewers"
+  >
+    <div className="p-5 space-y-4 text-sm text-[var(--text-secondary)]">
+      <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+        <ShieldCheck size={20} className="text-[#22C55E] shrink-0 mt-0.5" />
+        <div>
+          <div className="font-semibold text-[var(--text-primary)]">Respectful Nepal Community</div>
+          <p className="text-xs mt-1">
+            Keep videos, LIVE chats, and comments welcoming. Harassment, hate speech, and impersonation are removed.
+          </p>
+        </div>
+      </div>
+      <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+        <Award size={20} className="text-[#FFD166] shrink-0 mt-0.5" />
+        <div>
+          <div className="font-semibold text-[var(--text-primary)]">Coins & Creator Payout Policy</div>
+          <p className="text-xs mt-1">
+            Coin recharges include a 10% platform service fee notice for Khalti & eSewa. Creator cash-out remains paused during Nepal compliance review.
+          </p>
+        </div>
+      </div>
+      <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+        <Users size={20} className="text-[#25F4EE] shrink-0 mt-0.5" />
+        <div>
+          <div className="font-semibold text-[var(--text-primary)]">Multi-Guest LIVE Safety</div>
+          <p className="text-xs mt-1">
+            LIVE hosts can invite up to 16 creators onto the stage, mute microphones, or remove guests at any moment.
+          </p>
+        </div>
+      </div>
+      <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+        <UserPlus size={20} className="text-[var(--accent)] shrink-0 mt-0.5" />
+        <div>
+          <div className="font-semibold text-[var(--text-primary)]">Creator Support</div>
+          <p className="text-xs mt-1">
+            Need help with your account or safety report? Contact support@tiknp.np from your registered email.
+          </p>
+        </div>
+      </div>
+    </div>
+  </SheetOverlay>
+);

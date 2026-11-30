@@ -1,0 +1,1543 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  AuthUiState,
+  BackendHealthReport,
+  ChatMessage,
+  CoinPackage,
+  Conversation,
+  CreatorProfile,
+  GiftHistoryRecord,
+  GiftItem,
+  LiveChatMessage,
+  LiveSession,
+  LiveStageParticipant,
+  NotificationCategory,
+  NotificationItem,
+  PaymentProvider,
+  PortHealthStatus,
+  PostComment,
+  SupporterEntry,
+  TikNpThemeMode,
+  UserPreferencesState,
+  VideoPost,
+  WalletTransaction,
+} from '../types/tiknp';
+import {
+  COIN_PACKAGES,
+  createSeedChatMessages,
+  createSeedComments,
+  createSeedConversations,
+  createSeedGiftHistory,
+  createSeedNotifications,
+  createSeedPosts,
+  createSeedWalletTransactions,
+  DEFAULT_USER_PREFERENCES,
+  DEMO_VIDEO_URL,
+  GIFT_CATALOG,
+  INITIAL_LIVE_CHAT,
+  INITIAL_SUPPORTERS,
+  MY_USER_ID,
+  SEED_CREATORS,
+  SEED_LIVE_SESSIONS,
+} from '../data/seedData';
+
+const STORAGE_KEY = 'tiknp_web_state_v1';
+
+interface PersistedTikNpState {
+  preferences: UserPreferencesState;
+  creators: CreatorProfile[];
+  posts: VideoPost[];
+  comments: PostComment[];
+  liveSessions: LiveSession[];
+  liveChats: Record<string, LiveChatMessage[]>;
+  supportersByRoom: Record<string, SupporterEntry[]>;
+  walletTransactions: WalletTransaction[];
+  giftHistory: GiftHistoryRecord[];
+  conversations: Conversation[];
+  chatMessages: ChatMessage[];
+  notifications: NotificationItem[];
+  registeredAccounts: Record<string, { email: string; displayName: string; username: string; passwordHash: string }>;
+}
+
+function buildInitialState(): PersistedTikNpState {
+  const now = Date.now();
+  const liveChats: Record<string, LiveChatMessage[]> = {};
+  const supportersByRoom: Record<string, SupporterEntry[]> = {};
+  for (const s of SEED_LIVE_SESSIONS) {
+    liveChats[s.id] = [...INITIAL_LIVE_CHAT];
+    supportersByRoom[s.id] = [...INITIAL_SUPPORTERS];
+  }
+  return {
+    preferences: DEFAULT_USER_PREFERENCES,
+    creators: SEED_CREATORS,
+    posts: createSeedPosts(now),
+    comments: createSeedComments(now),
+    liveSessions: SEED_LIVE_SESSIONS,
+    liveChats,
+    supportersByRoom,
+    walletTransactions: createSeedWalletTransactions(now),
+    giftHistory: createSeedGiftHistory(now),
+    conversations: createSeedConversations(now),
+    chatMessages: createSeedChatMessages(now),
+    notifications: createSeedNotifications(now),
+    registeredAccounts: {
+      'aarav@tiknp.np': {
+        email: 'aarav@tiknp.np',
+        displayName: 'Aarav Shrestha',
+        username: 'aarav_ktm',
+        passwordHash: 'tiknp123',
+      },
+    },
+  };
+}
+
+function loadPersistedState(): PersistedTikNpState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return buildInitialState();
+    const parsed = JSON.parse(raw) as Partial<PersistedTikNpState>;
+    const fallback = buildInitialState();
+    return {
+      preferences: { ...fallback.preferences, ...(parsed.preferences ?? {}) },
+      creators: Array.isArray(parsed.creators) && parsed.creators.length > 0 ? parsed.creators : fallback.creators,
+      posts: Array.isArray(parsed.posts) && parsed.posts.length > 0 ? parsed.posts : fallback.posts,
+      comments: Array.isArray(parsed.comments) ? parsed.comments : fallback.comments,
+      liveSessions: Array.isArray(parsed.liveSessions) && parsed.liveSessions.length > 0 ? parsed.liveSessions : fallback.liveSessions,
+      liveChats: parsed.liveChats ?? fallback.liveChats,
+      supportersByRoom: parsed.supportersByRoom ?? fallback.supportersByRoom,
+      walletTransactions: Array.isArray(parsed.walletTransactions) ? parsed.walletTransactions : fallback.walletTransactions,
+      giftHistory: Array.isArray(parsed.giftHistory) ? parsed.giftHistory : fallback.giftHistory,
+      conversations: Array.isArray(parsed.conversations) ? parsed.conversations : fallback.conversations,
+      chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : fallback.chatMessages,
+      notifications: Array.isArray(parsed.notifications) ? parsed.notifications : fallback.notifications,
+      registeredAccounts: parsed.registeredAccounts ?? fallback.registeredAccounts,
+    };
+  } catch {
+    return buildInitialState();
+  }
+}
+
+export interface ToastMessage {
+  id: number;
+  text: string;
+}
+
+interface TikNpContextValue {
+  state: PersistedTikNpState;
+  preferences: UserPreferencesState;
+  authUiState: AuthUiState;
+  toast: ToastMessage | null;
+  backendHealth: BackendHealthReport;
+  isProbingBackend: boolean;
+  isProcessingPayment: boolean;
+  publishedPosts: VideoPost[];
+  followingPosts: VideoPost[];
+  draftPosts: VideoPost[];
+  myPublishedPosts: VideoPost[];
+  savedPosts: VideoPost[];
+  likedPosts: VideoPost[];
+  unreadMessagesCount: number;
+  unreadNotificationsCount: number;
+  unreadTotalCount: number;
+  showMessage: (msg: string) => void;
+  clearToast: () => void;
+
+  // Theme & Settings
+  setThemeMode: (mode: TikNpThemeMode) => void;
+  toggleHideBalance: () => void;
+  updateProfile: (displayName: string, username: string, bio: string, location: string) => void;
+  updatePrivacyAndPrefs: (patch: Partial<UserPreferencesState>) => void;
+  resetDemoData: () => void;
+
+  // Auth
+  clearAuthNotice: () => void;
+  authenticateUser: (params: {
+    isSignUp: boolean;
+    email: string;
+    password: string;
+    displayName?: string;
+    username?: string;
+    asGuest?: boolean;
+  }) => Promise<boolean>;
+  requestPasswordReset: (email: string) => Promise<boolean>;
+  confirmPasswordReset: (email: string, token: string, newPassword: string) => Promise<boolean>;
+  verifyEmailCode: (email: string, code: string) => Promise<boolean>;
+  signInSocialDemo: (provider: 'Google' | 'Facebook') => Promise<boolean>;
+  signOut: () => void;
+
+  // Feed & Interactions
+  toggleLike: (postId: string) => void;
+  toggleSave: (postId: string) => void;
+  incrementShare: (postId: string) => void;
+  addComment: (postId: string, text: string, parentCommentId?: string | null) => void;
+  toggleCommentLike: (commentId: string) => void;
+  toggleFollow: (creatorId: string) => void;
+  blockCreator: (creatorId: string) => void;
+  unblockCreator: (creatorId: string) => void;
+  reportContent: (targetLabel: string, reason: string) => void;
+
+  // Create & Studio
+  publishOrSavePost: (params: {
+    caption: string;
+    hashtags: string[];
+    soundTitle: string;
+    soundArtist: string;
+    genreKey: string;
+    visibility: string;
+    durationSec: number;
+    videoUri: string | null;
+    filterPreset?: string;
+    textOverlay?: string;
+    isDraft: boolean;
+    existingPostId?: string;
+  }) => VideoPost;
+  deletePost: (postId: string) => void;
+
+  // Wallet & Gifts
+  purchaseCoins: (pkg: CoinPackage, provider: PaymentProvider) => Promise<boolean>;
+  sendGift: (params: {
+    gift: GiftItem;
+    recipientName: string;
+    recipientUsername: string;
+    liveSessionId?: string;
+  }) => boolean;
+
+  // LIVE
+  getLiveChat: (sessionId: string) => LiveChatMessage[];
+  getSupporters: (sessionId: string) => SupporterEntry[];
+  sendLiveChat: (sessionId: string, text: string) => void;
+  startLiveBroadcast: (params: { title: string; category: string; giftGoalTarget: number; genreKey?: string }) => LiveSession;
+  endLiveBroadcast: (sessionId: string) => void;
+  inviteCreatorToStage: (sessionId: string, creator: CreatorProfile) => void;
+  removeStageParticipant: (sessionId: string, userId: string) => void;
+  toggleParticipantMic: (sessionId: string, userId: string) => void;
+  joinLiveStageAsGuest: (sessionId: string) => void;
+  leaveLiveStage: (sessionId: string) => void;
+
+  // Inbox & Notifications
+  openOrCreateConversation: (creator: CreatorProfile) => Conversation;
+  markConversationRead: (conversationId: string) => void;
+  sendChatMessage: (conversationId: string, text: string) => void;
+  toggleMuteConversation: (conversationId: string) => void;
+  deleteConversation: (conversationId: string) => void;
+  markAllNotificationsRead: () => void;
+  markNotificationRead: (id: string) => void;
+
+  // Backend Center
+  updateBackendConfig: (patch: Partial<UserPreferencesState>) => void;
+  applyBackendPreset: (preset: 'local' | 'lan' | 'staging' | 'prod', lanHost?: string) => void;
+  probeBackendHealth: () => Promise<void>;
+}
+
+const TikNpContext = createContext<TikNpContextValue | null>(null);
+
+function buildDefaultHealthReport(prefs: UserPreferencesState): BackendHealthReport {
+  const scheme = prefs.backendUseTls ? 'https' : 'http';
+  const wsScheme = prefs.backendUseTls ? 'wss' : 'ws';
+  const host = prefs.backendHost || 'localhost';
+  const ports: PortHealthStatus[] = [
+    { service: 'NestJS REST API', port: prefs.apiPort, protocol: scheme.toUpperCase(), url: `${scheme}://${host}:${prefs.apiPort}/api/v1`, reachable: false, detail: 'Local preview mode active (run probe to test live host)' },
+    { service: 'Socket.IO Realtime', port: prefs.wsPort, protocol: wsScheme.toUpperCase(), url: `${wsScheme}://${host}:${prefs.wsPort}`, reachable: false, detail: 'Live chat & stage events fallback to local state' },
+    { service: 'MediaMTX WebRTC (WHIP/WHEP)', port: prefs.webrtcPort, protocol: scheme.toUpperCase(), url: `${scheme}://${host}:${prefs.webrtcPort}`, reachable: false, detail: 'Browser WebRTC/camera stage ready' },
+    { service: 'MediaMTX HLS Playback', port: prefs.hlsPort, protocol: scheme.toUpperCase(), url: `${scheme}://${host}:${prefs.hlsPort}`, reachable: false, detail: 'HLS segment playback endpoint' },
+    { service: 'MediaMTX RTSP Ingest', port: prefs.rtspPort, protocol: 'RTSP', url: `rtsp://${host}:${prefs.rtspPort}`, reachable: false, detail: 'Encoder ingest endpoint' },
+    { service: 'MediaMTX RTMP Ingest', port: prefs.rtmpPort, protocol: 'RTMP', url: `rtmp://${host}:${prefs.rtmpPort}`, reachable: false, detail: 'OBS / Studio RTMP ingest' },
+    { service: 'MediaMTX Control API', port: prefs.mediamtxApiPort, protocol: 'HTTP', url: `http://${host}:${prefs.mediamtxApiPort}/v3/paths/list`, reachable: false, detail: 'Stream path health control API' },
+    { service: 'MinIO Object Storage', port: prefs.minioPort, protocol: scheme.toUpperCase(), url: `${scheme}://${host}:${prefs.minioPort}/minio/health/live`, reachable: false, detail: 'Short video & cover media bucket' },
+  ];
+  return {
+    checkedAtEpochMs: Date.now(),
+    apiReachable: false,
+    socketConnected: false,
+    socketStatusLabel: 'Local Preview Mode',
+    webrtcReachable: false,
+    hlsReachable: false,
+    minioReachable: false,
+    activePresetLabel: prefs.backendUseTls ? (host.includes('staging') ? 'Staging' : 'Production') : host === 'localhost' ? 'Localhost Dev' : 'Dev LAN',
+    ports,
+    summary: 'Running with local persistent seed & browser media preview. Configure a live TikNP backend host to probe or sync.',
+  };
+}
+
+export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [state, setState] = useState<PersistedTikNpState>(() => loadPersistedState());
+  const [authUiState, setAuthUiState] = useState<AuthUiState>({
+    isSubmitting: false,
+    errorMessage: null,
+    infoMessage: null,
+    pendingVerificationEmail: null,
+    resetRequestedEmail: null,
+  });
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [isProbingBackend, setIsProbingBackend] = useState(false);
+  const [backendHealth, setBackendHealth] = useState<BackendHealthReport>(() =>
+    buildDefaultHealthReport(loadPersistedState().preferences)
+  );
+
+  // Persist to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [state]);
+
+  // Apply theme attribute to document root
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', state.preferences.themeKey);
+  }, [state.preferences.themeKey]);
+
+  const showMessage = useCallback((text: string) => {
+    setToast({ id: Date.now(), text });
+  }, []);
+
+  const clearToast = useCallback(() => {
+    setToast(null);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => {
+      setToast(null);
+    }, 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const preferences = state.preferences;
+
+  const blockedCreatorIds = useMemo(
+    () => new Set(state.creators.filter((c) => c.isBlocked).map((c) => c.id)),
+    [state.creators]
+  );
+
+  const publishedPosts = useMemo(
+    () =>
+      state.posts
+        .filter((p) => !p.isDraft && !blockedCreatorIds.has(p.creatorId))
+        .sort((a, b) => b.createdAtEpoch - a.createdAtEpoch),
+    [state.posts, blockedCreatorIds]
+  );
+
+  const followingPosts = useMemo(() => {
+    const followingIds = new Set(state.creators.filter((c) => c.isFollowing).map((c) => c.id));
+    followingIds.add(MY_USER_ID);
+    return publishedPosts.filter((p) => followingIds.has(p.creatorId));
+  }, [publishedPosts, state.creators]);
+
+  const draftPosts = useMemo(
+    () => state.posts.filter((p) => p.isDraft && p.creatorId === MY_USER_ID),
+    [state.posts]
+  );
+
+  const myPublishedPosts = useMemo(
+    () => publishedPosts.filter((p) => p.creatorId === MY_USER_ID),
+    [publishedPosts]
+  );
+
+  const savedPosts = useMemo(
+    () => publishedPosts.filter((p) => p.isSaved),
+    [publishedPosts]
+  );
+
+  const likedPosts = useMemo(
+    () => publishedPosts.filter((p) => p.isLiked),
+    [publishedPosts]
+  );
+
+  const unreadMessagesCount = useMemo(
+    () => state.conversations.reduce((sum, c) => sum + c.unreadCount, 0),
+    [state.conversations]
+  );
+
+  const unreadNotificationsCount = useMemo(
+    () => state.notifications.filter((n) => !n.isRead).length,
+    [state.notifications]
+  );
+
+  const unreadTotalCount = unreadMessagesCount + unreadNotificationsCount;
+
+  const setThemeMode = useCallback((mode: TikNpThemeMode) => {
+    setState((prev) => ({
+      ...prev,
+      preferences: { ...prev.preferences, themeKey: mode },
+    }));
+  }, []);
+
+  const toggleHideBalance = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      preferences: { ...prev.preferences, hideBalance: !prev.preferences.hideBalance },
+    }));
+  }, []);
+
+  const updateProfile = useCallback(
+    (displayName: string, username: string, bio: string, location: string) => {
+      const cleanName = displayName.trim() || 'Aarav Shrestha';
+      const cleanUser = username.trim().toLowerCase().replace(/^@/, '') || 'aarav_ktm';
+      setState((prev) => ({
+        ...prev,
+        preferences: {
+          ...prev.preferences,
+          myDisplayName: cleanName,
+          myUsername: cleanUser,
+          myBio: bio.trim(),
+          myLocation: location.trim() || 'Nepal',
+        },
+        posts: prev.posts.map((p) =>
+          p.creatorId === MY_USER_ID
+            ? { ...p, creatorDisplayName: cleanName, creatorUsername: cleanUser }
+            : p
+        ),
+      }));
+      showMessage('Profile updated');
+    },
+    [showMessage]
+  );
+
+  const updatePrivacyAndPrefs = useCallback((patch: Partial<UserPreferencesState>) => {
+    setState((prev) => ({
+      ...prev,
+      preferences: { ...prev.preferences, ...patch },
+    }));
+  }, []);
+
+  const resetDemoData = useCallback(() => {
+    const fresh = buildInitialState();
+    setState(fresh);
+    showMessage('Demo data restored');
+  }, [showMessage]);
+
+  const clearAuthNotice = useCallback(() => {
+    setAuthUiState((prev) => ({ ...prev, errorMessage: null, infoMessage: null }));
+  }, []);
+
+  const authenticateUser = useCallback(
+    async ({
+      isSignUp,
+      email,
+      password,
+      displayName,
+      username,
+      asGuest = false,
+    }: {
+      isSignUp: boolean;
+      email: string;
+      password: string;
+      displayName?: string;
+      username?: string;
+      asGuest?: boolean;
+    }): Promise<boolean> => {
+      if (asGuest) {
+        setAuthUiState({
+          isSubmitting: false,
+          errorMessage: null,
+          infoMessage: null,
+          pendingVerificationEmail: null,
+          resetRequestedEmail: null,
+        });
+        setState((prev) => ({
+          ...prev,
+          preferences: {
+            ...prev.preferences,
+            isLoggedIn: false,
+            isGuest: true,
+          },
+        }));
+        showMessage('Browsing as Guest');
+        return true;
+      }
+
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        setAuthUiState((prev) => ({
+          ...prev,
+          isSubmitting: false,
+          errorMessage: 'Enter a valid email address.',
+        }));
+        return false;
+      }
+      if (isSignUp && !displayName?.trim()) {
+        setAuthUiState((prev) => ({
+          ...prev,
+          isSubmitting: false,
+          errorMessage: 'Enter a display name.',
+        }));
+        return false;
+      }
+      const cleanUsername = username?.trim().toLowerCase().replace(/^@/, '') || '';
+      if (isSignUp && cleanUsername && !/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
+        setAuthUiState((prev) => ({
+          ...prev,
+          isSubmitting: false,
+          errorMessage: 'Username must be 3–24 characters using lowercase letters, numbers, or _.',
+        }));
+        return false;
+      }
+      if (password.length < 6) {
+        setAuthUiState((prev) => ({
+          ...prev,
+          isSubmitting: false,
+          errorMessage: 'Password must be at least 6 characters.',
+        }));
+        return false;
+      }
+
+      setAuthUiState({
+        isSubmitting: true,
+        errorMessage: null,
+        infoMessage: null,
+        pendingVerificationEmail: null,
+        resetRequestedEmail: null,
+      });
+
+      await new Promise((r) => setTimeout(r, 320));
+
+      const resolvedUsername = cleanUsername || cleanEmail.split('@')[0] || 'tiknp_user';
+      const resolvedDisplayName = displayName?.trim() || state.registeredAccounts[cleanEmail]?.displayName || 'Aarav Shrestha';
+
+      setState((prev) => ({
+        ...prev,
+        registeredAccounts: {
+          ...prev.registeredAccounts,
+          [cleanEmail]: {
+            email: cleanEmail,
+            displayName: resolvedDisplayName,
+            username: resolvedUsername,
+            passwordHash: password,
+          },
+        },
+        preferences: {
+          ...prev.preferences,
+          isLoggedIn: true,
+          isGuest: false,
+          authEmail: cleanEmail,
+          myDisplayName: resolvedDisplayName,
+          myUsername: isSignUp ? resolvedUsername : prev.preferences.myUsername || resolvedUsername,
+        },
+      }));
+
+      setAuthUiState({
+        isSubmitting: false,
+        errorMessage: null,
+        infoMessage: null,
+        pendingVerificationEmail: null,
+        resetRequestedEmail: null,
+      });
+      showMessage(isSignUp ? 'Account created & signed in!' : 'Signed in to TikNP');
+      return true;
+    },
+    [showMessage, state.registeredAccounts]
+  );
+
+  const requestPasswordReset = useCallback(async (email: string): Promise<boolean> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setAuthUiState((prev) => ({ ...prev, errorMessage: 'Enter a valid email address.' }));
+      return false;
+    }
+    setAuthUiState((prev) => ({ ...prev, isSubmitting: true, errorMessage: null }));
+    await new Promise((r) => setTimeout(r, 250));
+    setAuthUiState({
+      isSubmitting: false,
+      errorMessage: null,
+      infoMessage: `Reset code sent to ${cleanEmail} (local preview: use code 123456).`,
+      pendingVerificationEmail: null,
+      resetRequestedEmail: cleanEmail,
+    });
+    return true;
+  }, []);
+
+  const confirmPasswordReset = useCallback(
+    async (email: string, token: string, newPassword: string): Promise<boolean> => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !token.trim() || newPassword.length < 6) {
+        setAuthUiState((prev) => ({
+          ...prev,
+          errorMessage: 'Enter a valid email, reset code, and password (6+ chars).',
+        }));
+        return false;
+      }
+      setAuthUiState((prev) => ({ ...prev, isSubmitting: true, errorMessage: null }));
+      await new Promise((r) => setTimeout(r, 250));
+      setAuthUiState({
+        isSubmitting: false,
+        errorMessage: null,
+        infoMessage: 'Password updated. Sign in with your new password.',
+        pendingVerificationEmail: null,
+        resetRequestedEmail: null,
+      });
+      return true;
+    },
+    []
+  );
+
+  const verifyEmailCode = useCallback(
+    async (email: string, code: string): Promise<boolean> => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !code.trim()) {
+        setAuthUiState((prev) => ({ ...prev, errorMessage: 'Enter your email and verification code.' }));
+        return false;
+      }
+      setAuthUiState((prev) => ({ ...prev, isSubmitting: true, errorMessage: null }));
+      await new Promise((r) => setTimeout(r, 250));
+      setState((prev) => ({
+        ...prev,
+        preferences: {
+          ...prev.preferences,
+          isLoggedIn: true,
+          isGuest: false,
+          authEmail: cleanEmail,
+        },
+      }));
+      setAuthUiState({
+        isSubmitting: false,
+        errorMessage: null,
+        infoMessage: null,
+        pendingVerificationEmail: null,
+        resetRequestedEmail: null,
+      });
+      showMessage('Email verified — welcome to TikNP!');
+      return true;
+    },
+    [showMessage]
+  );
+
+  const signInSocialDemo = useCallback(
+    async (provider: 'Google' | 'Facebook'): Promise<boolean> => {
+      setAuthUiState((prev) => ({ ...prev, isSubmitting: true, errorMessage: null }));
+      await new Promise((r) => setTimeout(r, 300));
+      setState((prev) => ({
+        ...prev,
+        preferences: {
+          ...prev.preferences,
+          isLoggedIn: true,
+          isGuest: false,
+          authEmail: `${provider.toLowerCase()}@tiknp.np`,
+        },
+      }));
+      setAuthUiState({
+        isSubmitting: false,
+        errorMessage: null,
+        infoMessage: null,
+        pendingVerificationEmail: null,
+        resetRequestedEmail: null,
+      });
+      showMessage(`Signed in with ${provider} (preview session)`);
+      return true;
+    },
+    [showMessage]
+  );
+
+  const signOut = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      preferences: {
+        ...prev.preferences,
+        isLoggedIn: false,
+        isGuest: true,
+      },
+    }));
+    setAuthUiState({
+      isSubmitting: false,
+      errorMessage: null,
+      infoMessage: null,
+      pendingVerificationEmail: null,
+      resetRequestedEmail: null,
+    });
+    showMessage('Signed out');
+  }, [showMessage]);
+
+  const toggleLike = useCallback((postId: string) => {
+    setState((prev) => ({
+      ...prev,
+      posts: prev.posts.map((p) => {
+        if (p.id !== postId) return p;
+        const nextLiked = !p.isLiked;
+        return {
+          ...p,
+          isLiked: nextLiked,
+          likesCount: Math.max(0, p.likesCount + (nextLiked ? 1 : -1)),
+        };
+      }),
+    }));
+  }, []);
+
+  const toggleSave = useCallback(
+    (postId: string) => {
+      let savedNow = false;
+      setState((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) => {
+          if (p.id !== postId) return p;
+          savedNow = !p.isSaved;
+          return {
+            ...p,
+            isSaved: savedNow,
+            savesCount: Math.max(0, p.savesCount + (savedNow ? 1 : -1)),
+          };
+        }),
+      }));
+      showMessage(savedNow ? 'Saved to Favorites' : 'Removed from Favorites');
+    },
+    [showMessage]
+  );
+
+  const incrementShare = useCallback(
+    (postId: string) => {
+      setState((prev) => ({
+        ...prev,
+        posts: prev.posts.map((p) => (p.id === postId ? { ...p, sharesCount: p.sharesCount + 1 } : p)),
+      }));
+      showMessage('Link copied & shared!');
+    },
+    [showMessage]
+  );
+
+  const addComment = useCallback(
+    (postId: string, text: string, parentCommentId: string | null = null) => {
+      const clean = text.trim();
+      if (!clean) return;
+      const now = Date.now();
+      setState((prev) => {
+        const newComment: PostComment = {
+          id: `cm_${now}`,
+          postId,
+          authorName: prev.preferences.myDisplayName,
+          authorUsername: prev.preferences.myUsername,
+          text: clean,
+          likesCount: 0,
+          isLiked: false,
+          createdAtLabel: 'Just now',
+          parentCommentId,
+          createdAtEpoch: now,
+        };
+        return {
+          ...prev,
+          comments: [...prev.comments, newComment],
+          posts: prev.posts.map((p) =>
+            p.id === postId ? { ...p, commentsCount: p.commentsCount + 1 } : p
+          ),
+        };
+      });
+      showMessage('Comment posted');
+    },
+    [showMessage]
+  );
+
+  const toggleCommentLike = useCallback((commentId: string) => {
+    setState((prev) => ({
+      ...prev,
+      comments: prev.comments.map((c) => {
+        if (c.id !== commentId) return c;
+        const nextLiked = !c.isLiked;
+        return {
+          ...c,
+          isLiked: nextLiked,
+          likesCount: Math.max(0, c.likesCount + (nextLiked ? 1 : -1)),
+        };
+      }),
+    }));
+  }, []);
+
+  const toggleFollow = useCallback(
+    (creatorId: string) => {
+      let targetName = '';
+      let nowFollowing = false;
+      setState((prev) => ({
+        ...prev,
+        creators: prev.creators.map((c) => {
+          if (c.id !== creatorId) return c;
+          nowFollowing = !c.isFollowing;
+          targetName = c.displayName;
+          return {
+            ...c,
+            isFollowing: nowFollowing,
+            followersCount: Math.max(0, c.followersCount + (nowFollowing ? 1 : -1)),
+          };
+        }),
+      }));
+      if (targetName) {
+        showMessage(nowFollowing ? `Following ${targetName}` : `Unfollowed ${targetName}`);
+      }
+    },
+    [showMessage]
+  );
+
+  const blockCreator = useCallback(
+    (creatorId: string) => {
+      setState((prev) => ({
+        ...prev,
+        creators: prev.creators.map((c) =>
+          c.id === creatorId ? { ...c, isBlocked: true, isFollowing: false } : c
+        ),
+      }));
+      showMessage('Creator blocked');
+    },
+    [showMessage]
+  );
+
+  const unblockCreator = useCallback(
+    (creatorId: string) => {
+      setState((prev) => ({
+        ...prev,
+        creators: prev.creators.map((c) => (c.id === creatorId ? { ...c, isBlocked: false } : c)),
+      }));
+      showMessage('Creator unblocked');
+    },
+    [showMessage]
+  );
+
+  const reportContent = useCallback(
+    (targetLabel: string, reason: string) => {
+      showMessage(`Reported ${targetLabel} (${reason}). Our safety team will review.`);
+    },
+    [showMessage]
+  );
+
+  const publishOrSavePost = useCallback(
+    ({
+      caption,
+      hashtags,
+      soundTitle,
+      soundArtist,
+      genreKey,
+      visibility,
+      durationSec,
+      videoUri,
+      filterPreset,
+      textOverlay,
+      isDraft,
+      existingPostId,
+    }: {
+      caption: string;
+      hashtags: string[];
+      soundTitle: string;
+      soundArtist: string;
+      genreKey: string;
+      visibility: string;
+      durationSec: number;
+      videoUri: string | null;
+      filterPreset?: string;
+      textOverlay?: string;
+      isDraft: boolean;
+      existingPostId?: string;
+    }): VideoPost => {
+      const now = Date.now();
+      const post: VideoPost = {
+        id: existingPostId ?? `p_user_${now}`,
+        creatorId: MY_USER_ID,
+        creatorUsername: state.preferences.myUsername,
+        creatorDisplayName: state.preferences.myDisplayName,
+        creatorVerified: false,
+        caption: caption.trim() || 'Fresh clip from Kathmandu ✨',
+        hashtags: hashtags.length > 0 ? hashtags : ['#TikNP', '#Nepal'],
+        soundTitle: soundTitle || 'Original Sound',
+        soundArtist: soundArtist || state.preferences.myDisplayName,
+        durationSec: durationSec || 18,
+        likesCount: 0,
+        commentsCount: 0,
+        sharesCount: 0,
+        savesCount: 0,
+        viewsCount: isDraft ? 0 : 1,
+        isLiked: false,
+        isSaved: false,
+        genreKey: genreKey || 'lifestyle',
+        videoUri: videoUri ?? DEMO_VIDEO_URL,
+        filterPreset,
+        textOverlay,
+        isDraft,
+        visibility: isDraft ? 'Private' : visibility,
+        createdAtLabel: isDraft ? 'Draft' : 'Just now',
+        createdAtEpoch: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        posts: existingPostId
+          ? prev.posts.map((p) => (p.id === existingPostId ? post : p))
+          : [post, ...prev.posts],
+      }));
+      showMessage(isDraft ? 'Saved to Drafts' : 'Video published to your feed!');
+      return post;
+    },
+    [showMessage, state.preferences.myDisplayName, state.preferences.myUsername]
+  );
+
+  const deletePost = useCallback(
+    (postId: string) => {
+      setState((prev) => ({
+        ...prev,
+        posts: prev.posts.filter((p) => p.id !== postId),
+      }));
+      showMessage('Video removed');
+    },
+    [showMessage]
+  );
+
+  const purchaseCoins = useCallback(
+    async (pkg: CoinPackage, provider: PaymentProvider): Promise<boolean> => {
+      setIsProcessingPayment(true);
+      await new Promise((r) => setTimeout(r, 450));
+      const totalCredited = pkg.coins + pkg.bonusCoins;
+      const now = Date.now();
+      const bonusLabel = pkg.bonusCoins > 0 ? ` + ${pkg.bonusCoins} Bonus` : '';
+      const tx: WalletTransaction = {
+        id: `tx_${now}`,
+        title: `Coin Recharge (${pkg.coins.toLocaleString()}${bonusLabel})`,
+        subtitle: `Paid via ${provider} • NPR ${pkg.priceNpr.toLocaleString()} (incl. 10% fee notice)`,
+        coinDelta: totalCredited,
+        amountNpr: pkg.priceNpr,
+        provider,
+        txType: 'credit',
+        status: 'Completed',
+        createdAtLabel: 'Just now',
+        timestamp: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        preferences: {
+          ...prev.preferences,
+          coinBalance: prev.preferences.coinBalance + totalCredited,
+          totalPurchasedCoins: prev.preferences.totalPurchasedCoins + totalCredited,
+        },
+        walletTransactions: [tx, ...prev.walletTransactions],
+      }));
+      setIsProcessingPayment(false);
+      showMessage(`+${totalCredited.toLocaleString()} coins added via ${provider}!`);
+      return true;
+    },
+    [showMessage]
+  );
+
+  const sendGift = useCallback(
+    ({
+      gift,
+      recipientName,
+      recipientUsername,
+      liveSessionId,
+    }: {
+      gift: GiftItem;
+      recipientName: string;
+      recipientUsername: string;
+      liveSessionId?: string;
+    }): boolean => {
+      if (state.preferences.coinBalance < gift.coinCost) {
+        showMessage(`Need ${gift.coinCost} coins — recharge in Wallet`);
+        return false;
+      }
+      const now = Date.now();
+      const tx: WalletTransaction = {
+        id: `tx_${now}`,
+        title: `Sent ${gift.name} ${gift.emoji}`,
+        subtitle: `To @${recipientUsername}${liveSessionId ? ' in LIVE Room' : ''}`,
+        coinDelta: -gift.coinCost,
+        amountNpr: null,
+        provider: null,
+        txType: 'debit',
+        status: 'Completed',
+        createdAtLabel: 'Just now',
+        timestamp: now,
+      };
+      const gh: GiftHistoryRecord = {
+        id: `gh_${now}`,
+        giftName: gift.name,
+        giftEmoji: gift.emoji,
+        coinCost: gift.coinCost,
+        peerUsername: recipientUsername,
+        direction: 'sent',
+        createdAtLabel: 'Just now',
+        timestamp: now,
+      };
+      setState((prev) => {
+        const nextLiveChats = { ...prev.liveChats };
+        const nextSupporters = { ...prev.supportersByRoom };
+        const nextSessions = prev.liveSessions.map((s) =>
+          s.id === liveSessionId
+            ? { ...s, giftGoalCurrent: s.giftGoalCurrent + gift.coinCost }
+            : s
+        );
+        if (liveSessionId) {
+          const chatEntry: LiveChatMessage = {
+            id: `lc_${now}`,
+            senderName: prev.preferences.myUsername,
+            message: `sent ${gift.name} (${gift.coinCost} coins)`,
+            isGift: true,
+            giftEmoji: gift.emoji,
+          };
+          nextLiveChats[liveSessionId] = [...(nextLiveChats[liveSessionId] ?? []), chatEntry];
+
+          const existingList = nextSupporters[liveSessionId] ?? [];
+          const idx = existingList.findIndex((s) => s.username === prev.preferences.myUsername);
+          if (idx >= 0) {
+            nextSupporters[liveSessionId] = existingList
+              .map((s, i) =>
+                i === idx
+                  ? { ...s, coinsContributed: s.coinsContributed + gift.coinCost, topGiftEmoji: gift.emoji }
+                  : s
+              )
+              .sort((a, b) => b.coinsContributed - a.coinsContributed);
+          } else {
+            nextSupporters[liveSessionId] = [
+              ...existingList,
+              {
+                username: prev.preferences.myUsername,
+                displayName: prev.preferences.myDisplayName,
+                coinsContributed: gift.coinCost,
+                topGiftEmoji: gift.emoji,
+              },
+            ].sort((a, b) => b.coinsContributed - a.coinsContributed);
+          }
+        }
+        return {
+          ...prev,
+          preferences: {
+            ...prev.preferences,
+            coinBalance: prev.preferences.coinBalance - gift.coinCost,
+            totalSpentCoins: prev.preferences.totalSpentCoins + gift.coinCost,
+          },
+          walletTransactions: [tx, ...prev.walletTransactions],
+          giftHistory: [gh, ...prev.giftHistory],
+          liveSessions: nextSessions,
+          liveChats: nextLiveChats,
+          supportersByRoom: nextSupporters,
+        };
+      });
+      showMessage(`Sent ${gift.name} ${gift.emoji} to ${recipientName}!`);
+      return true;
+    },
+    [showMessage, state.preferences.coinBalance]
+  );
+
+  const getLiveChat = useCallback(
+    (sessionId: string): LiveChatMessage[] => state.liveChats[sessionId] ?? INITIAL_LIVE_CHAT,
+    [state.liveChats]
+  );
+
+  const getSupporters = useCallback(
+    (sessionId: string): SupporterEntry[] => state.supportersByRoom[sessionId] ?? INITIAL_SUPPORTERS,
+    [state.supportersByRoom]
+  );
+
+  const sendLiveChat = useCallback((sessionId: string, text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    setState((prev) => {
+      const msg: LiveChatMessage = {
+        id: `lc_${Date.now()}`,
+        senderName: prev.preferences.myUsername,
+        message: clean,
+      };
+      return {
+        ...prev,
+        liveChats: {
+          ...prev.liveChats,
+          [sessionId]: [...(prev.liveChats[sessionId] ?? INITIAL_LIVE_CHAT), msg],
+        },
+      };
+    });
+  }, []);
+
+  const startLiveBroadcast = useCallback(
+    ({
+      title,
+      category,
+      giftGoalTarget,
+      genreKey,
+    }: {
+      title: string;
+      category: string;
+      giftGoalTarget: number;
+      genreKey?: string;
+    }): LiveSession => {
+      const now = Date.now();
+      const id = `live_host_${now}`;
+      const newSession: LiveSession = {
+        id,
+        hostId: MY_USER_ID,
+        hostName: state.preferences.myDisplayName,
+        hostUsername: state.preferences.myUsername,
+        hostVerified: false,
+        title: title.trim() || `${state.preferences.myDisplayName}'s LIVE Stage`,
+        category,
+        viewerCount: 18,
+        giftGoalCurrent: 0,
+        giftGoalTarget: giftGoalTarget || 2000,
+        isScheduled: false,
+        genreKey: genreKey || category.toLowerCase(),
+        streamKey: id,
+        isBackendLive: true,
+        maxParticipants: 16,
+        participants: [
+          {
+            userId: MY_USER_ID,
+            username: state.preferences.myUsername,
+            displayName: state.preferences.myDisplayName,
+            role: 'HOST',
+            micMuted: false,
+            cameraOff: false,
+            seatIndex: 0,
+            isLocal: true,
+          },
+        ],
+        publishReady: true,
+      };
+      setState((prev) => ({
+        ...prev,
+        liveSessions: [newSession, ...prev.liveSessions],
+        liveChats: {
+          ...prev.liveChats,
+          [id]: [
+            { id: `lc_${now}`, senderName: 'tiknp_stage', message: 'Broadcast started! Say namaste to your viewers 👋' },
+          ],
+        },
+        supportersByRoom: {
+          ...prev.supportersByRoom,
+          [id]: [],
+        },
+      }));
+      showMessage('You are LIVE now!');
+      return newSession;
+    },
+    [showMessage, state.preferences.myDisplayName, state.preferences.myUsername]
+  );
+
+  const endLiveBroadcast = useCallback(
+    (sessionId: string) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.filter((s) => s.id !== sessionId),
+      }));
+      showMessage('LIVE broadcast ended');
+    },
+    [showMessage]
+  );
+
+  const inviteCreatorToStage = useCallback(
+    (sessionId: string, creator: CreatorProfile) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) => {
+          if (s.id !== sessionId) return s;
+          if (s.participants.some((p) => p.userId === creator.id)) return s;
+          if (s.participants.length >= s.maxParticipants) return s;
+          const nextParticipant: LiveStageParticipant = {
+            userId: creator.id,
+            username: creator.username,
+            displayName: creator.displayName,
+            role: 'GUEST',
+            micMuted: false,
+            cameraOff: false,
+            seatIndex: s.participants.length,
+            isLocal: false,
+          };
+          return { ...s, participants: [...s.participants, nextParticipant] };
+        }),
+      }));
+      showMessage(`Invited @${creator.username} to the LIVE stage`);
+    },
+    [showMessage]
+  );
+
+  const removeStageParticipant = useCallback(
+    (sessionId: string, userId: string) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) =>
+          s.id === sessionId
+            ? { ...s, participants: s.participants.filter((p) => p.userId !== userId) }
+            : s
+        ),
+      }));
+      showMessage('Updated LIVE stage roster');
+    },
+    [showMessage]
+  );
+
+  const toggleParticipantMic = useCallback((sessionId: string, userId: string) => {
+    setState((prev) => ({
+      ...prev,
+      liveSessions: prev.liveSessions.map((s) =>
+        s.id === sessionId
+          ? {
+              ...s,
+              participants: s.participants.map((p) =>
+                p.userId === userId ? { ...p, micMuted: !p.micMuted } : p
+              ),
+            }
+          : s
+      ),
+    }));
+  }, []);
+
+  const joinLiveStageAsGuest = useCallback(
+    (sessionId: string) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) => {
+          if (s.id !== sessionId) return s;
+          if (s.participants.some((p) => p.userId === MY_USER_ID)) return s;
+          return {
+            ...s,
+            participants: [
+              ...s.participants,
+              {
+                userId: MY_USER_ID,
+                username: prev.preferences.myUsername,
+                displayName: prev.preferences.myDisplayName,
+                role: 'GUEST',
+                micMuted: false,
+                cameraOff: false,
+                seatIndex: s.participants.length,
+                isLocal: true,
+              },
+            ],
+          };
+        }),
+      }));
+      showMessage('Joined the LIVE stage');
+    },
+    [showMessage]
+  );
+
+  const leaveLiveStage = useCallback(
+    (sessionId: string) => {
+      removeStageParticipant(sessionId, MY_USER_ID);
+    },
+    [removeStageParticipant]
+  );
+
+  const openOrCreateConversation = useCallback(
+    (creator: CreatorProfile): Conversation => {
+      const existing = state.conversations.find((c) => c.peerId === creator.id);
+      if (existing) return existing;
+      const now = Date.now();
+      const conv: Conversation = {
+        id: `conv_${creator.id}_${now}`,
+        peerId: creator.id,
+        peerName: creator.displayName,
+        peerUsername: creator.username,
+        lastMessage: 'Say Namaste to start chatting 👋',
+        lastTimestampLabel: 'Just now',
+        unreadCount: 0,
+        isMuted: false,
+        isOnline: creator.isLiveNow,
+        updatedAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        conversations: [conv, ...prev.conversations],
+      }));
+      return conv;
+    },
+    [state.conversations]
+  );
+
+  const markConversationRead = useCallback((conversationId: string) => {
+    setState((prev) => ({
+      ...prev,
+      conversations: prev.conversations.map((c) =>
+        c.id === conversationId ? { ...c, unreadCount: 0 } : c
+      ),
+    }));
+  }, []);
+
+  const sendChatMessage = useCallback((conversationId: string, text: string) => {
+    const clean = text.trim();
+    if (!clean) return;
+    const now = Date.now();
+    const timeStr = new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const msg: ChatMessage = {
+      id: `msg_${now}`,
+      conversationId,
+      senderIsMe: true,
+      text: clean,
+      timestampLabel: timeStr,
+      dayGroup: 'Today',
+      createdAt: now,
+    };
+    setState((prev) => ({
+      ...prev,
+      chatMessages: [...prev.chatMessages, msg],
+      conversations: prev.conversations
+        .map((c) =>
+          c.id === conversationId
+            ? { ...c, lastMessage: clean, lastTimestampLabel: 'Just now', unreadCount: 0, updatedAt: now }
+            : c
+        )
+        .sort((a, b) => b.updatedAt - a.updatedAt),
+    }));
+  }, []);
+
+  const toggleMuteConversation = useCallback(
+    (conversationId: string) => {
+      let mutedNow = false;
+      setState((prev) => ({
+        ...prev,
+        conversations: prev.conversations.map((c) => {
+          if (c.id !== conversationId) return c;
+          mutedNow = !c.isMuted;
+          return { ...c, isMuted: mutedNow };
+        }),
+      }));
+      showMessage(mutedNow ? 'Conversation muted' : 'Conversation unmuted');
+    },
+    [showMessage]
+  );
+
+  const deleteConversation = useCallback(
+    (conversationId: string) => {
+      setState((prev) => ({
+        ...prev,
+        conversations: prev.conversations.filter((c) => c.id !== conversationId),
+        chatMessages: prev.chatMessages.filter((m) => m.conversationId !== conversationId),
+      }));
+      showMessage('Conversation deleted');
+    },
+    [showMessage]
+  );
+
+  const markAllNotificationsRead = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => ({ ...n, isRead: true })),
+    }));
+    showMessage('All notifications marked read');
+  }, [showMessage]);
+
+  const markNotificationRead = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+    }));
+  }, []);
+
+  const updateBackendConfig = useCallback((patch: Partial<UserPreferencesState>) => {
+    setState((prev) => {
+      const nextPrefs = { ...prev.preferences, ...patch };
+      setBackendHealth(buildDefaultHealthReport(nextPrefs));
+      return { ...prev, preferences: nextPrefs };
+    });
+  }, []);
+
+  const applyBackendPreset = useCallback(
+    (preset: 'local' | 'lan' | 'staging' | 'prod', lanHost = '192.168.1.100') => {
+      const patch: Partial<UserPreferencesState> =
+        preset === 'local'
+          ? { backendHost: 'localhost', backendUseTls: false, apiPort: 3001, wsPort: 3001, webrtcPort: 8889, hlsPort: 8888 }
+          : preset === 'lan'
+            ? { backendHost: lanHost.trim() || '192.168.1.100', backendUseTls: false, apiPort: 3001, wsPort: 3001, webrtcPort: 8889, hlsPort: 8888 }
+            : preset === 'staging'
+              ? { backendHost: 'staging-api.tiknp.np', backendUseTls: true, apiPort: 443, wsPort: 443, webrtcPort: 443, hlsPort: 443 }
+              : { backendHost: 'api.tiknp.np', backendUseTls: true, apiPort: 443, wsPort: 443, webrtcPort: 443, hlsPort: 443 };
+      updateBackendConfig(patch);
+      showMessage(`Applied ${preset.toUpperCase()} backend preset`);
+    },
+    [showMessage, updateBackendConfig]
+  );
+
+  const probeBackendHealth = useCallback(async () => {
+    setIsProbingBackend(true);
+    const prefsSnap = state.preferences;
+    const baseReport = buildDefaultHealthReport(prefsSnap);
+    const httpPortsToProbe = [0, 2, 3, 6, 7];
+
+    const updatedPorts = await Promise.all(
+      baseReport.ports.map(async (p, idx) => {
+        if (!httpPortsToProbe.includes(idx)) {
+          return { ...p, detail: 'TCP/Stream port (browser HTTP probe skipped)' };
+        }
+        const started = performance.now();
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 1800);
+        try {
+          const target = idx === 0 ? `${p.url}/health` : p.url;
+          const res = await fetch(target, { method: 'GET', mode: 'cors', signal: controller.signal });
+          window.clearTimeout(timer);
+          const ms = Math.round(performance.now() - started);
+          return {
+            ...p,
+            reachable: res.ok || res.status < 500,
+            httpCode: res.status,
+            latencyMs: ms,
+            detail: `HTTP ${res.status} in ${ms}ms`,
+          };
+        } catch {
+          window.clearTimeout(timer);
+          return {
+            ...p,
+            reachable: false,
+            httpCode: null,
+            latencyMs: null,
+            detail: 'Unreachable from browser (using local preview state)',
+          };
+        }
+      })
+    );
+
+    const apiOk = updatedPorts[0].reachable;
+    const webrtcOk = updatedPorts[2].reachable;
+    const hlsOk = updatedPorts[3].reachable;
+    const minioOk = updatedPorts[7].reachable;
+
+    setBackendHealth({
+      ...baseReport,
+      checkedAtEpochMs: Date.now(),
+      apiReachable: apiOk,
+      socketConnected: apiOk,
+      socketStatusLabel: apiOk ? 'Connected' : 'Local Preview Mode',
+      webrtcReachable: webrtcOk,
+      hlsReachable: hlsOk,
+      minioReachable: minioOk,
+      ports: updatedPorts,
+      summary: apiOk
+        ? `Connected to ${prefsSnap.backendHost}:${prefsSnap.apiPort}`
+        : `Offline / Local Preview Mode (${prefsSnap.backendHost}:${prefsSnap.apiPort} not reachable from browser)`,
+    });
+    setIsProbingBackend(false);
+    showMessage(apiOk ? 'Backend services online' : 'Offline — local TikNP preview active');
+  }, [showMessage, state.preferences]);
+
+  const value = useMemo<TikNpContextValue>(
+    () => ({
+      state,
+      preferences,
+      authUiState,
+      toast,
+      backendHealth,
+      isProbingBackend,
+      isProcessingPayment,
+      publishedPosts,
+      followingPosts,
+      draftPosts,
+      myPublishedPosts,
+      savedPosts,
+      likedPosts,
+      unreadMessagesCount,
+      unreadNotificationsCount,
+      unreadTotalCount,
+      showMessage,
+      clearToast,
+      setThemeMode,
+      toggleHideBalance,
+      updateProfile,
+      updatePrivacyAndPrefs,
+      resetDemoData,
+      clearAuthNotice,
+      authenticateUser,
+      requestPasswordReset,
+      confirmPasswordReset,
+      verifyEmailCode,
+      signInSocialDemo,
+      signOut,
+      toggleLike,
+      toggleSave,
+      incrementShare,
+      addComment,
+      toggleCommentLike,
+      toggleFollow,
+      blockCreator,
+      unblockCreator,
+      reportContent,
+      publishOrSavePost,
+      deletePost,
+      purchaseCoins,
+      sendGift,
+      getLiveChat,
+      getSupporters,
+      sendLiveChat,
+      startLiveBroadcast,
+      endLiveBroadcast,
+      inviteCreatorToStage,
+      removeStageParticipant,
+      toggleParticipantMic,
+      joinLiveStageAsGuest,
+      leaveLiveStage,
+      openOrCreateConversation,
+      markConversationRead,
+      sendChatMessage,
+      toggleMuteConversation,
+      deleteConversation,
+      markAllNotificationsRead,
+      markNotificationRead,
+      updateBackendConfig,
+      applyBackendPreset,
+      probeBackendHealth,
+    }),
+    [
+      state,
+      preferences,
+      authUiState,
+      toast,
+      backendHealth,
+      isProbingBackend,
+      isProcessingPayment,
+      publishedPosts,
+      followingPosts,
+      draftPosts,
+      myPublishedPosts,
+      savedPosts,
+      likedPosts,
+      unreadMessagesCount,
+      unreadNotificationsCount,
+      unreadTotalCount,
+      showMessage,
+      clearToast,
+      setThemeMode,
+      toggleHideBalance,
+      updateProfile,
+      updatePrivacyAndPrefs,
+      resetDemoData,
+      clearAuthNotice,
+      authenticateUser,
+      requestPasswordReset,
+      confirmPasswordReset,
+      verifyEmailCode,
+      signInSocialDemo,
+      signOut,
+      toggleLike,
+      toggleSave,
+      incrementShare,
+      addComment,
+      toggleCommentLike,
+      toggleFollow,
+      blockCreator,
+      unblockCreator,
+      reportContent,
+      publishOrSavePost,
+      deletePost,
+      purchaseCoins,
+      sendGift,
+      getLiveChat,
+      getSupporters,
+      sendLiveChat,
+      startLiveBroadcast,
+      endLiveBroadcast,
+      inviteCreatorToStage,
+      removeStageParticipant,
+      toggleParticipantMic,
+      joinLiveStageAsGuest,
+      leaveLiveStage,
+      openOrCreateConversation,
+      markConversationRead,
+      sendChatMessage,
+      toggleMuteConversation,
+      deleteConversation,
+      markAllNotificationsRead,
+      markNotificationRead,
+      updateBackendConfig,
+      applyBackendPreset,
+      probeBackendHealth,
+    ]
+  );
+
+  return <TikNpContext.Provider value={value}>{children}</TikNpContext.Provider>;
+};
+
+export function useTikNp(): TikNpContextValue {
+  const ctx = useContext(TikNpContext);
+  if (!ctx) throw new Error('useTikNp must be used inside TikNpProvider');
+  return ctx;
+}
+
+export { COIN_PACKAGES, GIFT_CATALOG, NotificationCategory };

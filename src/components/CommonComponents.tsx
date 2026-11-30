@@ -1,0 +1,361 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Heart, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { TikNpThemeMode } from '../types/tiknp';
+import { DEMO_VIDEO_URL, getGenreCoverUrl } from '../data/seedData';
+import { useTikNp } from '../context/TikNpContext';
+
+export const TikNpWordmark: React.FC<{ size?: 'sm' | 'md' | 'lg'; className?: string }> = ({
+  size = 'md',
+  className = '',
+}) => {
+  const sizes = {
+    sm: 'text-xl',
+    md: 'text-2xl',
+    lg: 'text-4xl',
+  };
+  return (
+    <span className={`font-display font-extrabold tracking-tight select-none inline-flex items-baseline ${sizes[size]} ${className}`}>
+      <span className="text-[var(--text-primary)]">Tik</span>
+      <span className="text-[#F23868]">N</span>
+      <span className="text-[#25F4EE]">P</span>
+    </span>
+  );
+};
+
+export const VerifiedBadge: React.FC<{ size?: number }> = ({ size = 14 }) => (
+  <span
+    className="inline-flex items-center justify-center rounded-full bg-[#25F4EE] text-[#0A0A0F] shrink-0"
+    style={{ width: size, height: size }}
+    title="Verified Creator"
+  >
+    <Check size={Math.max(9, Math.round(size * 0.65))} strokeWidth={3.2} />
+  </span>
+);
+
+const AVATAR_GRADIENTS = [
+  ['#F23868', '#9B5DE5'],
+  ['#25F4EE', '#6C5CE7'],
+  ['#FF7B54', '#F23868'],
+  ['#1ABC9C', '#38BDF8'],
+  ['#FFB703', '#F23868'],
+  ['#9B5DE5', '#25F4EE'],
+];
+
+export const CreatorAvatar: React.FC<{
+  displayName: string;
+  size?: number;
+  isLive?: boolean;
+  genreKey?: string;
+  onClick?: () => void;
+}> = ({ displayName, size = 44, isLive = false, genreKey, onClick }) => {
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('') || 'TN';
+
+  const hash = displayName.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+  const [from, to] = AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length];
+
+  return (
+    <div
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => e.key === 'Enter' && onClick() : undefined}
+      className={`relative inline-flex items-center justify-center rounded-full shrink-0 select-none ${
+        onClick ? 'cursor-pointer hover:scale-105 transition-transform' : ''
+      }`}
+      style={{
+        width: size,
+        height: size,
+        padding: isLive ? 2.5 : 0,
+        background: isLive ? 'linear-gradient(135deg, #F23868, #25F4EE)' : undefined,
+      }}
+    >
+      <div
+        className="w-full h-full rounded-full flex items-center justify-center overflow-hidden font-display font-bold text-white shadow-inner border border-white/15"
+        style={{
+          background: `linear-gradient(135deg, ${from}, ${to})`,
+          fontSize: Math.max(11, Math.round(size * 0.36)),
+        }}
+      >
+        {genreKey && size >= 64 ? (
+          <img
+            src={getGenreCoverUrl(genreKey)}
+            alt={displayName}
+            referrerPolicy="no-referrer"
+            className="w-full h-full object-cover opacity-85"
+          />
+        ) : (
+          <span>{initials}</span>
+        )}
+      </div>
+      {isLive && (
+        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded text-[8px] font-extrabold tracking-wider bg-[#F23868] text-white uppercase shadow whitespace-nowrap">
+          LIVE
+        </span>
+      )}
+    </div>
+  );
+};
+
+export const LivePulseBadge: React.FC<{ label?: string }> = ({ label = 'LIVE' }) => (
+  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F23868]/90 text-white text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap shrink-0 shadow">
+    <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
+    {label}
+  </span>
+);
+
+export const BackendHealthBadge: React.FC<{ onClick?: () => void }> = ({ onClick }) => {
+  const { backendHealth, isProbingBackend } = useTikNp();
+  const isOnline = backendHealth.apiReachable;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-full border border-[var(--border-color)] bg-[var(--bg-tertiary)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+    >
+      <span
+        className={`w-2 h-2 rounded-full ${
+          isProbingBackend
+            ? 'bg-[#F59E0B] animate-pulse'
+            : isOnline
+              ? 'bg-[#22C55E]'
+              : 'bg-[#25F4EE]'
+        }`}
+      />
+      <span>{isProbingBackend ? 'Checking...' : isOnline ? 'API Online' : 'Local Preview'}</span>
+    </button>
+  );
+};
+
+export const TikNpEmptyState: React.FC<{
+  title: string;
+  subtitle: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}> = ({ title, subtitle, actionLabel, onAction }) => (
+  <div className="flex flex-col items-center justify-center text-center px-6 py-12 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]">
+    <img
+      src="/assets/images/img_empty_orbit.jpg"
+      alt={title}
+      referrerPolicy="no-referrer"
+      className="w-24 h-24 rounded-full object-cover mb-4 border-2 border-[var(--accent)]/40 shadow-lg"
+    />
+    <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">{title}</h3>
+    <p className="text-sm text-[var(--text-secondary)] max-w-sm mt-1.5">{subtitle}</p>
+    {actionLabel && onAction && (
+      <button
+        type="button"
+        onClick={onAction}
+        className="mt-5 px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
+      >
+        {actionLabel}
+      </button>
+    )}
+  </div>
+);
+
+export const ThemeSelectorRow: React.FC = () => {
+  const { preferences, setThemeMode } = useTikNp();
+  const options: { mode: TikNpThemeMode; label: string; dot: string }[] = [
+    { mode: TikNpThemeMode.DARK, label: 'Dark', dot: '#0A0A0F' },
+    { mode: TikNpThemeMode.LIGHT, label: 'Light', dot: '#FFF8FA' },
+    { mode: TikNpThemeMode.PINK, label: 'Golden Rose', dot: '#C08A5E' },
+  ];
+
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {options.map((opt) => {
+        const active = preferences.themeKey === opt.mode;
+        return (
+          <button
+            key={opt.mode}
+            type="button"
+            onClick={() => setThemeMode(opt.mode)}
+            className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+              active
+                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text-primary)]'
+                : 'border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <span
+              className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
+              style={{ backgroundColor: opt.dot }}
+            />
+            <span>{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
+export function getFilterCssClass(preset?: string): string {
+  switch (preset) {
+    case 'Himalayan Crisp':
+      return 'contrast-110 saturate-125 brightness-105';
+    case 'Kathmandu Neon':
+      return 'contrast-125 saturate-150 hue-rotate-15';
+    case 'Warm Chiya':
+      return 'sepia-[.28] contrast-105 brightness-105 saturate-115';
+    case 'Monochrome':
+      return 'grayscale contrast-125';
+    default:
+      return '';
+  }
+}
+
+export const TikNpVideoPlayer: React.FC<{
+  videoUri: string | null;
+  genreKey: string;
+  isActive: boolean;
+  isMuted: boolean;
+  onToggleMute: () => void;
+  onDoubleTapLike?: () => void;
+  filterPreset?: string;
+  textOverlay?: string;
+  className?: string;
+}> = ({
+  videoUri,
+  genreKey,
+  isActive,
+  isMuted,
+  onToggleMute,
+  onDoubleTapLike,
+  filterPreset,
+  textOverlay,
+  className = '',
+}) => {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [burstHearts, setBurstHearts] = useState<{ id: number; x: number; y: number }[]>([]);
+  const lastTapRef = useRef<number>(0);
+
+  const resolvedSrc = videoUri || DEMO_VIDEO_URL;
+  const posterUrl = getGenreCoverUrl(genreKey);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    vid.muted = isMuted;
+  }, [isMuted]);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (isActive && !isPaused) {
+      vid.play().catch(() => {
+        // Autoplay policy fallback handled by poster + play button
+      });
+    } else {
+      vid.pause();
+    }
+  }, [isActive, isPaused]);
+
+  const handleSurfaceClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const now = Date.now();
+    const delta = now - lastTapRef.current;
+    lastTapRef.current = now;
+
+    if (delta < 280) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const heartId = now;
+      setBurstHearts((prev) => [...prev.slice(-4), { id: heartId, x, y }]);
+      window.setTimeout(() => {
+        setBurstHearts((prev) => prev.filter((h) => h.id !== heartId));
+      }, 800);
+      onDoubleTapLike?.();
+      return;
+    }
+
+    setIsPaused((prev) => !prev);
+  };
+
+  return (
+    <div
+      onClick={handleSurfaceClick}
+      className={`relative w-full h-full overflow-hidden bg-black select-none cursor-pointer ${className}`}
+    >
+      {/* Background atmospheric cover */}
+      <img
+        src={posterUrl}
+        alt={genreKey}
+        referrerPolicy="no-referrer"
+        className={`absolute inset-0 w-full h-full object-cover ${getFilterCssClass(filterPreset)} ${
+          videoFailed ? 'opacity-100' : 'opacity-45'
+        }`}
+      />
+
+      {!videoFailed && (
+        <video
+          ref={videoRef}
+          src={resolvedSrc}
+          poster={posterUrl}
+          playsInline
+          loop
+          muted={isMuted}
+          preload="metadata"
+          onError={() => setVideoFailed(true)}
+          className={`relative z-10 w-full h-full object-cover ${getFilterCssClass(filterPreset)}`}
+        />
+      )}
+
+      {/* Optional creator text overlay */}
+      {textOverlay && (
+        <div className="absolute inset-x-6 top-1/3 z-20 pointer-events-none flex justify-center">
+          <span className="px-4 py-2 rounded-xl bg-black/65 backdrop-blur-sm text-white font-display font-bold text-lg text-center shadow-lg border border-white/15">
+            {textOverlay}
+          </span>
+        </div>
+      )}
+
+      {/* Subtle top and bottom scrims for legible controls */}
+      <div className="absolute inset-0 z-15 pointer-events-none bg-gradient-to-b from-black/45 via-transparent to-black/80" />
+
+      {/* Center play indicator when paused */}
+      {isPaused && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
+          <div className="w-16 h-16 rounded-full bg-black/55 backdrop-blur-md flex items-center justify-center border border-white/25 text-white shadow-xl">
+            <Play size={30} fill="currentColor" className="ml-0.5" />
+          </div>
+        </div>
+      )}
+
+      {/* Double-tap heart burst */}
+      {burstHearts.map((heart) => (
+        <div
+          key={heart.id}
+          className="absolute z-30 pointer-events-none animate-heart-burst text-[#F23868]"
+          style={{ left: heart.x - 36, top: heart.y - 36 }}
+        >
+          <Heart size={72} fill="#F23868" />
+        </div>
+      ))}
+
+      {/* Mute / Pause mini pill in top-left/bottom-left */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleMute();
+        }}
+        aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+        className="absolute top-16 right-3 z-30 w-9 h-9 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/75 transition-colors cursor-pointer"
+      >
+        {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+      </button>
+
+      {!isPaused && isActive && (
+        <span className="sr-only">
+          <Pause size={12} />
+        </span>
+      )}
+    </div>
+  );
+};
