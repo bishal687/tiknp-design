@@ -4,6 +4,8 @@ import {
   ArrowDownLeft,
   ArrowLeft,
   ArrowUpRight,
+  BarChart3,
+  Calendar,
   Coins,
   CreditCard,
   Eye,
@@ -11,6 +13,7 @@ import {
   Gift,
   Info,
   ShieldAlert,
+  Sparkles,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
@@ -23,110 +26,508 @@ import {
 import { useTikNp } from '../context/TikNpContext';
 import { TikNpEmptyState } from '../components/CommonComponents';
 
-export const WalletScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
-  onNavigate,
-}) => {
+export const WalletScreen: React.FC<{
+  onBack: () => void;
+  onNavigate: (route: AppRoute) => void;
+}> = ({ onBack, onNavigate }) => {
   const { state, preferences, toggleHideBalance } = useTikNp();
   const [txFilter, setTxFilter] = useState<'all' | 'credit' | 'debit'>('all');
+  const [expensePeriod, setExpensePeriod] = useState<'daily' | 'monthly'>('daily');
 
   const filteredTx = useMemo(() => {
     if (txFilter === 'all') return state.walletTransactions;
     return state.walletTransactions.filter((t) => t.txType === txFilter);
   }, [state.walletTransactions, txFilter]);
 
+  const shortFeedGifts = useMemo(
+    () => GIFT_CATALOG.filter((g) => g.tier === 'short_feed'),
+    []
+  );
+  const livePremiumGifts = useMemo(
+    () => GIFT_CATALOG.filter((g) => g.tier === 'live_premium'),
+    []
+  );
+
+  const expenseAnalytics = useMemo(() => {
+    const now = Date.now();
+    const dayMs = 86_400_000;
+    const cutoff = expensePeriod === 'daily' ? now - dayMs : now - 30 * dayMs;
+
+    const debits = state.walletTransactions.filter(
+      (t) => t.txType === 'debit' && t.timestamp >= cutoff
+    );
+    const recharges = state.walletTransactions.filter(
+      (t) => t.txType === 'credit' && t.coinDelta > 0 && t.timestamp >= cutoff
+    );
+    const sentGifts = state.giftHistory.filter(
+      (g) => g.direction === 'sent' && g.timestamp >= cutoff
+    );
+    const receivedGifts = state.giftHistory.filter(
+      (g) => g.direction === 'received' && g.timestamp >= cutoff
+    );
+
+    const spentCoins = debits.reduce((sum, t) => sum + Math.abs(t.coinDelta), 0);
+    const rechargedNpr = recharges.reduce((sum, t) => sum + (t.amountNpr ?? 0), 0);
+    const rechargedCoins = recharges.reduce((sum, t) => sum + t.coinDelta, 0);
+    const receivedCoins = receivedGifts.reduce((sum, g) => sum + g.coinCost, 0);
+
+    // Split gift spend into Short Feed Small (<= 30 coins), LIVE Premium (>= 50 coins), and Other/Fees
+    let shortFeedCoins = 0;
+    let shortFeedCount = 0;
+    let livePremiumCoins = 0;
+    let livePremiumCount = 0;
+
+    for (const gh of sentGifts) {
+      const catalogItem = GIFT_CATALOG.find(
+        (c) => c.name.toLowerCase() === gh.giftName.toLowerCase()
+      );
+      const isShortFeed = catalogItem
+        ? catalogItem.tier === 'short_feed'
+        : gh.coinCost <= 30;
+      if (isShortFeed) {
+        shortFeedCoins += gh.coinCost;
+        shortFeedCount += 1;
+      } else {
+        livePremiumCoins += gh.coinCost;
+        livePremiumCount += 1;
+      }
+    }
+
+    const otherDebitCoins = Math.max(0, spentCoins - (shortFeedCoins + livePremiumCoins));
+    const serviceFeeNpr = Math.round(rechargedNpr * 0.1);
+
+    // 7-day daily spending bars
+    const last7Days = Array.from({ length: 7 }, (_, i) => {
+      const daysAgo = 6 - i;
+      const start = now - (daysAgo + 1) * dayMs;
+      const end = now - daysAgo * dayMs;
+      const daySpend = state.walletTransactions
+        .filter((t) => t.txType === 'debit' && t.timestamp >= start && t.timestamp < end)
+        .reduce((sum, t) => sum + Math.abs(t.coinDelta), 0);
+      const labelDate = new Date(end - 1);
+      const label =
+        daysAgo === 0
+          ? 'Today'
+          : labelDate.toLocaleDateString('en-US', { weekday: 'short' });
+      return { label, coins: daySpend };
+    });
+
+    const maxBar = Math.max(100, ...last7Days.map((d) => d.coins));
+
+    // Gift package affordability from current balance
+    const chiyaCount = Math.floor(preferences.coinBalance / 1);
+    const momoCount = Math.floor(preferences.coinBalance / 5);
+    const roseCount = Math.floor(preferences.coinBalance / 10);
+    const crownCount = Math.floor(preferences.coinBalance / 50);
+    const supercarCount = Math.floor(preferences.coinBalance / 500);
+
+    return {
+      spentCoins,
+      spentNprEst: Math.round(spentCoins * 0.9),
+      rechargedNpr,
+      rechargedCoins,
+      receivedCoins,
+      shortFeedCoins,
+      shortFeedCount,
+      livePremiumCoins,
+      livePremiumCount,
+      otherDebitCoins,
+      serviceFeeNpr,
+      sentGiftCount: sentGifts.length,
+      last7Days,
+      maxBar,
+      chiyaCount,
+      momoCount,
+      roseCount,
+      crownCount,
+      supercarCount,
+    };
+  }, [
+    expensePeriod,
+    preferences.coinBalance,
+    state.giftHistory,
+    state.walletTransactions,
+  ]);
+
+  const totalBreakdownCoins = Math.max(
+    1,
+    expenseAnalytics.shortFeedCoins +
+      expenseAnalytics.livePremiumCoins +
+      expenseAnalytics.otherDebitCoins
+  );
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
-            Coin Wallet
-          </h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            NPR coin recharges via Khalti & eSewa • Gift ledger
-          </p>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label="Go back"
+            className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+          >
+            <ArrowLeft size={16} />
+          </button>
+          <div>
+            <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
+              Wallet
+            </h1>
+            <p className="text-xs text-[var(--text-secondary)]">
+              NPR coin recharges via Khalti & eSewa • Nepal Gift Packages
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleHideBalance}
+          aria-label="Toggle balance visibility"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+        >
+          {preferences.hideBalance ? <Eye size={14} /> : <EyeOff size={14} />}
+          <span>{preferences.hideBalance ? 'Show Balance' : 'Hide'}</span>
+        </button>
+      </div>
+
+      {/* Centered Balance Hero matching Reference Wallet */}
+      <div className="relative rounded-3xl overflow-hidden border border-[#F23868]/30 bg-gradient-to-b from-[#1E1338] via-[#140F24] to-[#0E091A] p-6 text-white shadow-2xl space-y-5">
+        <div className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-[#F23868]/20 blur-3xl" />
+
+        <div className="relative z-10 flex flex-col items-center text-center space-y-2">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FFD166] to-[#FF9F1C] text-[#090612] flex items-center justify-center shadow-[0_0_20px_rgba(255,209,102,0.45)]">
+              <Coins size={22} />
+            </div>
+            <div className="text-left">
+              <div className="font-display font-mono-num text-4xl font-extrabold tracking-tight">
+                {preferences.hideBalance ? '••••••' : preferences.coinBalance.toLocaleString()}
+              </div>
+              <div className="text-xs text-[#A89EC4] font-mono-num">
+                ≈ NPR{' '}
+                {preferences.hideBalance
+                  ? '••••'
+                  : (preferences.coinBalance * 0.9).toLocaleString()}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'CoinRecharge' })}
+            className="w-full max-w-sm mt-2 py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer"
+          >
+            Recharge
+          </button>
+        </div>
+
+        {/* 3 Quick Action Cards */}
+        <div className="relative z-10 grid grid-cols-3 gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              document.getElementById('wallet-ledger')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#25F4EE]/50 flex flex-col items-center gap-1.5 cursor-pointer"
+          >
+            <CreditCard size={18} className="text-[#25F4EE]" />
+            <span className="text-xs font-semibold text-white">Transactions</span>
+          </button>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'GiftCatalog' })}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#F23868]/50 flex flex-col items-center gap-1.5 cursor-pointer"
           >
-            <Gift size={14} className="text-[#9B5DE5]" /> Gifts
+            <Gift size={18} className="text-[#F23868]" />
+            <span className="text-xs font-semibold text-white">Gifts</span>
           </button>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'Earnings' })}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#22C55E]/50 flex flex-col items-center gap-1.5 cursor-pointer"
           >
-            <TrendingUp size={14} className="text-[#22C55E]" /> Earnings
+            <TrendingUp size={18} className="text-[#22C55E]" />
+            <span className="text-xs font-semibold text-white">Earnings</span>
           </button>
         </div>
       </div>
 
-      {/* Hero Everest Coin Card */}
-      <div className="relative rounded-3xl overflow-hidden border border-[#FFD166]/35 bg-black p-6 text-white shadow-2xl">
-        <img
-          src="/assets/images/img_wallet_orb.jpg"
-          alt="Wallet Orb"
-          referrerPolicy="no-referrer"
-          className="absolute inset-0 w-full h-full object-cover opacity-50"
-        />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0A0A0F]/90 via-[#14141C]/80 to-[#6C5CE7]/40" />
+      {/* Gift Catalog Tiered Preview */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+            Gift Catalog • Nepal Packages
+          </h2>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'GiftCatalog' })}
+            className="text-xs font-bold text-[var(--accent)] hover:underline cursor-pointer"
+          >
+            See all &gt;
+          </button>
+        </div>
 
-        <div className="relative z-10 space-y-5">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#FFD166]">
-                Available TikNP Coins
-              </div>
-              <div className="mt-1 flex items-center gap-3">
-                <span className="font-display font-mono-num text-4xl font-extrabold">
-                  {preferences.hideBalance
-                    ? '••••••'
-                    : preferences.coinBalance.toLocaleString()}
-                </span>
-                <button
-                  type="button"
-                  onClick={toggleHideBalance}
-                  aria-label="Toggle balance visibility"
-                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
-                >
-                  {preferences.hideBalance ? <Eye size={16} /> : <EyeOff size={16} />}
-                </button>
-              </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#25F4EE] uppercase tracking-wider">
+                Short Feed (Small)
+              </span>
+              <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
+                1 – 30 coins
+              </span>
             </div>
-
-            <button
-              type="button"
-              onClick={() => onNavigate({ name: 'CoinRecharge' })}
-              className="px-5 py-2.5 rounded-full bg-[#FFD166] text-[#0A0A0F] font-display font-bold text-xs shadow-lg hover:opacity-95 whitespace-nowrap cursor-pointer"
-            >
-              + Recharge Coins
-            </button>
+            <div className="grid grid-cols-3 gap-2">
+              {shortFeedGifts.slice(0, 3).map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => onNavigate({ name: 'GiftCatalog' })}
+                  className="p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-center hover:border-[var(--accent)] cursor-pointer"
+                >
+                  <div className="text-2xl">{g.emoji}</div>
+                  <div className="text-[11px] font-semibold text-[var(--text-primary)] truncate mt-1">
+                    {g.name}
+                  </div>
+                  <div className="font-mono-num text-[11px] font-extrabold text-[#FFD166]">
+                    🪙 {g.coinCost}
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-3 pt-2 border-t border-white/15">
-            <div>
-              <div className="text-[11px] text-white/70">Purchased</div>
-              <div className="font-mono-num font-bold text-sm mt-0.5">
-                {preferences.hideBalance ? '••••' : preferences.totalPurchasedCoins.toLocaleString()}
-              </div>
+          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[#F23868] uppercase tracking-wider">
+                LIVE Premium (Animated)
+              </span>
+              <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
+                50 – 5,000 coins
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {livePremiumGifts.slice(0, 3).map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => onNavigate({ name: 'GiftCatalog' })}
+                  className="p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-center hover:border-[#F23868] cursor-pointer"
+                >
+                  <div className="text-2xl">{g.emoji}</div>
+                  <div className="text-[11px] font-semibold text-[var(--text-primary)] truncate mt-1">
+                    {g.name}
+                  </div>
+                  <div className="font-mono-num text-[11px] font-extrabold text-[#FFD166]">
+                    🪙 {g.coinCost}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Daily & Monthly Expense & Gift Package Analyzer */}
+      <section className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-xl bg-[#F23868]/15 text-[#F23868] flex items-center justify-center">
+              <BarChart3 size={17} />
             </div>
             <div>
-              <div className="text-[11px] text-white/70">Gifts Sent</div>
-              <div className="font-mono-num font-bold text-sm mt-0.5">
-                {preferences.hideBalance ? '••••' : preferences.totalSpentCoins.toLocaleString()}
-              </div>
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                Daily & Monthly Expense Analysis
+              </h2>
+              <p className="text-[11px] text-[var(--text-secondary)]">
+                Gift spending, NPR recharges & package breakdown
+              </p>
             </div>
-            <div>
-              <div className="text-[11px] text-white/70">Creator Earned</div>
-              <div className="font-mono-num font-bold text-sm text-[#25F4EE] mt-0.5">
-                {preferences.hideBalance ? '••••' : preferences.creatorEarnedCoins.toLocaleString()}
+          </div>
+
+          <div className="flex p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+            <button
+              type="button"
+              onClick={() => setExpensePeriod('daily')}
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                expensePeriod === 'daily'
+                  ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              <Calendar size={12} /> Daily (24h)
+            </button>
+            <button
+              type="button"
+              onClick={() => setExpensePeriod('monthly')}
+              className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                expensePeriod === 'monthly'
+                  ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white'
+                  : 'text-[var(--text-secondary)]'
+              }`}
+            >
+              Monthly (30d)
+            </button>
+          </div>
+        </div>
+
+        {/* 3 Period Summary KPIs */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
+            <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+              {expensePeriod === 'daily' ? 'Today Gift Spend' : 'Monthly Gift Spend'}
+            </div>
+            <div className="font-display font-mono-num text-xl font-extrabold text-[#F23868]">
+              {preferences.hideBalance
+                ? '••••'
+                : `${expenseAnalytics.spentCoins.toLocaleString()} coins`}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+              ≈ NPR {preferences.hideBalance ? '••••' : expenseAnalytics.spentNprEst.toLocaleString()} •{' '}
+              {expenseAnalytics.sentGiftCount} gift{expenseAnalytics.sentGiftCount === 1 ? '' : 's'}
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
+            <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+              {expensePeriod === 'daily' ? 'Today Recharged' : 'Monthly Recharged'}
+            </div>
+            <div className="font-display font-mono-num text-xl font-extrabold text-[#FFD166]">
+              NPR {preferences.hideBalance ? '••••' : expenseAnalytics.rechargedNpr.toLocaleString()}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+              +{expenseAnalytics.rechargedCoins.toLocaleString()} coins • Fee ~NPR{' '}
+              {expenseAnalytics.serviceFeeNpr}
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
+            <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+              {expensePeriod === 'daily' ? 'Today Gifts Received' : 'Monthly Gifts Received'}
+            </div>
+            <div className="font-display font-mono-num text-xl font-extrabold text-[#25F4EE]">
+              +{preferences.hideBalance ? '••••' : expenseAnalytics.receivedCoins.toLocaleString()}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)]">
+              Creator gift inflow in period
+            </div>
+          </div>
+        </div>
+
+        {/* Package Tier Expense Split + 7-Day Trend */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+          <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
+            <div className="text-xs font-bold text-[var(--text-primary)]">
+              Spending by Gift Package Tier
+            </div>
+
+            {[
+              {
+                label: 'Short Feed Small (1–30 coins)',
+                coins: expenseAnalytics.shortFeedCoins,
+                sub: `${expenseAnalytics.shortFeedCount} micro gifts (Chiya, Momo, Rose)`,
+                color: '#25F4EE',
+              },
+              {
+                label: 'LIVE Premium Animated (50–5,000)',
+                coins: expenseAnalytics.livePremiumCoins,
+                sub: `${expenseAnalytics.livePremiumCount} stage gifts (Crown, Supercar, Palace)`,
+                color: '#F23868',
+              },
+              {
+                label: 'Other / PK Boosts & Fees',
+                coins: expenseAnalytics.otherDebitCoins,
+                sub: 'Room boosts & service notice allocations',
+                color: '#FFD166',
+              },
+            ].map((row) => {
+              const pct = Math.round((row.coins / totalBreakdownCoins) * 100);
+              return (
+                <div key={row.label} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[var(--text-primary)] truncate">
+                      {row.label}
+                    </span>
+                    <span className="font-mono-num font-bold shrink-0" style={{ color: row.color }}>
+                      {row.coins.toLocaleString()} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-[var(--bg-secondary)] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.max(row.coins > 0 ? 6 : 0, pct)}%`,
+                        backgroundColor: row.color,
+                      }}
+                    />
+                  </div>
+                  <div className="text-[10px] text-[var(--text-secondary)]">{row.sub}</div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 7-Day Daily Expense Bars + What You Can Gift */}
+          <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-[var(--text-primary)]">
+                7-Day Daily Expense Trend
+              </span>
+              <span className="text-[10px] font-mono-num text-[var(--text-secondary)]">
+                Coins / day
+              </span>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1.5 items-end h-24 pt-2">
+              {expenseAnalytics.last7Days.map((d) => {
+                const hPct =
+                  d.coins === 0
+                    ? 8
+                    : Math.max(16, Math.round((d.coins / expenseAnalytics.maxBar) * 100));
+                return (
+                  <div key={d.label} className="flex flex-col items-center justify-end gap-1 h-full">
+                    <span className="font-mono-num text-[9px] text-[var(--text-secondary)]">
+                      {d.coins > 0 ? d.coins : ''}
+                    </span>
+                    <div
+                      className={`w-full max-w-[24px] rounded-t-lg transition-all ${
+                        d.coins > 0
+                          ? 'bg-gradient-to-t from-[#F23868] to-[#9B5DE5]'
+                          : 'bg-[var(--bg-secondary)]'
+                      }`}
+                      style={{ height: `${hPct}%` }}
+                    />
+                    <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                      {d.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-[var(--border-color)] space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#FFD166]">
+                <Sparkles size={12} /> Current Balance Gift Power
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
+                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
+                  ☕ {expenseAnalytics.chiyaCount.toLocaleString()}× Chiya
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
+                  🥟 {expenseAnalytics.momoCount.toLocaleString()}× Momo
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
+                  🌹 {expenseAnalytics.roseCount.toLocaleString()}× Rose
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
+                  👑 {expenseAnalytics.crownCount.toLocaleString()}× Crown
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
+                  🏎️ {expenseAnalytics.supercarCount.toLocaleString()}× Supercar
+                </span>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Policy Notice */}
       <div className="p-4 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/35 flex items-start gap-3 text-xs text-[var(--text-primary)]">
@@ -137,7 +538,7 @@ export const WalletScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> =
       </div>
 
       {/* Transaction Ledger */}
-      <section className="space-y-3">
+      <section id="wallet-ledger" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
             Transaction Ledger
@@ -242,7 +643,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-5 pb-24 space-y-6">
+    <div className="max-w-3xl mx-auto px-4 py-5 pb-24 space-y-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
@@ -254,65 +655,37 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
           </button>
           <div>
             <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-              Recharge Coins (NPR)
+              Recharge Coins
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Balance: <span className="font-mono-num font-bold text-[#FFD166]">{preferences.coinBalance.toLocaleString()} coins</span>
+              Balance:{' '}
+              <span className="font-mono-num font-bold text-[#FFD166]">
+                {preferences.coinBalance.toLocaleString()} coins
+              </span>
             </p>
           </div>
         </div>
       </div>
 
-      {/* Payment Gateway Selection */}
-      <div className="space-y-2">
-        <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-          Nepal Payment Method
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => setProvider(PaymentProvider.KHALTI)}
-            className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-              provider === PaymentProvider.KHALTI
-                ? 'border-[#6C5CE7] bg-[#6C5CE7]/15 shadow-lg'
-                : 'border-[var(--border-color)] bg-[var(--bg-secondary)]'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-display font-extrabold text-base text-[#6C5CE7]">Khalti</span>
-              <CreditCard size={18} className="text-[#6C5CE7]" />
-            </div>
-            <div className="text-xs text-[var(--text-secondary)] mt-1">
-              Instant NPR wallet & mobile banking
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setProvider(PaymentProvider.ESEWA)}
-            className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
-              provider === PaymentProvider.ESEWA
-                ? 'border-[#1ABC9C] bg-[#1ABC9C]/15 shadow-lg'
-                : 'border-[var(--border-color)] bg-[var(--bg-secondary)]'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-display font-extrabold text-base text-[#1ABC9C]">eSewa</span>
-              <Wallet size={18} className="text-[#1ABC9C]" />
-            </div>
-            <div className="text-xs text-[var(--text-secondary)] mt-1">
-              Nepal&apos;s #1 digital wallet checkout
-            </div>
-          </button>
+      {/* Top Gradient Promo Banner matching Reference Recharge Coins */}
+      <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#9333EA] p-5 text-white flex items-center justify-between gap-4 shadow-xl">
+        <div className="space-y-1">
+          <div className="font-display text-lg font-extrabold">Get more coins</div>
+          <p className="text-xs text-white/85">
+            Unlock Nepal Short Feed gifts & LIVE animated celebrations!
+          </p>
+        </div>
+        <div className="w-14 h-14 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-3xl shrink-0">
+          🪙
         </div>
       </div>
 
-      {/* Packages */}
+      {/* 6-Card Package Grid matching Reference */}
       <div className="space-y-2.5">
         <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-          Choose Coin Package
+          Nepal NPR Coin Packages
         </label>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {COIN_PACKAGES.map((pkg) => {
             const active = selectedPkg.id === pkg.id;
             return (
@@ -320,35 +693,42 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
                 key={pkg.id}
                 type="button"
                 onClick={() => setSelectedPkg(pkg)}
-                className={`p-4 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${
+                className={`relative p-4 rounded-2xl border text-center flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                   active
-                    ? 'border-[#FFD166] bg-[#FFD166]/12 shadow-lg'
-                    : 'border-[var(--border-color)] bg-[var(--bg-secondary)]'
+                    ? 'border-[#FFD166] bg-gradient-to-b from-[#2A1942] to-[#1A102B] shadow-[0_0_24px_rgba(255,209,102,0.22)]'
+                    : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#9B5DE5]'
                 }`}
               >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Coins size={18} className="text-[#FFD166]" />
-                    <span className="font-display font-mono-num text-lg font-extrabold text-[var(--text-primary)]">
-                      {pkg.coins.toLocaleString()}
-                    </span>
-                    {pkg.bonusCoins > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-[#22C55E] font-mono-num text-[11px] font-bold">
-                        +{pkg.bonusCoins}
-                      </span>
-                    )}
-                  </div>
-                  {pkg.badge && (
-                    <div className="mt-1 inline-block text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                      {pkg.badge}
-                    </div>
-                  )}
+                {pkg.badge && (
+                  <span
+                    className={`absolute -top-2.5 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider shadow ${
+                      pkg.isPopular
+                        ? 'bg-gradient-to-r from-[#FF7B54] to-[#F23868] text-white'
+                        : 'bg-[#25F4EE]/20 text-[#25F4EE] border border-[#25F4EE]/40'
+                    }`}
+                  >
+                    {pkg.badge}
+                  </span>
+                )}
+
+                <div className="w-8 h-8 rounded-full bg-[#FFD166]/20 text-[#FFD166] flex items-center justify-center mt-1">
+                  <Coins size={17} />
                 </div>
-                <div className="text-right">
-                  <div className="font-mono-num font-extrabold text-sm text-[var(--text-primary)]">
-                    NPR {pkg.priceNpr.toLocaleString()}
+                <div className="font-display font-mono-num text-xl font-extrabold text-[var(--text-primary)]">
+                  {pkg.coins.toLocaleString()}
+                </div>
+                {pkg.name && (
+                  <div className="text-[11px] font-semibold text-[#A89EC4] truncate w-full">
+                    {pkg.name}
                   </div>
-                  <div className="text-[10px] text-[var(--text-secondary)]">incl. 10% fee</div>
+                )}
+                {pkg.bonusCoins > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-[#22C55E] font-mono-num text-[10px] font-bold">
+                    +{pkg.bonusCoins} bonus
+                  </span>
+                )}
+                <div className="mt-1 font-mono-num font-bold text-xs text-[var(--text-secondary)]">
+                  NPR {pkg.priceNpr.toLocaleString()}
                 </div>
               </button>
             );
@@ -356,12 +736,45 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         </div>
       </div>
 
+      {/* Khalti & eSewa Payment Gateway Pills matching Reference */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setProvider(PaymentProvider.KHALTI)}
+          className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
+            provider === PaymentProvider.KHALTI
+              ? 'border-[#6C5CE7] bg-[#6C5CE7]/20 shadow-lg'
+              : 'border-[var(--border-color)] bg-[var(--bg-secondary)]'
+          }`}
+        >
+          <CreditCard size={18} className="text-[#6C5CE7]" />
+          <span className="font-display font-extrabold text-sm text-[var(--text-primary)]">
+            Khalti
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setProvider(PaymentProvider.ESEWA)}
+          className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
+            provider === PaymentProvider.ESEWA
+              ? 'border-[#1ABC9C] bg-[#1ABC9C]/20 shadow-lg'
+              : 'border-[var(--border-color)] bg-[var(--bg-secondary)]'
+          }`}
+        >
+          <Wallet size={18} className="text-[#1ABC9C]" />
+          <span className="font-display font-extrabold text-sm text-[var(--text-primary)]">
+            eSewa
+          </span>
+        </button>
+      </div>
+
       <button
         type="button"
         onClick={() => setConfirmOpen(true)}
-        className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#0A0A0F] font-display font-extrabold text-sm shadow-lg hover:opacity-95 cursor-pointer"
+        className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer"
       >
-        Pay NPR {selectedPkg.priceNpr.toLocaleString()} with {provider}
+        Continue • NPR {selectedPkg.priceNpr.toLocaleString()} via {provider}
       </button>
 
       {confirmOpen && (
@@ -426,12 +839,22 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
 export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { state } = useTikNp();
   const [tab, setTab] = useState<'catalog' | 'history'>('catalog');
+  const [tierFilter, setTierFilter] = useState<'all' | 'short_feed' | 'live_premium'>('all');
   const [rarityFilter, setRarityFilter] = useState<'All' | GiftRarity>('All');
+  const [historyFilter, setHistoryFilter] = useState<'received' | 'sent' | 'all'>('received');
 
   const filteredGifts = useMemo(() => {
-    if (rarityFilter === 'All') return GIFT_CATALOG;
-    return GIFT_CATALOG.filter((g) => g.rarity === rarityFilter);
-  }, [rarityFilter]);
+    return GIFT_CATALOG.filter((g) => {
+      if (tierFilter !== 'all' && g.tier !== tierFilter) return false;
+      if (rarityFilter !== 'All' && g.rarity !== rarityFilter) return false;
+      return true;
+    });
+  }, [tierFilter, rarityFilter]);
+
+  const filteredHistory = useMemo(() => {
+    if (historyFilter === 'all') return state.giftHistory;
+    return state.giftHistory.filter((gh) => gh.direction === historyFilter);
+  }, [state.giftHistory, historyFilter]);
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-5 pb-24 space-y-5">
@@ -445,7 +868,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             <ArrowLeft size={16} />
           </button>
           <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-            Gift Catalog & History
+            {tab === 'catalog' ? 'Nepal Gift Packages' : 'Gift History'}
           </h1>
         </div>
         <div className="flex p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
@@ -466,6 +889,28 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
 
       {tab === 'catalog' ? (
         <>
+          {/* Short Feed Small vs LIVE Premium Tier Selector */}
+          <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+            {[
+              { id: 'all' as const, label: 'All Packages' },
+              { id: 'short_feed' as const, label: 'Short Feed (Small)' },
+              { id: 'live_premium' as const, label: 'LIVE Premium' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTierFilter(t.id)}
+                className={`py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                  tierFilter === t.id
+                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
             {(['All', ...Object.values(GiftRarity)] as const).map((r) => (
               <button
@@ -503,12 +948,13 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
                         style={{ backgroundColor: `${color}22`, color }}
                       >
-                        {g.rarity}
+                        {g.tier === 'short_feed' ? 'Short Feed' : g.rarity}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--text-secondary)] mt-1">{g.description}</p>
                     <div className="mt-2 font-mono-num text-xs font-extrabold text-[#FFD166]">
-                      {g.coinCost.toLocaleString()} coins • {g.category}
+                      🪙 {g.coinCost.toLocaleString()} coins • {g.category}
+                      {g.animated ? ' • Animated' : ''}
                     </div>
                   </div>
                 </div>
@@ -517,34 +963,61 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           </div>
         </>
       ) : (
-        <div className="space-y-2.5">
-          {state.giftHistory.map((gh) => (
-            <div
-              key={gh.id}
-              className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-3">
-                <span className="text-2xl">{gh.giftEmoji}</span>
-                <div>
-                  <div className="text-sm font-bold text-[var(--text-primary)]">
-                    {gh.giftName}{' '}
-                    <span className="text-xs font-normal text-[var(--text-secondary)]">
-                      ({gh.direction === 'sent' ? `to @${gh.peerUsername}` : `from @${gh.peerUsername}`})
-                    </span>
-                  </div>
-                  <div className="text-xs text-[var(--text-secondary)]">{gh.createdAtLabel}</div>
-                </div>
-              </div>
-              <span
-                className={`font-mono-num text-xs font-bold ${
-                  gh.direction === 'received' ? 'text-[#22C55E]' : 'text-[#F23868]'
+        <div className="space-y-4">
+          {/* Received | Sent Tabs matching Reference Gift History */}
+          <div className="grid grid-cols-3 gap-2 border-b border-[var(--border-color)] pb-1">
+            {(['received', 'sent', 'all'] as const).map((dir) => (
+              <button
+                key={dir}
+                type="button"
+                onClick={() => setHistoryFilter(dir)}
+                className={`py-2 text-xs font-bold capitalize border-b-2 transition-colors cursor-pointer ${
+                  historyFilter === dir
+                    ? 'border-[#F23868] text-[var(--text-primary)]'
+                    : 'border-transparent text-[var(--text-secondary)]'
                 }`}
               >
-                {gh.direction === 'received' ? '+' : '-'}
-                {gh.coinCost} coins
-              </span>
+                {dir}
+              </button>
+            ))}
+          </div>
+
+          {filteredHistory.length === 0 ? (
+            <TikNpEmptyState
+              title={`No ${historyFilter} gifts yet`}
+              subtitle="Send Nepal Short Feed or LIVE Premium gifts to see entries here."
+            />
+          ) : (
+            <div className="space-y-2.5">
+              {filteredHistory.map((gh) => (
+                <div
+                  key={gh.id}
+                  className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl">{gh.giftEmoji}</span>
+                    <div>
+                      <div className="text-sm font-bold text-[var(--text-primary)]">
+                        @{gh.peerUsername}
+                      </div>
+                      <div className="text-xs text-[var(--text-secondary)]">
+                        {gh.direction === 'sent' ? `Sent ${gh.giftName}` : `Sent you ${gh.giftName}`} •{' '}
+                        {gh.createdAtLabel}
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono-num text-xs font-bold ${
+                      gh.direction === 'received' ? 'text-[#22C55E]' : 'text-[#F23868]'
+                    }`}
+                  >
+                    {gh.direction === 'received' ? '+' : '-'}
+                    {gh.coinCost}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
+          )}
         </div>
       )}
     </div>

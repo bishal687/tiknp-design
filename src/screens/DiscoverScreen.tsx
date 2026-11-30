@@ -152,9 +152,9 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                   key={g}
                   type="button"
                   onClick={() => setSelectedGenre(g)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[var(--accent)] text-white'
+                      ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow-[0_0_12px_rgba(242,56,104,0.45)]'
                       : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -724,6 +724,7 @@ export const VideoDetailScreen: React.FC<{
         open={showGift}
         recipientName={post.creatorDisplayName}
         recipientUsername={post.creatorUsername}
+        defaultTier="short_feed"
         onClose={() => setShowGift(false)}
         onNavigateWallet={() => onNavigate({ name: 'Wallet' })}
       />

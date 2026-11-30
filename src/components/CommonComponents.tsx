@@ -4,6 +4,45 @@ import { TikNpThemeMode } from '../types/tiknp';
 import { DEMO_VIDEO_URL, getGenreCoverUrl } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 
+export const TikNpPlayLogo: React.FC<{ size?: number; className?: string }> = ({
+  size = 44,
+  className = '',
+}) => (
+  <div
+    className={`relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
+    style={{ width: size, height: size }}
+  >
+    <div
+      className="absolute inset-0 rounded-2xl blur-md opacity-60"
+      style={{ background: 'linear-gradient(135deg, #F23868, #9B5DE5)' }}
+    />
+    <svg
+      viewBox="0 0 64 64"
+      width={size}
+      height={size}
+      className="relative z-10 drop-shadow-[0_4px_14px_rgba(242,56,104,0.65)]"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="tiknpLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FF3B7F" />
+          <stop offset="55%" stopColor="#F23868" />
+          <stop offset="100%" stopColor="#9B5DE5" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M16 11C16 7.5 19.9 5.4 22.8 7.3L53.5 28.3C56.1 30.1 56.1 33.9 53.5 35.7L22.8 56.7C19.9 58.6 16 56.5 16 53V11Z"
+        fill="url(#tiknpLogoGrad)"
+      />
+      <path
+        d="M24 20.5L42.5 32L24 43.5V20.5Z"
+        fill="#FFFFFF"
+        fillOpacity="0.96"
+      />
+    </svg>
+  </div>
+);
+
 export const TikNpWordmark: React.FC<{ size?: 'sm' | 'md' | 'lg'; className?: string }> = ({
   size = 'md',
   className = '',
@@ -218,6 +257,7 @@ export const TikNpVideoPlayer: React.FC<{
   filterPreset?: string;
   textOverlay?: string;
   className?: string;
+  muteClassName?: string;
 }> = ({
   videoUri,
   genreKey,
@@ -228,6 +268,7 @@ export const TikNpVideoPlayer: React.FC<{
   filterPreset,
   textOverlay,
   className = '',
+  muteClassName = 'top-16 right-3',
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPaused, setIsPaused] = useState(false);
@@ -338,7 +379,7 @@ export const TikNpVideoPlayer: React.FC<{
         </div>
       ))}
 
-      {/* Mute / Pause mini pill in top-left/bottom-left */}
+      {/* Mute / Unmute toggle pill */}
       <button
         type="button"
         onClick={(e) => {
@@ -346,9 +387,9 @@ export const TikNpVideoPlayer: React.FC<{
           onToggleMute();
         }}
         aria-label={isMuted ? 'Unmute video' : 'Mute video'}
-        className="absolute top-16 right-3 z-30 w-9 h-9 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/75 transition-colors cursor-pointer"
+        className={`absolute ${muteClassName} z-30 w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/75 transition-colors cursor-pointer`}
       >
-        {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
       </button>
 
       {!isPaused && isActive && (

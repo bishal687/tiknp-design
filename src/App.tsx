@@ -14,8 +14,12 @@ import {
 } from 'lucide-react';
 import { AppRoute } from './types/tiknp';
 import { TikNpProvider, useTikNp } from './context/TikNpContext';
-import { BackendHealthBadge, TikNpWordmark } from './components/CommonComponents';
-import { CreateMenuBottomSheet, MoreMenuBottomSheet } from './components/ModalsAndSheets';
+import { BackendHealthBadge, TikNpPlayLogo, TikNpWordmark } from './components/CommonComponents';
+import {
+  CreateMenuBottomSheet,
+  GiftCelebrationOverlay,
+  MoreMenuBottomSheet,
+} from './components/ModalsAndSheets';
 import { AuthScreen, SplashGateScreen } from './screens/AuthScreen';
 import { FeedScreen } from './screens/FeedScreen';
 import {
@@ -56,6 +60,8 @@ const AppShell: React.FC = () => {
     preferences,
     unreadTotalCount,
     unreadNotificationsCount,
+    latestGiftCelebration,
+    clearGiftCelebration,
   } = useTikNp();
 
   const [history, setHistory] = useState<AppRoute[]>([{ name: 'Splash' }]);
@@ -147,7 +153,7 @@ const AppShell: React.FC = () => {
           />
         );
       case 'Wallet':
-        return <WalletScreen onNavigate={navigate} />;
+        return <WalletScreen onBack={goBack} onNavigate={navigate} />;
       case 'CoinRecharge':
         return <CoinRechargeScreen onBack={goBack} />;
       case 'GiftCatalog':
@@ -223,12 +229,7 @@ const AppShell: React.FC = () => {
               onClick={() => navigate({ name: 'Home' })}
               className="flex items-center gap-2.5 px-2 py-1 text-left cursor-pointer"
             >
-              <img
-                src="/assets/images/img_launcher_emblem.jpg"
-                alt="TikNP"
-                referrerPolicy="no-referrer"
-                className="w-9 h-9 rounded-xl object-cover border border-[var(--border-color)]"
-              />
+              <TikNpPlayLogo size={34} />
               <div>
                 <TikNpWordmark size="sm" />
                 <div className="text-[10px] text-[var(--text-secondary)]">
@@ -320,6 +321,7 @@ const AppShell: React.FC = () => {
         className={`flex-1 h-full relative ${
           currentRoute.name === 'Home' ||
           currentRoute.name === 'LiveFeed' ||
+          currentRoute.name === 'LiveRoom' ||
           currentRoute.name === 'Create' ||
           currentRoute.name === 'GoLivePreview'
             ? 'overflow-hidden'
@@ -331,7 +333,7 @@ const AppShell: React.FC = () => {
 
       {/* Mobile Fixed Bottom Navigation Bar */}
       {showMobileBottomNav && (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-[var(--bg-secondary)]/95 backdrop-blur-md border-t border-[var(--border-color)] px-2 flex items-center justify-around">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[62px] bg-[var(--bg-secondary)]/95 backdrop-blur-lg border-t border-[var(--border-color)] px-2 flex items-center justify-around">
           {primaryNav.map((item) => {
             const active = currentRoute.name === item.name;
             if (item.name === 'Create') {
@@ -341,10 +343,10 @@ const AppShell: React.FC = () => {
                   type="button"
                   onClick={() => setShowCreateMenu(true)}
                   aria-label="Create video or Go LIVE"
-                  className="w-12 h-9 rounded-xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#FF7B54] p-[2px] cursor-pointer"
+                  className="w-11 h-8 rounded-xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#FF7B54] p-[2px] shadow-[0_0_12px_rgba(242,56,104,0.4)] cursor-pointer"
                 >
                   <span className="w-full h-full rounded-[10px] bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-primary)]">
-                    <Plus size={18} strokeWidth={3} />
+                    <Plus size={17} strokeWidth={3} />
                   </span>
                 </button>
               );
@@ -359,7 +361,7 @@ const AppShell: React.FC = () => {
                 }`}
               >
                 {item.icon}
-                <span className="text-[10px] font-semibold">{item.label}</span>
+                <span className="text-[10px] font-semibold leading-none">{item.label}</span>
                 {item.badge !== undefined && item.badge > 0 && (
                   <span className="absolute top-0 right-1.5 px-1.5 py-[1px] rounded-full bg-[#F23868] text-white font-mono-num text-[9px] font-bold">
                     {item.badge}
@@ -391,6 +393,10 @@ const AppShell: React.FC = () => {
         open={showCreateMenu}
         onClose={() => setShowCreateMenu(false)}
         onNavigate={navigate}
+      />
+      <GiftCelebrationOverlay
+        celebration={latestGiftCelebration}
+        onDismiss={clearGiftCelebration}
       />
     </div>
   );

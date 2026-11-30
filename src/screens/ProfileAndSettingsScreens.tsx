@@ -205,9 +205,9 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
             key={t.id}
             type="button"
             onClick={() => setTab(t.id)}
-            className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+            className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
               tab === t.id
-                ? 'bg-[var(--accent)] text-white'
+                ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow-[0_0_12px_rgba(242,56,104,0.4)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -561,6 +561,7 @@ export const UserProfileScreen: React.FC<{
         open={showGift}
         recipientName={creator.displayName}
         recipientUsername={creator.username}
+        defaultTier="short_feed"
         onClose={() => setShowGift(false)}
         onNavigateWallet={() => onNavigate({ name: 'Wallet' })}
       />

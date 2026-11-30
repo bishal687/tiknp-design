@@ -104,6 +104,50 @@ export interface LiveStageParticipant {
   isLocal: boolean;
 }
 
+export interface LiveTemplate {
+  id: string;
+  name: string;
+  tagline: string;
+  category: string;
+  genreKey: string;
+  filterPreset: string;
+  suggestedTitle: string;
+  suggestedGoal: number;
+  accentColor: string;
+  badgeLabel: string;
+  layoutStyle: 'spotlight' | 'podcast' | 'pk_arena' | 'travel_hud' | 'food_board' | 'esports_hud';
+  stageMode: 'Solo' | 'Multi-Guest' | 'PK Battle';
+  bannerText: string;
+}
+
+export interface LivePkBattle {
+  isActive: boolean;
+  status: 'active' | 'ended';
+  opponentId: string;
+  opponentName: string;
+  opponentUsername: string;
+  opponentVerified: boolean;
+  opponentGenreKey: string;
+  hostScore: number;
+  opponentScore: number;
+  remainingSec: number;
+  durationSec: number;
+  roundNumber: number;
+  winnerSide?: 'host' | 'opponent' | 'draw' | null;
+}
+
+export interface LivePollOption {
+  label: string;
+  votes: number;
+}
+
+export interface LivePoll {
+  id: string;
+  question: string;
+  options: LivePollOption[];
+  votedOptionIndex?: number | null;
+}
+
 export interface LiveSession {
   id: string;
   hostId: string;
@@ -126,6 +170,13 @@ export interface LiveSession {
   maxParticipants: number;
   participants: LiveStageParticipant[];
   publishReady: boolean;
+  templateId?: string;
+  filterPreset?: string;
+  pinnedNotice?: string | null;
+  hostMicMuted?: boolean;
+  slowChatMode?: boolean;
+  pkBattle?: LivePkBattle | null;
+  activePoll?: LivePoll | null;
 }
 
 export interface SupporterEntry {
@@ -146,6 +197,7 @@ export interface MusicTrack {
 
 export interface CoinPackage {
   id: string;
+  name?: string;
   coins: number;
   bonusCoins: number;
   priceNpr: number;
@@ -159,8 +211,21 @@ export interface GiftItem {
   emoji: string;
   coinCost: number;
   category: string;
+  tier: 'short_feed' | 'live_premium';
+  animated?: boolean;
   rarity: GiftRarity;
   description: string;
+}
+
+export interface GiftCelebrationEvent {
+  id: number;
+  senderUsername: string;
+  recipientName: string;
+  giftName: string;
+  giftEmoji: string;
+  quantity: number;
+  totalCoins: number;
+  isPremium: boolean;
 }
 
 export interface WalletTransaction {

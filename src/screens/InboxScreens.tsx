@@ -72,9 +72,9 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
             key={tab}
             type="button"
             onClick={() => setFilter(tab)}
-            className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize cursor-pointer ${
+            className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all cursor-pointer ${
               filter === tab
-                ? 'bg-[var(--accent)] text-white'
+                ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow-[0_0_12px_rgba(242,56,104,0.45)]'
                 : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
             }`}
           >
@@ -381,9 +381,9 @@ export const NotificationsScreen: React.FC<{
             key={cat}
             type="button"
             onClick={() => setCategory(cat)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               category === cat
-                ? 'bg-[var(--accent)] text-white'
+                ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow-[0_0_12px_rgba(242,56,104,0.45)]'
                 : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
             }`}
           >

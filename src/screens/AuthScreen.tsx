@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { AppRoute } from '../types/tiknp';
 import { useTikNp } from '../context/TikNpContext';
-import { BackendHealthBadge, TikNpWordmark } from '../components/CommonComponents';
+import { BackendHealthBadge, TikNpPlayLogo, TikNpWordmark } from '../components/CommonComponents';
 
 type AuthFormMode = 'signIn' | 'signUp' | 'forgot' | 'reset' | 'verify';
 
@@ -31,21 +31,30 @@ export const SplashGateScreen: React.FC<{ onDone: (route: AppRoute) => void }> =
   }, [onDone, preferences.isGuest, preferences.isLoggedIn]);
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[var(--bg-primary)] px-6 text-center">
-      <div className="w-24 h-24 rounded-3xl overflow-hidden shadow-2xl border border-[var(--accent)]/40 mb-6 animate-pulse">
-        <img
-          src="/assets/images/img_launcher_emblem.jpg"
-          alt="TikNP"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover"
-        />
-      </div>
-      <TikNpWordmark size="lg" />
-      <p className="mt-2 text-sm text-[var(--text-secondary)]">
-        Nepal&apos;s Creator Video & LIVE Stage
-      </p>
-      <div className="mt-8 w-40 h-1 rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
-        <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] animate-pulse" />
+    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#090612] px-6 text-center relative overflow-hidden">
+      <img
+        src="/assets/images/img_live_portal.jpg"
+        alt="Himalayan Backdrop"
+        referrerPolicy="no-referrer"
+        className="absolute inset-0 w-full h-full object-cover opacity-30"
+      />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#1a0d30]/75 via-[#090612]/80 to-[#090612]" />
+      <div className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-[#F23868]/25 blur-3xl" />
+
+      <div className="relative z-10 flex flex-col items-center">
+        <div className="mb-5 drop-shadow-[0_0_28px_rgba(242,56,104,0.65)] animate-pulse">
+          <TikNpPlayLogo size={88} />
+        </div>
+        <TikNpWordmark size="lg" />
+        <p className="mt-2 text-xs font-semibold tracking-widest uppercase text-white/80">
+          Discover • Create • Connect
+        </p>
+        <p className="mt-1 text-xs text-[#25F4EE] font-medium">
+          Nepal&apos;s Own Short Video Platform
+        </p>
+        <div className="mt-8 w-44 h-1 rounded-full bg-white/10 overflow-hidden">
+          <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#F23868] via-[#9B5DE5] to-[#25F4EE] animate-pulse" />
+        </div>
       </div>
     </div>
   );
@@ -104,31 +113,34 @@ export const AuthScreen: React.FC<{
   };
 
   return (
-    <div className="min-h-screen w-full bg-[var(--bg-primary)] flex flex-col justify-center py-8 px-4 sm:px-6 relative overflow-hidden">
-      {/* Subtle atmospheric glow */}
-      <div className="pointer-events-none absolute -top-28 -left-28 w-80 h-80 rounded-full bg-[#F23868]/15 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-28 -right-28 w-80 h-80 rounded-full bg-[#25F4EE]/15 blur-3xl" />
+    <div className="min-h-screen w-full bg-[#090612] flex flex-col justify-center py-8 px-4 sm:px-6 relative overflow-hidden">
+      {/* Himalayan scenic backdrop & atmospheric violet-pink glow */}
+      <img
+        src="/assets/images/img_live_portal.jpg"
+        alt="Himalayan peaks"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none absolute inset-x-0 top-0 h-80 w-full object-cover opacity-35"
+      />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#1b0c34]/60 via-[#090612]/90 to-[#090612]" />
+      <div className="pointer-events-none absolute -top-28 -left-28 w-80 h-80 rounded-full bg-[#F23868]/20 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-28 -right-28 w-80 h-80 rounded-full bg-[#9B5DE5]/20 blur-3xl" />
 
       <div className="w-full max-w-md mx-auto relative z-10 space-y-5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img
-              src="/assets/images/img_launcher_emblem.jpg"
-              alt="TikNP"
-              referrerPolicy="no-referrer"
-              className="w-11 h-11 rounded-2xl object-cover border border-[var(--border-color)] shadow"
-            />
-            <div>
-              <TikNpWordmark size="md" />
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                Kathmandu • Pokhara • Everywhere
-              </div>
-            </div>
-          </div>
+        <div className="flex items-center justify-end">
           <BackendHealthBadge onClick={onOpenBackendCenter} />
         </div>
 
-        <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-6 shadow-2xl space-y-5">
+        <div className="flex flex-col items-center text-center space-y-2 pb-1">
+          <TikNpPlayLogo size={64} />
+          <h1 className="font-display text-2xl font-extrabold text-white tracking-tight">
+            Welcome to TikNP
+          </h1>
+          <p className="text-xs text-[#A89EC4] tracking-wide">
+            Discover • Create • Connect — Nepal&apos;s Own Short Video Platform
+          </p>
+        </div>
+
+        <div className="rounded-3xl bg-[#140F24]/95 backdrop-blur-xl border border-[#2D2248] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.65)] space-y-5">
           {mode === 'signIn' || mode === 'signUp' ? (
             <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
               <button
@@ -165,13 +177,13 @@ export const AuthScreen: React.FC<{
           )}
 
           <div>
-            <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-              {mode === 'signIn' && 'Welcome back, Creator'}
-              {mode === 'signUp' && 'Join TikNP Nepal'}
+            <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
+              {mode === 'signIn' && 'Sign in to continue'}
+              {mode === 'signUp' && 'Create your Nepal creator account'}
               {mode === 'forgot' && 'Reset your password'}
               {mode === 'reset' && 'Enter reset code'}
               {mode === 'verify' && 'Verify your email'}
-            </h1>
+            </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-1">
               {mode === 'signIn' && 'Sign in to sync your videos, Khalti/eSewa coins & LIVE room.'}
               {mode === 'signUp' && 'Create your handle to publish clips, go LIVE & receive gifts.'}

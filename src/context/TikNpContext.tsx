@@ -6,9 +6,12 @@ import {
   CoinPackage,
   Conversation,
   CreatorProfile,
+  GiftCelebrationEvent,
   GiftHistoryRecord,
   GiftItem,
   LiveChatMessage,
+  LivePkBattle,
+  LivePoll,
   LiveSession,
   LiveStageParticipant,
   NotificationCategory,
@@ -97,12 +100,29 @@ function loadPersistedState(): PersistedTikNpState {
     if (!raw) return buildInitialState();
     const parsed = JSON.parse(raw) as Partial<PersistedTikNpState>;
     const fallback = buildInitialState();
+    const hydratedLiveSessions =
+      Array.isArray(parsed.liveSessions) && parsed.liveSessions.length > 0
+        ? parsed.liveSessions.map((s) => {
+            const seedMatch = fallback.liveSessions.find((fs) => fs.id === s.id);
+            if (!seedMatch) return s;
+            return {
+              ...seedMatch,
+              ...s,
+              templateId: s.templateId ?? seedMatch.templateId,
+              filterPreset: s.filterPreset ?? seedMatch.filterPreset,
+              pinnedNotice: s.pinnedNotice !== undefined ? s.pinnedNotice : seedMatch.pinnedNotice,
+              pkBattle: s.pkBattle !== undefined ? s.pkBattle : seedMatch.pkBattle,
+              activePoll: s.activePoll !== undefined ? s.activePoll : seedMatch.activePoll,
+            };
+          })
+        : fallback.liveSessions;
+
     return {
       preferences: { ...fallback.preferences, ...(parsed.preferences ?? {}) },
       creators: Array.isArray(parsed.creators) && parsed.creators.length > 0 ? parsed.creators : fallback.creators,
       posts: Array.isArray(parsed.posts) && parsed.posts.length > 0 ? parsed.posts : fallback.posts,
       comments: Array.isArray(parsed.comments) ? parsed.comments : fallback.comments,
-      liveSessions: Array.isArray(parsed.liveSessions) && parsed.liveSessions.length > 0 ? parsed.liveSessions : fallback.liveSessions,
+      liveSessions: hydratedLiveSessions,
       liveChats: parsed.liveChats ?? fallback.liveChats,
       supportersByRoom: parsed.supportersByRoom ?? fallback.supportersByRoom,
       walletTransactions: Array.isArray(parsed.walletTransactions) ? parsed.walletTransactions : fallback.walletTransactions,
@@ -127,6 +147,8 @@ interface TikNpContextValue {
   preferences: UserPreferencesState;
   authUiState: AuthUiState;
   toast: ToastMessage | null;
+  latestGiftCelebration: GiftCelebrationEvent | null;
+  clearGiftCelebration: () => void;
   backendHealth: BackendHealthReport;
   isProbingBackend: boolean;
   isProcessingPayment: boolean;
@@ -200,14 +222,42 @@ interface TikNpContextValue {
     recipientName: string;
     recipientUsername: string;
     liveSessionId?: string;
+    pkSide?: 'host' | 'opponent';
+    quantity?: number;
   }) => boolean;
 
-  // LIVE
+  // LIVE & Studio
   getLiveChat: (sessionId: string) => LiveChatMessage[];
   getSupporters: (sessionId: string) => SupporterEntry[];
   sendLiveChat: (sessionId: string, text: string) => void;
-  startLiveBroadcast: (params: { title: string; category: string; giftGoalTarget: number; genreKey?: string }) => LiveSession;
+  startLiveBroadcast: (params: {
+    title: string;
+    category: string;
+    giftGoalTarget: number;
+    genreKey?: string;
+    templateId?: string;
+    filterPreset?: string;
+    maxParticipants?: number;
+    pinnedNotice?: string | null;
+    startWithPk?: boolean;
+  }) => LiveSession;
   endLiveBroadcast: (sessionId: string) => void;
+  updateLiveRoomSettings: (
+    sessionId: string,
+    patch: Partial<
+      Pick<
+        LiveSession,
+        'title' | 'giftGoalTarget' | 'templateId' | 'filterPreset' | 'pinnedNotice' | 'hostMicMuted' | 'slowChatMode' | 'category'
+      >
+    >
+  ) => void;
+  startPkBattle: (sessionId: string, opponent: CreatorProfile, durationSec?: number) => void;
+  boostPkScore: (sessionId: string, side: 'host' | 'opponent', points: number) => void;
+  endPkBattle: (sessionId: string) => void;
+  launchLivePoll: (sessionId: string, question: string, options: string[]) => void;
+  voteLivePoll: (sessionId: string, optionIndex: number) => void;
+  closeLivePoll: (sessionId: string) => void;
+  triggerStudioSfx: (sessionId: string, label: string, emoji: string) => void;
   inviteCreatorToStage: (sessionId: string, creator: CreatorProfile) => void;
   removeStageParticipant: (sessionId: string, userId: string) => void;
   toggleParticipantMic: (sessionId: string, userId: string) => void;
@@ -269,11 +319,24 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     resetRequestedEmail: null,
   });
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [latestGiftCelebration, setLatestGiftCelebration] = useState<GiftCelebrationEvent | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [isProbingBackend, setIsProbingBackend] = useState(false);
   const [backendHealth, setBackendHealth] = useState<BackendHealthReport>(() =>
     buildDefaultHealthReport(loadPersistedState().preferences)
   );
+
+  const clearGiftCelebration = useCallback(() => {
+    setLatestGiftCelebration(null);
+  }, []);
+
+  useEffect(() => {
+    if (!latestGiftCelebration) return;
+    const timer = window.setTimeout(() => {
+      setLatestGiftCelebration(null);
+    }, 3200);
+    return () => window.clearTimeout(timer);
+  }, [latestGiftCelebration]);
 
   // Persist to localStorage
   useEffect(() => {
@@ -288,6 +351,52 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', state.preferences.themeKey);
   }, [state.preferences.themeKey]);
+
+  // 1-second PK Battle live countdown & light ambient battle momentum
+  const hasActivePk = useMemo(
+    () => state.liveSessions.some((s) => s.pkBattle?.isActive && s.pkBattle.status === 'active'),
+    [state.liveSessions]
+  );
+
+  useEffect(() => {
+    if (!hasActivePk) return;
+    const interval = window.setInterval(() => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) => {
+          const pk = s.pkBattle;
+          if (!pk || !pk.isActive || pk.status !== 'active') return s;
+          const nextRem = Math.max(0, pk.remainingSec - 1);
+          // Occasional ambient opponent fan burst every ~11s so PK feels dynamic
+          const rivalBurst = nextRem > 0 && nextRem % 11 === 0 ? 50 : 0;
+          const nextOppScore = pk.opponentScore + rivalBurst;
+          if (nextRem === 0) {
+            const winnerSide: 'host' | 'opponent' | 'draw' =
+              pk.hostScore > nextOppScore ? 'host' : nextOppScore > pk.hostScore ? 'opponent' : 'draw';
+            return {
+              ...s,
+              pkBattle: {
+                ...pk,
+                opponentScore: nextOppScore,
+                remainingSec: 0,
+                status: 'ended',
+                winnerSide,
+              },
+            };
+          }
+          return {
+            ...s,
+            pkBattle: {
+              ...pk,
+              opponentScore: nextOppScore,
+              remainingSec: nextRem,
+            },
+          };
+        }),
+      }));
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [hasActivePk]);
 
   const showMessage = useCallback((text: string) => {
     setToast({ id: Date.now(), text });
@@ -916,22 +1025,29 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       recipientName,
       recipientUsername,
       liveSessionId,
+      pkSide,
+      quantity = 1,
     }: {
       gift: GiftItem;
       recipientName: string;
       recipientUsername: string;
       liveSessionId?: string;
+      pkSide?: 'host' | 'opponent';
+      quantity?: number;
     }): boolean => {
-      if (state.preferences.coinBalance < gift.coinCost) {
-        showMessage(`Need ${gift.coinCost} coins — recharge in Wallet`);
+      const qty = Math.max(1, Math.min(99, Math.round(quantity)));
+      const totalCost = gift.coinCost * qty;
+      if (state.preferences.coinBalance < totalCost) {
+        showMessage(`Need ${totalCost} coins — recharge in Wallet`);
         return false;
       }
       const now = Date.now();
+      const qtySuffix = qty > 1 ? ` ×${qty}` : '';
       const tx: WalletTransaction = {
         id: `tx_${now}`,
-        title: `Sent ${gift.name} ${gift.emoji}`,
-        subtitle: `To @${recipientUsername}${liveSessionId ? ' in LIVE Room' : ''}`,
-        coinDelta: -gift.coinCost,
+        title: `Sent ${gift.name}${qtySuffix} ${gift.emoji}`,
+        subtitle: `To @${recipientUsername}${liveSessionId ? ' in LIVE Room' : ' on Short Feed'}`,
+        coinDelta: -totalCost,
         amountNpr: null,
         provider: null,
         txType: 'debit',
@@ -941,9 +1057,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
       const gh: GiftHistoryRecord = {
         id: `gh_${now}`,
-        giftName: gift.name,
+        giftName: `${gift.name}${qtySuffix}`,
         giftEmoji: gift.emoji,
-        coinCost: gift.coinCost,
+        coinCost: totalCost,
         peerUsername: recipientUsername,
         direction: 'sent',
         createdAtLabel: 'Just now',
@@ -952,16 +1068,34 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setState((prev) => {
         const nextLiveChats = { ...prev.liveChats };
         const nextSupporters = { ...prev.supportersByRoom };
-        const nextSessions = prev.liveSessions.map((s) =>
-          s.id === liveSessionId
-            ? { ...s, giftGoalCurrent: s.giftGoalCurrent + gift.coinCost }
-            : s
-        );
+        const nextSessions = prev.liveSessions.map((s) => {
+          if (s.id !== liveSessionId) return s;
+          const updatedPk =
+            s.pkBattle && s.pkBattle.isActive && s.pkBattle.status === 'active'
+              ? {
+                  ...s.pkBattle,
+                  hostScore:
+                    (pkSide ?? 'host') === 'host'
+                      ? s.pkBattle.hostScore + totalCost
+                      : s.pkBattle.hostScore,
+                  opponentScore:
+                    pkSide === 'opponent'
+                      ? s.pkBattle.opponentScore + totalCost
+                      : s.pkBattle.opponentScore,
+                }
+              : s.pkBattle;
+          return {
+            ...s,
+            giftGoalCurrent: s.giftGoalCurrent + totalCost,
+            pkBattle: updatedPk,
+          };
+        });
         if (liveSessionId) {
+          const pkNote = pkSide ? (pkSide === 'opponent' ? ' [PK Team Cyan]' : ' [PK Team Red]') : '';
           const chatEntry: LiveChatMessage = {
             id: `lc_${now}`,
             senderName: prev.preferences.myUsername,
-            message: `sent ${gift.name} (${gift.coinCost} coins)`,
+            message: `sent ${gift.name}${qtySuffix} (${totalCost} coins)${pkNote}`,
             isGift: true,
             giftEmoji: gift.emoji,
           };
@@ -973,7 +1107,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             nextSupporters[liveSessionId] = existingList
               .map((s, i) =>
                 i === idx
-                  ? { ...s, coinsContributed: s.coinsContributed + gift.coinCost, topGiftEmoji: gift.emoji }
+                  ? { ...s, coinsContributed: s.coinsContributed + totalCost, topGiftEmoji: gift.emoji }
                   : s
               )
               .sort((a, b) => b.coinsContributed - a.coinsContributed);
@@ -983,7 +1117,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               {
                 username: prev.preferences.myUsername,
                 displayName: prev.preferences.myDisplayName,
-                coinsContributed: gift.coinCost,
+                coinsContributed: totalCost,
                 topGiftEmoji: gift.emoji,
               },
             ].sort((a, b) => b.coinsContributed - a.coinsContributed);
@@ -993,8 +1127,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ...prev,
           preferences: {
             ...prev.preferences,
-            coinBalance: prev.preferences.coinBalance - gift.coinCost,
-            totalSpentCoins: prev.preferences.totalSpentCoins + gift.coinCost,
+            coinBalance: prev.preferences.coinBalance - totalCost,
+            totalSpentCoins: prev.preferences.totalSpentCoins + totalCost,
           },
           walletTransactions: [tx, ...prev.walletTransactions],
           giftHistory: [gh, ...prev.giftHistory],
@@ -1003,10 +1137,20 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           supportersByRoom: nextSupporters,
         };
       });
-      showMessage(`Sent ${gift.name} ${gift.emoji} to ${recipientName}!`);
+      setLatestGiftCelebration({
+        id: now,
+        senderUsername: state.preferences.myUsername,
+        recipientName,
+        giftName: gift.name,
+        giftEmoji: gift.emoji,
+        quantity: qty,
+        totalCoins: totalCost,
+        isPremium: gift.tier === 'live_premium',
+      });
+      showMessage(`Sent ${gift.name}${qtySuffix} ${gift.emoji} to ${recipientName}!`);
       return true;
     },
-    [showMessage, state.preferences.coinBalance]
+    [showMessage, state.preferences.coinBalance, state.preferences.myUsername]
   );
 
   const getLiveChat = useCallback(
@@ -1044,30 +1188,59 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       category,
       giftGoalTarget,
       genreKey,
+      templateId,
+      filterPreset,
+      maxParticipants,
+      pinnedNotice,
+      startWithPk,
     }: {
       title: string;
       category: string;
       giftGoalTarget: number;
       genreKey?: string;
+      templateId?: string;
+      filterPreset?: string;
+      maxParticipants?: number;
+      pinnedNotice?: string | null;
+      startWithPk?: boolean;
     }): LiveSession => {
       const now = Date.now();
       const id = `live_host_${now}`;
+      const defaultOpponent = state.creators.find((c) => !c.isBlocked) ?? SEED_CREATORS[0];
+      const initialPk: LivePkBattle | null = startWithPk
+        ? {
+            isActive: true,
+            status: 'active',
+            opponentId: defaultOpponent.id,
+            opponentName: defaultOpponent.displayName,
+            opponentUsername: defaultOpponent.username,
+            opponentVerified: defaultOpponent.verified,
+            opponentGenreKey: defaultOpponent.genreKey,
+            hostScore: 0,
+            opponentScore: 0,
+            remainingSec: 180,
+            durationSec: 180,
+            roundNumber: 1,
+            winnerSide: null,
+          }
+        : null;
+
       const newSession: LiveSession = {
         id,
         hostId: MY_USER_ID,
         hostName: state.preferences.myDisplayName,
         hostUsername: state.preferences.myUsername,
         hostVerified: false,
-        title: title.trim() || `${state.preferences.myDisplayName}'s LIVE Stage`,
+        title: title.trim() || `${state.preferences.myDisplayName}'s LIVE Studio`,
         category,
-        viewerCount: 18,
+        viewerCount: 24,
         giftGoalCurrent: 0,
         giftGoalTarget: giftGoalTarget || 2000,
         isScheduled: false,
         genreKey: genreKey || category.toLowerCase(),
         streamKey: id,
         isBackendLive: true,
-        maxParticipants: 16,
+        maxParticipants: maxParticipants ?? 16,
         participants: [
           {
             userId: MY_USER_ID,
@@ -1081,6 +1254,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           },
         ],
         publishReady: true,
+        templateId: templateId ?? 'tpl_acoustic',
+        filterPreset: filterPreset ?? 'Original',
+        pinnedNotice: pinnedNotice ?? null,
+        hostMicMuted: false,
+        slowChatMode: false,
+        pkBattle: initialPk,
+        activePoll: null,
       };
       setState((prev) => ({
         ...prev,
@@ -1088,7 +1268,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         liveChats: {
           ...prev.liveChats,
           [id]: [
-            { id: `lc_${now}`, senderName: 'tiknp_stage', message: 'Broadcast started! Say namaste to your viewers 👋' },
+            {
+              id: `lc_${now}`,
+              senderName: 'tiknp_studio',
+              message: startWithPk
+                ? `Studio Room LIVE + PK Battle vs @${defaultOpponent.username} started! ⚡`
+                : 'Studio Room is LIVE! Say namaste to your viewers 👋',
+            },
           ],
         },
         supportersByRoom: {
@@ -1096,10 +1282,10 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           [id]: [],
         },
       }));
-      showMessage('You are LIVE now!');
+      showMessage(startWithPk ? 'You are LIVE in PK Battle Arena!' : 'Studio Room is LIVE now!');
       return newSession;
     },
-    [showMessage, state.preferences.myDisplayName, state.preferences.myUsername]
+    [showMessage, state.creators, state.preferences.myDisplayName, state.preferences.myUsername]
   );
 
   const endLiveBroadcast = useCallback(
@@ -1205,6 +1391,190 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       removeStageParticipant(sessionId, MY_USER_ID);
     },
     [removeStageParticipant]
+  );
+
+  const updateLiveRoomSettings = useCallback(
+    (
+      sessionId: string,
+      patch: Partial<
+        Pick<
+          LiveSession,
+          'title' | 'giftGoalTarget' | 'templateId' | 'filterPreset' | 'pinnedNotice' | 'hostMicMuted' | 'slowChatMode' | 'category'
+        >
+      >
+    ) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) => (s.id === sessionId ? { ...s, ...patch } : s)),
+      }));
+    },
+    []
+  );
+
+  const startPkBattle = useCallback(
+    (sessionId: string, opponent: CreatorProfile, durationSec = 180) => {
+      const now = Date.now();
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) => {
+          if (s.id !== sessionId) return s;
+          const nextRound = (s.pkBattle?.roundNumber ?? 0) + 1;
+          return {
+            ...s,
+            templateId: 'tpl_pk',
+            pkBattle: {
+              isActive: true,
+              status: 'active',
+              opponentId: opponent.id,
+              opponentName: opponent.displayName,
+              opponentUsername: opponent.username,
+              opponentVerified: opponent.verified,
+              opponentGenreKey: opponent.genreKey,
+              hostScore: 0,
+              opponentScore: 0,
+              remainingSec: durationSec,
+              durationSec,
+              roundNumber: nextRound,
+              winnerSide: null,
+            },
+          };
+        }),
+        liveChats: {
+          ...prev.liveChats,
+          [sessionId]: [
+            ...(prev.liveChats[sessionId] ?? INITIAL_LIVE_CHAT),
+            {
+              id: `lc_pk_${now}`,
+              senderName: 'pk_arena',
+              message: `PK Battle started vs @${opponent.username} (${Math.round(durationSec / 60)}m)! ⚡`,
+              isGift: true,
+              giftEmoji: '⚡',
+            },
+          ],
+        },
+      }));
+      showMessage(`PK Battle started vs @${opponent.username}!`);
+    },
+    [showMessage]
+  );
+
+  const boostPkScore = useCallback(
+    (sessionId: string, side: 'host' | 'opponent', points: number) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) => {
+          if (s.id !== sessionId || !s.pkBattle || s.pkBattle.status !== 'active') return s;
+          return {
+            ...s,
+            pkBattle: {
+              ...s.pkBattle,
+              hostScore: side === 'host' ? s.pkBattle.hostScore + points : s.pkBattle.hostScore,
+              opponentScore:
+                side === 'opponent' ? s.pkBattle.opponentScore + points : s.pkBattle.opponentScore,
+            },
+          };
+        }),
+      }));
+    },
+    []
+  );
+
+  const endPkBattle = useCallback(
+    (sessionId: string) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) =>
+          s.id === sessionId ? { ...s, pkBattle: null } : s
+        ),
+      }));
+      showMessage('PK Battle closed');
+    },
+    [showMessage]
+  );
+
+  const launchLivePoll = useCallback(
+    (sessionId: string, question: string, options: string[]) => {
+      const cleanOpts = options.map((o) => o.trim()).filter(Boolean);
+      if (!question.trim() || cleanOpts.length < 2) return;
+      const poll: LivePoll = {
+        id: `poll_${Date.now()}`,
+        question: question.trim(),
+        options: cleanOpts.slice(0, 3).map((label) => ({ label, votes: 0 })),
+        votedOptionIndex: null,
+      };
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) =>
+          s.id === sessionId ? { ...s, activePoll: poll } : s
+        ),
+      }));
+      showMessage('LIVE Poll launched!');
+    },
+    [showMessage]
+  );
+
+  const voteLivePoll = useCallback(
+    (sessionId: string, optionIndex: number) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) => {
+          if (s.id !== sessionId || !s.activePoll) return s;
+          const prevVote = s.activePoll.votedOptionIndex;
+          if (prevVote === optionIndex) return s;
+          return {
+            ...s,
+            activePoll: {
+              ...s.activePoll,
+              votedOptionIndex: optionIndex,
+              options: s.activePoll.options.map((opt, idx) => {
+                if (idx === optionIndex) return { ...opt, votes: opt.votes + 1 };
+                if (idx === prevVote) return { ...opt, votes: Math.max(0, opt.votes - 1) };
+                return opt;
+              }),
+            },
+          };
+        }),
+      }));
+      showMessage('Vote recorded');
+    },
+    [showMessage]
+  );
+
+  const closeLivePoll = useCallback(
+    (sessionId: string) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) =>
+          s.id === sessionId ? { ...s, activePoll: null } : s
+        ),
+      }));
+      showMessage('LIVE Poll closed');
+    },
+    [showMessage]
+  );
+
+  const triggerStudioSfx = useCallback(
+    (sessionId: string, label: string, emoji: string) => {
+      const now = Date.now();
+      setState((prev) => ({
+        ...prev,
+        liveChats: {
+          ...prev.liveChats,
+          [sessionId]: [
+            ...(prev.liveChats[sessionId] ?? INITIAL_LIVE_CHAT),
+            {
+              id: `lc_sfx_${now}`,
+              senderName: 'studio_sfx',
+              message: `played ${label} soundboard effect`,
+              isGift: true,
+              giftEmoji: emoji,
+            },
+          ],
+        },
+      }));
+      showMessage(`${emoji} ${label} played on stage`);
+    },
+    [showMessage]
   );
 
   const openOrCreateConversation = useCallback(
@@ -1404,6 +1774,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       preferences,
       authUiState,
       toast,
+      latestGiftCelebration,
+      clearGiftCelebration,
       backendHealth,
       isProbingBackend,
       isProcessingPayment,
@@ -1448,6 +1820,14 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       sendLiveChat,
       startLiveBroadcast,
       endLiveBroadcast,
+      updateLiveRoomSettings,
+      startPkBattle,
+      boostPkScore,
+      endPkBattle,
+      launchLivePoll,
+      voteLivePoll,
+      closeLivePoll,
+      triggerStudioSfx,
       inviteCreatorToStage,
       removeStageParticipant,
       toggleParticipantMic,
@@ -1469,6 +1849,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       preferences,
       authUiState,
       toast,
+      latestGiftCelebration,
+      clearGiftCelebration,
       backendHealth,
       isProbingBackend,
       isProcessingPayment,
@@ -1513,6 +1895,14 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       sendLiveChat,
       startLiveBroadcast,
       endLiveBroadcast,
+      updateLiveRoomSettings,
+      startPkBattle,
+      boostPkScore,
+      endPkBattle,
+      launchLivePoll,
+      voteLivePoll,
+      closeLivePoll,
+      triggerStudioSfx,
       inviteCreatorToStage,
       removeStageParticipant,
       toggleParticipantMic,

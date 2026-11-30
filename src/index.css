@@ -23,15 +23,15 @@
 
 :root,
 [data-theme="dark"] {
-  --bg-primary: #0a0a0f;
-  --bg-secondary: #14141c;
-  --bg-tertiary: #1d1d28;
-  --text-primary: #f8f8fc;
-  --text-secondary: #a0a3b5;
-  --border-color: #282838;
+  --bg-primary: #090612;
+  --bg-secondary: #140f24;
+  --bg-tertiary: #1f1735;
+  --text-primary: #f9f7ff;
+  --text-secondary: #a89ec4;
+  --border-color: #2d2248;
   --accent: #f23868;
   --secondary-accent: #25f4ee;
-  --overlay-bg: rgba(10, 10, 15, 0.72);
+  --overlay-bg: rgba(9, 6, 18, 0.78);
   color-scheme: dark;
 }
 

@@ -9,11 +9,14 @@ import {
   Flag,
   Gift,
   Heart,
+  Minus,
+  Plus,
   Radio,
   Reply,
   Send,
   Settings,
   ShieldCheck,
+  Sparkles,
   TrendingUp,
   UserPlus,
   Users,
@@ -21,7 +24,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { AppRoute, CreatorProfile, GiftItem, VideoPost } from '../types/tiknp';
+import { AppRoute, CreatorProfile, GiftCelebrationEvent, GiftItem, VideoPost } from '../types/tiknp';
 import { formatCompactCount, getRarityColor, GIFT_CATALOG } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import {
@@ -245,18 +248,66 @@ export const SendCoinsBottomSheet: React.FC<{
   recipientName: string;
   recipientUsername: string;
   liveSessionId?: string;
+  defaultTier?: 'short_feed' | 'live_premium';
+  pkSide?: 'host' | 'opponent';
+  pkOpponentName?: string;
+  pkOpponentUsername?: string;
   onClose: () => void;
   onNavigateWallet: () => void;
-}> = ({ open, recipientName, recipientUsername, liveSessionId, onClose, onNavigateWallet }) => {
+}> = ({
+  open,
+  recipientName,
+  recipientUsername,
+  liveSessionId,
+  defaultTier,
+  pkSide,
+  pkOpponentName,
+  pkOpponentUsername,
+  onClose,
+  onNavigateWallet,
+}) => {
   const { preferences, sendGift } = useTikNp();
+  const initialTab: 'short_feed' | 'live_premium' | 'all' =
+    defaultTier ?? (liveSessionId ? 'live_premium' : 'short_feed');
+
+  const [tierTab, setTierTab] = useState<'short_feed' | 'live_premium' | 'all'>(initialTab);
   const [selectedGift, setSelectedGift] = useState<GiftItem>(GIFT_CATALOG[0]);
+  const [quantity, setQuantity] = useState<number>(1);
+  const [selectedSide, setSelectedSide] = useState<'host' | 'opponent'>(pkSide ?? 'host');
+
+  React.useEffect(() => {
+    const resolvedTab: 'short_feed' | 'live_premium' | 'all' =
+      defaultTier ?? (liveSessionId ? 'live_premium' : 'short_feed');
+    setTierTab(resolvedTab);
+    const firstMatch =
+      GIFT_CATALOG.find((g) => g.tier === resolvedTab) ?? GIFT_CATALOG[0];
+    setSelectedGift(firstMatch);
+    setQuantity(1);
+    if (pkSide) setSelectedSide(pkSide);
+    else setSelectedSide('host');
+  }, [pkSide, open, defaultTier, liveSessionId]);
+
+  const visibleGifts = useMemo(() => {
+    if (tierTab === 'all') return GIFT_CATALOG;
+    return GIFT_CATALOG.filter((g) => g.tier === tierTab);
+  }, [tierTab]);
+
+  const hasPkChoice = Boolean(pkOpponentName && pkOpponentUsername);
+  const targetName =
+    hasPkChoice && selectedSide === 'opponent' ? pkOpponentName! : recipientName;
+  const targetUsername =
+    hasPkChoice && selectedSide === 'opponent' ? pkOpponentUsername! : recipientUsername;
+
+  const totalCost = selectedGift.coinCost * quantity;
 
   const handleSend = () => {
     const ok = sendGift({
       gift: selectedGift,
-      recipientName,
-      recipientUsername,
+      recipientName: targetName,
+      recipientUsername: targetUsername,
       liveSessionId,
+      pkSide: hasPkChoice || pkSide ? selectedSide : undefined,
+      quantity,
     });
     if (ok) {
       onClose();
@@ -267,18 +318,48 @@ export const SendCoinsBottomSheet: React.FC<{
     <SheetOverlay
       open={open}
       onClose={onClose}
-      title={`Send Gift to ${recipientName}`}
-      subtitle={`@${recipientUsername}`}
+      title="Send Gift"
+      subtitle={`To ${targetName} (@${targetUsername})`}
     >
       <div className="p-5 space-y-4">
-        <div className="flex items-center justify-between p-3.5 rounded-2xl bg-[var(--bg-tertiary)] border border-[var(--border-color)]">
+        {hasPkChoice && (
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+            <button
+              type="button"
+              onClick={() => setSelectedSide('host')}
+              className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer truncate ${
+                selectedSide === 'host'
+                  ? 'bg-[#F23868] text-white'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              🔴 {recipientName}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedSide('opponent')}
+              className={`py-2 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer truncate ${
+                selectedSide === 'opponent'
+                  ? 'bg-[#25F4EE] text-[#0A0A0F]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              ⚡ {pkOpponentName}
+            </button>
+          </div>
+        )}
+
+        {/* Balance Pill & Tier Tabs matching Reference Gift Sheet */}
+        <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-tertiary)] border border-[var(--border-color)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-[#FFD166]/20 text-[#FFD166] flex items-center justify-center">
-              <Coins size={18} />
+            <div className="w-8 h-8 rounded-full bg-[#FFD166]/20 text-[#FFD166] flex items-center justify-center">
+              <Coins size={16} />
             </div>
             <div>
-              <div className="text-xs text-[var(--text-secondary)]">Your Coin Balance</div>
-              <div className="font-mono-num font-bold text-base text-[var(--text-primary)]">
+              <div className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
+                Balance
+              </div>
+              <div className="font-mono-num font-extrabold text-sm text-[var(--text-primary)]">
                 {preferences.coinBalance.toLocaleString()} coins
               </div>
             </div>
@@ -289,14 +370,40 @@ export const SendCoinsBottomSheet: React.FC<{
               onClose();
               onNavigateWallet();
             }}
-            className="px-3.5 py-1.5 rounded-full bg-[#FFD166] text-[#0A0A0F] text-xs font-bold hover:opacity-90 whitespace-nowrap cursor-pointer"
+            className="px-3.5 py-1.5 rounded-full bg-[#FFD166] text-[#0A0A0F] text-xs font-extrabold hover:opacity-90 whitespace-nowrap cursor-pointer"
           >
             + Recharge
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-          {GIFT_CATALOG.map((gift) => {
+        {/* Tier Tabs: Short Feed (Small) | LIVE Premium | All */}
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+          {[
+            { id: 'short_feed' as const, label: 'Short Feed' },
+            { id: 'live_premium' as const, label: 'LIVE Premium' },
+            { id: 'all' as const, label: 'All Gifts' },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setTierTab(t.id);
+                const first = GIFT_CATALOG.find((g) => t.id === 'all' || g.tier === t.id);
+                if (first) setSelectedGift(first);
+              }}
+              className={`py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                tierTab === t.id
+                  ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white shadow'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5">
+          {visibleGifts.map((gift) => {
             const selected = selectedGift.id === gift.id;
             const rarityColor = getRarityColor(gift.rarity);
             return (
@@ -304,46 +411,130 @@ export const SendCoinsBottomSheet: React.FC<{
                 key={gift.id}
                 type="button"
                 onClick={() => setSelectedGift(gift)}
-                className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                className={`relative p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center ${
                   selected
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/12 shadow-md'
-                    : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--text-secondary)]'
+                    ? 'border-[#F23868] bg-gradient-to-b from-[#F23868]/20 to-[#9B5DE5]/15 shadow-[0_0_18px_rgba(242,56,104,0.28)]'
+                    : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#9B5DE5]/60'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-2xl">{gift.emoji}</span>
+                {gift.animated && (
                   <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                    style={{ backgroundColor: `${rarityColor}24`, color: rarityColor }}
+                    className="absolute top-1.5 right-1.5 px-1.5 py-[1px] rounded-full text-[8px] font-extrabold uppercase"
+                    style={{ backgroundColor: `${rarityColor}25`, color: rarityColor }}
                   >
-                    {gift.rarity}
+                    FX
                   </span>
-                </div>
-                <div className="mt-2 font-semibold text-xs text-[var(--text-primary)] truncate">
+                )}
+                <span className="text-3xl drop-shadow">{gift.emoji}</span>
+                <div className="mt-1.5 font-semibold text-[11px] text-[var(--text-primary)] truncate w-full">
                   {gift.name}
                 </div>
-                <div className="mt-0.5 font-mono-num text-xs font-bold text-[#FFD166]">
-                  {gift.coinCost.toLocaleString()} coins
+                <div className="mt-0.5 font-mono-num text-[11px] font-extrabold text-[#FFD166] inline-flex items-center gap-1">
+                  <span>🪙</span>
+                  <span>{gift.coinCost.toLocaleString()}</span>
                 </div>
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center justify-between gap-3 pt-2">
-          <div className="text-xs text-[var(--text-secondary)] min-w-0">
-            Selected: <span className="text-[var(--text-primary)] font-semibold">{selectedGift.emoji} {selectedGift.name}</span>
+        {/* Selected Gift + Quantity Stepper + Send CTA */}
+        <div className="pt-2 border-t border-[var(--border-color)] space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="text-2xl">{selectedGift.emoji}</span>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                  {selectedGift.name}
+                </div>
+                <div className="text-[11px] font-mono-num text-[#FFD166]">
+                  {selectedGift.coinCost} coin{selectedGift.coinCost > 1 ? 's' : ''} each
+                </div>
+              </div>
+            </div>
+
+            <div className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)]">
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                aria-label="Decrease quantity"
+                className="w-7 h-7 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+              >
+                <Minus size={13} />
+              </button>
+              <span className="font-mono-num text-xs font-extrabold w-6 text-center text-[var(--text-primary)]">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.min(99, q + 1))}
+                aria-label="Increase quantity"
+                className="w-7 h-7 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
           </div>
+
           <button
             type="button"
             onClick={handleSend}
-            className="px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-sm font-bold hover:opacity-90 whitespace-nowrap shrink-0 cursor-pointer"
+            className="w-full py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-lg hover:opacity-95 cursor-pointer"
           >
-            Send ({selectedGift.coinCost} coins)
+            Send Gift • {totalCost.toLocaleString()} coins
           </button>
         </div>
       </div>
     </SheetOverlay>
+  );
+};
+
+export const GiftCelebrationOverlay: React.FC<{
+  celebration: GiftCelebrationEvent | null;
+  onDismiss: () => void;
+}> = ({ celebration, onDismiss }) => {
+  if (!celebration) return null;
+  return (
+    <div
+      onClick={onDismiss}
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-sm p-6 cursor-pointer"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-xs rounded-3xl bg-gradient-to-b from-[#251540] via-[#150E26] to-[#0B0714] border border-[#F23868]/50 p-6 text-center text-white shadow-[0_0_50px_rgba(242,56,104,0.45)] space-y-3"
+      >
+        <div className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full bg-[#F23868]/30 blur-2xl" />
+        <div className="relative z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD166]/20 border border-[#FFD166]/45 text-[#FFD166] text-[10px] font-extrabold uppercase tracking-wider">
+          <Sparkles size={11} />
+          {celebration.isPremium ? 'LIVE Premium Gift' : 'Short Feed Gift'}
+        </div>
+
+        <div className="relative z-10 text-6xl py-1 animate-bounce drop-shadow-[0_6px_18px_rgba(255,209,102,0.55)]">
+          {celebration.giftEmoji}
+        </div>
+
+        <div className="relative z-10 space-y-1">
+          <div className="font-display font-extrabold text-base">
+            @{celebration.senderUsername} sent {celebration.giftName}
+            {celebration.quantity > 1 ? ` ×${celebration.quantity}` : ''}
+          </div>
+          <div className="text-xs text-white/75">To {celebration.recipientName}</div>
+        </div>
+
+        <div className="relative z-10 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] font-mono-num font-extrabold text-sm shadow-lg">
+          <span>🪙</span>
+          <span>+{celebration.totalCoins.toLocaleString()} Coins</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="relative z-10 w-full py-2.5 rounded-full bg-[#F23868] hover:bg-[#ff4575] text-white font-display font-bold text-xs cursor-pointer"
+        >
+          Awesome!
+        </button>
+      </div>
+    </div>
   );
 };
 
