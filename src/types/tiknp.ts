@@ -144,6 +144,23 @@ export interface LivePkBattle {
   durationSec: number;
   roundNumber: number;
   winnerSide?: 'host' | 'opponent' | 'draw' | null;
+  surgeWindowSec?: number;
+  surgeMultiplier?: number;
+  hostWinStreak?: number;
+}
+
+export interface LiveStageRules {
+  allowGuestJoin: boolean;
+  requireHostApproval: boolean;
+  pkLockedSeats: boolean;
+  muteOnEntry: boolean;
+}
+
+export interface LiveStageRequest {
+  userId: string;
+  username: string;
+  displayName: string;
+  requestedAt: number;
 }
 
 export interface LivePollOption {
@@ -185,6 +202,8 @@ export interface LiveSession {
   pinnedNotice?: string | null;
   hostMicMuted?: boolean;
   slowChatMode?: boolean;
+  stageRules?: LiveStageRules;
+  pendingRequests?: LiveStageRequest[];
   pkBattle?: LivePkBattle | null;
   activePoll?: LivePoll | null;
 }
@@ -247,11 +266,25 @@ export interface GiftCelebrationEvent {
   id: number;
   senderUsername: string;
   recipientName: string;
+  recipientUsername?: string;
   giftName: string;
   giftEmoji: string;
   quantity: number;
   totalCoins: number;
+  receiverCreditedCoins?: number;
+  platformFeeCoins?: number;
+  pkMultiplierApplied?: number;
   isPremium: boolean;
+}
+
+export interface CreatorCoinAccount {
+  username: string;
+  displayName: string;
+  grossGiftedCoins: number;
+  netEarnedCoins: number;
+  giftsReceivedCount: number;
+  lastGiftEmoji?: string;
+  lastUpdatedAt: number;
 }
 
 export interface WalletTransaction {
@@ -265,6 +298,11 @@ export interface WalletTransaction {
   status: 'Completed' | 'Pending Policy';
   createdAtLabel: string;
   timestamp: number;
+  senderUsername?: string;
+  receiverUsername?: string;
+  receiverCreditedCoins?: number;
+  platformFeeCoins?: number;
+  senderBalanceAfter?: number;
 }
 
 export interface GiftHistoryRecord {
@@ -273,6 +311,7 @@ export interface GiftHistoryRecord {
   giftEmoji: string;
   giftCategory?: GiftCategory;
   coinCost: number;
+  receiverCreditedCoins?: number;
   peerUsername: string;
   recipientGender?: CreatorGender;
   direction: 'sent' | 'received';

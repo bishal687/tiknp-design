@@ -40,7 +40,8 @@ import {
   resolveGiftCategory,
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
-import { CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
+import { Coin3DBadge, CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
+import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
 
 const CreatorPackagePickerModal: React.FC<{
   open: boolean;
@@ -438,14 +439,12 @@ export const WalletScreen: React.FC<{
       </div>
 
       {/* Centered Balance Hero matching Reference Wallet */}
-      <div className="relative rounded-3xl overflow-hidden border border-[#F23868]/30 bg-gradient-to-b from-[#1E1338] via-[#140F24] to-[#0E091A] p-6 text-white shadow-2xl space-y-5">
+      <div className="relative rounded-3xl overflow-hidden border border-[#F23868]/30 bg-gradient-to-b from-[#1E1338] via-[#140F24] to-[#0E091A] p-6 text-white shadow-2xl space-y-5 card-3d scene-3d">
         <div className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-[#F23868]/20 blur-3xl" />
 
         <div className="relative z-10 flex flex-col items-center text-center space-y-2">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#FFD166] to-[#FF9F1C] text-[#090612] flex items-center justify-center shadow-[0_0_20px_rgba(255,209,102,0.45)]">
-              <Coins size={22} />
-            </div>
+            <Coin3DBadge size={44} spin />
             <div className="text-left">
               <div className="font-display font-mono-num text-4xl font-extrabold tracking-tight">
                 {preferences.hideBalance ? '••••••' : preferences.coinBalance.toLocaleString()}
@@ -462,7 +461,7 @@ export const WalletScreen: React.FC<{
           <button
             type="button"
             onClick={() => onNavigate({ name: 'CoinRecharge' })}
-            className="w-full max-w-sm mt-2 py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer"
+            className="w-full max-w-sm mt-2 py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer btn-3d"
           >
             Recharge
           </button>
@@ -475,7 +474,7 @@ export const WalletScreen: React.FC<{
             onClick={() => {
               document.getElementById('wallet-ledger')?.scrollIntoView({ behavior: 'smooth' });
             }}
-            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#25F4EE]/50 flex flex-col items-center gap-1.5 cursor-pointer"
+            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#25F4EE]/50 flex flex-col items-center gap-1.5 cursor-pointer card-3d"
           >
             <CreditCard size={18} className="text-[#25F4EE]" />
             <span className="text-xs font-semibold text-white">Transactions</span>
@@ -483,7 +482,7 @@ export const WalletScreen: React.FC<{
           <button
             type="button"
             onClick={() => onNavigate({ name: 'GiftCatalog' })}
-            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#F23868]/50 flex flex-col items-center gap-1.5 cursor-pointer"
+            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#F23868]/50 flex flex-col items-center gap-1.5 cursor-pointer card-3d"
           >
             <Gift size={18} className="text-[#F23868]" />
             <span className="text-xs font-semibold text-white">Gifts</span>
@@ -491,7 +490,7 @@ export const WalletScreen: React.FC<{
           <button
             type="button"
             onClick={() => onNavigate({ name: 'Earnings' })}
-            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#22C55E]/50 flex flex-col items-center gap-1.5 cursor-pointer"
+            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#22C55E]/50 flex flex-col items-center gap-1.5 cursor-pointer card-3d"
           >
             <TrendingUp size={18} className="text-[#22C55E]" />
             <span className="text-xs font-semibold text-white">Earnings</span>
@@ -515,7 +514,7 @@ export const WalletScreen: React.FC<{
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5">
+          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5 card-3d">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#25F4EE] uppercase tracking-wider">
                 Short Feed (Small)
@@ -530,7 +529,7 @@ export const WalletScreen: React.FC<{
                   key={g.id}
                   type="button"
                   onClick={() => onNavigate({ name: 'GiftCatalog' })}
-                  className="p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-center hover:border-[var(--accent)] cursor-pointer"
+                  className="p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-center hover:border-[var(--accent)] cursor-pointer card-3d"
                 >
                   <div className="text-2xl">{g.emoji}</div>
                   <div className="text-[11px] font-semibold text-[var(--text-primary)] truncate mt-1">
@@ -544,7 +543,7 @@ export const WalletScreen: React.FC<{
             </div>
           </div>
 
-          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5">
+          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5 card-3d">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#F23868] uppercase tracking-wider">
                 LIVE Premium (Animated)
@@ -559,7 +558,7 @@ export const WalletScreen: React.FC<{
                   key={g.id}
                   type="button"
                   onClick={() => onNavigate({ name: 'GiftCatalog' })}
-                  className="p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-center hover:border-[#F23868] cursor-pointer"
+                  className="p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-center hover:border-[#F23868] cursor-pointer card-3d"
                 >
                   <div className="text-2xl">{g.emoji}</div>
                   <div className="text-[11px] font-semibold text-[var(--text-primary)] truncate mt-1">
@@ -935,7 +934,7 @@ export const WalletScreen: React.FC<{
             return (
               <div
                 key={pkg.id}
-                className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-3"
+                className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-3 card-3d"
               >
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2">
@@ -987,7 +986,7 @@ export const WalletScreen: React.FC<{
                   <button
                     type="button"
                     onClick={() => setPickerPkg(pkg)}
-                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold hover:opacity-95 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold hover:opacity-95 cursor-pointer btn-3d"
                   >
                     <Send size={12} /> Gift Now
                   </button>
@@ -995,6 +994,69 @@ export const WalletScreen: React.FC<{
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* Creator Coin Accounts Leaderboard (Double-Entry Receiver Balances) */}
+      <section className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-3 card-3d">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+              Creator Coin Accounts (Double-Entry Balances)
+            </h2>
+            <p className="text-[11px] text-[var(--text-secondary)]">
+              Live receiver balances credited automatically on every gift (70% Creator / 30% Platform Pool; 1🪙 tips 100%)
+            </p>
+          </div>
+          <span className="font-mono-num text-xs font-bold text-[#22C55E]">
+            {Object.keys(state.creatorCoinAccounts).length} active ledgers
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {Object.values(state.creatorCoinAccounts)
+            .sort((a, b) => b.netEarnedCoins - a.netEarnedCoins)
+            .slice(0, 6)
+            .map((acc) => {
+              const matchedCreator = state.creators.find(
+                (c) => c.username.toLowerCase() === acc.username.toLowerCase()
+              );
+              return (
+                <button
+                  key={acc.username}
+                  type="button"
+                  onClick={() =>
+                    matchedCreator && onNavigate({ name: 'UserProfile', creatorId: matchedCreator.id })
+                  }
+                  className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-between gap-3 text-left cursor-pointer card-3d"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <CreatorAvatar
+                      displayName={acc.displayName}
+                      size={38}
+                      isLive={matchedCreator?.isLiveNow}
+                      genreKey={matchedCreator?.genreKey}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                        {acc.lastGiftEmoji ? `${acc.lastGiftEmoji} ` : ''}@{acc.username}
+                      </div>
+                      <div className="text-[10px] text-[var(--text-secondary)] font-mono-num truncate">
+                        {acc.giftsReceivedCount} gifts • Gross {acc.grossGiftedCoins.toLocaleString()} 🪙
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="font-mono-num text-xs font-extrabold text-[#22C55E]">
+                      +{acc.netEarnedCoins.toLocaleString()} 🪙
+                    </div>
+                    <div className="font-mono-num text-[10px] text-[var(--text-secondary)]">
+                      ≈ NPR {Math.round(acc.netEarnedCoins * 0.9).toLocaleString()}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
         </div>
       </section>
 
@@ -1046,7 +1108,7 @@ export const WalletScreen: React.FC<{
               return (
                 <div
                   key={tx.id}
-                  className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3"
+                  className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3 card-3d"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div
@@ -1065,6 +1127,11 @@ export const WalletScreen: React.FC<{
                       <div className="text-xs text-[var(--text-secondary)] truncate">
                         {tx.subtitle}
                       </div>
+                      {tx.receiverUsername && tx.receiverCreditedCoins !== undefined && (
+                        <div className="text-[11px] font-mono-num text-[#25F4EE] mt-0.5 truncate">
+                          Sender -{Math.abs(tx.coinDelta).toLocaleString()} 🪙 → @{tx.receiverUsername} +{tx.receiverCreditedCoins.toLocaleString()} 🪙 · Pool {(tx.platformFeeCoins ?? 0).toLocaleString()}
+                        </div>
+                      )}
                       <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
                         {tx.createdAtLabel} •{' '}
                         <span
@@ -1157,16 +1224,14 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
       </div>
 
       {/* Top Gradient Promo Banner matching Reference Recharge Coins */}
-      <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#9333EA] p-5 text-white flex items-center justify-between gap-4 shadow-xl">
+      <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#9333EA] p-5 text-white flex items-center justify-between gap-4 shadow-xl card-3d scene-3d">
         <div className="space-y-1">
           <div className="font-display text-lg font-extrabold">Get more coins</div>
           <p className="text-xs text-white/85">
             Unlock Nepal Short Feed gifts & LIVE animated celebrations!
           </p>
         </div>
-        <div className="w-14 h-14 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center text-3xl shrink-0">
-          🪙
-        </div>
+        <Coin3DBadge size={50} spin />
       </div>
 
       {/* 6-Card Package Grid matching Reference */}
@@ -1182,7 +1247,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
                 key={pkg.id}
                 type="button"
                 onClick={() => setSelectedPkg(pkg)}
-                className={`relative p-4 rounded-2xl border text-center flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
+                className={`relative p-4 rounded-2xl border text-center flex flex-col items-center justify-center gap-1 transition-all cursor-pointer card-3d ${
                   active
                     ? 'border-[#FFD166] bg-gradient-to-b from-[#2A1942] to-[#1A102B] shadow-[0_0_24px_rgba(255,209,102,0.22)]'
                     : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#9B5DE5]'
@@ -1230,7 +1295,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         <button
           type="button"
           onClick={() => setProvider(PaymentProvider.KHALTI)}
-          className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
+          className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer card-3d ${
             provider === PaymentProvider.KHALTI
               ? 'border-[#6C5CE7] bg-[#6C5CE7]/20 shadow-lg'
               : 'border-[var(--border-color)] bg-[var(--bg-secondary)]'
@@ -1245,7 +1310,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         <button
           type="button"
           onClick={() => setProvider(PaymentProvider.ESEWA)}
-          className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
+          className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer card-3d ${
             provider === PaymentProvider.ESEWA
               ? 'border-[#1ABC9C] bg-[#1ABC9C]/20 shadow-lg'
               : 'border-[var(--border-color)] bg-[var(--bg-secondary)]'
@@ -1261,7 +1326,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
       <button
         type="button"
         onClick={() => setConfirmOpen(true)}
-        className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer"
+        className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer btn-3d"
       >
         Continue • NPR {selectedPkg.priceNpr.toLocaleString()} via {provider}
       </button>
@@ -1273,7 +1338,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-3xl glass-3d gift-pop-3d p-6 space-y-4 shadow-2xl"
           >
             <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
               Confirm {provider} Checkout
@@ -1739,6 +1804,8 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   const { preferences, showMessage } = useTikNp();
   const threshold = 2000;
   const pct = Math.min(100, Math.round((preferences.creatorEarnedCoins / threshold) * 100));
+  const sampleSplit100 = computeGiftCoinSplit(100);
+  const sampleMicro1 = computeGiftCoinSplit(1);
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-5 pb-24 space-y-5">
@@ -1755,8 +1822,8 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
         </h1>
       </div>
 
-      <div className="p-6 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4">
-        <div className="flex items-center justify-between">
+      <div className="p-6 rounded-3xl glass-3d card-3d space-y-4">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
               Lifetime Gift Earnings
@@ -1768,7 +1835,7 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
               Est. NPR {(preferences.creatorEarnedCoins * 0.9).toLocaleString()} after creator split
             </div>
           </div>
-          <TrendingUp size={36} className="text-[#22C55E]" />
+          <Coin3DBadge size={46} spin />
         </div>
 
         <div className="space-y-1.5">
@@ -1783,6 +1850,32 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
               className="h-full rounded-full bg-gradient-to-r from-[#25F4EE] to-[#22C55E]"
               style={{ width: `${pct}%` }}
             />
+          </div>
+        </div>
+      </div>
+
+      {/* Double-Entry Creator Share Rule Explainer */}
+      <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
+        <div className="flex items-center justify-between gap-2">
+          <div className="font-display text-sm font-bold text-[var(--text-primary)]">
+            Double-Entry Creator Share Rule
+          </div>
+          <span className="font-mono-num text-[11px] font-bold text-[#22C55E]">
+            {sampleSplit100.creatorSharePct}% Creator · {100 - sampleSplit100.creatorSharePct}% Platform Pool
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
+            <div className="font-bold text-[var(--text-primary)]">Standard Gifts (5 – 5,000 🪙)</div>
+            <div className="font-mono-num text-[11px] text-[#25F4EE]">
+              Sender -{sampleSplit100.senderDebitCoins} 🪙 → Creator +{sampleSplit100.receiverCreditCoins} 🪙 · Pool {sampleSplit100.platformFeeCoins}
+            </div>
+          </div>
+          <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
+            <div className="font-bold text-[var(--text-primary)]">1🪙 Micro-Tip Boost</div>
+            <div className="font-mono-num text-[11px] text-[#FFD166]">
+              Sender -{sampleMicro1.senderDebitCoins} 🪙 → Creator +{sampleMicro1.receiverCreditCoins} 🪙 ({sampleMicro1.creatorSharePct}% tip)
+            </div>
           </div>
         </div>
       </div>
@@ -1802,7 +1895,7 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
         onClick={() =>
           showMessage('Payout request queued — withdrawals remain paused under policy review')
         }
-        className="w-full py-3 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#F59E0B] flex items-center justify-center gap-2 cursor-pointer"
+        className="w-full py-3 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#F59E0B] flex items-center justify-center gap-2 cursor-pointer btn-3d"
       >
         <AlertCircle size={15} className="text-[#F59E0B]" /> Request Payout Review
       </button>

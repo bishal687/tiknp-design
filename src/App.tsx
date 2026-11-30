@@ -250,9 +250,9 @@ const AppShell: React.FC = () => {
                         ? setShowCreateMenu(true)
                         : navigate({ name: item.name } as AppRoute)
                     }
-                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                       active
-                        ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
+                        ? 'bg-[var(--accent)]/15 text-[var(--accent)] shadow-[0_6px_18px_rgba(242,56,104,0.18)] btn-3d'
                         : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
@@ -343,7 +343,7 @@ const AppShell: React.FC = () => {
                   type="button"
                   onClick={() => setShowCreateMenu(true)}
                   aria-label="Create video or Go LIVE"
-                  className="w-11 h-8 rounded-xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#FF7B54] p-[2px] shadow-[0_0_12px_rgba(242,56,104,0.4)] cursor-pointer"
+                  className="w-11 h-8 rounded-xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#FF7B54] p-[2px] shadow-[0_0_16px_rgba(242,56,104,0.45)] cursor-pointer btn-3d"
                 >
                   <span className="w-full h-full rounded-[10px] bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-primary)]">
                     <Plus size={17} strokeWidth={3} />
@@ -377,7 +377,7 @@ const AppShell: React.FC = () => {
       {toast && (
         <div
           onClick={clearToast}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-full bg-[var(--bg-tertiary)] border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-full glass-3d gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
         >
           {toast.text}
         </div>

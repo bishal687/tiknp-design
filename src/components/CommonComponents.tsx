@@ -9,18 +9,18 @@ export const TikNpPlayLogo: React.FC<{ size?: number; className?: string }> = ({
   className = '',
 }) => (
   <div
-    className={`relative inline-flex items-center justify-center shrink-0 select-none ${className}`}
+    className={`relative inline-flex items-center justify-center shrink-0 select-none scene-3d ${className}`}
     style={{ width: size, height: size }}
   >
     <div
-      className="absolute inset-0 rounded-2xl blur-md opacity-60"
+      className="absolute inset-0 rounded-2xl blur-md opacity-65"
       style={{ background: 'linear-gradient(135deg, #F23868, #9B5DE5)' }}
     />
     <svg
       viewBox="0 0 64 64"
       width={size}
       height={size}
-      className="relative z-10 drop-shadow-[0_4px_14px_rgba(242,56,104,0.65)]"
+      className="relative z-10 float-3d drop-shadow-[0_8px_18px_rgba(242,56,104,0.68)]"
       aria-hidden="true"
     >
       <defs>
@@ -30,6 +30,12 @@ export const TikNpPlayLogo: React.FC<{ size?: number; className?: string }> = ({
           <stop offset="100%" stopColor="#9B5DE5" />
         </linearGradient>
       </defs>
+      {/* 3D Extruded Back Layer */}
+      <path
+        d="M14 13C14 9.5 17.9 7.4 20.8 9.3L51.5 30.3C54.1 32.1 54.1 35.9 51.5 37.7L20.8 58.7C17.9 60.6 14 58.5 14 55V13Z"
+        fill="#25F4EE"
+        fillOpacity="0.45"
+      />
       <path
         d="M16 11C16 7.5 19.9 5.4 22.8 7.3L53.5 28.3C56.1 30.1 56.1 33.9 53.5 35.7L22.8 56.7C19.9 58.6 16 56.5 16 53V11Z"
         fill="url(#tiknpLogoGrad)"
@@ -41,6 +47,31 @@ export const TikNpPlayLogo: React.FC<{ size?: number; className?: string }> = ({
       />
     </svg>
   </div>
+);
+
+export const Coin3DBadge: React.FC<{
+  size?: number;
+  spin?: boolean;
+  className?: string;
+}> = ({ size = 32, spin = false, className = '' }) => (
+  <span
+    className={`relative inline-flex items-center justify-center rounded-full coin-3d border border-[#FFF3B0]/70 shrink-0 select-none ${
+      spin ? 'coin-spin-3d' : ''
+    } ${className}`}
+    style={{ width: size, height: size }}
+    aria-hidden="true"
+  >
+    <span
+      className="rounded-full border border-[#9A6700]/40 flex items-center justify-center font-display font-black text-[#694100]"
+      style={{
+        width: Math.round(size * 0.72),
+        height: Math.round(size * 0.72),
+        fontSize: Math.max(9, Math.round(size * 0.42)),
+      }}
+    >
+      ₹
+    </span>
+  </span>
 );
 
 export const TikNpWordmark: React.FC<{ size?: 'sm' | 'md' | 'lg'; className?: string }> = ({
@@ -141,7 +172,7 @@ export const CreatorAvatar: React.FC<{
 };
 
 export const LivePulseBadge: React.FC<{ label?: string }> = ({ label = 'LIVE' }) => (
-  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F23868]/90 text-white text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap shrink-0 shadow">
+  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap shrink-0 tilt-badge-3d">
     <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
     {label}
   </span>
@@ -176,12 +207,12 @@ export const TikNpEmptyState: React.FC<{
   actionLabel?: string;
   onAction?: () => void;
 }> = ({ title, subtitle, actionLabel, onAction }) => (
-  <div className="flex flex-col items-center justify-center text-center px-6 py-12 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)]">
+  <div className="flex flex-col items-center justify-center text-center px-6 py-12 rounded-3xl border border-[var(--border-color)] bg-[var(--bg-secondary)] card-3d">
     <img
       src="/assets/images/img_empty_orbit.jpg"
       alt={title}
       referrerPolicy="no-referrer"
-      className="w-24 h-24 rounded-full object-cover mb-4 border-2 border-[var(--accent)]/40 shadow-lg"
+      className="w-24 h-24 rounded-full object-cover mb-4 border-2 border-[var(--accent)]/50 shadow-xl float-3d"
     />
     <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">{title}</h3>
     <p className="text-sm text-[var(--text-secondary)] max-w-sm mt-1.5">{subtitle}</p>
@@ -189,7 +220,7 @@ export const TikNpEmptyState: React.FC<{
       <button
         type="button"
         onClick={onAction}
-        className="mt-5 px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-sm font-semibold hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
+        className="mt-5 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-sm font-semibold btn-3d whitespace-nowrap cursor-pointer"
       >
         {actionLabel}
       </button>

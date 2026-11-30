@@ -125,7 +125,7 @@ export const AuthScreen: React.FC<{
       <div className="pointer-events-none absolute -top-28 -left-28 w-80 h-80 rounded-full bg-[#F23868]/20 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-28 -right-28 w-80 h-80 rounded-full bg-[#9B5DE5]/20 blur-3xl" />
 
-      <div className="w-full max-w-md mx-auto relative z-10 space-y-5">
+      <div className="w-full max-w-md mx-auto relative z-10 space-y-5 scene-3d">
         <div className="flex items-center justify-end">
           <BackendHealthBadge onClick={onOpenBackendCenter} />
         </div>
@@ -140,7 +140,7 @@ export const AuthScreen: React.FC<{
           </p>
         </div>
 
-        <div className="rounded-3xl bg-[#140F24]/95 backdrop-blur-xl border border-[#2D2248] p-6 shadow-[0_24px_60px_rgba(0,0,0,0.65)] space-y-5">
+        <div className="rounded-3xl glass-3d gift-pop-3d p-6 shadow-[0_24px_60px_rgba(0,0,0,0.65)] space-y-5">
           {mode === 'signIn' || mode === 'signUp' ? (
             <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
               <button
@@ -327,7 +327,7 @@ export const AuthScreen: React.FC<{
             <button
               type="submit"
               disabled={authUiState.isSubmitting}
-              className="w-full py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-bold text-sm shadow-lg hover:opacity-95 disabled:opacity-50 transition-opacity cursor-pointer"
+              className="w-full py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-bold text-sm shadow-lg hover:opacity-95 disabled:opacity-50 transition-opacity cursor-pointer btn-3d"
             >
               {authUiState.isSubmitting
                 ? 'Please wait...'
@@ -360,7 +360,7 @@ export const AuthScreen: React.FC<{
                     const ok = await signInSocialDemo('Google');
                     if (ok) onAuthenticated();
                   }}
-                  className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+                  className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer card-3d"
                 >
                   <Sparkles size={14} className="text-[#FFD166]" />
                   <span>Google</span>
@@ -371,7 +371,7 @@ export const AuthScreen: React.FC<{
                     const ok = await signInSocialDemo('Facebook');
                     if (ok) onAuthenticated();
                   }}
-                  className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#38BDF8] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+                  className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#38BDF8] text-xs font-semibold text-[var(--text-primary)] cursor-pointer card-3d"
                 >
                   <UserCheck size={14} className="text-[#38BDF8]" />
                   <span>Facebook</span>
@@ -426,7 +426,7 @@ export const AuthScreen: React.FC<{
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-3xl glass-3d gift-pop-3d p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center gap-2.5">
               <ShieldCheck size={20} className="text-[#22C55E]" />

@@ -2,14 +2,17 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
+  Check,
   ChevronDown,
   ChevronUp,
   Eye,
   Flag,
+  Flame,
   Gift,
   Heart,
   LayoutGrid,
   LayoutTemplate,
+  Lock,
   Mic,
   MicOff,
   PhoneOff,
@@ -17,6 +20,7 @@ import {
   Radio,
   Send,
   Share2,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Swords,
@@ -40,6 +44,11 @@ import {
   MY_USER_ID,
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
+import {
+  DEFAULT_STAGE_RULES,
+  getActivePkMultiplier,
+  MAX_STAGE_SEATS,
+} from '../engine/tiknpAlgorithms';
 import {
   BackendHealthBadge,
   CreatorAvatar,
@@ -163,9 +172,12 @@ const LivePkSplitStage: React.FC<{
       ? 50
       : Math.max(12, Math.min(88, Math.round((pk.hostScore / totalScore) * 100)));
   const oppPct = 100 - hostPct;
+  const surgeMultiplier = getActivePkMultiplier(session);
+  const inSurgeWindow = surgeMultiplier > 1;
+  const hostStreak = pk.hostWinStreak ?? 0;
 
   return (
-    <div className="relative w-full h-full flex flex-col bg-[#08080D]">
+    <div className="relative w-full h-full flex flex-col bg-[#08080D] scene-3d">
       {/* Split Video Panels */}
       <div className="relative flex-1 grid grid-cols-2 overflow-hidden">
         {/* Team Host (Red) */}
@@ -180,7 +192,7 @@ const LivePkSplitStage: React.FC<{
           <div className="absolute inset-0 shadow-[inset_0_0_30px_rgba(242,56,104,0.35)] pointer-events-none" />
 
           {/* Host Battle Tag */}
-          <div className="absolute top-[156px] left-2.5 right-2 flex items-center justify-between gap-1">
+          <div className="absolute top-[168px] left-2.5 right-2 flex items-center justify-between gap-1">
             <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#F23868]/85 text-white text-[10px] font-extrabold shadow min-w-0">
               <CreatorAvatar displayName={session.hostName} size={18} />
               <span className="truncate">@{session.hostUsername}</span>
@@ -192,9 +204,9 @@ const LivePkSplitStage: React.FC<{
             <button
               type="button"
               onClick={() => onGiftSide('host')}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F23868]/90 hover:bg-[#F23868] text-white text-[11px] font-extrabold shadow-lg cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F23868]/95 hover:bg-[#F23868] text-white text-[11px] font-extrabold btn-3d cursor-pointer"
             >
-              <Gift size={12} /> Boost Red
+              <Gift size={12} /> Boost Red {inSurgeWindow ? `(${surgeMultiplier}×)` : ''}
             </button>
           </div>
         </div>
@@ -210,7 +222,7 @@ const LivePkSplitStage: React.FC<{
           <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/80" />
           <div className="absolute inset-0 shadow-[inset_0_0_30px_rgba(37,244,238,0.28)] pointer-events-none" />
 
-          <div className="absolute top-[156px] left-2 right-2.5 flex items-center justify-end gap-1">
+          <div className="absolute top-[168px] left-2 right-2.5 flex items-center justify-end gap-1">
             <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#25F4EE]/90 text-[#0A0A0F] text-[10px] font-extrabold shadow min-w-0">
               <CreatorAvatar displayName={pk.opponentName} size={18} />
               <span className="truncate">@{pk.opponentUsername}</span>
@@ -221,26 +233,30 @@ const LivePkSplitStage: React.FC<{
             <button
               type="button"
               onClick={() => onGiftSide('opponent')}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#25F4EE]/90 hover:bg-[#25F4EE] text-[#0A0A0F] text-[11px] font-extrabold shadow-lg cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#25F4EE]/95 hover:bg-[#25F4EE] text-[#0A0A0F] text-[11px] font-extrabold btn-3d cursor-pointer"
             >
-              <Zap size={12} /> Boost Cyan
+              <Zap size={12} /> Boost Cyan {inSurgeWindow ? `(${surgeMultiplier}×)` : ''}
             </button>
           </div>
         </div>
 
-        {/* Center VS Emblem & Countdown */}
+        {/* Center 3D VS Emblem & Countdown */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
-          <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#F23868] via-[#FFD166] to-[#25F4EE] p-0.5 shadow-2xl">
-            <div className="w-full h-full rounded-full bg-[#0A0A0F] flex items-center justify-center font-display font-extrabold text-xs text-white tracking-tight">
-              VS
+          <div
+            className={`w-12 h-12 rounded-full bg-gradient-to-br from-[#F23868] via-[#FFD166] to-[#25F4EE] p-0.5 shadow-2xl float-3d ${
+              inSurgeWindow ? 'pk-surge-glow' : ''
+            }`}
+          >
+            <div className="w-full h-full rounded-full bg-[#0A0A0F] flex items-center justify-center font-display font-black text-xs text-white tracking-tight">
+              {inSurgeWindow ? `${surgeMultiplier}×` : 'VS'}
             </div>
           </div>
           <span
             className={`px-2.5 py-0.5 rounded-full font-mono-num text-[11px] font-extrabold border shadow ${
               pk.status === 'ended'
                 ? 'bg-[#FFD166] text-[#0A0A0F] border-white/40'
-                : pk.remainingSec <= 30
-                  ? 'bg-[#EF4444] text-white border-white/30 animate-pulse'
+                : inSurgeWindow
+                  ? 'bg-[#EF4444] text-white border-[#FFD166]/60 animate-pulse'
                   : 'bg-black/75 text-white border-white/20'
             }`}
           >
@@ -249,19 +265,30 @@ const LivePkSplitStage: React.FC<{
         </div>
 
         {/* Top PK Score Tug-of-War Bar */}
-        <div className="absolute top-[118px] inset-x-3 z-20 space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-extrabold text-white drop-shadow">
-            <span className="px-2 py-0.5 rounded-full bg-[#F23868] font-mono-num">
+        <div className="absolute top-[118px] inset-x-3 z-20 space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] font-extrabold text-white drop-shadow gap-1">
+            <span className="px-2 py-0.5 rounded-full bg-[#F23868] font-mono-num tilt-badge-3d">
               {pk.hostScore.toLocaleString()} pts
             </span>
-            <span className="px-2 py-0.5 rounded-full bg-black/70 border border-white/15 text-[#FFD166] text-[10px]">
-              PK ROUND {pk.roundNumber}
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-[#25F4EE] text-[#0A0A0F] font-mono-num">
+            <div className="flex items-center gap-1">
+              <span className="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[#FFD166] text-[10px]">
+                ROUND {pk.roundNumber}
+              </span>
+              {hostStreak > 0 && (
+                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#FF7B54]/90 text-white text-[10px]">
+                  <Flame size={10} /> {hostStreak}
+                </span>
+              )}
+            </div>
+            <span className="px-2 py-0.5 rounded-full bg-[#25F4EE] text-[#0A0A0F] font-mono-num tilt-badge-3d">
               {pk.opponentScore.toLocaleString()} pts
             </span>
           </div>
-          <div className="h-2.5 w-full rounded-full overflow-hidden flex border border-white/25 bg-black/60 shadow-lg">
+          <div
+            className={`h-2.5 w-full rounded-full overflow-hidden flex border border-white/25 bg-black/60 shadow-lg ${
+              inSurgeWindow ? 'pk-surge-glow' : ''
+            }`}
+          >
             <div
               className="h-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] transition-all duration-300"
               style={{ width: `${hostPct}%` }}
@@ -271,11 +298,18 @@ const LivePkSplitStage: React.FC<{
               style={{ width: `${oppPct}%` }}
             />
           </div>
+          {inSurgeWindow && (
+            <div className="flex justify-center">
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#0A0A0F] text-[10px] font-black tracking-wide shadow-lg">
+                <Zap size={10} /> FINAL {pk.surgeWindowSec ?? 30}s · {surgeMultiplier}× SURGE POINTS
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Result Banner when Match Ends */}
         {pk.status === 'ended' && (
-          <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 z-30 rounded-2xl bg-[#111119]/95 backdrop-blur-md border border-[#FFD166]/60 p-4 text-center text-white space-y-2.5 shadow-2xl">
+          <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 z-30 rounded-2xl bg-[#111119]/95 glass-3d gift-pop-3d border border-[#FFD166]/60 p-4 text-center text-white space-y-2.5 shadow-2xl">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFD166]/20 text-[#FFD166] text-xs font-extrabold">
               <Trophy size={14} />
               {pk.winnerSide === 'draw'
@@ -381,7 +415,7 @@ const LivePollWidget: React.FC<{
 };
 
 /**
- * Shared Stage Roster Modal for LiveFeedScreen & LiveRoomScreen
+ * Shared 16-Seat Multi-Guest Stage Roster, Rules & Join Queue Modal
  */
 const StageRosterModal: React.FC<{
   open: boolean;
@@ -393,9 +427,23 @@ const StageRosterModal: React.FC<{
     inviteCreatorToStage,
     removeStageParticipant,
     toggleParticipantMic,
+    updateStageRules,
+    approveStageRequest,
+    declineStageRequest,
   } = useTikNp();
 
   if (!open || !session) return null;
+
+  const isHost = session.hostId === MY_USER_ID;
+  const maxSeats = Math.min(
+    MAX_STAGE_SEATS,
+    Math.max(1, session.maxParticipants || MAX_STAGE_SEATS)
+  );
+  const rules = {
+    ...DEFAULT_STAGE_RULES,
+    ...(session.stageRules ?? {}),
+  };
+  const pendingRequests = session.pendingRequests ?? [];
 
   const availableCreatorsToInvite = state.creators.filter(
     (c) => !c.isBlocked && !session.participants.some((p) => p.userId === c.id)
@@ -403,34 +451,193 @@ const StageRosterModal: React.FC<{
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 scene-3d"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md max-h-[82vh] flex flex-col rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden shadow-2xl"
+        className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-3xl bg-[var(--bg-secondary)] glass-3d gift-pop-3d border border-[var(--border-color)] overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between">
           <div>
             <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
-              Multi-Guest Stage Roster
+              16-Seat Multi-Guest Stage
             </h3>
             <p className="text-xs text-[var(--text-secondary)]">
-              {session.participants.length} of {session.maxParticipants} seats occupied
+              {session.participants.length} of {maxSeats} seats occupied ·{' '}
+              {rules.allowGuestJoin ? 'Open Join' : 'Invite-Only'}
+              {rules.requireHostApproval ? ' · Host Approval' : ''}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close stage modal"
             className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
           >
             <X size={15} />
           </button>
         </div>
-        <div className="p-5 space-y-4 overflow-y-auto">
+
+        <div className="p-5 space-y-5 overflow-y-auto">
+          {/* Interactive 16-Seat Visual Matrix */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs font-bold uppercase text-[var(--text-secondary)]">
+              <span>Stage Grid (#1 – #{maxSeats})</span>
+              <span className="font-mono-num text-[#25F4EE]">
+                {maxSeats - session.participants.length} open
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {Array.from({ length: maxSeats }, (_, seatIdx) => {
+                const occupant = session.participants.find((p) => p.seatIndex === seatIdx);
+                return (
+                  <div
+                    key={seatIdx}
+                    className={`p-2 rounded-xl border text-center flex flex-col items-center justify-center gap-1 min-h-[70px] ${
+                      occupant
+                        ? occupant.role === 'HOST'
+                          ? 'border-[#F23868]/60 bg-[#F23868]/10'
+                          : 'border-[#25F4EE]/45 bg-[#25F4EE]/10'
+                        : 'border-dashed border-[var(--border-color)] bg-[var(--bg-primary)]/60 opacity-75'
+                    }`}
+                  >
+                    {occupant ? (
+                      <>
+                        <CreatorAvatar displayName={occupant.displayName} size={26} />
+                        <span className="text-[10px] font-bold text-[var(--text-primary)] truncate w-full">
+                          @{occupant.username}
+                        </span>
+                        <span className="text-[9px] font-mono-num text-[var(--text-secondary)]">
+                          #{seatIdx + 1} {occupant.micMuted ? '🔇' : '🎙️'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-[10px] font-mono-num font-bold text-[var(--text-secondary)]">
+                          Seat #{seatIdx + 1}
+                        </span>
+                        <span className="text-[9px] text-[var(--text-secondary)]">Open</span>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Stage Rules Console */}
+          <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2.5">
+            <div className="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck size={14} className="text-[#25F4EE]" /> Stage Join Rules
+              </span>
+              {!isHost && (
+                <span className="text-[10px] text-[var(--text-secondary)] font-normal">
+                  Host Controlled
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              {[
+                {
+                  key: 'allowGuestJoin' as const,
+                  label: rules.allowGuestJoin ? 'Open Guest Join' : 'Invite-Only',
+                  active: rules.allowGuestJoin,
+                },
+                {
+                  key: 'requireHostApproval' as const,
+                  label: 'Host Approval Queue',
+                  active: rules.requireHostApproval,
+                },
+                {
+                  key: 'pkLockedSeats' as const,
+                  label: 'Lock Seats in PK',
+                  active: rules.pkLockedSeats,
+                },
+                {
+                  key: 'muteOnEntry' as const,
+                  label: 'Mute Guests on Entry',
+                  active: rules.muteOnEntry,
+                },
+              ].map((rule) => (
+                <button
+                  key={rule.key}
+                  type="button"
+                  disabled={!isHost}
+                  onClick={() => updateStageRules(session.id, { [rule.key]: !rule.active })}
+                  className={`px-3 py-2 rounded-xl border text-left font-semibold flex items-center justify-between gap-1.5 transition-colors ${
+                    isHost ? 'cursor-pointer' : 'opacity-80 cursor-default'
+                  } ${
+                    rule.active
+                      ? 'border-[#25F4EE]/55 bg-[#25F4EE]/15 text-[var(--text-primary)]'
+                      : 'border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  <span className="truncate">{rule.label}</span>
+                  {rule.key === 'pkLockedSeats' && rule.active ? (
+                    <Lock size={12} className="text-[#FFD166] shrink-0" />
+                  ) : (
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        rule.active ? 'bg-[#22C55E]' : 'bg-white/25'
+                      }`}
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Pending Host Approval Queue */}
+          {pendingRequests.length > 0 && (
+            <div className="space-y-2">
+              <div className="text-xs font-bold uppercase text-[#FFD166]">
+                Pending Seat Requests ({pendingRequests.length})
+              </div>
+              {pendingRequests.map((req) => (
+                <div
+                  key={req.userId}
+                  className="flex items-center justify-between p-2.5 rounded-2xl bg-[var(--bg-primary)] border border-[#FFD166]/40"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <CreatorAvatar displayName={req.displayName} size={30} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                        {req.displayName}
+                      </div>
+                      <div className="text-[10px] text-[var(--text-secondary)]">
+                        @{req.username} · requesting stage seat
+                      </div>
+                    </div>
+                  </div>
+                  {isHost && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => approveStageRequest(session.id, req.userId)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#22C55E] text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        <Check size={11} /> Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => declineStageRequest(session.id, req.userId)}
+                        className="px-2.5 py-1 rounded-full bg-white/10 text-[var(--text-secondary)] text-[11px] font-bold cursor-pointer"
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Seated Participants Controls */}
           <div className="space-y-2">
             <div className="text-xs font-bold uppercase text-[var(--text-secondary)]">
-              On Stage Now
+              Seated Controls
             </div>
             {session.participants.map((p) => (
               <div
@@ -441,7 +648,7 @@ const StageRosterModal: React.FC<{
                   <CreatorAvatar displayName={p.displayName} size={32} />
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-                      {p.displayName} ({p.role})
+                      Seat #{p.seatIndex + 1} · {p.displayName} ({p.role})
                     </div>
                     <div className="text-[11px] text-[var(--text-secondary)] truncate">
                       @{p.username}
@@ -470,7 +677,7 @@ const StageRosterModal: React.FC<{
             ))}
           </div>
 
-          {availableCreatorsToInvite.length > 0 && (
+          {isHost && availableCreatorsToInvite.length > 0 && (
             <div className="space-y-2">
               <div className="text-xs font-bold uppercase text-[var(--text-secondary)]">
                 Invite Creators to Stage
@@ -489,7 +696,7 @@ const StageRosterModal: React.FC<{
                   <button
                     type="button"
                     onClick={() => inviteCreatorToStage(session.id, c)}
-                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--accent)] text-white text-[11px] font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--accent)] text-white text-[11px] font-bold btn-3d cursor-pointer"
                   >
                     <UserPlus size={12} /> Invite
                   </button>
@@ -512,6 +719,7 @@ export const LiveFeedScreen: React.FC<{
 }> = ({ initialSessionId, onNavigate }) => {
   const {
     state,
+    rankedLiveSessions,
     preferences,
     getLiveChat,
     sendLiveChat,
@@ -538,12 +746,17 @@ export const LiveFeedScreen: React.FC<{
 
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const liveStreams = useMemo(
+  const rankedFilteredLive = useMemo(
     () =>
-      state.liveSessions.filter(
-        (s) => !s.isScheduled && (selectedCategory === 'For You' || s.category === selectedCategory)
+      rankedLiveSessions.filter(
+        ({ session }) => selectedCategory === 'For You' || session.category === selectedCategory
       ),
-    [state.liveSessions, selectedCategory]
+    [rankedLiveSessions, selectedCategory]
+  );
+
+  const liveStreams = useMemo(
+    () => rankedFilteredLive.map((r) => r.session),
+    [rankedFilteredLive]
   );
 
   const initialIdx = useMemo(() => {
@@ -1036,16 +1249,16 @@ export const LiveFeedScreen: React.FC<{
 export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
   onNavigate,
 }) => {
-  const { state, showMessage } = useTikNp();
+  const { state, rankedLiveSessions, showMessage } = useTikNp();
   const [selectedCategory, setSelectedCategory] = useState('For You');
   const [reminders, setReminders] = useState<Record<string, boolean>>({});
 
-  const activeStreams = useMemo(
+  const activeRankedStreams = useMemo(
     () =>
-      state.liveSessions.filter(
-        (s) => !s.isScheduled && (selectedCategory === 'For You' || s.category === selectedCategory)
+      rankedLiveSessions.filter(
+        ({ session }) => selectedCategory === 'For You' || session.category === selectedCategory
       ),
-    [state.liveSessions, selectedCategory]
+    [rankedLiveSessions, selectedCategory]
   );
 
   const scheduledStreams = useMemo(
@@ -1054,28 +1267,28 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
   );
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6 scene-3d">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
             TikNP LIVE Hub
           </h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            PK Battles, LIVE Studio Templates, gift goals & 16-seat multi-guest rooms
+            Ranked LIVE Discovery · 2× PK Surge Battles &amp; 16-Seat Studio Rooms
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigate({ name: 'LiveFeed' })}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] card-3d whitespace-nowrap cursor-pointer"
           >
             <Eye size={14} className="text-[#25F4EE]" /> Swipe LIVE Feed
           </button>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'GoLivePreview' })}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-bold shadow-lg hover:opacity-95 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-bold btn-3d whitespace-nowrap cursor-pointer"
           >
             <Radio size={15} /> Go LIVE Studio
           </button>
@@ -1083,7 +1296,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
       </div>
 
       {/* Hero Portal Card */}
-      <div className="relative rounded-3xl overflow-hidden border border-[var(--border-color)] bg-black min-h-[190px] flex items-end p-6">
+      <div className="relative rounded-3xl overflow-hidden border border-[var(--border-color)] bg-black min-h-[190px] flex items-end p-6 card-3d">
         <img
           src="/assets/images/img_live_portal.jpg"
           alt="TikNP LIVE Portal"
@@ -1094,10 +1307,10 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
         <div className="relative z-10 max-w-lg space-y-2 text-white">
           <LivePulseBadge label="HIMALAYAN STUDIO & PK ARENA" />
           <h2 className="font-display text-xl sm:text-2xl font-extrabold">
-            Launch PK Battles & 16-Seat Studio Rooms
+            Launch PK Battles &amp; 16-Seat Studio Rooms
           </h2>
           <p className="text-xs text-white/80">
-            Pick a LIVE template, battle fellow Nepali creators in real-time PK rounds, and receive gifts.
+            Pick a LIVE template, battle fellow Nepali creators with Final-30s 2× Surge rounds, and manage 16 guest seats.
           </p>
         </div>
       </div>
@@ -1111,7 +1324,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
             onClick={() => setSelectedCategory(cat)}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               selectedCategory === cat
-                ? 'bg-[var(--accent)] text-white'
+                ? 'bg-[var(--accent)] text-white btn-3d'
                 : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
@@ -1123,9 +1336,9 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
       {/* Active Streams */}
       <section className="space-y-3">
         <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
-          Broadcasting Now ({activeStreams.length})
+          Broadcasting Now ({activeRankedStreams.length})
         </h3>
-        {activeStreams.length === 0 ? (
+        {activeRankedStreams.length === 0 ? (
           <TikNpEmptyState
             title={`No LIVE streams in ${selectedCategory}`}
             subtitle="Switch to For You or start your own broadcast in Go LIVE Studio."
@@ -1134,7 +1347,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {activeStreams.map((session) => {
+            {activeRankedStreams.map(({ session, reasonTag }) => {
               const goalPct = Math.min(
                 100,
                 Math.round((session.giftGoalCurrent / Math.max(1, session.giftGoalTarget)) * 100)
@@ -1145,7 +1358,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                   key={session.id}
                   type="button"
                   onClick={() => onNavigate({ name: 'LiveFeed', initialSessionId: session.id })}
-                  className="rounded-3xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-left transition-all cursor-pointer group"
+                  className="rounded-3xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-left card-3d cursor-pointer group"
                 >
                   <div className="relative h-44 bg-black">
                     <img
@@ -1190,7 +1403,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                           {session.hostVerified && <VerifiedBadge size={13} />}
                         </div>
                         <div className="text-xs text-[var(--text-secondary)] truncate">
-                          @{session.hostUsername}
+                          @{session.hostUsername} · {reasonTag}
                         </div>
                       </div>
                     </div>

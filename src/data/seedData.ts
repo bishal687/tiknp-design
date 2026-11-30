@@ -2,6 +2,7 @@ import {
   ChatMessage,
   CoinPackage,
   Conversation,
+  CreatorCoinAccount,
   CreatorGender,
   CreatorProfile,
   ExpenseGiftPackage,
@@ -23,6 +24,7 @@ import {
   VideoPost,
   WalletTransaction,
 } from '../types/tiknp';
+import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
 
 export const MY_USER_ID = 'me';
 
@@ -1243,3 +1245,49 @@ export function createSeedNotifications(now = Date.now()): NotificationItem[] {
     { id: 'n5', category: NotificationCategory.MENTIONS, actorId: 'c5', actorName: 'Roshni & Niraj', actorUsername: 'ktm_comedy_club', message: 'mentioned you in a caption', previewText: '#Kathmandu creator meetup this Saturday', timeLabel: '5h', isRead: true, createdAt: now - 18_000_000 },
   ];
 }
+
+export const DEFAULT_GENRE_AFFINITY: Record<string, number> = {
+  travel: 3,
+  food: 4,
+  music: 3,
+  comedy: 2,
+  gaming: 2,
+  technology: 1,
+  sports: 1,
+  fashion: 1,
+  lifestyle: 2,
+};
+
+export function createSeedCreatorCoinAccounts(now = Date.now()): Record<string, CreatorCoinAccount> {
+  const accounts: Record<string, CreatorCoinAccount> = {};
+  for (const c of SEED_CREATORS) {
+    const baseGross = c.isLiveNow ? 1200 : 450;
+    const split = computeGiftCoinSplit(baseGross);
+    accounts[c.username.toLowerCase()] = {
+      username: c.username,
+      displayName: c.displayName,
+      grossGiftedCoins: baseGross,
+      netEarnedCoins: split.receiverCreditCoins,
+      giftsReceivedCount: c.isLiveNow ? 4 : 2,
+      lastGiftEmoji: c.genreKey === 'music' ? '🎻' : c.genreKey === 'travel' ? '⛵' : '🥟',
+      lastUpdatedAt: now - 86_400_000,
+    };
+  }
+  for (const gh of createSeedGiftHistory(now).filter((g) => g.direction === 'sent')) {
+    const key = gh.peerUsername.toLowerCase();
+    const split = computeGiftCoinSplit(gh.coinCost);
+    const prev = accounts[key];
+    if (prev) {
+      accounts[key] = {
+        ...prev,
+        grossGiftedCoins: prev.grossGiftedCoins + gh.coinCost,
+        netEarnedCoins: prev.netEarnedCoins + split.receiverCreditCoins,
+        giftsReceivedCount: prev.giftsReceivedCount + 1,
+        lastGiftEmoji: gh.giftEmoji,
+        lastUpdatedAt: Math.max(prev.lastUpdatedAt, gh.timestamp),
+      };
+    }
+  }
+  return accounts;
+}
+

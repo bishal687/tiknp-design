@@ -38,6 +38,7 @@ import {
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import {
+  Coin3DBadge,
   CreatorAvatar,
   LivePulseBadge,
   ThemeSelectorRow,
@@ -142,7 +143,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
       </div>
 
       {/* Identity Card */}
-      <div className="p-6 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col items-center text-center space-y-3">
+      <div className="p-6 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col items-center text-center space-y-3 card-3d scene-3d">
         <CreatorAvatar displayName={preferences.myDisplayName} size={84} />
         <div>
           <h2 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
@@ -195,7 +196,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
           <button
             type="button"
             onClick={() => onNavigate({ name: 'Create' })}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer btn-3d"
           >
             <Video size={13} /> Create Video
           </button>
@@ -244,7 +245,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
           {activePosts.map((post) => (
             <div
               key={post.id}
-              className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-black"
+              className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-black card-3d"
             >
               <button
                 type="button"
@@ -409,9 +410,11 @@ export const UserProfileScreen: React.FC<{
     unblockCreator,
     openOrCreateConversation,
     sendGiftPackage,
+    getCreatorCoinAccount,
   } = useTikNp();
 
   const creator = state.creators.find((c) => c.id === creatorId);
+  const creatorCoinAccount = creator ? getCreatorCoinAccount(creator.username) : null;
   const [showGift, setShowGift] = useState(false);
   const [showReport, setShowReport] = useState(false);
 
@@ -497,7 +500,7 @@ export const UserProfileScreen: React.FC<{
         </div>
       </div>
 
-      <div className="p-6 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col items-center text-center space-y-3">
+      <div className="p-6 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col items-center text-center space-y-3 card-3d scene-3d">
         <CreatorAvatar
           displayName={creator.displayName}
           size={86}
@@ -560,7 +563,7 @@ export const UserProfileScreen: React.FC<{
           <button
             type="button"
             onClick={() => toggleFollow(creator.id)}
-            className={`px-5 py-2 rounded-full text-xs font-bold cursor-pointer ${
+            className={`px-5 py-2 rounded-full text-xs font-bold cursor-pointer btn-3d ${
               creator.isFollowing
                 ? 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]'
                 : 'bg-[var(--accent)] text-white'
@@ -581,7 +584,7 @@ export const UserProfileScreen: React.FC<{
           <button
             type="button"
             onClick={() => setShowGift(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FFD166] text-[#0A0A0F] text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FFD166] text-[#0A0A0F] text-xs font-bold cursor-pointer btn-3d"
           >
             <Gift size={14} /> Send Gift
           </button>
@@ -598,7 +601,7 @@ export const UserProfileScreen: React.FC<{
       </div>
 
       {/* Creator Expense & Gift Package Match */}
-      <div className="p-4 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
+      <div className="p-4 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles size={15} className="text-[#FFD166]" />
@@ -613,11 +616,36 @@ export const UserProfileScreen: React.FC<{
           </span>
         </div>
 
+        {/* Receiver Coin Account Ledger Balance */}
+        <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[#22C55E]/30 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Coin3DBadge size={30} />
+            <div>
+              <div className="text-xs font-bold text-[var(--text-primary)]">
+                @{creator.username} Receiver Coin Ledger
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+                {creatorCoinAccount
+                  ? `${creatorCoinAccount.giftsReceivedCount} gifts received · Gross ${creatorCoinAccount.grossGiftedCoins.toLocaleString()} 🪙`
+                  : 'Ready to receive gifts (70% Creator share)'}
+              </div>
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="font-mono-num text-sm font-extrabold text-[#22C55E]">
+              +{(creatorCoinAccount?.netEarnedCoins ?? 0).toLocaleString()} 🪙
+            </div>
+            <div className="text-[10px] font-mono-num text-[var(--text-secondary)]">
+              Net Creator Balance
+            </div>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           {creatorGiftStats.packages.map((pkg) => (
             <div
               key={pkg.id}
-              className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-2"
+              className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-2 card-3d"
             >
               <div>
                 <div className="flex items-center justify-between gap-1">
@@ -648,7 +676,7 @@ export const UserProfileScreen: React.FC<{
                     recipientGender: creator.gender,
                   })
                 }
-                className="w-full py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer"
+                className="w-full py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer btn-3d"
               >
                 <Send size={11} /> Send • {pkg.totalCoins}🪙
               </button>
@@ -663,7 +691,7 @@ export const UserProfileScreen: React.FC<{
             key={post.id}
             type="button"
             onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
-            className="relative aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-black text-left cursor-pointer"
+            className="relative aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-black text-left cursor-pointer card-3d"
           >
             <img
               src={getGenreCoverUrl(post.genreKey)}
@@ -737,7 +765,7 @@ export const CreatorStudioScreen: React.FC<{
         <button
           type="button"
           onClick={() => onNavigate({ name: 'Create' })}
-          className="px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
+          className="px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer btn-3d"
         >
           + New Video
         </button>
@@ -752,7 +780,7 @@ export const CreatorStudioScreen: React.FC<{
         ].map((kpi) => (
           <div
             key={kpi.label}
-            className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]"
+            className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] card-3d"
           >
             <div className="flex items-center justify-between">
               <span className="text-xs text-[var(--text-secondary)]">{kpi.label}</span>
@@ -766,7 +794,7 @@ export const CreatorStudioScreen: React.FC<{
       </div>
 
       {/* 7-Day Views Bar Chart */}
-      <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4">
+      <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
             <BarChart3 size={16} className="text-[#25F4EE]" /> 7-Day Video Reach

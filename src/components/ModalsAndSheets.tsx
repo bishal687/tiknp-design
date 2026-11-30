@@ -42,8 +42,10 @@ import {
   resolveCreatorGender,
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
+import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
 import {
   BackendHealthBadge,
+  Coin3DBadge,
   CreatorAvatar,
   ThemeSelectorRow,
   VerifiedBadge,
@@ -59,12 +61,12 @@ const SheetOverlay: React.FC<{
   if (!open) return null;
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4 scene-3d"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] glass-3d gift-pop-3d border border-[var(--border-color)] overflow-hidden"
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-color)] shrink-0">
           <div className="min-w-0">
@@ -357,6 +359,7 @@ export const SendCoinsBottomSheet: React.FC<{
   }, [tierTab, categoryFilter]);
 
   const totalCost = selectedGift.coinCost * quantity;
+  const coinSplit = useMemo(() => computeGiftCoinSplit(totalCost), [totalCost]);
   const canAffordSelected = preferences.coinBalance >= totalCost;
 
   const handleSend = () => {
@@ -432,7 +435,7 @@ export const SendCoinsBottomSheet: React.FC<{
 
         {/* Creator Detail Analysis + Gender-Matched Quick Package */}
         {primaryRecommendedPkg && (
-          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#231438] via-[#1B122E] to-[#12182C] border border-[#F23868]/35 space-y-2.5">
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#231438] via-[#1B122E] to-[#12182C] border border-[#F23868]/35 card-3d space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span
@@ -467,7 +470,7 @@ export const SendCoinsBottomSheet: React.FC<{
               <button
                 type="button"
                 onClick={() => handleSendPackage(primaryRecommendedPkg)}
-                className="shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-[11px] font-extrabold shadow hover:opacity-95 cursor-pointer whitespace-nowrap"
+                className="shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-[11px] font-extrabold btn-3d cursor-pointer whitespace-nowrap"
               >
                 Send Pack • {primaryRecommendedPkg.totalCoins}🪙
               </button>
@@ -478,12 +481,10 @@ export const SendCoinsBottomSheet: React.FC<{
         {/* Balance Pill */}
         <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-tertiary)] border border-[var(--border-color)]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-[#FFD166]/20 text-[#FFD166] flex items-center justify-center">
-              <Coins size={16} />
-            </div>
+            <Coin3DBadge size={34} spin />
             <div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
-                Balance
+                Your Sender Balance
               </div>
               <div className="font-mono-num font-extrabold text-sm text-[var(--text-primary)]">
                 {preferences.coinBalance.toLocaleString()} coins
@@ -573,9 +574,9 @@ export const SendCoinsBottomSheet: React.FC<{
                   key={gift.id}
                   type="button"
                   onClick={() => setSelectedGift(gift)}
-                  className={`relative p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center ${
+                  className={`relative p-3 rounded-2xl border text-center card-3d cursor-pointer flex flex-col items-center ${
                     selected
-                      ? 'border-[#F23868] bg-gradient-to-b from-[#F23868]/20 to-[#9B5DE5]/15 shadow-[0_0_18px_rgba(242,56,104,0.28)]'
+                      ? 'border-[#F23868] bg-gradient-to-b from-[#F23868]/25 to-[#9B5DE5]/20 shadow-[0_0_22px_rgba(242,56,104,0.34)]'
                       : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#9B5DE5]/60'
                   }`}
                 >
@@ -609,7 +610,7 @@ export const SendCoinsBottomSheet: React.FC<{
           </div>
         )}
 
-        {/* Selected Gift + Quick Combos + Quantity Stepper + Send CTA */}
+        {/* Selected Gift + Live Sender-to-Receiver Coin Flow + Send CTA */}
         <div className="pt-2 border-t border-[var(--border-color)] space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
@@ -670,11 +671,27 @@ export const SendCoinsBottomSheet: React.FC<{
             </span>
           </div>
 
+          {/* Double-Entry Coin Flow Preview */}
+          <div className="px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-mono-num font-bold text-[#F23868] truncate">
+              You (-{coinSplit.senderDebitCoins.toLocaleString()} 🪙)
+            </span>
+            <span className="text-[var(--text-secondary)] shrink-0">→</span>
+            <span className="font-mono-num font-bold text-[#22C55E] truncate">
+              @{targetUsername} (+{coinSplit.receiverCreditCoins.toLocaleString()} 🪙 · {coinSplit.creatorSharePct}%)
+            </span>
+            {coinSplit.platformFeeCoins > 0 && (
+              <span className="font-mono-num text-[10px] text-[var(--text-secondary)] shrink-0">
+                Pool {coinSplit.platformFeeCoins}
+              </span>
+            )}
+          </div>
+
           {canAffordSelected ? (
             <button
               type="button"
               onClick={handleSend}
-              className="w-full py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-lg hover:opacity-95 cursor-pointer"
+              className="w-full py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm btn-3d cursor-pointer"
             >
               Send {selectedGift.name} ×{quantity} • {totalCost.toLocaleString()} coins
             </button>
@@ -685,7 +702,7 @@ export const SendCoinsBottomSheet: React.FC<{
                 onClose();
                 onNavigateWallet();
               }}
-              className="w-full py-3 rounded-full bg-[#FFD166] text-[#090612] font-display font-extrabold text-sm shadow-lg hover:opacity-95 cursor-pointer"
+              className="w-full py-3 rounded-full bg-[#FFD166] text-[#090612] font-display font-extrabold text-sm btn-3d cursor-pointer"
             >
               Need {(totalCost - preferences.coinBalance).toLocaleString()} more coins • Recharge
             </button>
@@ -701,22 +718,34 @@ export const GiftCelebrationOverlay: React.FC<{
   onDismiss: () => void;
 }> = ({ celebration, onDismiss }) => {
   if (!celebration) return null;
+  const fallbackSplit = computeGiftCoinSplit(celebration.totalCoins);
+  const senderDebited = celebration.totalCoins ?? fallbackSplit.senderDebitCoins;
+  const receiverCredited = celebration.receiverCreditedCoins ?? fallbackSplit.receiverCreditCoins;
+  const hasPkSurge = (celebration.pkMultiplierApplied ?? 1) > 1;
+
   return (
     <div
       onClick={onDismiss}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/55 backdrop-blur-sm p-6 cursor-pointer"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/65 backdrop-blur-md p-6 cursor-pointer scene-3d"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-xs rounded-3xl bg-gradient-to-b from-[#251540] via-[#150E26] to-[#0B0714] border border-[#F23868]/50 p-6 text-center text-white shadow-[0_0_50px_rgba(242,56,104,0.45)] space-y-3"
+        className="relative w-full max-w-xs rounded-3xl bg-gradient-to-b from-[#2A1848] via-[#150E26] to-[#0B0714] border border-[#F23868]/60 p-6 text-center text-white shadow-[0_0_55px_rgba(242,56,104,0.52)] gift-pop-3d space-y-3"
       >
-        <div className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full bg-[#F23868]/30 blur-2xl" />
-        <div className="relative z-10 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD166]/20 border border-[#FFD166]/45 text-[#FFD166] text-[10px] font-extrabold uppercase tracking-wider">
-          <Sparkles size={11} />
-          {celebration.isPremium ? 'LIVE Premium Gift' : 'Short Feed Gift'}
+        <div className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full bg-[#F23868]/35 blur-2xl" />
+        <div className="relative z-10 flex items-center justify-center gap-1.5 flex-wrap">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD166]/20 border border-[#FFD166]/45 text-[#FFD166] text-[10px] font-extrabold uppercase tracking-wider">
+            <Sparkles size={11} />
+            {celebration.isPremium ? 'LIVE Premium Gift' : 'Short Feed Gift'}
+          </span>
+          {hasPkSurge && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#25F4EE]/20 border border-[#25F4EE]/50 text-[#25F4EE] text-[10px] font-extrabold uppercase tracking-wider">
+              ⚡ {celebration.pkMultiplierApplied}× PK SURGE
+            </span>
+          )}
         </div>
 
-        <div className="relative z-10 text-6xl py-1 animate-bounce drop-shadow-[0_6px_18px_rgba(255,209,102,0.55)]">
+        <div className="relative z-10 text-6xl py-1 float-3d drop-shadow-[0_10px_22px_rgba(255,209,102,0.6)]">
           {celebration.giftEmoji}
         </div>
 
@@ -728,15 +757,23 @@ export const GiftCelebrationOverlay: React.FC<{
           <div className="text-xs text-white/75">To {celebration.recipientName}</div>
         </div>
 
-        <div className="relative z-10 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] font-mono-num font-extrabold text-sm shadow-lg">
-          <span>🪙</span>
-          <span>+{celebration.totalCoins.toLocaleString()} Coins</span>
+        {/* Double-entry Coin Settlement Banner */}
+        <div className="relative z-10 rounded-2xl bg-black/40 border border-white/10 px-3 py-2.5 space-y-1.5">
+          <div className="flex items-center justify-center gap-2 font-mono-num font-extrabold text-xs">
+            <span className="text-[#FF7AA2]">-{senderDebited.toLocaleString()}</span>
+            <Coin3DBadge size={18} spin />
+            <span className="text-white/60">→</span>
+            <span className="text-[#22C55E]">+{receiverCredited.toLocaleString()}</span>
+          </div>
+          <div className="text-[10px] text-white/65">
+            Sender deducted · Creator credited
+          </div>
         </div>
 
         <button
           type="button"
           onClick={onDismiss}
-          className="relative z-10 w-full py-2.5 rounded-full bg-[#F23868] hover:bg-[#ff4575] text-white font-display font-bold text-xs cursor-pointer"
+          className="relative z-10 w-full py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-bold text-xs btn-3d cursor-pointer"
         >
           Awesome!
         </button>
@@ -756,16 +793,16 @@ export const CreateMenuBottomSheet: React.FC<{
     title="Create on TikNP"
     subtitle="Share a Nepal short video or start a LIVE stage"
   >
-    <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+    <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 scene-3d">
       <button
         type="button"
         onClick={() => {
           onClose();
           onNavigate({ name: 'Create' });
         }}
-        className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] text-left transition-colors cursor-pointer"
+        className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] text-left card-3d cursor-pointer"
       >
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F23868] to-[#FF7B54] text-white flex items-center justify-center shrink-0">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F23868] to-[#FF7B54] text-white flex items-center justify-center shrink-0 tilt-badge-3d">
           <Video size={22} />
         </div>
         <div>
@@ -784,9 +821,9 @@ export const CreateMenuBottomSheet: React.FC<{
           onClose();
           onNavigate({ name: 'GoLivePreview' });
         }}
-        className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#25F4EE] text-left transition-colors cursor-pointer"
+        className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#25F4EE] text-left card-3d cursor-pointer"
       >
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#9B5DE5] to-[#25F4EE] text-white flex items-center justify-center shrink-0">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#9B5DE5] to-[#25F4EE] text-white flex items-center justify-center shrink-0 tilt-badge-3d">
           <Radio size={22} />
         </div>
         <div>
@@ -851,7 +888,7 @@ export const MoreMenuBottomSheet: React.FC<{
           <ThemeSelectorRow />
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-2.5 scene-3d">
           {shortcuts.map((item) => (
             <button
               key={item.label}
@@ -860,7 +897,7 @@ export const MoreMenuBottomSheet: React.FC<{
                 onClose();
                 onNavigate(item.route);
               }}
-              className="relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] transition-colors cursor-pointer"
+              className="relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] card-3d cursor-pointer"
             >
               {item.badge && (
                 <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-[#F23868] text-white text-[10px] font-bold">

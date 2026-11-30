@@ -17,7 +17,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { AppRoute } from '../types/tiknp';
+import { AppRoute, CreatorGender } from '../types/tiknp';
 import {
   formatCompactCount,
   getGenreCoverUrl,
@@ -25,6 +25,7 @@ import {
   TRENDING_HASHTAGS,
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
+import { SearchTab, searchTikNpCatalog } from '../engine/tiknpAlgorithms';
 import {
   CreatorAvatar,
   LivePulseBadge,
@@ -36,68 +37,53 @@ import { CommentsBottomSheet, SendCoinsBottomSheet } from '../components/ModalsA
 
 const GENRE_CHIPS = ['All', 'Travel', 'Food', 'Music', 'Comedy', 'Gaming', 'Technology', 'Sports', 'Fashion'];
 
+const SEARCH_TABS: { id: SearchTab; label: string }[] = [
+  { id: 'top', label: 'Top' },
+  { id: 'creators', label: 'Creators' },
+  { id: 'music', label: 'Music' },
+  { id: 'videos', label: 'Videos' },
+  { id: 'hashtags', label: 'Hashtags' },
+  { id: 'live', label: 'LIVE' },
+];
+
 export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
   onNavigate,
 }) => {
   const { state, publishedPosts, toggleFollow } = useTikNp();
   const [query, setQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<SearchTab>('top');
   const [selectedGenre, setSelectedGenre] = useState('All');
-  const [sortBy, setSortBy] = useState<'trending' | 'recent' | 'liked'>('trending');
+  const [genderFilter, setGenderFilter] = useState<'all' | CreatorGender>('all');
+  const [sortBy, setSortBy] = useState<'relevance' | 'popular' | 'recent'>('relevance');
 
-  const q = query.trim().toLowerCase();
-
-  const liveNow = useMemo(
-    () => state.liveSessions.filter((s) => !s.isScheduled),
-    [state.liveSessions]
+  const searchResults = useMemo(
+    () =>
+      searchTikNpCatalog({
+        query,
+        selectedGenre,
+        genderFilter,
+        sortBy,
+        creators: state.creators,
+        tracks: MUSIC_TRACKS,
+        posts: publishedPosts,
+        hashtags: TRENDING_HASHTAGS,
+        liveSessions: state.liveSessions,
+      }),
+    [query, selectedGenre, genderFilter, sortBy, state.creators, publishedPosts, state.liveSessions]
   );
 
-  const filteredCreators = useMemo(() => {
-    return state.creators.filter((c) => {
-      if (c.isBlocked) return false;
-      if (selectedGenre !== 'All' && c.genreKey.toLowerCase() !== selectedGenre.toLowerCase()) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        c.displayName.toLowerCase().includes(q) ||
-        c.username.toLowerCase().includes(q) ||
-        c.location.toLowerCase().includes(q)
-      );
-    });
-  }, [state.creators, selectedGenre, q]);
+  const totalHits =
+    searchResults.creators.length +
+    searchResults.music.length +
+    searchResults.videos.length +
+    searchResults.hashtags.length +
+    searchResults.live.length;
 
-  const filteredPosts = useMemo(() => {
-    const base = publishedPosts.filter((p) => {
-      if (selectedGenre !== 'All' && p.genreKey.toLowerCase() !== selectedGenre.toLowerCase()) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        p.caption.toLowerCase().includes(q) ||
-        p.creatorUsername.toLowerCase().includes(q) ||
-        p.soundTitle.toLowerCase().includes(q) ||
-        p.hashtags.some((h) => h.toLowerCase().includes(q))
-      );
-    });
-    if (sortBy === 'recent') return [...base].sort((a, b) => b.createdAtEpoch - a.createdAtEpoch);
-    if (sortBy === 'liked') return [...base].sort((a, b) => b.likesCount - a.likesCount);
-    return [...base].sort((a, b) => b.viewsCount - a.viewsCount);
-  }, [publishedPosts, selectedGenre, q, sortBy]);
-
-  const filteredSounds = useMemo(() => {
-    if (!q) return MUSIC_TRACKS;
-    return MUSIC_TRACKS.filter(
-      (t) => t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q)
-    );
-  }, [q]);
-
-  const filteredHashtags = useMemo(() => {
-    if (!q) return TRENDING_HASHTAGS;
-    return TRENDING_HASHTAGS.filter((h) => h.tag.toLowerCase().includes(q));
-  }, [q]);
+  const showSection = (section: Exclude<SearchTab, 'top'>) =>
+    activeTab === 'top' || activeTab === section;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6">
+    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6 scene-3d">
       {/* Header & Search */}
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
@@ -106,13 +92,13 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
               Discover Nepal
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Trending creators, hashtags, sounds & live streams across Nepal
+              Weighted search across creators, Nepali sounds, hashtags, clips &amp; LIVE rooms
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'LiveDiscovery' })}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#F23868]/15 border border-[#F23868]/40 text-[#F23868] text-xs font-bold hover:bg-[#F23868]/25 whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F23868]/15 border border-[#F23868]/45 text-[#F23868] text-xs font-bold hover:bg-[#F23868]/25 btn-3d whitespace-nowrap cursor-pointer"
           >
             <Radio size={14} /> LIVE Hub
           </button>
@@ -127,8 +113,8 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search creators, #Pokhara, Sarangi, momo..."
-            className="w-full pl-11 pr-10 py-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
+            placeholder="Search creators (@sana_rai), #Pokhara, Sarangi, momo, PK..."
+            className="w-full pl-11 pr-10 py-3 rounded-2xl bg-[var(--bg-secondary)] glass-3d border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
           />
           {query && (
             <button
@@ -142,7 +128,40 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           )}
         </div>
 
-        {/* Genre + Sort Chips */}
+        {/* TikTok-style Search Entity Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          {SEARCH_TABS.map((t) => {
+            const count =
+              t.id === 'top'
+                ? totalHits
+                : t.id === 'creators'
+                  ? searchResults.creators.length
+                  : t.id === 'music'
+                    ? searchResults.music.length
+                    : t.id === 'videos'
+                      ? searchResults.videos.length
+                      : t.id === 'hashtags'
+                        ? searchResults.hashtags.length
+                        : searchResults.live.length;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  active
+                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white btn-3d'
+                    : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {t.label} <span className="font-mono-num opacity-75">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Genre + Gender + Sort Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
             {GENRE_CHIPS.map((g) => {
@@ -164,234 +183,290 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
             })}
           </div>
 
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
-            {(['trending', 'recent', 'liked'] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setSortBy(s)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize cursor-pointer ${
-                  sortBy === s
-                    ? 'bg-[var(--bg-tertiary)] text-[var(--text-primary)]'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {s}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+              {[
+                { id: 'all' as const, label: 'All' },
+                { id: 'female' as const, label: '♀ Female' },
+                { id: 'male' as const, label: '♂ Male' },
+              ].map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGenderFilter(g.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer whitespace-nowrap ${
+                    genderFilter === g.id
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+              {(['relevance', 'popular', 'recent'] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setSortBy(s)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize cursor-pointer whitespace-nowrap ${
+                    sortBy === s
+                      ? 'bg-[var(--bg-tertiary)] text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* LIVE Now Strip */}
-      {liveNow.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <Radio size={16} className="text-[#F23868]" /> LIVE Now
-            </h2>
-            <button
-              type="button"
-              onClick={() => onNavigate({ name: 'LiveDiscovery' })}
-              className="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
-            >
-              See all
-            </button>
-          </div>
-          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
-            {liveNow.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => onNavigate({ name: 'LiveRoom', sessionId: s.id })}
-                className="w-64 shrink-0 rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#F23868] text-left transition-colors cursor-pointer"
-              >
-                <div className="relative h-28 bg-black">
-                  <img
-                    src={getGenreCoverUrl(s.genreKey)}
-                    alt={s.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover opacity-85"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
-                  <div className="absolute top-2.5 left-2.5">
-                    <LivePulseBadge label="LIVE" />
-                  </div>
-                  <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-mono-num font-bold flex items-center gap-1">
-                    <Eye size={11} /> {formatCompactCount(s.viewerCount)}
-                  </div>
-                  <div className="absolute bottom-2 left-2.5 right-2.5 text-white text-xs font-bold line-clamp-1">
-                    {s.title}
-                  </div>
-                </div>
-                <div className="p-2.5 flex items-center gap-2">
-                  <CreatorAvatar displayName={s.hostName} size={26} />
-                  <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                    @{s.hostUsername}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Trending Hashtags */}
-      <section className="space-y-3">
-        <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-          <Flame size={16} className="text-[#FF7B54]" /> Trending Hashtags
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          {filteredHashtags.map((h) => (
-            <button
-              key={h.tag}
-              type="button"
-              onClick={() => onNavigate({ name: 'HashtagDetail', tag: h.tag })}
-              className="p-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#25F4EE] text-left transition-colors cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
-                <Hash size={14} className="text-[#25F4EE]" />
-                <span className="truncate">{h.tag.replace(/^#/, '')}</span>
+      {totalHits === 0 ? (
+        <TikNpEmptyState
+          title="No Matching Results"
+          subtitle="Try another keyword, clear gender filter, or switch back to All genres."
+          actionLabel="Reset Search"
+          onAction={() => {
+            setQuery('');
+            setSelectedGenre('All');
+            setGenderFilter('all');
+            setActiveTab('top');
+          }}
+        />
+      ) : (
+        <>
+          {/* LIVE Now Strip */}
+          {showSection('live') && searchResults.live.length > 0 && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                  <Radio size={16} className="text-[#F23868]" /> LIVE Now
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ name: 'LiveDiscovery' })}
+                  className="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  See all
+                </button>
               </div>
-              <div className="mt-1 text-[11px] font-mono-num text-[var(--text-secondary)]">
-                {formatCompactCount(h.viewsCount)} views • {formatCompactCount(h.postsCount)} posts
+              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+                {searchResults.live.map(({ item: s, matchReason }) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => onNavigate({ name: 'LiveRoom', sessionId: s.id })}
+                    className="w-64 shrink-0 rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#F23868] text-left card-3d cursor-pointer"
+                  >
+                    <div className="relative h-28 bg-black">
+                      <img
+                        src={getGenreCoverUrl(s.genreKey)}
+                        alt={s.title}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover opacity-85"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30" />
+                      <div className="absolute top-2.5 left-2.5">
+                        <LivePulseBadge label="LIVE" />
+                      </div>
+                      <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-mono-num font-bold flex items-center gap-1">
+                        <Eye size={11} /> {formatCompactCount(s.viewerCount)}
+                      </div>
+                      <div className="absolute bottom-2 left-2.5 right-2.5 text-white text-xs font-bold line-clamp-1">
+                        {s.title}
+                      </div>
+                    </div>
+                    <div className="p-2.5 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CreatorAvatar displayName={s.hostName} size={26} />
+                        <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                          @{s.hostUsername}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-[#25F4EE] font-semibold shrink-0">
+                        {matchReason}
+                      </span>
+                    </div>
+                  </button>
+                ))}
               </div>
-            </button>
-          ))}
-        </div>
-      </section>
+            </section>
+          )}
 
-      {/* Popular Creators */}
-      <section className="space-y-3">
-        <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-          <Users size={16} className="text-[#25F4EE]" /> Popular Creators
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredCreators.map((c) => (
-            <div
-              key={c.id}
-              className="p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] flex items-center justify-between gap-3"
-            >
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'UserProfile', creatorId: c.id })}
-                className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
-              >
-                <CreatorAvatar displayName={c.displayName} size={46} isLive={c.isLiveNow} />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1">
-                    <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
-                      {c.displayName}
-                    </span>
-                    {c.verified && <VerifiedBadge size={13} />}
+          {/* Popular / Matched Creators */}
+          {showSection('creators') && searchResults.creators.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Users size={16} className="text-[#25F4EE]" /> Creators
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {searchResults.creators.map(({ item: c, matchReason }) => (
+                  <div
+                    key={c.id}
+                    className="p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] card-3d flex items-center justify-between gap-3"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onNavigate({ name: 'UserProfile', creatorId: c.id })}
+                      className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
+                    >
+                      <CreatorAvatar displayName={c.displayName} size={46} isLive={c.isLiveNow} />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1">
+                          <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
+                            {c.displayName}
+                          </span>
+                          {c.verified && <VerifiedBadge size={13} />}
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)] truncate">
+                          @{c.username} · {matchReason}
+                        </div>
+                        <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
+                          {formatCompactCount(c.followersCount)} followers · {c.location}
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleFollow(c.id)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                        c.isFollowing
+                          ? 'bg-[var(--bg-tertiary)] border border-[var(--border-color)] text-[var(--text-primary)]'
+                          : 'bg-[var(--accent)] text-white btn-3d'
+                      }`}
+                    >
+                      {c.isFollowing ? 'Following' : 'Follow'}
+                    </button>
                   </div>
-                  <div className="text-xs text-[var(--text-secondary)] truncate">
-                    @{c.username} • {c.location}
-                  </div>
-                  <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
-                    {formatCompactCount(c.followersCount)} followers
-                  </div>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleFollow(c.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
-                  c.isFollowing
-                    ? 'bg-[var(--bg-tertiary)] border border-[var(--border-color)] text-[var(--text-primary)]'
-                    : 'bg-[var(--accent)] text-white'
-                }`}
-              >
-                {c.isFollowing ? 'Following' : 'Follow'}
-              </button>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Trending Sounds */}
-      <section className="space-y-3">
-        <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-          <Music size={16} className="text-[#9B5DE5]" /> Trending Sounds
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredSounds.map((sound) => (
-            <button
-              key={sound.id}
-              type="button"
-              onClick={() => onNavigate({ name: 'SoundDetail', soundId: sound.id })}
-              className="p-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#9B5DE5] flex items-center gap-3 text-left transition-colors cursor-pointer"
-            >
-              <img
-                src={getGenreCoverUrl(sound.genreKey)}
-                alt={sound.title}
-                referrerPolicy="no-referrer"
-                className="w-12 h-12 rounded-xl object-cover shrink-0"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-bold text-[var(--text-primary)] truncate">
-                  {sound.title}
-                </div>
-                <div className="text-xs text-[var(--text-secondary)] truncate">{sound.artist}</div>
-                <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
-                  {formatCompactCount(sound.usesCount)} videos • {sound.durationSec}s
-                </div>
+                ))}
               </div>
-              <Play size={16} className="text-[var(--accent)] shrink-0" />
-            </button>
-          ))}
-        </div>
-      </section>
+            </section>
+          )}
 
-      {/* Explore Videos Grid */}
-      <section className="space-y-3">
-        <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-          <Sparkles size={16} className="text-[#FFD166]" /> Explore Videos
-        </h2>
-        {filteredPosts.length === 0 ? (
-          <TikNpEmptyState
-            title="No Matching Videos"
-            subtitle="Try clearing your search filter or switching to another Nepal genre."
-            actionLabel="Reset Filters"
-            onAction={() => {
-              setQuery('');
-              setSelectedGenre('All');
-            }}
-          />
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {filteredPosts.map((post) => (
-              <button
-                key={post.id}
-                type="button"
-                onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
-                className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-black text-left cursor-pointer"
-              >
-                <img
-                  src={getGenreCoverUrl(post.genreKey)}
-                  alt={post.caption}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+          {/* Trending / Matched Sounds */}
+          {showSection('music') && searchResults.music.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Music size={16} className="text-[#9B5DE5]" /> Music &amp; Nepali Sounds
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {searchResults.music.map(({ item: sound, matchReason }) => (
+                  <button
+                    key={sound.id}
+                    type="button"
+                    onClick={() => onNavigate({ name: 'SoundDetail', soundId: sound.id })}
+                    className="p-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#9B5DE5] flex items-center gap-3 text-left card-3d cursor-pointer"
+                  >
+                    <img
+                      src={getGenreCoverUrl(sound.genreKey)}
+                      alt={sound.title}
+                      referrerPolicy="no-referrer"
+                      className="w-12 h-12 rounded-xl object-cover shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-bold text-[var(--text-primary)] truncate">
+                        {sound.title}
+                      </div>
+                      <div className="text-xs text-[var(--text-secondary)] truncate">
+                        {sound.artist} · {matchReason}
+                      </div>
+                      <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
+                        {formatCompactCount(sound.usesCount)} videos · {sound.durationSec}s
+                      </div>
+                    </div>
+                    <Play size={16} className="text-[var(--accent)] shrink-0" />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Trending Hashtags */}
+          {showSection('hashtags') && searchResults.hashtags.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Flame size={16} className="text-[#FF7B54]" /> Hashtags
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                {searchResults.hashtags.map(({ item: h, matchReason }) => (
+                  <button
+                    key={h.tag}
+                    type="button"
+                    onClick={() => onNavigate({ name: 'HashtagDetail', tag: h.tag })}
+                    className="p-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#25F4EE] text-left card-3d cursor-pointer"
+                  >
+                    <div className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)]">
+                      <Hash size={14} className="text-[#25F4EE]" />
+                      <span className="truncate">{h.tag.replace(/^#/, '')}</span>
+                    </div>
+                    <div className="mt-1 text-[11px] font-mono-num text-[var(--text-secondary)]">
+                      {formatCompactCount(h.viewsCount)} views · {matchReason}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Explore Videos Grid */}
+          {showSection('videos') && (
+            <section className="space-y-3">
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Sparkles size={16} className="text-[#FFD166]" /> Videos
+              </h2>
+              {searchResults.videos.length === 0 ? (
+                <TikNpEmptyState
+                  title="No Matching Videos"
+                  subtitle="Try clearing your search filter or switching to another Nepal genre."
+                  actionLabel="Reset Filters"
+                  onAction={() => {
+                    setQuery('');
+                    setSelectedGenre('All');
+                  }}
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
-                <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/55 text-white text-[10px] font-mono-num font-semibold flex items-center gap-1">
-                  <Play size={10} fill="currentColor" /> {formatCompactCount(post.viewsCount)}
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  {searchResults.videos.map(({ item: post, matchReason }) => (
+                    <button
+                      key={post.id}
+                      type="button"
+                      onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
+                      className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-black text-left card-3d cursor-pointer"
+                    >
+                      <img
+                        src={getGenreCoverUrl(post.genreKey)}
+                        alt={post.caption}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+                      <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/55 text-white text-[10px] font-mono-num font-semibold flex items-center gap-1">
+                        <Play size={10} fill="currentColor" /> {formatCompactCount(post.viewsCount)}
+                      </div>
+                      <div className="absolute bottom-2.5 inset-x-2.5 text-white space-y-1">
+                        <p className="text-xs font-medium line-clamp-2">{post.caption}</p>
+                        <div className="flex items-center justify-between text-[11px] text-white/80">
+                          <span className="truncate font-semibold">
+                            @{post.creatorUsername} · {matchReason}
+                          </span>
+                          <span className="font-mono-num shrink-0 flex items-center gap-1">
+                            <Heart size={10} fill="currentColor" className="text-[#F23868]" />
+                            {formatCompactCount(post.likesCount)}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
-                <div className="absolute bottom-2.5 inset-x-2.5 text-white space-y-1">
-                  <p className="text-xs font-medium line-clamp-2">{post.caption}</p>
-                  <div className="flex items-center justify-between text-[11px] text-white/80">
-                    <span className="truncate font-semibold">@{post.creatorUsername}</span>
-                    <span className="font-mono-num shrink-0 flex items-center gap-1">
-                      <Heart size={10} fill="currentColor" className="text-[#F23868]" />
-                      {formatCompactCount(post.likesCount)}
-                    </span>
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
+              )}
+            </section>
+          )}
+        </>
+      )}
     </div>
   );
 };

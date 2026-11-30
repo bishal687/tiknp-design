@@ -5,6 +5,7 @@ import {
   ChatMessage,
   CoinPackage,
   Conversation,
+  CreatorCoinAccount,
   CreatorGender,
   CreatorProfile,
   ExpenseGiftPackage,
@@ -16,6 +17,7 @@ import {
   LivePoll,
   LiveSession,
   LiveStageParticipant,
+  LiveStageRules,
   NotificationCategory,
   NotificationItem,
   PaymentProvider,
@@ -32,10 +34,12 @@ import {
   createSeedChatMessages,
   createSeedComments,
   createSeedConversations,
+  createSeedCreatorCoinAccounts,
   createSeedGiftHistory,
   createSeedNotifications,
   createSeedPosts,
   createSeedWalletTransactions,
+  DEFAULT_GENRE_AFFINITY,
   DEFAULT_USER_PREFERENCES,
   DEMO_VIDEO_URL,
   EXPENSE_GIFT_PACKAGES,
@@ -49,12 +53,28 @@ import {
   SEED_CREATORS,
   SEED_LIVE_SESSIONS,
 } from '../data/seedData';
+import {
+  computeGiftCoinSplit,
+  computePkPoints,
+  DEFAULT_STAGE_RULES,
+  evaluateStageJoinEligibility,
+  MAX_STAGE_SEATS,
+  PK_RULES,
+  RankedLiveMeta,
+  RankedPostMeta,
+  rankFollowingPosts,
+  rankForYouPosts,
+  rankLiveSessions,
+} from '../engine/tiknpAlgorithms';
 
 const STORAGE_KEY = 'tiknp_web_state_v1';
 
 interface PersistedTikNpState {
   preferences: UserPreferencesState;
   creators: CreatorProfile[];
+  creatorCoinAccounts: Record<string, CreatorCoinAccount>;
+  genreAffinity: Record<string, number>;
+  creatorAffinity: Record<string, number>;
   posts: VideoPost[];
   comments: PostComment[];
   liveSessions: LiveSession[];
@@ -79,9 +99,16 @@ function buildInitialState(): PersistedTikNpState {
   return {
     preferences: DEFAULT_USER_PREFERENCES,
     creators: SEED_CREATORS,
+    creatorCoinAccounts: createSeedCreatorCoinAccounts(now),
+    genreAffinity: { ...DEFAULT_GENRE_AFFINITY },
+    creatorAffinity: { c1: 3, c2: 3, c3: 2 },
     posts: createSeedPosts(now),
     comments: createSeedComments(now),
-    liveSessions: SEED_LIVE_SESSIONS,
+    liveSessions: SEED_LIVE_SESSIONS.map((s) => ({
+      ...s,
+      stageRules: s.stageRules ?? { ...DEFAULT_STAGE_RULES },
+      pendingRequests: s.pendingRequests ?? [],
+    })),
     liveChats,
     supportersByRoom,
     walletTransactions: createSeedWalletTransactions(now),
@@ -110,7 +137,13 @@ function loadPersistedState(): PersistedTikNpState {
       Array.isArray(parsed.liveSessions) && parsed.liveSessions.length > 0
         ? parsed.liveSessions.map((s) => {
             const seedMatch = fallback.liveSessions.find((fs) => fs.id === s.id);
-            if (!seedMatch) return s;
+            if (!seedMatch) {
+              return {
+                ...s,
+                stageRules: s.stageRules ?? { ...DEFAULT_STAGE_RULES },
+                pendingRequests: s.pendingRequests ?? [],
+              };
+            }
             return {
               ...seedMatch,
               ...s,
@@ -119,6 +152,8 @@ function loadPersistedState(): PersistedTikNpState {
               pinnedNotice: s.pinnedNotice !== undefined ? s.pinnedNotice : seedMatch.pinnedNotice,
               pkBattle: s.pkBattle !== undefined ? s.pkBattle : seedMatch.pkBattle,
               activePoll: s.activePoll !== undefined ? s.activePoll : seedMatch.activePoll,
+              stageRules: s.stageRules ?? seedMatch.stageRules ?? { ...DEFAULT_STAGE_RULES },
+              pendingRequests: s.pendingRequests ?? [],
             };
           })
         : fallback.liveSessions;
@@ -151,6 +186,12 @@ function loadPersistedState(): PersistedTikNpState {
     return {
       preferences: { ...fallback.preferences, ...(parsed.preferences ?? {}) },
       creators: hydratedCreators,
+      creatorCoinAccounts: {
+        ...fallback.creatorCoinAccounts,
+        ...(parsed.creatorCoinAccounts ?? {}),
+      },
+      genreAffinity: { ...fallback.genreAffinity, ...(parsed.genreAffinity ?? {}) },
+      creatorAffinity: { ...fallback.creatorAffinity, ...(parsed.creatorAffinity ?? {}) },
       posts: Array.isArray(parsed.posts) && parsed.posts.length > 0 ? parsed.posts : fallback.posts,
       comments: Array.isArray(parsed.comments) ? parsed.comments : fallback.comments,
       liveSessions: hydratedLiveSessions,
@@ -185,6 +226,9 @@ interface TikNpContextValue {
   isProcessingPayment: boolean;
   publishedPosts: VideoPost[];
   followingPosts: VideoPost[];
+  rankedForYouFeed: RankedPostMeta[];
+  rankedFollowingFeed: RankedPostMeta[];
+  rankedLiveSessions: RankedLiveMeta[];
   draftPosts: VideoPost[];
   myPublishedPosts: VideoPost[];
   savedPosts: VideoPost[];
@@ -192,6 +236,7 @@ interface TikNpContextValue {
   unreadMessagesCount: number;
   unreadNotificationsCount: number;
   unreadTotalCount: number;
+  getCreatorCoinAccount: (username: string) => CreatorCoinAccount | null;
   showMessage: (msg: string) => void;
   clearToast: () => void;
 
@@ -298,6 +343,9 @@ interface TikNpContextValue {
   voteLivePoll: (sessionId: string, optionIndex: number) => void;
   closeLivePoll: (sessionId: string) => void;
   triggerStudioSfx: (sessionId: string, label: string, emoji: string) => void;
+  updateStageRules: (sessionId: string, patch: Partial<LiveStageRules>) => void;
+  approveStageRequest: (sessionId: string, userId: string) => void;
+  declineStageRequest: (sessionId: string, userId: string) => void;
   inviteCreatorToStage: (sessionId: string, creator: CreatorProfile) => void;
   removeStageParticipant: (sessionId: string, userId: string) => void;
   toggleParticipantMic: (sessionId: string, userId: string) => void;
@@ -407,12 +455,20 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const pk = s.pkBattle;
           if (!pk || !pk.isActive || pk.status !== 'active') return s;
           const nextRem = Math.max(0, pk.remainingSec - 1);
-          // Occasional ambient opponent fan burst every ~11s so PK feels dynamic
-          const rivalBurst = nextRem > 0 && nextRem % 11 === 0 ? 50 : 0;
+          const inSurge = nextRem > 0 && nextRem <= (pk.surgeWindowSec ?? PK_RULES.SURGE_WINDOW_SEC);
+          const surgeMult = inSurge ? pk.surgeMultiplier ?? PK_RULES.SURGE_MULTIPLIER : 1;
+          // Occasional ambient opponent fan burst every ~11s (with 2x surge if inside final 30s)
+          const rivalBurst = nextRem > 0 && nextRem % 11 === 0 ? 45 * surgeMult : 0;
           const nextOppScore = pk.opponentScore + rivalBurst;
           if (nextRem === 0) {
             const winnerSide: 'host' | 'opponent' | 'draw' =
               pk.hostScore > nextOppScore ? 'host' : nextOppScore > pk.hostScore ? 'opponent' : 'draw';
+            const nextStreak =
+              winnerSide === 'host'
+                ? (pk.hostWinStreak ?? 0) + 1
+                : winnerSide === 'opponent'
+                  ? 0
+                  : pk.hostWinStreak ?? 0;
             return {
               ...s,
               pkBattle: {
@@ -421,6 +477,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 remainingSec: 0,
                 status: 'ended',
                 winnerSide,
+                hostWinStreak: nextStreak,
               },
             };
           }
@@ -461,19 +518,77 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [state.creators]
   );
 
-  const publishedPosts = useMemo(
+  const rankedForYouFeed = useMemo(
     () =>
-      state.posts
-        .filter((p) => !p.isDraft && !blockedCreatorIds.has(p.creatorId))
-        .sort((a, b) => b.createdAtEpoch - a.createdAtEpoch),
-    [state.posts, blockedCreatorIds]
+      rankForYouPosts({
+        posts: state.posts,
+        creators: state.creators,
+        genreAffinity: state.genreAffinity,
+        creatorAffinity: state.creatorAffinity,
+        blockedCreatorIds,
+        myUserId: MY_USER_ID,
+      }),
+    [state.posts, state.creators, state.genreAffinity, state.creatorAffinity, blockedCreatorIds]
   );
 
-  const followingPosts = useMemo(() => {
-    const followingIds = new Set(state.creators.filter((c) => c.isFollowing).map((c) => c.id));
-    followingIds.add(MY_USER_ID);
-    return publishedPosts.filter((p) => followingIds.has(p.creatorId));
-  }, [publishedPosts, state.creators]);
+  const publishedPosts = useMemo(
+    () => rankedForYouFeed.map((r) => r.post),
+    [rankedForYouFeed]
+  );
+
+  const rankedFollowingFeed = useMemo(
+    () =>
+      rankFollowingPosts({
+        posts: state.posts,
+        creators: state.creators,
+        creatorAffinity: state.creatorAffinity,
+        blockedCreatorIds,
+        myUserId: MY_USER_ID,
+      }),
+    [state.posts, state.creators, state.creatorAffinity, blockedCreatorIds]
+  );
+
+  const followingPosts = useMemo(
+    () => rankedFollowingFeed.map((r) => r.post),
+    [rankedFollowingFeed]
+  );
+
+  const rankedLiveSessions = useMemo(
+    () =>
+      rankLiveSessions({
+        sessions: state.liveSessions,
+        creators: state.creators,
+        genreAffinity: state.genreAffinity,
+        myUserId: MY_USER_ID,
+      }),
+    [state.liveSessions, state.creators, state.genreAffinity]
+  );
+
+  const getCreatorCoinAccount = useCallback(
+    (username: string): CreatorCoinAccount | null => {
+      const clean = username.trim().toLowerCase().replace(/^@/, '');
+      if (!clean) return null;
+      if (clean === state.preferences.myUsername.toLowerCase()) {
+        return {
+          username: state.preferences.myUsername,
+          displayName: state.preferences.myDisplayName,
+          grossGiftedCoins: Math.round(state.preferences.creatorEarnedCoins / 0.7),
+          netEarnedCoins: state.preferences.creatorEarnedCoins,
+          giftsReceivedCount: state.giftHistory.filter((g) => g.direction === 'received').length,
+          lastGiftEmoji: '👑',
+          lastUpdatedAt: Date.now(),
+        };
+      }
+      return state.creatorCoinAccounts[clean] ?? null;
+    },
+    [
+      state.creatorCoinAccounts,
+      state.giftHistory,
+      state.preferences.creatorEarnedCoins,
+      state.preferences.myDisplayName,
+      state.preferences.myUsername,
+    ]
+  );
 
   const draftPosts = useMemo(
     () => state.posts.filter((p) => p.isDraft && p.creatorId === MY_USER_ID),
@@ -799,35 +914,70 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [showMessage]);
 
   const toggleLike = useCallback((postId: string) => {
-    setState((prev) => ({
-      ...prev,
-      posts: prev.posts.map((p) => {
-        if (p.id !== postId) return p;
-        const nextLiked = !p.isLiked;
-        return {
-          ...p,
-          isLiked: nextLiked,
-          likesCount: Math.max(0, p.likesCount + (nextLiked ? 1 : -1)),
-        };
-      }),
-    }));
+    setState((prev) => {
+      const targetPost = prev.posts.find((p) => p.id === postId);
+      const nextLiked = targetPost ? !targetPost.isLiked : false;
+      const gKey = targetPost?.genreKey.toLowerCase();
+      return {
+        ...prev,
+        posts: prev.posts.map((p) => {
+          if (p.id !== postId) return p;
+          return {
+            ...p,
+            isLiked: nextLiked,
+            likesCount: Math.max(0, p.likesCount + (nextLiked ? 1 : -1)),
+          };
+        }),
+        genreAffinity:
+          targetPost && gKey
+            ? {
+                ...prev.genreAffinity,
+                [gKey]: Math.max(0, (prev.genreAffinity[gKey] ?? 0) + (nextLiked ? 1.5 : -0.5)),
+              }
+            : prev.genreAffinity,
+        creatorAffinity: targetPost
+          ? {
+              ...prev.creatorAffinity,
+              [targetPost.creatorId]: Math.max(
+                0,
+                (prev.creatorAffinity[targetPost.creatorId] ?? 0) + (nextLiked ? 1.5 : -0.5)
+              ),
+            }
+          : prev.creatorAffinity,
+      };
+    });
   }, []);
 
   const toggleSave = useCallback(
     (postId: string) => {
       let savedNow = false;
-      setState((prev) => ({
-        ...prev,
-        posts: prev.posts.map((p) => {
-          if (p.id !== postId) return p;
-          savedNow = !p.isSaved;
-          return {
-            ...p,
-            isSaved: savedNow,
-            savesCount: Math.max(0, p.savesCount + (savedNow ? 1 : -1)),
-          };
-        }),
-      }));
+      setState((prev) => {
+        const targetPost = prev.posts.find((p) => p.id === postId);
+        savedNow = targetPost ? !targetPost.isSaved : false;
+        const gKey = targetPost?.genreKey.toLowerCase();
+        return {
+          ...prev,
+          posts: prev.posts.map((p) => {
+            if (p.id !== postId) return p;
+            return {
+              ...p,
+              isSaved: savedNow,
+              savesCount: Math.max(0, p.savesCount + (savedNow ? 1 : -1)),
+            };
+          }),
+          genreAffinity:
+            targetPost && gKey && savedNow
+              ? { ...prev.genreAffinity, [gKey]: (prev.genreAffinity[gKey] ?? 0) + 2 }
+              : prev.genreAffinity,
+          creatorAffinity:
+            targetPost && savedNow
+              ? {
+                  ...prev.creatorAffinity,
+                  [targetPost.creatorId]: (prev.creatorAffinity[targetPost.creatorId] ?? 0) + 2,
+                }
+              : prev.creatorAffinity,
+        };
+      });
       showMessage(savedNow ? 'Saved to Favorites' : 'Removed from Favorites');
     },
     [showMessage]
@@ -835,10 +985,24 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const incrementShare = useCallback(
     (postId: string) => {
-      setState((prev) => ({
-        ...prev,
-        posts: prev.posts.map((p) => (p.id === postId ? { ...p, sharesCount: p.sharesCount + 1 } : p)),
-      }));
+      setState((prev) => {
+        const targetPost = prev.posts.find((p) => p.id === postId);
+        const gKey = targetPost?.genreKey.toLowerCase();
+        return {
+          ...prev,
+          posts: prev.posts.map((p) => (p.id === postId ? { ...p, sharesCount: p.sharesCount + 1 } : p)),
+          genreAffinity:
+            targetPost && gKey
+              ? { ...prev.genreAffinity, [gKey]: (prev.genreAffinity[gKey] ?? 0) + 2.5 }
+              : prev.genreAffinity,
+          creatorAffinity: targetPost
+            ? {
+                ...prev.creatorAffinity,
+                [targetPost.creatorId]: (prev.creatorAffinity[targetPost.creatorId] ?? 0) + 2,
+              }
+            : prev.creatorAffinity,
+        };
+      });
       showMessage('Link copied & shared!');
     },
     [showMessage]
@@ -850,6 +1014,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!clean) return;
       const now = Date.now();
       setState((prev) => {
+        const targetPost = prev.posts.find((p) => p.id === postId);
+        const gKey = targetPost?.genreKey.toLowerCase();
         const newComment: PostComment = {
           id: `cm_${now}`,
           postId,
@@ -868,6 +1034,16 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           posts: prev.posts.map((p) =>
             p.id === postId ? { ...p, commentsCount: p.commentsCount + 1 } : p
           ),
+          genreAffinity:
+            targetPost && gKey
+              ? { ...prev.genreAffinity, [gKey]: (prev.genreAffinity[gKey] ?? 0) + 1.5 }
+              : prev.genreAffinity,
+          creatorAffinity: targetPost
+            ? {
+                ...prev.creatorAffinity,
+                [targetPost.creatorId]: (prev.creatorAffinity[targetPost.creatorId] ?? 0) + 2,
+              }
+            : prev.creatorAffinity,
         };
       });
       showMessage('Comment posted');
@@ -894,19 +1070,36 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (creatorId: string) => {
       let targetName = '';
       let nowFollowing = false;
-      setState((prev) => ({
-        ...prev,
-        creators: prev.creators.map((c) => {
-          if (c.id !== creatorId) return c;
-          nowFollowing = !c.isFollowing;
-          targetName = c.displayName;
-          return {
-            ...c,
-            isFollowing: nowFollowing,
-            followersCount: Math.max(0, c.followersCount + (nowFollowing ? 1 : -1)),
-          };
-        }),
-      }));
+      setState((prev) => {
+        const targetCreator = prev.creators.find((c) => c.id === creatorId);
+        const gKey = targetCreator?.genreKey.toLowerCase();
+        return {
+          ...prev,
+          creators: prev.creators.map((c) => {
+            if (c.id !== creatorId) return c;
+            nowFollowing = !c.isFollowing;
+            targetName = c.displayName;
+            return {
+              ...c,
+              isFollowing: nowFollowing,
+              followersCount: Math.max(0, c.followersCount + (nowFollowing ? 1 : -1)),
+            };
+          }),
+          creatorAffinity: targetCreator
+            ? {
+                ...prev.creatorAffinity,
+                [creatorId]: Math.max(
+                  0,
+                  (prev.creatorAffinity[creatorId] ?? 0) + (nowFollowing ? 4 : -2)
+                ),
+              }
+            : prev.creatorAffinity,
+          genreAffinity:
+            targetCreator && gKey && nowFollowing
+              ? { ...prev.genreAffinity, [gKey]: (prev.genreAffinity[gKey] ?? 0) + 2 }
+              : prev.genreAffinity,
+        };
+      });
       if (targetName) {
         showMessage(nowFollowing ? `Following ${targetName}` : `Unfollowed ${targetName}`);
       }
@@ -1089,46 +1282,79 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         recipientGender ?? resolveCreatorGender(recipientUsername, state.creators);
       const genderLabel =
         resolvedGender === 'female' ? 'Female' : resolvedGender === 'male' ? 'Male' : 'Duo';
+      const split = computeGiftCoinSplit(totalCost);
+      const targetSession = liveSessionId
+        ? state.liveSessions.find((s) => s.id === liveSessionId)
+        : undefined;
+      const pkCalc = computePkPoints(totalCost, targetSession);
+      const senderBalanceAfter = state.preferences.coinBalance - split.senderDebitCoins;
+      const cleanRecipientKey = recipientUsername.trim().toLowerCase().replace(/^@/, '');
+      const isSelfRecipient =
+        cleanRecipientKey === state.preferences.myUsername.trim().toLowerCase();
+
       const tx: WalletTransaction = {
         id: `tx_${now}`,
         title: `Sent ${gift.name}${qtySuffix} ${gift.emoji}`,
-        subtitle: `To @${recipientUsername} (${genderLabel} • ${gift.category})${liveSessionId ? ' in LIVE Room' : ' on Short Feed'}`,
-        coinDelta: -totalCost,
+        subtitle: `-${split.senderDebitCoins} 🪙 → @${cleanRecipientKey} (+${split.receiverCreditCoins} 🪙 • ${genderLabel} • ${gift.category})${liveSessionId ? ' in LIVE Room' : ' on Short Feed'}`,
+        coinDelta: -split.senderDebitCoins,
         amountNpr: null,
         provider: null,
         txType: 'debit',
         status: 'Completed',
         createdAtLabel: 'Just now',
         timestamp: now,
+        senderUsername: state.preferences.myUsername,
+        receiverUsername: cleanRecipientKey,
+        receiverCreditedCoins: split.receiverCreditCoins,
+        platformFeeCoins: split.platformFeeCoins,
+        senderBalanceAfter,
       };
       const gh: GiftHistoryRecord = {
         id: `gh_${now}`,
         giftName: `${gift.name}${qtySuffix}`,
         giftEmoji: gift.emoji,
         giftCategory: gift.category,
-        coinCost: totalCost,
-        peerUsername: recipientUsername,
+        coinCost: split.senderDebitCoins,
+        receiverCreditedCoins: split.receiverCreditCoins,
+        peerUsername: cleanRecipientKey,
         recipientGender: resolvedGender,
         direction: 'sent',
         createdAtLabel: 'Just now',
         timestamp: now,
       };
+      const receivedGh: GiftHistoryRecord | null = isSelfRecipient
+        ? {
+            id: `gh_rx_${now}`,
+            giftName: `${gift.name}${qtySuffix}`,
+            giftEmoji: gift.emoji,
+            giftCategory: gift.category,
+            coinCost: split.senderDebitCoins,
+            receiverCreditedCoins: split.receiverCreditCoins,
+            peerUsername: state.preferences.myUsername,
+            recipientGender: resolvedGender,
+            direction: 'received',
+            createdAtLabel: 'Just now',
+            timestamp: now,
+          }
+        : null;
+
       setState((prev) => {
         const nextLiveChats = { ...prev.liveChats };
         const nextSupporters = { ...prev.supportersByRoom };
         const nextSessions = prev.liveSessions.map((s) => {
           if (s.id !== liveSessionId) return s;
+          const sessionPkCalc = computePkPoints(totalCost, s);
           const updatedPk =
             s.pkBattle && s.pkBattle.isActive && s.pkBattle.status === 'active'
               ? {
                   ...s.pkBattle,
                   hostScore:
                     (pkSide ?? 'host') === 'host'
-                      ? s.pkBattle.hostScore + totalCost
+                      ? s.pkBattle.hostScore + sessionPkCalc.points
                       : s.pkBattle.hostScore,
                   opponentScore:
                     pkSide === 'opponent'
-                      ? s.pkBattle.opponentScore + totalCost
+                      ? s.pkBattle.opponentScore + sessionPkCalc.points
                       : s.pkBattle.opponentScore,
                 }
               : s.pkBattle;
@@ -1138,12 +1364,18 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             pkBattle: updatedPk,
           };
         });
+
         if (liveSessionId) {
-          const pkNote = pkSide ? (pkSide === 'opponent' ? ' [PK Team Cyan]' : ' [PK Team Red]') : '';
+          const multBadge = pkCalc.multiplier > 1 ? ` ⚡${pkCalc.multiplier}× SURGE` : '';
+          const pkNote = pkSide
+            ? pkSide === 'opponent'
+              ? ` [PK Team Cyan${multBadge}]`
+              : ` [PK Team Red${multBadge}]`
+            : '';
           const chatEntry: LiveChatMessage = {
             id: `lc_${now}`,
             senderName: prev.preferences.myUsername,
-            message: `sent ${gift.name}${qtySuffix} (${totalCost} coins)${pkNote}`,
+            message: `sent ${gift.name}${qtySuffix} (-${split.senderDebitCoins} 🪙 → +${split.receiverCreditCoins} 🪙)${pkNote}`,
             isGift: true,
             giftEmoji: gift.emoji,
           };
@@ -1171,15 +1403,48 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             ].sort((a, b) => b.coinsContributed - a.coinsContributed);
           }
         }
+
+        const existingReceiverAcc = prev.creatorCoinAccounts[cleanRecipientKey];
+        const matchedCreator = prev.creators.find(
+          (c) => c.username.toLowerCase() === cleanRecipientKey
+        );
+        const nextCreatorCoinAccounts: Record<string, CreatorCoinAccount> = {
+          ...prev.creatorCoinAccounts,
+          [cleanRecipientKey]: {
+            username: cleanRecipientKey,
+            displayName: existingReceiverAcc?.displayName ?? recipientName,
+            grossGiftedCoins: (existingReceiverAcc?.grossGiftedCoins ?? 0) + split.senderDebitCoins,
+            netEarnedCoins: (existingReceiverAcc?.netEarnedCoins ?? 0) + split.receiverCreditCoins,
+            giftsReceivedCount: (existingReceiverAcc?.giftsReceivedCount ?? 0) + qty,
+            lastGiftEmoji: gift.emoji,
+            lastUpdatedAt: now,
+          },
+        };
+
+        const gKey = matchedCreator?.genreKey.toLowerCase();
+
         return {
           ...prev,
           preferences: {
             ...prev.preferences,
-            coinBalance: prev.preferences.coinBalance - totalCost,
-            totalSpentCoins: prev.preferences.totalSpentCoins + totalCost,
+            coinBalance: Math.max(0, prev.preferences.coinBalance - split.senderDebitCoins),
+            totalSpentCoins: prev.preferences.totalSpentCoins + split.senderDebitCoins,
+            creatorEarnedCoins: isSelfRecipient
+              ? prev.preferences.creatorEarnedCoins + split.receiverCreditCoins
+              : prev.preferences.creatorEarnedCoins,
           },
+          creatorCoinAccounts: nextCreatorCoinAccounts,
+          creatorAffinity: matchedCreator
+            ? {
+                ...prev.creatorAffinity,
+                [matchedCreator.id]: (prev.creatorAffinity[matchedCreator.id] ?? 0) + 3,
+              }
+            : prev.creatorAffinity,
+          genreAffinity: gKey
+            ? { ...prev.genreAffinity, [gKey]: (prev.genreAffinity[gKey] ?? 0) + 1.5 }
+            : prev.genreAffinity,
           walletTransactions: [tx, ...prev.walletTransactions],
-          giftHistory: [gh, ...prev.giftHistory],
+          giftHistory: receivedGh ? [gh, receivedGh, ...prev.giftHistory] : [gh, ...prev.giftHistory],
           liveSessions: nextSessions,
           liveChats: nextLiveChats,
           supportersByRoom: nextSupporters,
@@ -1189,16 +1454,28 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         id: now,
         senderUsername: state.preferences.myUsername,
         recipientName,
+        recipientUsername: cleanRecipientKey,
         giftName: gift.name,
         giftEmoji: gift.emoji,
         quantity: qty,
-        totalCoins: totalCost,
+        totalCoins: split.senderDebitCoins,
+        receiverCreditedCoins: split.receiverCreditCoins,
+        platformFeeCoins: split.platformFeeCoins,
+        pkMultiplierApplied: liveSessionId && targetSession?.pkBattle?.status === 'active' ? pkCalc.multiplier : undefined,
         isPremium: gift.tier === 'live_premium',
       });
-      showMessage(`Sent ${gift.name}${qtySuffix} ${gift.emoji} to ${recipientName}!`);
+      showMessage(
+        `-${split.senderDebitCoins} 🪙 from your wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
+      );
       return true;
     },
-    [showMessage, state.creators, state.preferences.coinBalance, state.preferences.myUsername]
+    [
+      showMessage,
+      state.creators,
+      state.liveSessions,
+      state.preferences.coinBalance,
+      state.preferences.myUsername,
+    ]
   );
 
   const sendGiftPackage = useCallback(
@@ -1232,49 +1509,68 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const genderLabel =
         resolvedGender === 'female' ? 'Female' : resolvedGender === 'male' ? 'Male' : 'Duo';
       const leadEmoji = items[0].emoji;
+      const split = computeGiftCoinSplit(pkg.totalCoins);
+      const targetSession = liveSessionId
+        ? state.liveSessions.find((s) => s.id === liveSessionId)
+        : undefined;
+      const pkCalc = computePkPoints(pkg.totalCoins, targetSession);
+      const cleanRecipientKey = recipientUsername.trim().toLowerCase().replace(/^@/, '');
+      const isSelfRecipient =
+        cleanRecipientKey === state.preferences.myUsername.trim().toLowerCase();
+      const senderBalanceAfter = state.preferences.coinBalance - split.senderDebitCoins;
 
       const tx: WalletTransaction = {
         id: `tx_${now}`,
         title: `Sent ${pkg.name} Pack ${leadEmoji}`,
-        subtitle: `To @${recipientUsername} (${genderLabel} • ${pkg.expenseBand} • ${pkg.dominantCategory})`,
-        coinDelta: -pkg.totalCoins,
+        subtitle: `-${split.senderDebitCoins} 🪙 → @${cleanRecipientKey} (+${split.receiverCreditCoins} 🪙 • ${genderLabel} • ${pkg.expenseBand})`,
+        coinDelta: -split.senderDebitCoins,
         amountNpr: null,
         provider: null,
         txType: 'debit',
         status: 'Completed',
         createdAtLabel: 'Just now',
         timestamp: now,
+        senderUsername: state.preferences.myUsername,
+        receiverUsername: cleanRecipientKey,
+        receiverCreditedCoins: split.receiverCreditCoins,
+        platformFeeCoins: split.platformFeeCoins,
+        senderBalanceAfter,
       };
 
-      const historyEntries: GiftHistoryRecord[] = items.map((item, idx) => ({
-        id: `gh_${now}_${idx}`,
-        giftName: item.name,
-        giftEmoji: item.emoji,
-        giftCategory: item.category,
-        coinCost: item.coinCost,
-        peerUsername: recipientUsername,
-        recipientGender: resolvedGender,
-        direction: 'sent',
-        createdAtLabel: 'Just now',
-        timestamp: now + idx,
-      }));
+      const historyEntries: GiftHistoryRecord[] = items.map((item, idx) => {
+        const itemSplit = computeGiftCoinSplit(item.coinCost);
+        return {
+          id: `gh_${now}_${idx}`,
+          giftName: item.name,
+          giftEmoji: item.emoji,
+          giftCategory: item.category,
+          coinCost: item.coinCost,
+          receiverCreditedCoins: itemSplit.receiverCreditCoins,
+          peerUsername: cleanRecipientKey,
+          recipientGender: resolvedGender,
+          direction: 'sent',
+          createdAtLabel: 'Just now',
+          timestamp: now + idx,
+        };
+      });
 
       setState((prev) => {
         const nextLiveChats = { ...prev.liveChats };
         const nextSupporters = { ...prev.supportersByRoom };
         const nextSessions = prev.liveSessions.map((s) => {
           if (s.id !== liveSessionId) return s;
+          const sessionPkCalc = computePkPoints(pkg.totalCoins, s);
           const updatedPk =
             s.pkBattle && s.pkBattle.isActive && s.pkBattle.status === 'active'
               ? {
                   ...s.pkBattle,
                   hostScore:
                     (pkSide ?? 'host') === 'host'
-                      ? s.pkBattle.hostScore + pkg.totalCoins
+                      ? s.pkBattle.hostScore + sessionPkCalc.points
                       : s.pkBattle.hostScore,
                   opponentScore:
                     pkSide === 'opponent'
-                      ? s.pkBattle.opponentScore + pkg.totalCoins
+                      ? s.pkBattle.opponentScore + sessionPkCalc.points
                       : s.pkBattle.opponentScore,
                 }
               : s.pkBattle;
@@ -1286,10 +1582,11 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         });
 
         if (liveSessionId) {
+          const multBadge = pkCalc.multiplier > 1 ? ` ⚡${pkCalc.multiplier}× SURGE` : '';
           const chatEntry: LiveChatMessage = {
             id: `lc_${now}`,
             senderName: prev.preferences.myUsername,
-            message: `sent ${pkg.name} Pack (${pkg.totalCoins} coins)`,
+            message: `sent ${pkg.name} Pack (-${split.senderDebitCoins} 🪙 → +${split.receiverCreditCoins} 🪙)${multBadge}`,
             isGift: true,
             giftEmoji: leadEmoji,
           };
@@ -1322,13 +1619,44 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           }
         }
 
+        const existingReceiverAcc = prev.creatorCoinAccounts[cleanRecipientKey];
+        const matchedCreator = prev.creators.find(
+          (c) => c.username.toLowerCase() === cleanRecipientKey
+        );
+        const nextCreatorCoinAccounts: Record<string, CreatorCoinAccount> = {
+          ...prev.creatorCoinAccounts,
+          [cleanRecipientKey]: {
+            username: cleanRecipientKey,
+            displayName: existingReceiverAcc?.displayName ?? recipientName,
+            grossGiftedCoins: (existingReceiverAcc?.grossGiftedCoins ?? 0) + split.senderDebitCoins,
+            netEarnedCoins: (existingReceiverAcc?.netEarnedCoins ?? 0) + split.receiverCreditCoins,
+            giftsReceivedCount: (existingReceiverAcc?.giftsReceivedCount ?? 0) + items.length,
+            lastGiftEmoji: leadEmoji,
+            lastUpdatedAt: now,
+          },
+        };
+        const gKey = matchedCreator?.genreKey.toLowerCase();
+
         return {
           ...prev,
           preferences: {
             ...prev.preferences,
-            coinBalance: prev.preferences.coinBalance - pkg.totalCoins,
-            totalSpentCoins: prev.preferences.totalSpentCoins + pkg.totalCoins,
+            coinBalance: Math.max(0, prev.preferences.coinBalance - split.senderDebitCoins),
+            totalSpentCoins: prev.preferences.totalSpentCoins + split.senderDebitCoins,
+            creatorEarnedCoins: isSelfRecipient
+              ? prev.preferences.creatorEarnedCoins + split.receiverCreditCoins
+              : prev.preferences.creatorEarnedCoins,
           },
+          creatorCoinAccounts: nextCreatorCoinAccounts,
+          creatorAffinity: matchedCreator
+            ? {
+                ...prev.creatorAffinity,
+                [matchedCreator.id]: (prev.creatorAffinity[matchedCreator.id] ?? 0) + 4,
+              }
+            : prev.creatorAffinity,
+          genreAffinity: gKey
+            ? { ...prev.genreAffinity, [gKey]: (prev.genreAffinity[gKey] ?? 0) + 2 }
+            : prev.genreAffinity,
           walletTransactions: [tx, ...prev.walletTransactions],
           giftHistory: [...historyEntries, ...prev.giftHistory],
           liveSessions: nextSessions,
@@ -1341,16 +1669,28 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         id: now,
         senderUsername: state.preferences.myUsername,
         recipientName,
+        recipientUsername: cleanRecipientKey,
         giftName: `${pkg.name} (${items.length} gifts)`,
         giftEmoji: leadEmoji,
         quantity: 1,
-        totalCoins: pkg.totalCoins,
+        totalCoins: split.senderDebitCoins,
+        receiverCreditedCoins: split.receiverCreditCoins,
+        platformFeeCoins: split.platformFeeCoins,
+        pkMultiplierApplied: liveSessionId && targetSession?.pkBattle?.status === 'active' ? pkCalc.multiplier : undefined,
         isPremium: pkg.expenseBand !== 'Daily Micro',
       });
-      showMessage(`Sent ${pkg.name} (${pkg.totalCoins} coins) to ${recipientName}!`);
+      showMessage(
+        `-${split.senderDebitCoins} 🪙 from wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
+      );
       return true;
     },
-    [showMessage, state.creators, state.preferences.coinBalance, state.preferences.myUsername]
+    [
+      showMessage,
+      state.creators,
+      state.liveSessions,
+      state.preferences.coinBalance,
+      state.preferences.myUsername,
+    ]
   );
 
   const getLiveChat = useCallback(
@@ -1418,12 +1758,17 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             opponentGenreKey: defaultOpponent.genreKey,
             hostScore: 0,
             opponentScore: 0,
-            remainingSec: 180,
-            durationSec: 180,
+            remainingSec: PK_RULES.DEFAULT_DURATION_SEC,
+            durationSec: PK_RULES.DEFAULT_DURATION_SEC,
             roundNumber: 1,
             winnerSide: null,
+            surgeWindowSec: PK_RULES.SURGE_WINDOW_SEC,
+            surgeMultiplier: PK_RULES.SURGE_MULTIPLIER,
+            hostWinStreak: 0,
           }
         : null;
+
+      const resolvedMaxSeats = Math.min(MAX_STAGE_SEATS, Math.max(2, maxParticipants ?? MAX_STAGE_SEATS));
 
       const newSession: LiveSession = {
         id,
@@ -1440,7 +1785,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         genreKey: genreKey || category.toLowerCase(),
         streamKey: id,
         isBackendLive: true,
-        maxParticipants: maxParticipants ?? 16,
+        maxParticipants: resolvedMaxSeats,
         participants: [
           {
             userId: MY_USER_ID,
@@ -1459,6 +1804,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         pinnedNotice: pinnedNotice ?? null,
         hostMicMuted: false,
         slowChatMode: false,
+        stageRules: { ...DEFAULT_STAGE_RULES, pkLockedSeats: Boolean(startWithPk) },
+        pendingRequests: [],
         pkBattle: initialPk,
         activePoll: null,
       };
@@ -1473,7 +1820,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               senderName: 'tiknp_studio',
               message: startWithPk
                 ? `Studio Room LIVE + PK Battle vs @${defaultOpponent.username} started! ⚡`
-                : 'Studio Room is LIVE! Say namaste to your viewers 👋',
+                : `Studio Room is LIVE with ${resolvedMaxSeats}-seat stage! Say namaste 👋`,
             },
           ],
         },
@@ -1499,28 +1846,127 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [showMessage]
   );
 
+  const updateStageRules = useCallback(
+    (sessionId: string, patch: Partial<LiveStageRules>) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) =>
+          s.id === sessionId
+            ? {
+                ...s,
+                stageRules: {
+                  ...DEFAULT_STAGE_RULES,
+                  ...(s.stageRules ?? {}),
+                  ...patch,
+                },
+              }
+            : s
+        ),
+      }));
+      showMessage('16-seat stage rules updated');
+    },
+    [showMessage]
+  );
+
   const inviteCreatorToStage = useCallback(
     (sessionId: string, creator: CreatorProfile) => {
+      const targetSession = state.liveSessions.find((s) => s.id === sessionId);
+      if (!targetSession) return;
+      const decision = evaluateStageJoinEligibility({
+        session: targetSession,
+        userId: creator.id,
+        isBlocked: creator.isBlocked,
+        bypassApproval: true,
+      });
+      if (!decision.allowed) {
+        showMessage(decision.reason);
+        return;
+      }
+      const rules = { ...DEFAULT_STAGE_RULES, ...(targetSession.stageRules ?? {}) };
       setState((prev) => ({
         ...prev,
         liveSessions: prev.liveSessions.map((s) => {
           if (s.id !== sessionId) return s;
           if (s.participants.some((p) => p.userId === creator.id)) return s;
-          if (s.participants.length >= s.maxParticipants) return s;
           const nextParticipant: LiveStageParticipant = {
             userId: creator.id,
             username: creator.username,
             displayName: creator.displayName,
             role: 'GUEST',
-            micMuted: false,
+            micMuted: rules.muteOnEntry,
             cameraOff: false,
-            seatIndex: s.participants.length,
+            seatIndex: decision.seatIndex,
             isLocal: false,
           };
-          return { ...s, participants: [...s.participants, nextParticipant] };
+          return {
+            ...s,
+            participants: [...s.participants, nextParticipant],
+            pendingRequests: (s.pendingRequests ?? []).filter((r) => r.userId !== creator.id),
+          };
         }),
       }));
-      showMessage(`Invited @${creator.username} to the LIVE stage`);
+      showMessage(`Seated @${creator.username} at Seat #${decision.seatIndex + 1}`);
+    },
+    [showMessage, state.liveSessions]
+  );
+
+  const approveStageRequest = useCallback(
+    (sessionId: string, userId: string) => {
+      const session = state.liveSessions.find((s) => s.id === sessionId);
+      const req = session?.pendingRequests?.find((r) => r.userId === userId);
+      if (!session || !req) return;
+      const decision = evaluateStageJoinEligibility({
+        session,
+        userId,
+        bypassApproval: true,
+      });
+      if (!decision.allowed) {
+        showMessage(decision.reason);
+        return;
+      }
+      const rules = { ...DEFAULT_STAGE_RULES, ...(session.stageRules ?? {}) };
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) => {
+          if (s.id !== sessionId) return s;
+          return {
+            ...s,
+            participants: [
+              ...s.participants,
+              {
+                userId: req.userId,
+                username: req.username,
+                displayName: req.displayName,
+                role: 'GUEST',
+                micMuted: rules.muteOnEntry,
+                cameraOff: false,
+                seatIndex: decision.seatIndex,
+                isLocal: req.userId === MY_USER_ID,
+              },
+            ],
+            pendingRequests: (s.pendingRequests ?? []).filter((r) => r.userId !== userId),
+          };
+        }),
+      }));
+      showMessage(`Approved @${req.username} for Seat #${decision.seatIndex + 1}`);
+    },
+    [showMessage, state.liveSessions]
+  );
+
+  const declineStageRequest = useCallback(
+    (sessionId: string, userId: string) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) =>
+          s.id === sessionId
+            ? {
+                ...s,
+                pendingRequests: (s.pendingRequests ?? []).filter((r) => r.userId !== userId),
+              }
+            : s
+        ),
+      }));
+      showMessage('Stage join request declined');
     },
     [showMessage]
   );
@@ -1558,10 +2004,38 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const joinLiveStageAsGuest = useCallback(
     (sessionId: string) => {
+      const targetSession = state.liveSessions.find((s) => s.id === sessionId);
+      if (!targetSession) return;
+      const decision = evaluateStageJoinEligibility({
+        session: targetSession,
+        userId: MY_USER_ID,
+        bypassApproval: targetSession.hostId === MY_USER_ID,
+      });
+      if (!decision.allowed) {
+        showMessage(decision.reason);
+        return;
+      }
+      const rules = { ...DEFAULT_STAGE_RULES, ...(targetSession.stageRules ?? {}) };
       setState((prev) => ({
         ...prev,
         liveSessions: prev.liveSessions.map((s) => {
           if (s.id !== sessionId) return s;
+          if (decision.mode === 'queue_request') {
+            const existingQueue = s.pendingRequests ?? [];
+            if (existingQueue.some((r) => r.userId === MY_USER_ID)) return s;
+            return {
+              ...s,
+              pendingRequests: [
+                ...existingQueue,
+                {
+                  userId: MY_USER_ID,
+                  username: prev.preferences.myUsername,
+                  displayName: prev.preferences.myDisplayName,
+                  requestedAt: Date.now(),
+                },
+              ],
+            };
+          }
           if (s.participants.some((p) => p.userId === MY_USER_ID)) return s;
           return {
             ...s,
@@ -1572,18 +2046,18 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 username: prev.preferences.myUsername,
                 displayName: prev.preferences.myDisplayName,
                 role: 'GUEST',
-                micMuted: false,
+                micMuted: rules.muteOnEntry,
                 cameraOff: false,
-                seatIndex: s.participants.length,
+                seatIndex: decision.seatIndex,
                 isLocal: true,
               },
             ],
           };
         }),
       }));
-      showMessage('Joined the LIVE stage');
+      showMessage(decision.reason);
     },
-    [showMessage]
+    [showMessage, state.liveSessions]
   );
 
   const leaveLiveStage = useCallback(
@@ -1612,7 +2086,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const startPkBattle = useCallback(
-    (sessionId: string, opponent: CreatorProfile, durationSec = 180) => {
+    (sessionId: string, opponent: CreatorProfile, durationSec = PK_RULES.DEFAULT_DURATION_SEC) => {
       const now = Date.now();
       setState((prev) => ({
         ...prev,
@@ -1636,6 +2110,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               durationSec,
               roundNumber: nextRound,
               winnerSide: null,
+              surgeWindowSec: PK_RULES.SURGE_WINDOW_SEC,
+              surgeMultiplier: PK_RULES.SURGE_MULTIPLIER,
+              hostWinStreak: s.pkBattle?.hostWinStreak ?? 0,
             },
           };
         }),
@@ -1646,7 +2123,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             {
               id: `lc_pk_${now}`,
               senderName: 'pk_arena',
-              message: `PK Battle started vs @${opponent.username} (${Math.round(durationSec / 60)}m)! ⚡`,
+              message: `PK Battle Round started vs @${opponent.username} (${Math.round(durationSec / 60)}m • Final 30s 2× Surge)! ⚡`,
               isGift: true,
               giftEmoji: '⚡',
             },
@@ -1981,6 +2458,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       isProcessingPayment,
       publishedPosts,
       followingPosts,
+      rankedForYouFeed,
+      rankedFollowingFeed,
+      rankedLiveSessions,
       draftPosts,
       myPublishedPosts,
       savedPosts,
@@ -1988,6 +2468,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       unreadMessagesCount,
       unreadNotificationsCount,
       unreadTotalCount,
+      getCreatorCoinAccount,
       showMessage,
       clearToast,
       setThemeMode,
@@ -2029,6 +2510,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       voteLivePoll,
       closeLivePoll,
       triggerStudioSfx,
+      updateStageRules,
+      approveStageRequest,
+      declineStageRequest,
       inviteCreatorToStage,
       removeStageParticipant,
       toggleParticipantMic,
@@ -2057,6 +2541,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       isProcessingPayment,
       publishedPosts,
       followingPosts,
+      rankedForYouFeed,
+      rankedFollowingFeed,
+      rankedLiveSessions,
       draftPosts,
       myPublishedPosts,
       savedPosts,
@@ -2064,6 +2551,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       unreadMessagesCount,
       unreadNotificationsCount,
       unreadTotalCount,
+      getCreatorCoinAccount,
       showMessage,
       clearToast,
       setThemeMode,
@@ -2105,6 +2593,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       voteLivePoll,
       closeLivePoll,
       triggerStudioSfx,
+      updateStageRules,
+      approveStageRequest,
+      declineStageRequest,
       inviteCreatorToStage,
       removeStageParticipant,
       toggleParticipantMic,
