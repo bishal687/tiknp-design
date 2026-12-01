@@ -3,6 +3,7 @@ import { Check, Heart, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { TikNpThemeMode } from '../types/tiknp';
 import { DEMO_VIDEO_URL, getGenreCoverUrl } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
+import { useTikNpI18n } from '../i18n/translations';
 
 export const TikNpPlayLogo: React.FC<{ size?: number; className?: string }> = ({
   size = 44,
@@ -92,15 +93,18 @@ export const TikNpWordmark: React.FC<{ size?: 'sm' | 'md' | 'lg'; className?: st
   );
 };
 
-export const VerifiedBadge: React.FC<{ size?: number }> = ({ size = 14 }) => (
-  <span
-    className="inline-flex items-center justify-center rounded-full bg-[#25F4EE] text-[#0A0A0F] shrink-0"
-    style={{ width: size, height: size }}
-    title="Verified Creator"
-  >
-    <Check size={Math.max(9, Math.round(size * 0.65))} strokeWidth={3.2} />
-  </span>
-);
+export const VerifiedBadge: React.FC<{ size?: number }> = ({ size = 14 }) => {
+  const { t } = useTikNpI18n();
+  return (
+    <span
+      className="inline-flex items-center justify-center rounded-full bg-[#25F4EE] text-[#0A0A0F] shrink-0"
+      style={{ width: size, height: size }}
+      title={t.verifiedCreator}
+    >
+      <Check size={Math.max(9, Math.round(size * 0.65))} strokeWidth={3.2} />
+    </span>
+  );
+};
 
 const AVATAR_GRADIENTS = [
   ['#F23868', '#9B5DE5'],
@@ -118,6 +122,7 @@ export const CreatorAvatar: React.FC<{
   genreKey?: string;
   onClick?: () => void;
 }> = ({ displayName, size = 44, isLive = false, genreKey, onClick }) => {
+  const { t } = useTikNpI18n();
   const initials = displayName
     .split(/\s+/)
     .filter(Boolean)
@@ -164,22 +169,26 @@ export const CreatorAvatar: React.FC<{
       </div>
       {isLive && (
         <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded text-[8px] font-extrabold tracking-wider bg-[#F23868] text-white uppercase shadow whitespace-nowrap">
-          LIVE
+          {t.live}
         </span>
       )}
     </div>
   );
 };
 
-export const LivePulseBadge: React.FC<{ label?: string }> = ({ label = 'LIVE' }) => (
-  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap shrink-0 tilt-badge-3d">
-    <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
-    {label}
-  </span>
-);
+export const LivePulseBadge: React.FC<{ label?: string }> = ({ label }) => {
+  const { t } = useTikNpI18n();
+  return (
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap shrink-0 tilt-badge-3d">
+      <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
+      {label ?? t.live}
+    </span>
+  );
+};
 
 export const BackendHealthBadge: React.FC<{ onClick?: () => void }> = ({ onClick }) => {
   const { backendHealth, isProbingBackend } = useTikNp();
+  const { t } = useTikNpI18n();
   const isOnline = backendHealth.apiReachable;
   return (
     <button
@@ -196,7 +205,7 @@ export const BackendHealthBadge: React.FC<{ onClick?: () => void }> = ({ onClick
               : 'bg-[#25F4EE]'
         }`}
       />
-      <span>{isProbingBackend ? 'Checking...' : isOnline ? 'API Online' : 'Local Preview'}</span>
+      <span>{isProbingBackend ? t.checking : isOnline ? t.apiOnline : t.localPreview}</span>
     </button>
   );
 };
@@ -230,10 +239,11 @@ export const TikNpEmptyState: React.FC<{
 
 export const ThemeSelectorRow: React.FC = () => {
   const { preferences, setThemeMode } = useTikNp();
+  const { t } = useTikNpI18n();
   const options: { mode: TikNpThemeMode; label: string; dot: string }[] = [
-    { mode: TikNpThemeMode.DARK, label: 'Dark', dot: '#0A0A0F' },
-    { mode: TikNpThemeMode.LIGHT, label: 'Light', dot: '#FFF8FA' },
-    { mode: TikNpThemeMode.PINK, label: 'Golden Rose', dot: '#C08A5E' },
+    { mode: TikNpThemeMode.DARK, label: t.themeDark, dot: '#0A0A0F' },
+    { mode: TikNpThemeMode.LIGHT, label: t.themeLight, dot: '#FFF8FA' },
+    { mode: TikNpThemeMode.PINK, label: t.themePink, dot: '#C08A5E' },
   ];
 
   return (
@@ -301,6 +311,7 @@ export const TikNpVideoPlayer: React.FC<{
   className = '',
   muteClassName = 'top-16 right-3',
 }) => {
+  const { t } = useTikNpI18n();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
@@ -417,7 +428,7 @@ export const TikNpVideoPlayer: React.FC<{
           e.stopPropagation();
           onToggleMute();
         }}
-        aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+        aria-label={isMuted ? t.unmuteVideo : t.muteVideo}
         className={`absolute ${muteClassName} z-30 w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/75 transition-colors cursor-pointer`}
       >
         {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}

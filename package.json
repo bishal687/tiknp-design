@@ -10,9 +10,12 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@types/d3": "^7.4.3",
+    "d3": "^7.9.2",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

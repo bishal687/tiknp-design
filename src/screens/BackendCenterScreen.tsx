@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Activity, ArrowLeft, CheckCircle2, RefreshCw, Server, WifiOff } from 'lucide-react';
 import { useTikNp } from '../context/TikNpContext';
+import { useTikNpI18n } from '../i18n/translations';
 
 export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const {
@@ -11,6 +12,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
     applyBackendPreset,
     probeBackendHealth,
   } = useTikNp();
+  const { t } = useTikNpI18n();
 
   const [host, setHost] = useState(preferences.backendHost);
   const [useTls, setUseTls] = useState(preferences.backendUseTls);
@@ -47,11 +49,9 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
           </button>
           <div>
             <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-              Backend & Ports Diagnostics
+              {t.backendTitle}
             </h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              NestJS API, Socket.IO, MediaMTX WebRTC/HLS & MinIO configuration
-            </p>
+            <p className="text-xs text-[var(--text-secondary)]">{t.backendSubtitle}</p>
           </div>
         </div>
         <button
@@ -61,7 +61,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
           className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
         >
           <RefreshCw size={14} className={isProbingBackend ? 'animate-spin' : ''} />
-          {isProbingBackend ? 'Probing...' : 'Probe Ports'}
+          {isProbingBackend ? t.checking : t.backendProbeBtn}
         </button>
       </div>
 
@@ -83,7 +83,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
       {/* Quick Presets */}
       <div className="space-y-2">
         <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-          Environment Presets
+          {t.backendPresetsTitle}
         </div>
         <div className="flex flex-wrap gap-2">
           {[
@@ -140,7 +140,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
       >
         <div className="flex items-center justify-between">
           <h2 className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-2">
-            <Server size={15} className="text-[var(--accent)]" /> Endpoint Configuration
+            <Server size={15} className="text-[var(--accent)]" /> {t.backendEndpointTitle}
           </h2>
           <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer">
             <input
@@ -149,14 +149,14 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
               onChange={(e) => setUseTls(e.target.checked)}
               className="accent-[#F23868]"
             />
-            Use HTTPS / WSS (TLS)
+            {t.backendUseTls}
           </label>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="col-span-2 sm:col-span-1">
             <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-              Host
+              {t.backendHostLabel}
             </label>
             <input
               type="text"
@@ -167,7 +167,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-              REST API Port
+              {t.backendApiPort}
             </label>
             <input
               type="number"
@@ -178,7 +178,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-              Socket.IO Port
+              {t.backendWsPort}
             </label>
             <input
               type="number"
@@ -189,7 +189,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-              MediaMTX WebRTC
+              {t.backendWebrtcPort}
             </label>
             <input
               type="number"
@@ -200,7 +200,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-              MediaMTX HLS
+              {t.backendHlsPort}
             </label>
             <input
               type="number"
@@ -211,7 +211,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
           </div>
           <div>
             <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-              MinIO Object Port
+              {t.backendMinioPort}
             </label>
             <input
               type="number"
@@ -226,14 +226,14 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
           type="submit"
           className="px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
         >
-          Apply & Probe Endpoints
+          {t.backendApplyProbe}
         </button>
       </form>
 
       {/* Port Diagnostic Cards */}
       <div className="space-y-2.5">
         <h2 className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-2">
-          <Activity size={15} className="text-[#25F4EE]" /> Service Port Matrix
+          <Activity size={15} className="text-[#25F4EE]" /> {t.backendMatrixTitle}
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {backendHealth.ports.map((p) => (

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   ArrowDownLeft,
@@ -42,6 +43,7 @@ import {
 import { useTikNp } from '../context/TikNpContext';
 import { Coin3DBadge, CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
 import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
+import { formatT, translateCategory, translateRarity, useTikNpI18n } from '../i18n/translations';
 
 const CreatorPackagePickerModal: React.FC<{
   open: boolean;
@@ -62,6 +64,7 @@ const CreatorPackagePickerModal: React.FC<{
   onSelectCreator,
   onGoRecharge,
 }) => {
+  const { t } = useTikNpI18n();
   const [genderTab, setGenderTab] = useState<'all' | 'female' | 'male'>(
     pkg?.targetGender ?? (gift?.recommendedFor === 'female' ? 'female' : gift?.recommendedFor === 'male' ? 'male' : 'all')
   );
@@ -85,73 +88,57 @@ const CreatorPackagePickerModal: React.FC<{
     return c.gender === genderTab;
   });
 
-  return (
+  const pickerModalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="w-full sm:max-w-md max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] shadow-2xl overflow-hidden"
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-color)]">
+        <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-[var(--border-color)]">
           <div className="min-w-0">
             <h3 className="font-display text-base font-bold text-[var(--text-primary)] truncate">
-              {pkg ? `Send ${pkg.name}` : `Send ${gift!.emoji} ${gift!.name}`}
+              {formatT(t.walletSendItemTitle, {
+                name: pkg ? pkg.name : `${gift!.emoji} ${gift!.name}`,
+              })}
             </h3>
             <p className="text-xs text-[var(--text-secondary)] truncate">
-              {cost.toLocaleString()} coins • Choose a creator to gift
+              {cost.toLocaleString()} {t.coins} • {t.catalogChooseCreator}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close creator picker"
+            aria-label={t.close}
             className="w-8 h-8 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
           >
             <X size={15} />
           </button>
         </div>
 
-        <div className="p-4 space-y-3 overflow-y-auto">
+        <div className="flex-1 min-h-0 p-4 space-y-3 overflow-y-auto">
           <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
             {[
-              { id: 'all' as const, label: 'All Creators' },
-              { id: 'female' as const, label: '♀ Female' },
-              { id: 'male' as const, label: '♂ Male' },
-            ].map((t) => (
+              { id: 'all' as const, label: t.catalogAllCreators },
+              { id: 'female' as const, label: t.catalogFemale },
+              { id: 'male' as const, label: t.catalogMale },
+            ].map((tabOpt) => (
               <button
-                key={t.id}
+                key={tabOpt.id}
                 type="button"
-                onClick={() => setGenderTab(t.id)}
+                onClick={() => setGenderTab(tabOpt.id)}
                 className={`py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-                  genderTab === t.id
+                  genderTab === tabOpt.id
                     ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
-                {t.label}
+                {tabOpt.label}
               </button>
             ))}
           </div>
-
-          {!canAfford && (
-            <div className="p-3 rounded-2xl bg-[#FFD166]/15 border border-[#FFD166]/40 flex items-center justify-between gap-2 text-xs">
-              <span className="text-[#FFD166] font-bold">
-                Need {(cost - coinBalance).toLocaleString()} more coins
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onGoRecharge();
-                }}
-                className="px-3 py-1 rounded-full bg-[#FFD166] text-[#090612] font-extrabold cursor-pointer"
-              >
-                Recharge
-              </button>
-            </div>
-          )}
 
           <div className="space-y-2">
             {filteredCreators.map((c) => (
@@ -177,20 +164,54 @@ const CreatorPackagePickerModal: React.FC<{
                       {c.verified && <VerifiedBadge size={13} />}
                     </div>
                     <div className="text-[11px] text-[var(--text-secondary)] truncate">
-                      @{c.username} • {c.gender === 'female' ? '♀ Female' : c.gender === 'male' ? '♂ Male' : '👥 Duo'} • {c.genreKey}
+                      @{c.username} •{' '}
+                      {c.gender === 'female'
+                        ? t.catalogFemale
+                        : c.gender === 'male'
+                          ? t.catalogMale
+                          : t.sendGiftGenderDuo}{' '}
+                      • {c.genreKey}
                     </div>
                   </div>
                 </div>
                 <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-extrabold">
-                  <Send size={11} /> {cost}🪙
+                  <Send size={11} /> {t.send} • {cost}🪙
                 </span>
               </button>
             ))}
           </div>
         </div>
+
+        {/* Sticky Footer so Balance & Recharge CTA are never hidden on scroll */}
+        <div className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-secondary)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[11px] text-[var(--text-secondary)]">{t.sendGiftBalance}</div>
+            <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
+              🪙 {coinBalance.toLocaleString()} {t.coins}
+            </div>
+          </div>
+          {!canAfford ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onGoRecharge();
+              }}
+              className="min-h-[44px] px-4 py-2 rounded-full bg-[#FFD166] text-[#090612] text-xs font-extrabold shadow-lg cursor-pointer shrink-0 btn-3d"
+            >
+              {formatT(t.sendGiftNeedCoins, { amount: (cost - coinBalance).toLocaleString() })}
+            </button>
+          ) : (
+            <span className="text-[11px] font-bold text-[#25F4EE] text-right">
+              {t.walletTapCreatorSub}
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(pickerModalNode, document.body) : pickerModalNode;
 };
 
 export const WalletScreen: React.FC<{
@@ -198,6 +219,7 @@ export const WalletScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
   const { state, preferences, toggleHideBalance, sendGiftPackage } = useTikNp();
+  const { t } = useTikNpI18n();
   const [txFilter, setTxFilter] = useState<'all' | 'credit' | 'debit'>('all');
   const [expensePeriod, setExpensePeriod] = useState<'daily' | 'monthly'>('monthly');
   const [packageGenderTab, setPackageGenderTab] = useState<'female' | 'male'>('female');
@@ -205,7 +227,7 @@ export const WalletScreen: React.FC<{
 
   const filteredTx = useMemo(() => {
     if (txFilter === 'all') return state.walletTransactions;
-    return state.walletTransactions.filter((t) => t.txType === txFilter);
+    return state.walletTransactions.filter((txItem) => txItem.txType === txFilter);
   }, [state.walletTransactions, txFilter]);
 
   const shortFeedGifts = useMemo(
@@ -223,10 +245,10 @@ export const WalletScreen: React.FC<{
     const cutoff = expensePeriod === 'daily' ? now - dayMs : now - 30 * dayMs;
 
     const debits = state.walletTransactions.filter(
-      (t) => t.txType === 'debit' && t.timestamp >= cutoff
+      (txItem) => txItem.txType === 'debit' && txItem.timestamp >= cutoff
     );
     const recharges = state.walletTransactions.filter(
-      (t) => t.txType === 'credit' && t.coinDelta > 0 && t.timestamp >= cutoff
+      (txItem) => txItem.txType === 'credit' && txItem.coinDelta > 0 && txItem.timestamp >= cutoff
     );
     const sentGifts = state.giftHistory.filter(
       (g) => g.direction === 'sent' && g.timestamp >= cutoff
@@ -235,9 +257,9 @@ export const WalletScreen: React.FC<{
       (g) => g.direction === 'received' && g.timestamp >= cutoff
     );
 
-    const spentCoins = debits.reduce((sum, t) => sum + Math.abs(t.coinDelta), 0);
-    const rechargedNpr = recharges.reduce((sum, t) => sum + (t.amountNpr ?? 0), 0);
-    const rechargedCoins = recharges.reduce((sum, t) => sum + t.coinDelta, 0);
+    const spentCoins = debits.reduce((sum, txItem) => sum + Math.abs(txItem.coinDelta), 0);
+    const rechargedNpr = recharges.reduce((sum, txItem) => sum + (txItem.amountNpr ?? 0), 0);
+    const rechargedCoins = recharges.reduce((sum, txItem) => sum + txItem.coinDelta, 0);
     const receivedCoins = receivedGifts.reduce((sum, g) => sum + g.coinCost, 0);
 
     let shortFeedCoins = 0;
@@ -324,18 +346,16 @@ export const WalletScreen: React.FC<{
     const otherDebitCoins = Math.max(0, spentCoins - (shortFeedCoins + livePremiumCoins));
     const serviceFeeNpr = Math.round(rechargedNpr * 0.1);
 
+    const dayNames = [t.daySun, t.dayMon, t.dayTue, t.dayWed, t.dayThu, t.dayFri, t.daySat];
     const last7Days = Array.from({ length: 7 }, (_, i) => {
       const daysAgo = 6 - i;
       const start = now - (daysAgo + 1) * dayMs;
       const end = now - daysAgo * dayMs;
       const daySpend = state.walletTransactions
-        .filter((t) => t.txType === 'debit' && t.timestamp >= start && t.timestamp < end)
-        .reduce((sum, t) => sum + Math.abs(t.coinDelta), 0);
+        .filter((txItem) => txItem.txType === 'debit' && txItem.timestamp >= start && txItem.timestamp < end)
+        .reduce((sum, txItem) => sum + Math.abs(txItem.coinDelta), 0);
       const labelDate = new Date(end - 1);
-      const label =
-        daysAgo === 0
-          ? 'Today'
-          : labelDate.toLocaleDateString('en-US', { weekday: 'short' });
+      const label = daysAgo === 0 ? t.walletTodayLabel : dayNames[labelDate.getDay()];
       return { label, coins: daySpend };
     });
 
@@ -392,6 +412,7 @@ export const WalletScreen: React.FC<{
     state.creators,
     state.giftHistory,
     state.walletTransactions,
+    t,
   ]);
 
   const totalBreakdownCoins = Math.max(
@@ -413,28 +434,28 @@ export const WalletScreen: React.FC<{
           <button
             type="button"
             onClick={onBack}
-            aria-label="Go back"
+            aria-label={t.back}
             className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer shrink-0"
           >
             <ArrowLeft size={16} />
           </button>
           <div>
             <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
-              Wallet
+              {t.walletTitle}
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              NPR coin recharges via Khalti & eSewa • Nepal Gift Packages
+              {t.walletSubtitle}
             </p>
           </div>
         </div>
         <button
           type="button"
           onClick={toggleHideBalance}
-          aria-label="Toggle balance visibility"
+          aria-label={t.walletToggleBalanceAria}
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
         >
           {preferences.hideBalance ? <Eye size={14} /> : <EyeOff size={14} />}
-          <span>{preferences.hideBalance ? 'Show Balance' : 'Hide'}</span>
+          <span>{preferences.hideBalance ? t.walletShowBalance : t.walletHideShort}</span>
         </button>
       </div>
 
@@ -463,7 +484,7 @@ export const WalletScreen: React.FC<{
             onClick={() => onNavigate({ name: 'CoinRecharge' })}
             className="w-full max-w-sm mt-2 py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer btn-3d"
           >
-            Recharge
+            {t.walletRechargeBtn}
           </button>
         </div>
 
@@ -477,7 +498,7 @@ export const WalletScreen: React.FC<{
             className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#25F4EE]/50 flex flex-col items-center gap-1.5 cursor-pointer card-3d"
           >
             <CreditCard size={18} className="text-[#25F4EE]" />
-            <span className="text-xs font-semibold text-white">Transactions</span>
+            <span className="text-xs font-semibold text-white">{t.walletLedgerTitle}</span>
           </button>
           <button
             type="button"
@@ -485,7 +506,7 @@ export const WalletScreen: React.FC<{
             className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#F23868]/50 flex flex-col items-center gap-1.5 cursor-pointer card-3d"
           >
             <Gift size={18} className="text-[#F23868]" />
-            <span className="text-xs font-semibold text-white">Gifts</span>
+            <span className="text-xs font-semibold text-white">{t.gifts}</span>
           </button>
           <button
             type="button"
@@ -493,7 +514,7 @@ export const WalletScreen: React.FC<{
             className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#22C55E]/50 flex flex-col items-center gap-1.5 cursor-pointer card-3d"
           >
             <TrendingUp size={18} className="text-[#22C55E]" />
-            <span className="text-xs font-semibold text-white">Earnings</span>
+            <span className="text-xs font-semibold text-white">{t.quickEarnings}</span>
           </button>
         </div>
       </div>
@@ -502,14 +523,14 @@ export const WalletScreen: React.FC<{
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-            Gift Catalog • Nepal Packages
+            {t.walletGiftCatalogBtn} • {t.walletPackagesTitle}
           </h2>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'GiftCatalog' })}
             className="text-xs font-bold text-[var(--accent)] hover:underline cursor-pointer"
           >
-            See all &gt;
+            {t.walletSeeAll} &gt;
           </button>
         </div>
 
@@ -517,10 +538,10 @@ export const WalletScreen: React.FC<{
           <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5 card-3d">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#25F4EE] uppercase tracking-wider">
-                Short Feed (Small)
+                {t.sendGiftTabShort}
               </span>
               <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
-                1 – 30 coins
+                1 – 30 {t.coins}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -546,10 +567,10 @@ export const WalletScreen: React.FC<{
           <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5 card-3d">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[#F23868] uppercase tracking-wider">
-                LIVE Premium (Animated)
+                {t.sendGiftTabLive}
               </span>
               <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
-                50 – 5,000 coins
+                50 – 5,000 {t.coins}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -583,10 +604,10 @@ export const WalletScreen: React.FC<{
             </div>
             <div>
               <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-                Daily & Monthly Expense Analysis
+                {t.walletExpenseTitle}
               </h2>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                Gift spending, NPR recharges & package breakdown
+                {t.walletExpenseSub}
               </p>
             </div>
           </div>
@@ -601,7 +622,7 @@ export const WalletScreen: React.FC<{
                   : 'text-[var(--text-secondary)]'
               }`}
             >
-              <Calendar size={12} /> Daily (24h)
+              <Calendar size={12} /> {t.walletDaily24h}
             </button>
             <button
               type="button"
@@ -612,7 +633,7 @@ export const WalletScreen: React.FC<{
                   : 'text-[var(--text-secondary)]'
               }`}
             >
-              Monthly (30d)
+              {t.walletMonthly30d}
             </button>
           </div>
         </div>
@@ -621,41 +642,43 @@ export const WalletScreen: React.FC<{
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
             <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-              {expensePeriod === 'daily' ? 'Today Gift Spend' : 'Monthly Gift Spend'}
+              {expensePeriod === 'daily' ? t.walletTodayGiftSpend : t.walletMonthlyGiftSpend}
             </div>
             <div className="font-display font-mono-num text-xl font-extrabold text-[#F23868]">
               {preferences.hideBalance
                 ? '••••'
-                : `${expenseAnalytics.spentCoins.toLocaleString()} coins`}
+                : `${expenseAnalytics.spentCoins.toLocaleString()} ${t.coins}`}
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
               ≈ NPR {preferences.hideBalance ? '••••' : expenseAnalytics.spentNprEst.toLocaleString()} •{' '}
-              {expenseAnalytics.sentGiftCount} gift{expenseAnalytics.sentGiftCount === 1 ? '' : 's'}
+              {formatT(t.walletGiftsCount, { count: expenseAnalytics.sentGiftCount })}
             </div>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
             <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-              {expensePeriod === 'daily' ? 'Today Recharged' : 'Monthly Recharged'}
+              {expensePeriod === 'daily' ? t.walletTodayRecharged : t.walletMonthlyRecharged}
             </div>
             <div className="font-display font-mono-num text-xl font-extrabold text-[#FFD166]">
               NPR {preferences.hideBalance ? '••••' : expenseAnalytics.rechargedNpr.toLocaleString()}
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
-              +{expenseAnalytics.rechargedCoins.toLocaleString()} coins • Fee ~NPR{' '}
-              {expenseAnalytics.serviceFeeNpr}
+              {formatT(t.walletFeeEst, {
+                coins: expenseAnalytics.rechargedCoins.toLocaleString(),
+                fee: expenseAnalytics.serviceFeeNpr,
+              })}
             </div>
           </div>
 
           <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
             <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-              {expensePeriod === 'daily' ? 'Today Gifts Received' : 'Monthly Gifts Received'}
+              {expensePeriod === 'daily' ? t.walletTodayGiftsReceived : t.walletMonthlyGiftsReceived}
             </div>
             <div className="font-display font-mono-num text-xl font-extrabold text-[#25F4EE]">
               +{preferences.hideBalance ? '••••' : expenseAnalytics.receivedCoins.toLocaleString()}
             </div>
             <div className="text-[11px] text-[var(--text-secondary)]">
-              Creator gift inflow in period
+              {t.walletCreatorInflow}
             </div>
           </div>
         </div>
@@ -664,26 +687,26 @@ export const WalletScreen: React.FC<{
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
           <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
             <div className="text-xs font-bold text-[var(--text-primary)]">
-              Spending by Gift Package Tier
+              {t.walletSpendByTier}
             </div>
 
             {[
               {
-                label: 'Short Feed Small (1–30 coins)',
+                label: t.walletTierShortLabel,
                 coins: expenseAnalytics.shortFeedCoins,
-                sub: `${expenseAnalytics.shortFeedCount} micro gifts (Chiya, Momo, Rose)`,
+                sub: formatT(t.walletShortSub, { count: expenseAnalytics.shortFeedCount }),
                 color: '#25F4EE',
               },
               {
-                label: 'LIVE Premium Animated (50–5,000)',
+                label: t.walletTierLiveLabel,
                 coins: expenseAnalytics.livePremiumCoins,
-                sub: `${expenseAnalytics.livePremiumCount} stage gifts (Crown, Supercar, Palace)`,
+                sub: formatT(t.walletLiveSub, { count: expenseAnalytics.livePremiumCount }),
                 color: '#F23868',
               },
               {
-                label: 'Other / PK Boosts & Fees',
+                label: t.walletTierOtherLabel,
                 coins: expenseAnalytics.otherDebitCoins,
-                sub: 'Room boosts & service notice allocations',
+                sub: t.walletOtherSub,
                 color: '#FFD166',
               },
             ].map((row) => {
@@ -717,10 +740,10 @@ export const WalletScreen: React.FC<{
           <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-[var(--text-primary)]">
-                7-Day Daily Expense Trend
+                {t.wallet7DayTrend}
               </span>
               <span className="text-[10px] font-mono-num text-[var(--text-secondary)]">
-                Coins / day
+                {t.walletCoinsPerDay}
               </span>
             </div>
 
@@ -753,23 +776,23 @@ export const WalletScreen: React.FC<{
 
             <div className="pt-2 border-t border-[var(--border-color)] space-y-1.5">
               <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#FFD166]">
-                <Sparkles size={12} /> Current Balance Gift Power
+                <Sparkles size={12} /> {t.walletBalancePower}
               </div>
               <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
                 <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  ☕ {expenseAnalytics.chiyaCount.toLocaleString()}× Chiya
+                  ☕ {expenseAnalytics.chiyaCount.toLocaleString()}× {t.walletGiftChiya}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  🥟 {expenseAnalytics.momoCount.toLocaleString()}× Momo
+                  🥟 {expenseAnalytics.momoCount.toLocaleString()}× {t.walletGiftMomo}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  🌹 {expenseAnalytics.roseCount.toLocaleString()}× Rose
+                  🌹 {expenseAnalytics.roseCount.toLocaleString()}× {t.walletGiftRose}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  👑 {expenseAnalytics.crownCount.toLocaleString()}× Crown
+                  👑 {expenseAnalytics.crownCount.toLocaleString()}× {t.walletGiftCrown}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  🏎️ {expenseAnalytics.supercarCount.toLocaleString()}× Supercar
+                  🏎️ {expenseAnalytics.supercarCount.toLocaleString()}× {t.walletGiftSupercar}
                 </span>
               </div>
             </div>
@@ -782,11 +805,14 @@ export const WalletScreen: React.FC<{
             <div className="flex items-center gap-2">
               <Users size={15} className="text-[#25F4EE]" />
               <span className="text-xs font-bold text-[var(--text-primary)]">
-                Male vs. Female Expense Analysis (By Creator Detail)
+                {t.walletGenderAnalysisTitle}
               </span>
             </div>
             <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-              ♀ {expenseAnalytics.femaleCreatorCount} Female • ♂ {expenseAnalytics.maleCreatorCount} Male Creators
+              {formatT(t.walletGenderSplitCount, {
+                female: expenseAnalytics.femaleCreatorCount,
+                male: expenseAnalytics.maleCreatorCount,
+              })}
             </span>
           </div>
 
@@ -794,10 +820,10 @@ export const WalletScreen: React.FC<{
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-[11px] font-bold">
               <span className="text-[#FF7AA2]">
-                ♀ Female Creators ({expenseAnalytics.femalePct}%)
+                ♀ {t.walletFemaleCreators} ({expenseAnalytics.femalePct}%)
               </span>
               <span className="text-[#25F4EE]">
-                ♂ Male Creators ({expenseAnalytics.malePct}%)
+                ♂ {t.walletMaleCreators} ({expenseAnalytics.malePct}%)
               </span>
             </div>
             <div className="h-3 rounded-full bg-[var(--bg-secondary)] overflow-hidden flex">
@@ -815,35 +841,39 @@ export const WalletScreen: React.FC<{
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[#F23868]/30 space-y-1">
               <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-[#FF7AA2]">♀ Female Creator Spend</span>
+                <span className="text-[#FF7AA2]">♀ {t.walletFemaleSpend}</span>
                 <span className="font-mono-num text-white">
-                  {expenseAnalytics.femaleCoins.toLocaleString()} coins
+                  {expenseAnalytics.femaleCoins.toLocaleString()} {t.coins}
                 </span>
               </div>
               <div className="text-[11px] text-[var(--text-secondary)]">
-                {expenseAnalytics.femaleCount} gift{expenseAnalytics.femaleCount === 1 ? '' : 's'} • Avg{' '}
-                {expenseAnalytics.femaleAvg} coins • ≈ NPR{' '}
-                {Math.round(expenseAnalytics.femaleCoins * 0.9).toLocaleString()}
+                {formatT(t.walletGenderStatLine, {
+                  count: expenseAnalytics.femaleCount,
+                  avg: expenseAnalytics.femaleAvg,
+                  npr: Math.round(expenseAnalytics.femaleCoins * 0.9).toLocaleString(),
+                })}
               </div>
               <div className="text-[11px] text-[#FFD166] font-semibold">
-                Top Category: {expenseAnalytics.femaleTopCat}
+                {t.walletTopCategory}: {translateCategory(expenseAnalytics.femaleTopCat, t)}
               </div>
             </div>
 
             <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[#25F4EE]/30 space-y-1">
               <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-[#25F4EE]">♂ Male Creator Spend</span>
+                <span className="text-[#25F4EE]">♂ {t.walletMaleSpend}</span>
                 <span className="font-mono-num text-white">
-                  {expenseAnalytics.maleCoins.toLocaleString()} coins
+                  {expenseAnalytics.maleCoins.toLocaleString()} {t.coins}
                 </span>
               </div>
               <div className="text-[11px] text-[var(--text-secondary)]">
-                {expenseAnalytics.maleCount} gift{expenseAnalytics.maleCount === 1 ? '' : 's'} • Avg{' '}
-                {expenseAnalytics.maleAvg} coins • ≈ NPR{' '}
-                {Math.round(expenseAnalytics.maleCoins * 0.9).toLocaleString()}
+                {formatT(t.walletGenderStatLine, {
+                  count: expenseAnalytics.maleCount,
+                  avg: expenseAnalytics.maleAvg,
+                  npr: Math.round(expenseAnalytics.maleCoins * 0.9).toLocaleString(),
+                })}
               </div>
               <div className="text-[11px] text-[#FFD166] font-semibold">
-                Top Category: {expenseAnalytics.maleTopCat}
+                {t.walletTopCategory}: {translateCategory(expenseAnalytics.maleTopCat, t)}
               </div>
             </div>
           </div>
@@ -853,10 +883,10 @@ export const WalletScreen: React.FC<{
         <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-[var(--text-primary)]">
-              Categories Gifted Analysis ({expensePeriod === 'daily' ? '24h' : '30d'})
+              {t.walletCatsGiftedTitle} ({expensePeriod === 'daily' ? '24h' : '30d'})
             </span>
             <span className="text-[10px] text-[var(--text-secondary)]">
-              Coins • Female vs Male split
+              {t.walletCatsGenderSplitSub}
             </span>
           </div>
           <div className="space-y-2.5">
@@ -867,10 +897,10 @@ export const WalletScreen: React.FC<{
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="font-semibold text-[var(--text-primary)] truncate">
-                        {row.category}
+                        {translateCategory(row.category, t)}
                       </span>
                       <span className="text-[10px] text-[var(--text-secondary)] shrink-0">
-                        ({row.count} gift{row.count === 1 ? '' : 's'})
+                        ({formatT(t.walletGiftsCount, { count: row.count })})
                       </span>
                     </div>
                     <div className="flex items-center gap-2 shrink-0 font-mono-num text-[11px]">
@@ -899,28 +929,28 @@ export const WalletScreen: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-              Expense Packages • Male & Female Creators
+              {t.walletPackagesTitle}
             </h2>
             <p className="text-[11px] text-[var(--text-secondary)]">
-              Tailored bundles from creator details & your daily/monthly gifting expenses
+              {t.walletPackagesBundleSub}
             </p>
           </div>
           <div className="flex p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
             {[
-              { id: 'female' as const, label: '♀ Female Creators' },
-              { id: 'male' as const, label: '♂ Male Creators' },
-            ].map((t) => (
+              { id: 'female' as const, label: t.sendGiftGenderFemale },
+              { id: 'male' as const, label: t.sendGiftGenderMale },
+            ].map((genderOpt) => (
               <button
-                key={t.id}
+                key={genderOpt.id}
                 type="button"
-                onClick={() => setPackageGenderTab(t.id)}
+                onClick={() => setPackageGenderTab(genderOpt.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  packageGenderTab === t.id
+                  packageGenderTab === genderOpt.id
                     ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
-                {t.label}
+                {genderOpt.label}
               </button>
             ))}
           </div>
@@ -948,7 +978,7 @@ export const WalletScreen: React.FC<{
                       {pkg.expenseBand}
                     </span>
                     <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                      {pkg.dominantCategory}
+                      {translateCategory(pkg.dominantCategory, t)}
                     </span>
                   </div>
 
@@ -956,7 +986,7 @@ export const WalletScreen: React.FC<{
                     {packItems.map((it) => (
                       <span
                         key={it.id}
-                        title={`${it.name} (${it.coinCost} coins)`}
+                        title={`${it.name} (${it.coinCost} ${t.coins})`}
                         className="w-9 h-9 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-xl"
                       >
                         {it.emoji}
@@ -988,7 +1018,7 @@ export const WalletScreen: React.FC<{
                     onClick={() => setPickerPkg(pkg)}
                     className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold hover:opacity-95 cursor-pointer btn-3d"
                   >
-                    <Send size={12} /> Gift Now
+                    <Send size={12} /> {t.sendGiftSendPack}
                   </button>
                 </div>
               </div>
@@ -1002,14 +1032,14 @@ export const WalletScreen: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-              Creator Coin Accounts (Double-Entry Balances)
+              {t.walletCreatorAccountsTitle}
             </h2>
             <p className="text-[11px] text-[var(--text-secondary)]">
-              Live receiver balances credited automatically on every gift (70% Creator / 30% Platform Pool; 1🪙 tips 100%)
+              {t.walletAccountsSub}
             </p>
           </div>
           <span className="font-mono-num text-xs font-bold text-[#22C55E]">
-            {Object.keys(state.creatorCoinAccounts).length} active ledgers
+            {Object.keys(state.creatorCoinAccounts).length} {t.walletActiveLedgers}
           </span>
         </div>
 
@@ -1042,7 +1072,7 @@ export const WalletScreen: React.FC<{
                         {acc.lastGiftEmoji ? `${acc.lastGiftEmoji} ` : ''}@{acc.username}
                       </div>
                       <div className="text-[10px] text-[var(--text-secondary)] font-mono-num truncate">
-                        {acc.giftsReceivedCount} gifts • Gross {acc.grossGiftedCoins.toLocaleString()} 🪙
+                        {acc.giftsReceivedCount} {t.walletGrossLabel} {acc.grossGiftedCoins.toLocaleString()} 🪙
                       </div>
                     </div>
                   </div>
@@ -1064,7 +1094,7 @@ export const WalletScreen: React.FC<{
       <div className="p-4 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/35 flex items-start gap-3 text-xs text-[var(--text-primary)]">
         <Info size={18} className="text-[#F59E0B] shrink-0 mt-0.5" />
         <div>
-          <span className="font-bold">Nepal Payment & Creator Policy:</span> Khalti & eSewa coin packages include a 10% platform service fee notice. Creator payout cash-outs remain paused pending compliance verification.
+          <span className="font-bold">{t.walletPolicyTitle}</span> {t.walletPolicyBody}
         </div>
       </div>
 
@@ -1072,13 +1102,13 @@ export const WalletScreen: React.FC<{
       <section id="wallet-ledger" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-            Transaction Ledger
+            {t.walletLedgerTitle}
           </h2>
           <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
             {[
-              { id: 'all' as const, label: 'All' },
-              { id: 'credit' as const, label: 'Coins in' },
-              { id: 'debit' as const, label: 'Coins out' },
+              { id: 'all' as const, label: t.walletAll },
+              { id: 'credit' as const, label: t.walletCoinsIn },
+              { id: 'debit' as const, label: t.walletCoinsOut },
             ].map((f) => (
               <button
                 key={f.id}
@@ -1098,8 +1128,8 @@ export const WalletScreen: React.FC<{
 
         {filteredTx.length === 0 ? (
           <TikNpEmptyState
-            title="No Transactions Found"
-            subtitle="Recharge coins or send gifts to creators to see entries here."
+            title={t.walletNoTxTitle}
+            subtitle={t.walletNoTxSub}
           />
         ) : (
           <div className="space-y-2.5">
@@ -1129,7 +1159,12 @@ export const WalletScreen: React.FC<{
                       </div>
                       {tx.receiverUsername && tx.receiverCreditedCoins !== undefined && (
                         <div className="text-[11px] font-mono-num text-[#25F4EE] mt-0.5 truncate">
-                          Sender -{Math.abs(tx.coinDelta).toLocaleString()} 🪙 → @{tx.receiverUsername} +{tx.receiverCreditedCoins.toLocaleString()} 🪙 · Pool {(tx.platformFeeCoins ?? 0).toLocaleString()}
+                          {formatT(t.walletLedgerRowDetail, {
+                            debit: Math.abs(tx.coinDelta).toLocaleString(),
+                            receiver: tx.receiverUsername,
+                            credit: tx.receiverCreditedCoins.toLocaleString(),
+                            fee: (tx.platformFeeCoins ?? 0).toLocaleString(),
+                          })}
                         </div>
                       )}
                       <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
@@ -1153,7 +1188,9 @@ export const WalletScreen: React.FC<{
                           : 'text-[#F59E0B]'
                     }`}
                   >
-                    {tx.coinDelta > 0 ? `+${tx.coinDelta}` : tx.coinDelta} coins
+                    {formatT(t.walletCoinsDelta, {
+                      delta: tx.coinDelta > 0 ? `+${tx.coinDelta}` : tx.coinDelta,
+                    })}
                   </div>
                 </div>
               );
@@ -1187,6 +1224,7 @@ export const WalletScreen: React.FC<{
 
 export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { preferences, isProcessingPayment, purchaseCoins } = useTikNp();
+  const { t } = useTikNpI18n();
   const [selectedPkg, setSelectedPkg] = useState<CoinPackage>(COIN_PACKAGES[1]);
   const [provider, setProvider] = useState<PaymentProvider>(PaymentProvider.KHALTI);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -1211,12 +1249,12 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
           </button>
           <div>
             <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-              Recharge Coins
+              {t.rechargeTitle}
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Balance:{' '}
+              {t.walletBalancePrefix}{' '}
               <span className="font-mono-num font-bold text-[#FFD166]">
-                {preferences.coinBalance.toLocaleString()} coins
+                {preferences.coinBalance.toLocaleString()} {t.coins}
               </span>
             </p>
           </div>
@@ -1226,9 +1264,9 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
       {/* Top Gradient Promo Banner matching Reference Recharge Coins */}
       <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#9333EA] p-5 text-white flex items-center justify-between gap-4 shadow-xl card-3d scene-3d">
         <div className="space-y-1">
-          <div className="font-display text-lg font-extrabold">Get more coins</div>
+          <div className="font-display text-lg font-extrabold">{t.rechargePromoTitle}</div>
           <p className="text-xs text-white/85">
-            Unlock Nepal Short Feed gifts & LIVE animated celebrations!
+            {t.rechargePromoSub}
           </p>
         </div>
         <Coin3DBadge size={50} spin />
@@ -1237,7 +1275,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
       {/* 6-Card Package Grid matching Reference */}
       <div className="space-y-2.5">
         <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-          Nepal NPR Coin Packages
+          {t.rechargePackagesLabel}
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {COIN_PACKAGES.map((pkg) => {
@@ -1278,7 +1316,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
                 )}
                 {pkg.bonusCoins > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-[#22C55E] font-mono-num text-[10px] font-bold">
-                    +{pkg.bonusCoins} bonus
+                    {formatT(t.walletBonusSuffix, { bonus: pkg.bonusCoins })}
                   </span>
                 )}
                 <div className="mt-1 font-mono-num font-bold text-xs text-[var(--text-secondary)]">
@@ -1328,70 +1366,77 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         onClick={() => setConfirmOpen(true)}
         className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer btn-3d"
       >
-        Continue • NPR {selectedPkg.priceNpr.toLocaleString()} via {provider}
+        {formatT(t.rechargeContinue, { price: selectedPkg.priceNpr.toLocaleString(), provider })}
       </button>
 
-      {confirmOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
-          onClick={() => !isProcessingPayment && setConfirmOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl glass-3d gift-pop-3d p-6 space-y-4 shadow-2xl"
-          >
-            <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
-              Confirm {provider} Checkout
-            </h3>
-            <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-[var(--text-secondary)]">Package</span>
-                <span className="font-bold font-mono-num">
-                  {selectedPkg.coins.toLocaleString()} + {selectedPkg.bonusCoins} bonus coins
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-secondary)]">Gateway</span>
-                <span className="font-bold">{provider}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--text-secondary)]">Platform Fee Notice</span>
-                <span>10% included</span>
-              </div>
-              <div className="flex justify-between pt-2 border-t border-[var(--border-color)] text-sm font-bold">
-                <span>Total Payable</span>
-                <span className="font-mono-num text-[#FFD166]">
-                  NPR {selectedPkg.priceNpr.toLocaleString()}
-                </span>
+      {confirmOpen &&
+        (() => {
+          const checkoutModal = (
+            <div
+              className="fixed inset-0 z-[85] flex items-center justify-center bg-black/65 p-4"
+              onClick={() => !isProcessingPayment && setConfirmOpen(false)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-3xl glass-3d gift-pop-3d p-6 space-y-4 shadow-2xl"
+              >
+                <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                  {formatT(t.rechargeConfirmTitle, { provider })}
+                </h3>
+                <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-secondary)]">{t.rechargePackageRow}</span>
+                    <span className="font-bold font-mono-num">
+                      {selectedPkg.coins.toLocaleString()} + {selectedPkg.bonusCoins} {t.coins}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-secondary)]">{t.rechargeGatewayRow}</span>
+                    <span className="font-bold">{provider}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--text-secondary)]">{t.rechargeFeeRow}</span>
+                    <span>{t.rechargeFeeVal}</span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-[var(--border-color)] text-sm font-bold">
+                    <span>{t.rechargeTotalRow}</span>
+                    <span className="font-mono-num text-[#FFD166]">
+                      NPR {selectedPkg.priceNpr.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isProcessingPayment}
+                    onClick={() => setConfirmOpen(false)}
+                    className="flex-1 py-2.5 rounded-full border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+                  >
+                    {t.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isProcessingPayment}
+                    onClick={handleCheckout}
+                    className="flex-1 py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
+                  >
+                    {isProcessingPayment ? t.rechargeProcessing : t.rechargeCompleteBtn}
+                  </button>
+                </div>
               </div>
             </div>
-            <div className="flex gap-2.5">
-              <button
-                type="button"
-                disabled={isProcessingPayment}
-                onClick={() => setConfirmOpen(false)}
-                className="flex-1 py-2.5 rounded-full border border-[var(--border-color)] text-xs font-bold cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={isProcessingPayment}
-                onClick={handleCheckout}
-                className="flex-1 py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
-              >
-                {isProcessingPayment ? 'Processing...' : 'Complete Payment'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          );
+          return typeof document !== 'undefined'
+            ? createPortal(checkoutModal, document.body)
+            : checkoutModal;
+        })()}
     </div>
   );
 };
 
 export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { state, preferences, sendGift, sendGiftPackage } = useTikNp();
+  const { t } = useTikNpI18n();
   const [tab, setTab] = useState<'catalog' | 'packages' | 'history'>('catalog');
   const [tierFilter, setTierFilter] = useState<'all' | 'short_feed' | 'live_premium'>('all');
   const [categoryFilter, setCategoryFilter] = useState<'All' | GiftCategory>('All');
@@ -1437,34 +1482,34 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           <div>
             <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
               {tab === 'catalog'
-                ? 'Nepal Gift Catalog'
+                ? t.catalogTitle
                 : tab === 'packages'
-                  ? 'Male & Female Packages'
-                  : 'Gift History'}
+                  ? t.catalogTabPackages
+                  : t.catalogTabHistory}
             </h1>
             <p className="text-[11px] text-[var(--text-secondary)]">
-              Balance:{' '}
+              {t.walletBalancePrefix}{' '}
               <span className="font-mono-num font-bold text-[#FFD166]">
-                {preferences.coinBalance.toLocaleString()} coins
+                {preferences.coinBalance.toLocaleString()} {t.coins}
               </span>
             </p>
           </div>
         </div>
         <div className="flex p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
           {[
-            { id: 'catalog' as const, label: 'Gifts' },
-            { id: 'packages' as const, label: 'Packages' },
-            { id: 'history' as const, label: 'History' },
-          ].map((t) => (
+            { id: 'catalog' as const, label: t.catalogTabGifts },
+            { id: 'packages' as const, label: t.catalogTabPackages },
+            { id: 'history' as const, label: t.catalogTabHistory },
+          ].map((tabItem) => (
             <button
-              key={t.id}
+              key={tabItem.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              onClick={() => setTab(tabItem.id)}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                tab === t.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)]'
+                tab === tabItem.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)]'
               }`}
             >
-              {t.label}
+              {tabItem.label}
             </button>
           ))}
         </div>
@@ -1475,21 +1520,21 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           {/* Short Feed Small vs LIVE Premium Tier Selector */}
           <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
             {[
-              { id: 'all' as const, label: 'All Tiers' },
-              { id: 'short_feed' as const, label: 'Short Feed (Small)' },
-              { id: 'live_premium' as const, label: 'LIVE Premium' },
-            ].map((t) => (
+              { id: 'all' as const, label: t.sendGiftTabAll },
+              { id: 'short_feed' as const, label: t.sendGiftTabShort },
+              { id: 'live_premium' as const, label: t.sendGiftTabLive },
+            ].map((tierOpt) => (
               <button
-                key={t.id}
+                key={tierOpt.id}
                 type="button"
-                onClick={() => setTierFilter(t.id)}
+                onClick={() => setTierFilter(tierOpt.id)}
                 className={`py-2 rounded-xl text-xs font-bold cursor-pointer ${
-                  tierFilter === t.id
+                  tierFilter === tierOpt.id
                     ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {t.label}
+                {tierOpt.label}
               </button>
             ))}
           </div>
@@ -1507,7 +1552,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
                 }`}
               >
-                {cat}
+                {translateCategory(cat, t)}
               </button>
             ))}
           </div>
@@ -1516,9 +1561,9 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               {[
-                { id: 'all' as const, label: 'All Creators' },
-                { id: 'female' as const, label: '♀ Female Match' },
-                { id: 'male' as const, label: '♂ Male Match' },
+                { id: 'all' as const, label: t.catalogAllCreators },
+                { id: 'female' as const, label: t.sendGiftGenderMatchF },
+                { id: 'male' as const, label: t.sendGiftGenderMatchM },
               ].map((g) => (
                 <button
                   key={g.id}
@@ -1547,7 +1592,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                       : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  {r}
+                  {r === 'All' ? t.all : translateRarity(r, t)}
                 </button>
               ))}
             </div>
@@ -1573,15 +1618,15 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
                         style={{ backgroundColor: `${color}22`, color }}
                       >
-                        {g.category}
+                        {translateCategory(g.category, t)}
                       </span>
                     </div>
                     <p className="text-xs text-[var(--text-secondary)] mt-1">{g.description}</p>
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <span className="font-mono-num text-xs font-extrabold text-[#FFD166]">
-                        🪙 {g.coinCost.toLocaleString()} coins
+                        🪙 {g.coinCost.toLocaleString()} {t.coins}
                         {g.recommendedFor && g.recommendedFor !== 'all'
-                          ? ` • ${g.recommendedFor === 'female' ? '♀ Female' : '♂ Male'}`
+                          ? ` • ${g.recommendedFor === 'female' ? t.catalogFemale : t.catalogMale}`
                           : ''}
                       </span>
                       <button
@@ -1589,7 +1634,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         onClick={() => setPickerGift(g)}
                         className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-bold cursor-pointer"
                       >
-                        <Send size={11} /> Send
+                        <Send size={11} /> {t.send}
                       </button>
                     </div>
                   </div>
@@ -1600,11 +1645,11 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
         </>
       ) : tab === 'packages' ? (
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {[
-              { id: 'all' as const, label: 'All Expense Packs' },
-              { id: 'female' as const, label: '♀ Female Creator Packs' },
-              { id: 'male' as const, label: '♂ Male Creator Packs' },
+              { id: 'all' as const, label: t.all },
+              { id: 'female' as const, label: t.sendGiftGenderFemale },
+              { id: 'male' as const, label: t.sendGiftGenderMale },
             ].map((g) => (
               <button
                 key={g.id}
@@ -1639,7 +1684,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                       {pkg.badge} • {pkg.expenseBand}
                     </span>
                     <span className="text-[11px] font-semibold text-[#25F4EE]">
-                      {pkg.dominantCategory}
+                      {translateCategory(pkg.dominantCategory, t)}
                     </span>
                   </div>
 
@@ -1667,7 +1712,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
 
                   <div className="pt-2 border-t border-[var(--border-color)] flex items-center justify-between">
                     <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
-                      🪙 {pkg.totalCoins.toLocaleString()} coins{' '}
+                      🪙 {pkg.totalCoins.toLocaleString()} {t.coins}{' '}
                       <span className="text-xs text-[var(--text-secondary)] font-normal">
                         (≈ NPR {pkg.priceNprEst.toLocaleString()})
                       </span>
@@ -1677,7 +1722,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                       onClick={() => setPickerPkg(pkg)}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold cursor-pointer"
                     >
-                      <Send size={12} /> Send Pack
+                      <Send size={12} /> {t.sendGiftSendPack}
                     </button>
                   </div>
                 </div>
@@ -1689,26 +1734,37 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
         <div className="space-y-4">
           {/* Received | Sent Tabs matching Reference Gift History */}
           <div className="grid grid-cols-3 gap-2 border-b border-[var(--border-color)] pb-1">
-            {(['received', 'sent', 'all'] as const).map((dir) => (
+            {([
+              { id: 'received' as const, label: t.catalogReceived },
+              { id: 'sent' as const, label: t.catalogSent },
+              { id: 'all' as const, label: t.all },
+            ]).map((dir) => (
               <button
-                key={dir}
+                key={dir.id}
                 type="button"
-                onClick={() => setHistoryFilter(dir)}
-                className={`py-2 text-xs font-bold capitalize border-b-2 transition-colors cursor-pointer ${
-                  historyFilter === dir
+                onClick={() => setHistoryFilter(dir.id)}
+                className={`py-2 text-xs font-bold border-b-2 transition-colors cursor-pointer ${
+                  historyFilter === dir.id
                     ? 'border-[#F23868] text-[var(--text-primary)]'
                     : 'border-transparent text-[var(--text-secondary)]'
                 }`}
               >
-                {dir}
+                {dir.label}
               </button>
             ))}
           </div>
 
           {filteredHistory.length === 0 ? (
             <TikNpEmptyState
-              title={`No ${historyFilter} gifts yet`}
-              subtitle="Send Nepal Short Feed or LIVE Premium gifts to see entries here."
+              title={formatT(t.catalogNoHistoryTitle, {
+                filter:
+                  historyFilter === 'received'
+                    ? t.catalogReceived
+                    : historyFilter === 'sent'
+                      ? t.catalogSent
+                      : t.all,
+              })}
+              subtitle={t.catalogNoHistorySub}
             />
           ) : (
             <div className="space-y-2.5">
@@ -1735,16 +1791,20 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                                 : 'bg-[#25F4EE]/15 text-[#25F4EE]'
                             }`}
                           >
-                            {gender === 'female' ? '♀ Female' : gender === 'male' ? '♂ Male' : '👥 Duo'}
+                            {gender === 'female'
+                              ? t.catalogFemale
+                              : gender === 'male'
+                                ? t.catalogMale
+                                : t.catalogDuo}
                           </span>
                           <span className="px-2 py-0.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-[9px] font-semibold text-[var(--text-secondary)]">
-                            {cat}
+                            {translateCategory(cat, t)}
                           </span>
                         </div>
                         <div className="text-xs text-[var(--text-secondary)] mt-0.5">
                           {gh.direction === 'sent'
-                            ? `Sent ${gh.giftName}`
-                            : `Sent you ${gh.giftName}`}{' '}
+                            ? formatT(t.catalogSentItem, { name: gh.giftName })
+                            : formatT(t.catalogReceivedItem, { name: gh.giftName })}{' '}
                           • {gh.createdAtLabel}
                         </div>
                       </div>
@@ -1802,6 +1862,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
 
 export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { preferences, showMessage } = useTikNp();
+  const { t } = useTikNpI18n();
   const threshold = 2000;
   const pct = Math.min(100, Math.round((preferences.creatorEarnedCoins / threshold) * 100));
   const sampleSplit100 = computeGiftCoinSplit(100);
@@ -1818,7 +1879,7 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
           <ArrowLeft size={16} />
         </button>
         <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-          Creator Earnings
+          {t.earningsTitle}
         </h1>
       </div>
 
@@ -1826,13 +1887,13 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              Lifetime Gift Earnings
+              {t.earningsNetCoins}
             </div>
             <div className="font-display font-mono-num text-3xl font-extrabold text-[#25F4EE] mt-1">
-              {preferences.creatorEarnedCoins.toLocaleString()} coins
+              {preferences.creatorEarnedCoins.toLocaleString()} {t.coins}
             </div>
             <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Est. NPR {(preferences.creatorEarnedCoins * 0.9).toLocaleString()} after creator split
+              {t.earningsEstNpr}: NPR {(preferences.creatorEarnedCoins * 0.9).toLocaleString()}
             </div>
           </div>
           <Coin3DBadge size={46} spin />
@@ -1840,9 +1901,11 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
 
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs">
-            <span className="text-[var(--text-secondary)]">Payout Eligibility Threshold</span>
+            <span className="text-[var(--text-secondary)]">
+              {t.earningsThresholdTitle}
+            </span>
             <span className="font-mono-num font-bold text-[#22C55E]">
-              {preferences.creatorEarnedCoins.toLocaleString()} / {threshold.toLocaleString()} coins ({pct}%)
+              {preferences.creatorEarnedCoins.toLocaleString()} / {threshold.toLocaleString()} {t.coins} ({pct}%)
             </span>
           </div>
           <div className="h-2.5 rounded-full bg-[var(--bg-primary)] overflow-hidden">
@@ -1858,23 +1921,30 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
       <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
         <div className="flex items-center justify-between gap-2">
           <div className="font-display text-sm font-bold text-[var(--text-primary)]">
-            Double-Entry Creator Share Rule
+            {t.earningsRuleTitle}
           </div>
           <span className="font-mono-num text-[11px] font-bold text-[#22C55E]">
-            {sampleSplit100.creatorSharePct}% Creator · {100 - sampleSplit100.creatorSharePct}% Platform Pool
+            {formatT(t.earningsShareRuleRatio, {
+              creator: sampleSplit100.creatorSharePct,
+              pool: 100 - sampleSplit100.creatorSharePct,
+            })}
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
           <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
-            <div className="font-bold text-[var(--text-primary)]">Standard Gifts (5 – 5,000 🪙)</div>
+            <div className="font-bold text-[var(--text-primary)]">
+              {t.earningsStandardTitle}
+            </div>
             <div className="font-mono-num text-[11px] text-[#25F4EE]">
-              Sender -{sampleSplit100.senderDebitCoins} 🪙 → Creator +{sampleSplit100.receiverCreditCoins} 🪙 · Pool {sampleSplit100.platformFeeCoins}
+              -{sampleSplit100.senderDebitCoins} 🪙 → +{sampleSplit100.receiverCreditCoins} 🪙 · {formatT(t.sendGiftPoolSplit, { amount: sampleSplit100.platformFeeCoins })}
             </div>
           </div>
           <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
-            <div className="font-bold text-[var(--text-primary)]">1🪙 Micro-Tip Boost</div>
+            <div className="font-bold text-[var(--text-primary)]">
+              {t.earningsRuleMicro}
+            </div>
             <div className="font-mono-num text-[11px] text-[#FFD166]">
-              Sender -{sampleMicro1.senderDebitCoins} 🪙 → Creator +{sampleMicro1.receiverCreditCoins} 🪙 ({sampleMicro1.creatorSharePct}% tip)
+              -{sampleMicro1.senderDebitCoins} 🪙 → +{sampleMicro1.receiverCreditCoins} 🪙 ({sampleMicro1.creatorSharePct}%)
             </div>
           </div>
         </div>
@@ -1883,21 +1953,22 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
       <div className="p-4 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/40 flex items-start gap-3 text-xs text-[var(--text-primary)]">
         <ShieldAlert size={20} className="text-[#F59E0B] shrink-0 mt-0.5" />
         <div className="space-y-1">
-          <div className="font-bold text-sm">Creator Cash-Out Temporarily Paused</div>
+          <div className="font-bold text-sm">
+            {t.earningsPausedTitle}
+          </div>
           <p className="text-[var(--text-secondary)]">
-            TikNP Nepal creator bank/wallet withdrawals are currently paused under compliance & policy review. Earned coins remain safely credited to your ledger.
+            {t.earningsCashoutNotice}
           </p>
         </div>
       </div>
 
       <button
         type="button"
-        onClick={() =>
-          showMessage('Payout request queued — withdrawals remain paused under policy review')
-        }
+        onClick={() => showMessage(t.earningsPayoutToast)}
         className="w-full py-3 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#F59E0B] flex items-center justify-center gap-2 cursor-pointer btn-3d"
       >
-        <AlertCircle size={15} className="text-[#F59E0B]" /> Request Payout Review
+        <AlertCircle size={15} className="text-[#F59E0B]" />{' '}
+        {t.earningsRequestBtn}
       </button>
     </div>
   );

@@ -50,6 +50,9 @@ export interface CreatorProfile {
   genreKey: string;
   gender: CreatorGender;
   isLiveNow: boolean;
+  facebookUrl?: string;
+  youtubeUrl?: string;
+  websiteUrl?: string;
 }
 
 export interface VideoPost {
@@ -76,6 +79,8 @@ export interface VideoPost {
   textOverlay?: string;
   isDraft: boolean;
   visibility: string;
+  isTemporary?: boolean;
+  expiresAtEpoch?: number | null;
   createdAtLabel: string;
   createdAtEpoch: number;
 }
@@ -147,6 +152,22 @@ export interface LivePkBattle {
   surgeWindowSec?: number;
   surgeMultiplier?: number;
   hostWinStreak?: number;
+}
+
+export interface PkBattleHistoryRecord {
+  id: string;
+  sessionId: string;
+  hostName: string;
+  hostUsername: string;
+  opponentName: string;
+  opponentUsername: string;
+  hostScore: number;
+  opponentScore: number;
+  winnerSide: 'host' | 'opponent' | 'draw';
+  durationSec: number;
+  totalCoins: number;
+  topContributor: string;
+  endedAt: number;
 }
 
 export interface LiveStageRules {
@@ -264,6 +285,11 @@ export interface ExpenseGiftPackage {
 
 export interface GiftCelebrationEvent {
   id: number;
+  giftId?: string;
+  category?: GiftCategory;
+  rarity?: GiftRarity;
+  isPackage?: boolean;
+  packageEmojis?: string[];
   senderUsername: string;
   recipientName: string;
   recipientUsername?: string;
@@ -364,6 +390,9 @@ export interface UserPreferencesState {
   myUsername: string;
   myBio: string;
   myLocation: string;
+  myFacebookUrl?: string;
+  myYoutubeUrl?: string;
+  myWebsiteUrl?: string;
   coinBalance: number;
   totalPurchasedCoins: number;
   totalSpentCoins: number;
@@ -372,12 +401,19 @@ export interface UserPreferencesState {
   privateAccount: boolean;
   allowComments: boolean;
   allowDuets: boolean;
+  allowDownloads: boolean;
   showActivityStatus: boolean;
   pushLikes: boolean;
   pushComments: boolean;
   pushFollowers: boolean;
   pushLive: boolean;
   language: string;
+  powerEfficiencyAuto: boolean;
+  powerEfficiencyForced: boolean;
+  hapticsEnabled: boolean;
+  soundEffectsEnabled: boolean;
+  screenTimeLimitMin: number;
+  accountStatus: 'active' | 'deactivated_temp';
   backendHost: string;
   backendUseTls: boolean;
   apiPort: number;

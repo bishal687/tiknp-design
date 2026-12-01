@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   Bell,
@@ -20,6 +20,10 @@ import {
   GiftCelebrationOverlay,
   MoreMenuBottomSheet,
 } from './components/ModalsAndSheets';
+import { OfflineIndicator } from './components/PWAComponents';
+import { triggerHaptic, usePowerEfficiency } from './services/tiknpEffects';
+import { I18nProvider, useI18n } from './i18n/I18nContext';
+import { giftAnimationEngine } from './engine/GiftAnimationEngine';
 import { AuthScreen, SplashGateScreen } from './screens/AuthScreen';
 import { FeedScreen } from './screens/FeedScreen';
 import {
@@ -58,6 +62,8 @@ const AppShell: React.FC = () => {
     toast,
     clearToast,
     preferences,
+    updatePrivacyAndPrefs,
+    showMessage,
     unreadTotalCount,
     unreadNotificationsCount,
     latestGiftCelebration,
@@ -68,25 +74,56 @@ const AppShell: React.FC = () => {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showCreateMenu, setShowCreateMenu] = useState(false);
 
-  const currentRoute = history[history.length - 1];
+  const currentRoute: AppRoute = history[history.length - 1] ?? { name: 'Home' };
 
-  const navigate = useCallback((route: AppRoute) => {
-    setHistory((prev) => {
-      const top = prev[prev.length - 1];
-      if (JSON.stringify(top) === JSON.stringify(route)) return prev;
-      if (route.name === 'Splash' || route.name === 'Auth') return [route];
-      if (TOP_LEVEL_ROUTES.has(route.name) && top?.name === 'Splash') return [route];
-      return [...prev.slice(-24), route];
-    });
-  }, []);
+  const { t: tCopy } = useI18n();
+  const { isPowerSaving } = usePowerEfficiency(
+    preferences.powerEfficiencyAuto,
+    preferences.powerEfficiencyForced
+  );
+
+  // Sync power-efficiency CSS attribute and gift engine pacing globally
+  useEffect(() => {
+    document.documentElement.setAttribute('data-power-save', isPowerSaving ? 'true' : 'false');
+    giftAnimationEngine.setPowerSaving(isPowerSaving);
+  }, [isPowerSaving]);
+
+  // Tactile haptic pulse when gift celebration triggers
+  useEffect(() => {
+    if (latestGiftCelebration) {
+      triggerHaptic('gift', preferences.hapticsEnabled);
+    }
+  }, [latestGiftCelebration, preferences.hapticsEnabled]);
+
+  const navigate = useCallback(
+    (route: AppRoute) => {
+      triggerHaptic('tap', preferences.hapticsEnabled);
+      if (
+        preferences.accountStatus === 'deactivated_temp' &&
+        (route.name === 'Create' || route.name === 'GoLivePreview')
+      ) {
+        showMessage(tCopy.reactivateWarn);
+        return;
+      }
+      setHistory((prev) => {
+        const top = prev[prev.length - 1];
+        if (JSON.stringify(top) === JSON.stringify(route)) return prev;
+        if (route.name === 'Splash' || route.name === 'Auth') return [route];
+        if (TOP_LEVEL_ROUTES.has(route.name) && top?.name === 'Splash') return [route];
+        return [...prev.slice(-24), route];
+      });
+    },
+    [preferences.hapticsEnabled, preferences.accountStatus, showMessage, tCopy.reactivateWarn]
+  );
 
   const replaceTop = useCallback((route: AppRoute) => {
     setHistory((prev) => [...prev.slice(0, -1), route]);
   }, []);
 
   const goBack = useCallback(() => {
+    triggerHaptic('tap', preferences.hapticsEnabled);
     setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : [{ name: 'Home' }]));
-  }, []);
+  }, [preferences.hapticsEnabled]);
 
   const isAuthOrSplash = currentRoute.name === 'Splash' || currentRoute.name === 'Auth';
   const showMobileBottomNav = !isAuthOrSplash && TOP_LEVEL_ROUTES.has(currentRoute.name);
@@ -202,20 +239,20 @@ const AppShell: React.FC = () => {
   };
 
   const primaryNav: { name: AppRoute['name']; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { name: 'Home', label: 'Home', icon: <Home size={18} /> },
-    { name: 'Discover', label: 'Discover', icon: <Compass size={18} /> },
-    { name: 'Create', label: 'Create', icon: <Plus size={18} /> },
-    { name: 'Inbox', label: 'Inbox', icon: <MessageSquare size={18} />, badge: unreadTotalCount },
-    { name: 'Profile', label: 'Profile', icon: <User size={18} /> },
+    { name: 'Home', label: tCopy.home, icon: <Home size={18} /> },
+    { name: 'Discover', label: tCopy.discover, icon: <Compass size={18} /> },
+    { name: 'Create', label: tCopy.create, icon: <Plus size={18} /> },
+    { name: 'Inbox', label: tCopy.inbox, icon: <MessageSquare size={18} />, badge: unreadTotalCount },
+    { name: 'Profile', label: tCopy.profile, icon: <User size={18} /> },
   ];
 
   const secondaryNav: { route: AppRoute; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { route: { name: 'LiveDiscovery' }, label: 'LIVE Hub', icon: <Radio size={17} className="text-[#F23868]" /> },
-    { route: { name: 'Notifications' }, label: 'Alerts', icon: <Bell size={17} />, badge: unreadNotificationsCount },
-    { route: { name: 'Wallet' }, label: 'Wallet', icon: <Wallet size={17} className="text-[#FFD166]" /> },
-    { route: { name: 'GiftCatalog' }, label: 'Gifts', icon: <Gift size={17} className="text-[#9B5DE5]" /> },
-    { route: { name: 'Settings' }, label: 'Settings', icon: <Settings size={17} /> },
-    { route: { name: 'BackendCenter' }, label: 'Backend', icon: <Activity size={17} className="text-[#25F4EE]" /> },
+    { route: { name: 'LiveDiscovery' }, label: tCopy.liveHub, icon: <Radio size={17} className="text-[#F23868]" /> },
+    { route: { name: 'Notifications' }, label: tCopy.alerts, icon: <Bell size={17} />, badge: unreadNotificationsCount },
+    { route: { name: 'Wallet' }, label: tCopy.wallet, icon: <Wallet size={17} className="text-[#FFD166]" /> },
+    { route: { name: 'GiftCatalog' }, label: tCopy.gifts, icon: <Gift size={17} className="text-[#9B5DE5]" /> },
+    { route: { name: 'Settings' }, label: tCopy.settings, icon: <Settings size={17} /> },
+    { route: { name: 'BackendCenter' }, label: tCopy.backend, icon: <Activity size={17} className="text-[#25F4EE]" /> },
   ];
 
   return (
@@ -245,11 +282,14 @@ const AppShell: React.FC = () => {
                   <button
                     key={item.name}
                     type="button"
-                    onClick={() =>
-                      item.name === 'Create'
-                        ? setShowCreateMenu(true)
-                        : navigate({ name: item.name } as AppRoute)
-                    }
+                    onClick={() => {
+                      if (item.name === 'Create') {
+                        triggerHaptic('button3d', preferences.hapticsEnabled);
+                        setShowCreateMenu(true);
+                      } else {
+                        navigate({ name: item.name } as AppRoute);
+                      }
+                    }}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                       active
                         ? 'bg-[var(--accent)]/15 text-[var(--accent)] shadow-[0_6px_18px_rgba(242,56,104,0.18)] btn-3d'
@@ -309,7 +349,7 @@ const AppShell: React.FC = () => {
                 onClick={() => navigate({ name: 'Auth' })}
                 className="w-full py-2 rounded-xl bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
               >
-                Sign In / Sign Up
+                {tCopy.signInSignUp}
               </button>
             )}
           </div>
@@ -328,6 +368,18 @@ const AppShell: React.FC = () => {
             : 'overflow-y-auto'
         }`}
       >
+        {preferences.accountStatus === 'deactivated_temp' && !isAuthOrSplash && (
+          <div className="sticky top-0 z-50 px-4 py-2 bg-[#FFD166] text-[#090612] text-xs font-extrabold flex items-center justify-between gap-2 shadow-lg">
+            <span>{tCopy.deactivatedBanner}</span>
+            <button
+              type="button"
+              onClick={() => updatePrivacyAndPrefs({ accountStatus: 'active' })}
+              className="px-3 py-1 rounded-full bg-[#090612] text-white text-[11px] font-bold cursor-pointer shrink-0"
+            >
+              {tCopy.reactivateNow}
+            </button>
+          </div>
+        )}
         {renderScreen()}
       </main>
 
@@ -341,8 +393,11 @@ const AppShell: React.FC = () => {
                 <button
                   key="Create"
                   type="button"
-                  onClick={() => setShowCreateMenu(true)}
-                  aria-label="Create video or Go LIVE"
+                  onClick={() => {
+                    triggerHaptic('button3d', preferences.hapticsEnabled);
+                    setShowCreateMenu(true);
+                  }}
+                  aria-label={tCopy.navCreateAria}
                   className="w-11 h-8 rounded-xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#FF7B54] p-[2px] shadow-[0_0_16px_rgba(242,56,104,0.45)] cursor-pointer btn-3d"
                 >
                   <span className="w-full h-full rounded-[10px] bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-primary)]">
@@ -398,14 +453,29 @@ const AppShell: React.FC = () => {
         celebration={latestGiftCelebration}
         onDismiss={clearGiftCelebration}
       />
+      <OfflineIndicator label={tCopy.offlineBanner} />
     </div>
+  );
+};
+
+const I18nProviderBridge: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { preferences, updatePrivacyAndPrefs } = useTikNp();
+  return (
+    <I18nProvider
+      language={preferences.language}
+      onChangeLanguage={(nextLanguage) => updatePrivacyAndPrefs({ language: nextLanguage })}
+    >
+      {children}
+    </I18nProvider>
   );
 };
 
 export function App() {
   return (
     <TikNpProvider>
-      <AppShell />
+      <I18nProviderBridge>
+        <AppShell />
+      </I18nProviderBridge>
     </TikNpProvider>
   );
 }

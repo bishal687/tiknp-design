@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
+  Clock,
   Eye,
   Flame,
   Hash,
@@ -13,8 +14,10 @@ import {
   Search,
   Share2,
   Sparkles,
+  Trash2,
   Users,
   Video,
+  WifiOff,
   X,
 } from 'lucide-react';
 import { AppRoute, CreatorGender } from '../types/tiknp';
@@ -26,6 +29,17 @@ import {
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import { SearchTab, searchTikNpCatalog } from '../engine/tiknpAlgorithms';
+import { useOnlineStatus } from '../hooks/usePWAInstall';
+import {
+  cacheLatestVideos,
+  clearSearchHistory,
+  getCachedOfflineVideos,
+  loadSearchHistory,
+  removeSearchHistoryTerm,
+  saveSearchHistoryTerm,
+  triggerHaptic,
+} from '../services/tiknpEffects';
+import { formatT, translateGenre, useTikNpI18n } from '../i18n/translations';
 import {
   CreatorAvatar,
   LivePulseBadge,
@@ -34,6 +48,7 @@ import {
   VerifiedBadge,
 } from '../components/CommonComponents';
 import { CommentsBottomSheet, SendCoinsBottomSheet } from '../components/ModalsAndSheets';
+import { ShareSheetModal, ShareTargetPayload } from '../components/ShareSheetModal';
 
 const GENRE_CHIPS = ['All', 'Travel', 'Food', 'Music', 'Comedy', 'Gaming', 'Technology', 'Sports', 'Fashion'];
 
@@ -49,12 +64,33 @@ const SEARCH_TABS: { id: SearchTab; label: string }[] = [
 export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
   onNavigate,
 }) => {
-  const { state, publishedPosts, toggleFollow } = useTikNp();
+  const { state, preferences, publishedPosts, toggleFollow } = useTikNp();
+  const isOnline = useOnlineStatus();
+  const { t } = useTikNpI18n();
+
   const [query, setQuery] = useState('');
+  const [searchHistory, setSearchHistory] = useState<string[]>(() => loadSearchHistory());
   const [activeTab, setActiveTab] = useState<SearchTab>('top');
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [genderFilter, setGenderFilter] = useState<'all' | CreatorGender>('all');
   const [sortBy, setSortBy] = useState<'relevance' | 'popular' | 'recent'>('relevance');
+
+  useEffect(() => {
+    if (isOnline && publishedPosts.length > 0) {
+      cacheLatestVideos(publishedPosts);
+    }
+  }, [isOnline, publishedPosts]);
+
+  const offlineVideos = useMemo(() => getCachedOfflineVideos(), []);
+  const top5NepalHashtags = useMemo(
+    () => [...TRENDING_HASHTAGS].sort((a, b) => b.viewsCount - a.viewsCount).slice(0, 5),
+    []
+  );
+
+  const commitSearchTerm = (term: string) => {
+    if (!term.trim()) return;
+    setSearchHistory(saveSearchHistoryTerm(term));
+  };
 
   const searchResults = useMemo(
     () =>
@@ -65,11 +101,11 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
         sortBy,
         creators: state.creators,
         tracks: MUSIC_TRACKS,
-        posts: publishedPosts,
+        posts: !isOnline && offlineVideos.length > 0 ? offlineVideos : publishedPosts,
         hashtags: TRENDING_HASHTAGS,
         liveSessions: state.liveSessions,
       }),
-    [query, selectedGenre, genderFilter, sortBy, state.creators, publishedPosts, state.liveSessions]
+    [query, selectedGenre, genderFilter, sortBy, state.creators, isOnline, offlineVideos, publishedPosts, state.liveSessions]
   );
 
   const totalHits =
@@ -83,16 +119,28 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
     activeTab === 'top' || activeTab === section;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6 scene-3d">
+    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6">
+      {/* Offline Indicator Banner */}
+      {!isOnline && (
+        <div className="p-3 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/45 flex items-center justify-between gap-2 text-xs font-bold text-[#FFD166]">
+          <span className="flex items-center gap-2">
+            <WifiOff size={15} /> {t.offlineBanner}
+          </span>
+          <span className="font-mono-num">
+            {offlineVideos.length} {t.discoverCachedBadge}
+          </span>
+        </div>
+      )}
+
       {/* Header & Search */}
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
-              Discover Nepal
+              {t.discoverHeaderTitle}
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Weighted search across creators, Nepali sounds, hashtags, clips &amp; LIVE rooms
+              {t.discoverHeaderSubtitle}
             </p>
           </div>
           <button
@@ -100,11 +148,17 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
             onClick={() => onNavigate({ name: 'LiveDiscovery' })}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F23868]/15 border border-[#F23868]/45 text-[#F23868] text-xs font-bold hover:bg-[#F23868]/25 btn-3d whitespace-nowrap cursor-pointer"
           >
-            <Radio size={14} /> LIVE Hub
+            <Radio size={14} /> {t.liveHub}
           </button>
         </div>
 
-        <div className="relative">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            commitSearchTerm(query);
+          }}
+          className="relative"
+        >
           <Search
             size={18}
             className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
@@ -113,49 +167,142 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search creators (@sana_rai), #Pokhara, Sarangi, momo, PK..."
+            onBlur={() => {
+              if (query.trim().length >= 2) commitSearchTerm(query);
+            }}
+            placeholder={t.discoverSearchPlaceholder}
             className="w-full pl-11 pr-10 py-3 rounded-2xl bg-[var(--bg-secondary)] glass-3d border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              aria-label="Clear search"
+              aria-label={t.discoverClearSearchAria}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
               <X size={16} />
             </button>
           )}
+        </form>
+
+        {/* Recent Search History (3D styled list before typing) */}
+        {!query.trim() && searchHistory.length > 0 && (
+          <div className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] glass-3d border border-[var(--border-color)] space-y-2 card-3d">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                <Clock size={13} className="text-[#25F4EE]" /> {t.discoverRecentSearches}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSearchHistory(clearSearchHistory())}
+                className="text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[#EF4444] inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Trash2 size={11} /> {t.discoverClearHistory}
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {searchHistory.map((term) => (
+                <div
+                  key={term}
+                  className="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] card-3d"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('tap', preferences.hapticsEnabled);
+                      setQuery(term);
+                    }}
+                    className="hover:text-[#25F4EE] cursor-pointer"
+                  >
+                    {term}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSearchHistory(removeSearchHistoryTerm(term))}
+                    aria-label={formatT(t.discoverRemoveTermAria, { term })}
+                    className="w-4 h-4 rounded-full hover:bg-white/10 flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Top 5 Trending Hashtags in Nepal */}
+        <div className="p-4 rounded-3xl bg-gradient-to-r from-[#F23868]/10 via-[var(--bg-secondary)] to-[#25F4EE]/10 glass-3d border border-[var(--border-color)] space-y-2.5 card-3d scene-3d">
+          <div className="flex items-center justify-between">
+            <span className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
+              <Flame size={15} className="text-[#F23868]" /> {t.discoverTrendingHashtags}
+            </span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#25F4EE]">
+              {t.discoverTapExplore}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {top5NepalHashtags.map((h, idx) => (
+              <button
+                key={h.tag}
+                type="button"
+                onClick={() => {
+                  triggerHaptic('button3d', preferences.hapticsEnabled);
+                  onNavigate({ name: 'HashtagDetail', tag: h.tag });
+                }}
+                className="p-2.5 rounded-2xl bg-[var(--bg-primary)]/85 border border-[var(--border-color)] hover:border-[#25F4EE] text-left card-3d cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-[10px] font-mono-num text-[#FFD166] font-bold">
+                  <span>#{idx + 1} {t.discoverTrendingBadge}</span>
+                  <span>{formatCompactCount(h.viewsCount)}</span>
+                </div>
+                <div className="text-xs font-extrabold text-[var(--text-primary)] truncate mt-0.5">
+                  {h.tag}
+                </div>
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* TikTok-style Search Entity Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {SEARCH_TABS.map((t) => {
+          {SEARCH_TABS.map((tabItem) => {
             const count =
-              t.id === 'top'
+              tabItem.id === 'top'
                 ? totalHits
-                : t.id === 'creators'
+                : tabItem.id === 'creators'
                   ? searchResults.creators.length
-                  : t.id === 'music'
+                  : tabItem.id === 'music'
                     ? searchResults.music.length
-                    : t.id === 'videos'
+                    : tabItem.id === 'videos'
                       ? searchResults.videos.length
-                      : t.id === 'hashtags'
+                      : tabItem.id === 'hashtags'
                         ? searchResults.hashtags.length
                         : searchResults.live.length;
-            const active = activeTab === t.id;
+            const active = activeTab === tabItem.id;
+            const tabLabel =
+              tabItem.id === 'top'
+                ? t.discoverTabAll
+                : tabItem.id === 'creators'
+                  ? t.discoverTabCreators
+                  : tabItem.id === 'music'
+                    ? t.discoverTabSounds
+                    : tabItem.id === 'videos'
+                      ? t.discoverTabVideos
+                      : tabItem.id === 'hashtags'
+                        ? t.discoverTabHashtags
+                        : t.discoverTabLive;
             return (
               <button
-                key={t.id}
+                key={tabItem.id}
                 type="button"
-                onClick={() => setActiveTab(t.id)}
+                onClick={() => setActiveTab(tabItem.id)}
                 className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   active
                     ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white btn-3d'
                     : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {t.label} <span className="font-mono-num opacity-75">({count})</span>
+                {tabLabel} <span className="font-mono-num opacity-75">({count})</span>
               </button>
             );
           })}
@@ -177,7 +324,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                       : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {g}
+                  {translateGenre(g, t)}
                 </button>
               );
             })}
@@ -186,9 +333,9 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
               {[
-                { id: 'all' as const, label: 'All' },
-                { id: 'female' as const, label: '♀ Female' },
-                { id: 'male' as const, label: '♂ Male' },
+                { id: 'all' as const, label: t.all },
+                { id: 'female' as const, label: t.catalogFemale },
+                { id: 'male' as const, label: t.catalogMale },
               ].map((g) => (
                 <button
                   key={g.id}
@@ -217,7 +364,11 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                       : 'text-[var(--text-secondary)]'
                   }`}
                 >
-                  {s}
+                  {s === 'relevance'
+                    ? t.discoverSortRelevance
+                    : s === 'popular'
+                      ? t.discoverSortPopular
+                      : t.discoverSortRecent}
                 </button>
               ))}
             </div>
@@ -227,9 +378,9 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
 
       {totalHits === 0 ? (
         <TikNpEmptyState
-          title="No Matching Results"
-          subtitle="Try another keyword, clear gender filter, or switch back to All genres."
-          actionLabel="Reset Search"
+          title={t.discoverNoResults}
+          subtitle={t.discoverTryDifferent}
+          actionLabel={t.discoverResetSearch}
           onAction={() => {
             setQuery('');
             setSelectedGenre('All');
@@ -239,30 +390,41 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
         />
       ) : (
         <>
-          {/* LIVE Now Strip */}
+          {/* LIVE Now Strip (3D animated cards with real-time viewers & creator status) */}
           {showSection('live') && searchResults.live.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <Radio size={16} className="text-[#F23868]" /> LIVE Now
+                  <Radio size={16} className="text-[#F23868]" /> {t.discoverActiveLive} ({searchResults.live.length})
                 </h2>
                 <button
                   type="button"
                   onClick={() => onNavigate({ name: 'LiveDiscovery' })}
                   className="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                 >
-                  See all
+                  {t.discoverSeeAll}
                 </button>
               </div>
-              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+              <div
+                className={
+                  activeTab === 'live'
+                    ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 scene-3d'
+                    : 'flex gap-3 overflow-x-auto no-scrollbar pb-2 scene-3d'
+                }
+              >
                 {searchResults.live.map(({ item: s, matchReason }) => (
                   <button
                     key={s.id}
                     type="button"
-                    onClick={() => onNavigate({ name: 'LiveRoom', sessionId: s.id })}
-                    className="w-64 shrink-0 rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#F23868] text-left card-3d cursor-pointer"
+                    onClick={() => {
+                      triggerHaptic('button3d', preferences.hapticsEnabled);
+                      onNavigate({ name: 'LiveRoom', sessionId: s.id });
+                    }}
+                    className={`${
+                      activeTab === 'live' ? 'w-full' : 'w-64 shrink-0'
+                    } rounded-2xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-secondary)] glass-3d hover:border-[#F23868] text-left card-3d cursor-pointer`}
                   >
-                    <div className="relative h-28 bg-black">
+                    <div className="relative h-32 bg-black">
                       <img
                         src={getGenreCoverUrl(s.genreKey)}
                         alt={s.title}
@@ -270,11 +432,11 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                         className="w-full h-full object-cover opacity-85"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/30" />
-                      <div className="absolute top-2.5 left-2.5">
-                        <LivePulseBadge label="LIVE" />
+                      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                        <LivePulseBadge label={s.pkBattle?.isActive ? t.pkLiveTag : t.live} />
                       </div>
-                      <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/60 text-white text-[10px] font-mono-num font-bold flex items-center gap-1">
-                        <Eye size={11} /> {formatCompactCount(s.viewerCount)}
+                      <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-mono-num font-bold flex items-center gap-1 border border-white/15">
+                        <Eye size={11} className="text-[#25F4EE]" /> {formatCompactCount(s.viewerCount)}
                       </div>
                       <div className="absolute bottom-2 left-2.5 right-2.5 text-white text-xs font-bold line-clamp-1">
                         {s.title}
@@ -282,10 +444,15 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                     </div>
                     <div className="p-2.5 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <CreatorAvatar displayName={s.hostName} size={26} />
-                        <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                          @{s.hostUsername}
-                        </span>
+                        <CreatorAvatar displayName={s.hostName} size={28} isLive />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                            @{s.hostUsername}
+                          </div>
+                          <div className="text-[10px] text-[#22C55E] font-semibold">
+                            {t.discoverBroadcasting} · {s.category}
+                          </div>
+                        </div>
                       </div>
                       <span className="text-[10px] text-[#25F4EE] font-semibold shrink-0">
                         {matchReason}
@@ -301,7 +468,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           {showSection('creators') && searchResults.creators.length > 0 && (
             <section className="space-y-3">
               <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                <Users size={16} className="text-[#25F4EE]" /> Creators
+                <Users size={16} className="text-[#25F4EE]" /> {t.discoverTabCreators}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {searchResults.creators.map(({ item: c, matchReason }) => (
@@ -326,7 +493,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                           @{c.username} · {matchReason}
                         </div>
                         <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
-                          {formatCompactCount(c.followersCount)} followers · {c.location}
+                          {formatCompactCount(c.followersCount)} {t.followers} · {c.location}
                         </div>
                       </div>
                     </button>
@@ -339,7 +506,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                           : 'bg-[var(--accent)] text-white btn-3d'
                       }`}
                     >
-                      {c.isFollowing ? 'Following' : 'Follow'}
+                      {c.isFollowing ? t.following : t.follow}
                     </button>
                   </div>
                 ))}
@@ -351,7 +518,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           {showSection('music') && searchResults.music.length > 0 && (
             <section className="space-y-3">
               <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                <Music size={16} className="text-[#9B5DE5]" /> Music &amp; Nepali Sounds
+                <Music size={16} className="text-[#9B5DE5]" /> {t.discoverMusicSounds}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {searchResults.music.map(({ item: sound, matchReason }) => (
@@ -375,7 +542,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                         {sound.artist} · {matchReason}
                       </div>
                       <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
-                        {formatCompactCount(sound.usesCount)} videos · {sound.durationSec}s
+                        {formatCompactCount(sound.usesCount)} {t.discoverTabVideos} · {sound.durationSec}s
                       </div>
                     </div>
                     <Play size={16} className="text-[var(--accent)] shrink-0" />
@@ -389,7 +556,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           {showSection('hashtags') && searchResults.hashtags.length > 0 && (
             <section className="space-y-3">
               <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                <Flame size={16} className="text-[#FF7B54]" /> Hashtags
+                <Flame size={16} className="text-[#FF7B54]" /> {t.discoverTabHashtags}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                 {searchResults.hashtags.map(({ item: h, matchReason }) => (
@@ -404,7 +571,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                       <span className="truncate">{h.tag.replace(/^#/, '')}</span>
                     </div>
                     <div className="mt-1 text-[11px] font-mono-num text-[var(--text-secondary)]">
-                      {formatCompactCount(h.viewsCount)} views · {matchReason}
+                      {formatCompactCount(h.viewsCount)} {t.discoverViews} · {matchReason}
                     </div>
                   </button>
                 ))}
@@ -416,13 +583,13 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           {showSection('videos') && (
             <section className="space-y-3">
               <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                <Sparkles size={16} className="text-[#FFD166]" /> Videos
+                <Sparkles size={16} className="text-[#FFD166]" /> {t.discoverTabVideos}
               </h2>
               {searchResults.videos.length === 0 ? (
                 <TikNpEmptyState
-                  title="No Matching Videos"
-                  subtitle="Try clearing your search filter or switching to another Nepal genre."
-                  actionLabel="Reset Filters"
+                  title={t.discoverNoResults}
+                  subtitle={t.discoverTryDifferent}
+                  actionLabel={t.discoverResetFilters}
                   onAction={() => {
                     setQuery('');
                     setSelectedGenre('All');
@@ -477,12 +644,13 @@ export const HashtagDetailScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ tag, onBack, onNavigate }) => {
   const { publishedPosts } = useTikNp();
+  const { t } = useTikNpI18n();
   const normalized = tag.startsWith('#') ? tag : `#${tag}`;
   const summary = TRENDING_HASHTAGS.find(
     (h) => h.tag.toLowerCase() === normalized.toLowerCase()
   );
   const matchingPosts = publishedPosts.filter((p) =>
-    p.hashtags.some((t) => t.toLowerCase() === normalized.toLowerCase())
+    p.hashtags.some((tg) => tg.toLowerCase() === normalized.toLowerCase())
   );
 
   return (
@@ -508,8 +676,8 @@ export const HashtagDetailScreen: React.FC<{
               {normalized}
             </div>
             <div className="text-xs font-mono-num text-[var(--text-secondary)] mt-1">
-              {formatCompactCount(summary?.viewsCount ?? matchingPosts.length * 140000)} views •{' '}
-              {formatCompactCount(summary?.postsCount ?? matchingPosts.length)} videos
+              {formatCompactCount(summary?.viewsCount ?? matchingPosts.length * 140000)} {t.discoverViews} •{' '}
+              {formatCompactCount(summary?.postsCount ?? matchingPosts.length)} {t.discoverTabVideos}
             </div>
           </div>
         </div>
@@ -518,15 +686,15 @@ export const HashtagDetailScreen: React.FC<{
           onClick={() => onNavigate({ name: 'Create' })}
           className="px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
         >
-          Use Hashtag in Studio
+          {formatT(t.hashtagCreateWith, { tag: normalized })}
         </button>
       </div>
 
       {matchingPosts.length === 0 ? (
         <TikNpEmptyState
-          title={`No videos for ${normalized}`}
-          subtitle="Be the first creator to publish a clip with this Nepal hashtag."
-          actionLabel="Create Video"
+          title={formatT(t.discoverNoHashtagVideos, { tag: normalized })}
+          subtitle={t.discoverNoHashtagVideosSub}
+          actionLabel={t.createShortTitle}
           onAction={() => onNavigate({ name: 'Create' })}
         />
       ) : (
@@ -563,6 +731,7 @@ export const SoundDetailScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ soundId, onBack, onNavigate }) => {
   const { publishedPosts } = useTikNp();
+  const { t } = useTikNpI18n();
   const track = MUSIC_TRACKS.find((m) => m.id === soundId) ?? MUSIC_TRACKS[0];
   const matchingPosts = publishedPosts.filter(
     (p) => p.soundTitle.toLowerCase() === track.title.toLowerCase()
@@ -578,7 +747,7 @@ export const SoundDetailScreen: React.FC<{
         >
           <ArrowLeft size={16} />
         </button>
-        <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">Sound</h1>
+        <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">{t.soundTitle}</h1>
       </div>
 
       <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -597,7 +766,7 @@ export const SoundDetailScreen: React.FC<{
               {track.artist} • {track.durationSec}s
             </div>
             <div className="text-xs font-mono-num text-[#25F4EE] mt-1">
-              {formatCompactCount(track.usesCount)} videos using this sound
+              {formatT(t.soundUsingCount, { count: formatCompactCount(track.usesCount) })}
             </div>
           </div>
         </div>
@@ -606,7 +775,7 @@ export const SoundDetailScreen: React.FC<{
           onClick={() => onNavigate({ name: 'Create', initialSoundId: track.id })}
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
         >
-          <Video size={14} /> Use This Sound
+          <Video size={14} /> {t.soundUseTrack}
         </button>
       </div>
 
@@ -641,19 +810,21 @@ export const VideoDetailScreen: React.FC<{
   onBack: () => void;
   onNavigate: (route: AppRoute) => void;
 }> = ({ postId, onBack, onNavigate }) => {
-  const { state, toggleLike, toggleSave, incrementShare } = useTikNp();
+  const { state, toggleLike, toggleSave } = useTikNp();
+  const { t } = useTikNpI18n();
   const post = state.posts.find((p) => p.id === postId);
   const [isMuted, setIsMuted] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [showGift, setShowGift] = useState(false);
+  const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
 
   if (!post) {
     return (
       <div className="max-w-xl mx-auto px-4 py-10">
         <TikNpEmptyState
-          title="Video Not Found"
-          subtitle="This video may have been deleted or saved only as a draft."
-          actionLabel="Go Back"
+          title={t.videoNotFound}
+          subtitle={t.videoNotFoundSub}
+          actionLabel={t.back}
           onAction={onBack}
         />
       </div>
@@ -671,7 +842,7 @@ export const VideoDetailScreen: React.FC<{
           <ArrowLeft size={16} />
         </button>
         <h1 className="font-display text-lg font-bold text-[var(--text-primary)] truncate">
-          @{post.creatorUsername}&apos;s Video
+          {formatT(t.videoDetailOwner, { username: post.creatorUsername })}
         </h1>
       </div>
 
@@ -689,7 +860,7 @@ export const VideoDetailScreen: React.FC<{
           />
         </div>
 
-        <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-4">
+        <div className="rounded-3xl bg-[var(--bg-secondary)] glass-3d border border-[var(--border-color)] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <button
               type="button"
@@ -771,10 +942,19 @@ export const VideoDetailScreen: React.FC<{
 
             <button
               type="button"
-              onClick={() => incrementShare(post.id)}
-              className="flex flex-col items-center gap-1 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] cursor-pointer"
+              onClick={() =>
+                setShareTarget({
+                  kind: 'video',
+                  id: post.id,
+                  postId: post.id,
+                  title: `@${post.creatorUsername}: ${post.caption.slice(0, 64)}`,
+                  subtitle: `${post.hashtags.join(' ')} on TikNP Nepal`,
+                  shareUrl: `https://tiknp.np/video/${post.id}`,
+                })
+              }
+              className="flex flex-col items-center gap-1 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[#25F4EE]/35 cursor-pointer btn-3d"
             >
-              <Share2 size={18} />
+              <Share2 size={18} className="text-[#25F4EE]" />
               <span className="font-mono-num text-xs font-bold">
                 {formatCompactCount(post.sharesCount)}
               </span>
@@ -784,9 +964,9 @@ export const VideoDetailScreen: React.FC<{
           <button
             type="button"
             onClick={() => setShowGift(true)}
-            className="w-full py-3 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#0A0A0F] font-bold text-sm cursor-pointer"
+            className="w-full py-3 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#0A0A0F] font-bold text-sm cursor-pointer btn-3d"
           >
-            Send Gift to @{post.creatorUsername}
+            {formatT(t.videoSendGiftTo, { username: post.creatorUsername })}
           </button>
         </div>
       </div>
@@ -803,6 +983,7 @@ export const VideoDetailScreen: React.FC<{
         onClose={() => setShowGift(false)}
         onNavigateWallet={() => onNavigate({ name: 'Wallet' })}
       />
+      <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
     </div>
   );
 };

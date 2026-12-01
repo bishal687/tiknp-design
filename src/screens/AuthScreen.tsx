@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -12,12 +13,14 @@ import {
 } from 'lucide-react';
 import { AppRoute } from '../types/tiknp';
 import { useTikNp } from '../context/TikNpContext';
+import { useTikNpI18n } from '../i18n/translations';
 import { BackendHealthBadge, TikNpPlayLogo, TikNpWordmark } from '../components/CommonComponents';
 
 type AuthFormMode = 'signIn' | 'signUp' | 'forgot' | 'reset' | 'verify';
 
 export const SplashGateScreen: React.FC<{ onDone: (route: AppRoute) => void }> = ({ onDone }) => {
   const { preferences } = useTikNp();
+  const { t } = useTikNpI18n();
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -47,11 +50,9 @@ export const SplashGateScreen: React.FC<{ onDone: (route: AppRoute) => void }> =
         </div>
         <TikNpWordmark size="lg" />
         <p className="mt-2 text-xs font-semibold tracking-widest uppercase text-white/80">
-          Discover • Create • Connect
+          {t.splashTagline}
         </p>
-        <p className="mt-1 text-xs text-[#25F4EE] font-medium">
-          Nepal&apos;s Own Short Video Platform
-        </p>
+        <p className="mt-1 text-xs text-[#25F4EE] font-medium">{t.authSubtitleNepal}</p>
         <div className="mt-8 w-44 h-1 rounded-full bg-white/10 overflow-hidden">
           <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#F23868] via-[#9B5DE5] to-[#25F4EE] animate-pulse" />
         </div>
@@ -73,6 +74,7 @@ export const AuthScreen: React.FC<{
     verifyEmailCode,
     signInSocialDemo,
   } = useTikNp();
+  const { t } = useTikNpI18n();
 
   const [mode, setMode] = useState<AuthFormMode>('signIn');
   const [email, setEmail] = useState('aarav@tiknp.np');
@@ -125,7 +127,7 @@ export const AuthScreen: React.FC<{
       <div className="pointer-events-none absolute -top-28 -left-28 w-80 h-80 rounded-full bg-[#F23868]/20 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-28 -right-28 w-80 h-80 rounded-full bg-[#9B5DE5]/20 blur-3xl" />
 
-      <div className="w-full max-w-md mx-auto relative z-10 space-y-5 scene-3d">
+      <div className="w-full max-w-md mx-auto relative z-10 space-y-5">
         <div className="flex items-center justify-end">
           <BackendHealthBadge onClick={onOpenBackendCenter} />
         </div>
@@ -133,10 +135,10 @@ export const AuthScreen: React.FC<{
         <div className="flex flex-col items-center text-center space-y-2 pb-1">
           <TikNpPlayLogo size={64} />
           <h1 className="font-display text-2xl font-extrabold text-white tracking-tight">
-            Welcome to TikNP
+            {t.authWelcomeBack}
           </h1>
           <p className="text-xs text-[#A89EC4] tracking-wide">
-            Discover • Create • Connect — Nepal&apos;s Own Short Video Platform
+            {t.splashTagline} — {t.authSubtitleNepal}
           </p>
         </div>
 
@@ -152,7 +154,7 @@ export const AuthScreen: React.FC<{
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                Sign In
+                {t.authTabSignIn}
               </button>
               <button
                 type="button"
@@ -163,7 +165,7 @@ export const AuthScreen: React.FC<{
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                Create Account
+                {t.authTabSignUp}
               </button>
             </div>
           ) : (
@@ -172,24 +174,24 @@ export const AuthScreen: React.FC<{
               onClick={() => switchMode('signIn')}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              <ArrowLeft size={14} /> Back to Sign In
+              <ArrowLeft size={14} /> {t.authBackToSignIn}
             </button>
           )}
 
           <div>
             <h2 className="font-display text-lg font-bold text-[var(--text-primary)]">
-              {mode === 'signIn' && 'Sign in to continue'}
-              {mode === 'signUp' && 'Create your Nepal creator account'}
-              {mode === 'forgot' && 'Reset your password'}
-              {mode === 'reset' && 'Enter reset code'}
-              {mode === 'verify' && 'Verify your email'}
+              {mode === 'signIn' && t.authWelcomeBack}
+              {mode === 'signUp' && t.authCreateAccount}
+              {mode === 'forgot' && t.authResetPassword}
+              {mode === 'reset' && t.authResetCodeHeading}
+              {mode === 'verify' && t.authVerifyEmail}
             </h2>
             <p className="text-xs text-[var(--text-secondary)] mt-1">
-              {mode === 'signIn' && 'Sign in to sync your videos, Khalti/eSewa coins & LIVE room.'}
-              {mode === 'signUp' && 'Create your handle to publish clips, go LIVE & receive gifts.'}
-              {mode === 'forgot' && 'Enter your email address to receive a recovery code.'}
-              {mode === 'reset' && 'Enter the verification code and choose a new password.'}
-              {mode === 'verify' && 'Enter the 6-digit verification code sent to your inbox.'}
+              {mode === 'signIn' && t.authSubtitleSignIn}
+              {mode === 'signUp' && t.authSubtitleSignUp}
+              {mode === 'forgot' && t.authResetSubtitle}
+              {mode === 'reset' && t.authResetNewSubtitle}
+              {mode === 'verify' && t.authVerifySubtitle}
             </p>
           </div>
 
@@ -210,19 +212,19 @@ export const AuthScreen: React.FC<{
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-                    Display Name
+                    {t.authDisplayName}
                   </label>
                   <input
                     type="text"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Sita Gurung"
+                    placeholder={t.authDisplayNamePlaceholder}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-                    Username (optional)
+                    {t.authUsername}
                   </label>
                   <input
                     type="text"
@@ -237,7 +239,7 @@ export const AuthScreen: React.FC<{
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-                Email Address
+                {t.authEmail}
               </label>
               <div className="relative">
                 <Mail
@@ -257,7 +259,7 @@ export const AuthScreen: React.FC<{
             {mode === 'reset' && (
               <div>
                 <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-                  Reset Code
+                  {t.authResetCodeLabel}
                 </label>
                 <input
                   type="text"
@@ -272,7 +274,7 @@ export const AuthScreen: React.FC<{
             {mode === 'verify' && (
               <div>
                 <label className="block text-[11px] font-semibold text-[var(--text-secondary)] mb-1">
-                  Verification Code
+                  {t.authVerifyCodeLabel}
                 </label>
                 <input
                   type="text"
@@ -288,7 +290,7 @@ export const AuthScreen: React.FC<{
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-[11px] font-semibold text-[var(--text-secondary)]">
-                    {mode === 'reset' ? 'New Password' : 'Password'}
+                    {mode === 'reset' ? t.authNewPassword : t.authPassword}
                   </label>
                   {mode === 'signIn' && (
                     <button
@@ -296,7 +298,7 @@ export const AuthScreen: React.FC<{
                       onClick={() => switchMode('forgot')}
                       className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                     >
-                      Forgot password?
+                      {t.authForgotPassword}
                     </button>
                   )}
                 </div>
@@ -309,13 +311,13 @@ export const AuthScreen: React.FC<{
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Minimum 6 characters"
+                    placeholder={t.authPasswordPlaceholder}
                     className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((p) => !p)}
-                    aria-label="Toggle password visibility"
+                    aria-label={t.authTogglePassAria}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -330,16 +332,16 @@ export const AuthScreen: React.FC<{
               className="w-full py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-bold text-sm shadow-lg hover:opacity-95 disabled:opacity-50 transition-opacity cursor-pointer btn-3d"
             >
               {authUiState.isSubmitting
-                ? 'Please wait...'
+                ? t.authPleaseWait
                 : mode === 'signIn'
-                  ? 'Sign In'
+                  ? t.authTabSignIn
                   : mode === 'signUp'
-                    ? 'Create Account'
+                    ? t.authCreateAccount
                     : mode === 'forgot'
-                      ? 'Send Reset Code'
+                      ? t.authSendReset
                       : mode === 'reset'
-                        ? 'Update Password'
-                        : 'Verify Email'}
+                        ? t.authUpdatePassword
+                        : t.authVerifyEmail}
             </button>
           </form>
 
@@ -348,7 +350,7 @@ export const AuthScreen: React.FC<{
               <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-[var(--border-color)]" />
                 <span className="text-[11px] font-medium text-[var(--text-secondary)] uppercase">
-                  Or continue with
+                  {t.authOrContinueWith}
                 </span>
                 <div className="h-px flex-1 bg-[var(--border-color)]" />
               </div>
@@ -384,7 +386,7 @@ export const AuthScreen: React.FC<{
                   onClick={() => switchMode('verify')}
                   className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline cursor-pointer"
                 >
-                  Have a verification code?
+                  {t.authHaveVerifyCode}
                 </button>
                 <button
                   type="button"
@@ -399,7 +401,7 @@ export const AuthScreen: React.FC<{
                   }}
                   className="text-xs font-bold text-[#25F4EE] hover:underline cursor-pointer"
                 >
-                  Continue as Guest →
+                  {t.authContinueGuest} →
                 </button>
               </div>
             </>
@@ -407,57 +409,56 @@ export const AuthScreen: React.FC<{
         </div>
 
         <div className="text-center text-[11px] text-[var(--text-secondary)]">
-          By continuing, you agree to TikNP&apos;s{' '}
+          {t.authTermsPrefix}
           <button
             type="button"
             onClick={() => setShowLegalModal(true)}
             className="text-[var(--text-primary)] underline font-semibold cursor-pointer"
           >
-            Terms & Privacy Policy
+            {t.authTermsLink}
           </button>
-          .
+          {t.authTermsSuffix}
         </div>
       </div>
 
-      {showLegalModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-          onClick={() => setShowLegalModal(false)}
-        >
+      {showLegalModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl glass-3d gift-pop-3d p-6 space-y-4 shadow-2xl"
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 p-4"
+            onClick={() => setShowLegalModal(false)}
           >
-            <div className="flex items-center gap-2.5">
-              <ShieldCheck size={20} className="text-[#22C55E]" />
-              <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
-                Terms & Privacy Overview
-              </h3>
-            </div>
-            <div className="space-y-2.5 text-xs text-[var(--text-secondary)] leading-relaxed">
-              <p className="flex items-start gap-2">
-                <CheckCircle2 size={14} className="text-[#25F4EE] shrink-0 mt-0.5" />
-                <span>
-                  Your profile, saved drafts, wallet history, and inbox messages persist locally in your browser when no remote TikNP API host is connected.
-                </span>
-              </p>
-              <p className="flex items-start gap-2">
-                <CheckCircle2 size={14} className="text-[#25F4EE] shrink-0 mt-0.5" />
-                <span>
-                  Coin recharges via Khalti & eSewa display a transparent 10% service fee notice, and creator payouts follow Nepal platform policy review.
-                </span>
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowLegalModal(false)}
-              className="w-full py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl glass-3d gift-pop-3d p-6 space-y-4 shadow-2xl"
             >
-              Got it
-            </button>
-          </div>
-        </div>
-      )}
+              <div className="flex items-center gap-2.5">
+                <ShieldCheck size={20} className="text-[#22C55E]" />
+                <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
+                  {t.authLegalOverviewTitle}
+                </h3>
+              </div>
+              <div className="space-y-2.5 text-xs text-[var(--text-secondary)] leading-relaxed">
+                <p className="flex items-start gap-2">
+                  <CheckCircle2 size={14} className="text-[#25F4EE] shrink-0 mt-0.5" />
+                  <span>{t.authDemoHint}</span>
+                </p>
+                <p className="flex items-start gap-2">
+                  <CheckCircle2 size={14} className="text-[#25F4EE] shrink-0 mt-0.5" />
+                  <span>{t.walletPolicyBody}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLegalModal(false)}
+                className="w-full py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
+              >
+                {t.done}
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

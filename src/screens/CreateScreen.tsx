@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Camera,
   Check,
+  Clock,
   FlipHorizontal2,
   Gauge,
+  Globe,
   Grid,
   Music,
   Play,
@@ -21,23 +24,32 @@ import { AppRoute } from '../types/tiknp';
 import { DEMO_VIDEO_URL, getGenreCoverUrl, MUSIC_TRACKS } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import { getFilterCssClass } from '../components/CommonComponents';
+import { triggerHaptic } from '../services/tiknpEffects';
+import {
+  formatT,
+  translateFilterPreset,
+  translateGenre,
+  translateVisibility,
+  useTikNpI18n,
+} from '../i18n/translations';
 
 const FILTER_PRESETS = ['Original', 'Himalayan Crisp', 'Kathmandu Neon', 'Warm Chiya', 'Monochrome'];
 const GENRE_OPTIONS = ['lifestyle', 'travel', 'food', 'music', 'comedy', 'gaming', 'sports', 'technology', 'fashion'];
 const QUICK_TAGS = ['#Pokhara', '#Kathmandu', '#NepalTravel', '#MomoHunt', '#Sarangi', '#ChiyaTime'];
 
 const CREATOR_TEMPLATES = [
-  { id: 'tpl1', title: 'Phewa Sunrise Reel', genre: 'travel', filter: 'Himalayan Crisp', soundId: 'm1', text: 'Pokhara Mornings' },
-  { id: 'tpl2', title: 'Patan Momo Review', genre: 'food', filter: 'Warm Chiya', soundId: 'm2', text: 'Best Jhol Momo' },
-  { id: 'tpl3', title: 'Kathmandu Neon Night', genre: 'music', filter: 'Kathmandu Neon', soundId: 'm4', text: 'Thamel After Dark' },
-  { id: 'tpl4', title: 'Mustang Ride Recap', genre: 'travel', filter: 'Original', soundId: 'm3', text: 'Upper Mustang' },
+  { id: 'tpl1', titleKey: 'createTpl1' as const, genre: 'travel', filter: 'Himalayan Crisp', soundId: 'm1', text: 'Pokhara Mornings' },
+  { id: 'tpl2', titleKey: 'createTpl2' as const, genre: 'food', filter: 'Warm Chiya', soundId: 'm2', text: 'Best Jhol Momo' },
+  { id: 'tpl3', titleKey: 'createTpl3' as const, genre: 'music', filter: 'Kathmandu Neon', soundId: 'm4', text: 'Thamel After Dark' },
+  { id: 'tpl4', titleKey: 'createTpl4' as const, genre: 'travel', filter: 'Original', soundId: 'm3', text: 'Upper Mustang' },
 ];
 
 export const CreateScreen: React.FC<{
   initialSoundId?: string;
   onNavigate: (route: AppRoute) => void;
 }> = ({ initialSoundId, onNavigate }) => {
-  const { publishOrSavePost, showMessage } = useTikNp();
+  const { preferences, publishOrSavePost, showMessage } = useTikNp();
+  const { t } = useTikNpI18n();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [captureTab, setCaptureTab] = useState<'camera' | 'template'>('camera');
@@ -50,6 +62,7 @@ export const CreateScreen: React.FC<{
   const [durationLimit, setDurationLimit] = useState<15 | 30 | 60>(15);
   const [showGrid, setShowGrid] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<'none' | 'sound' | 'filters' | 'text'>('none');
+  const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
   const [speed, setSpeed] = useState<0.5 | 1 | 1.5 | 2>(1);
   const [filterPreset, setFilterPreset] = useState<string>('Original');
@@ -63,8 +76,9 @@ export const CreateScreen: React.FC<{
   const [hashtagsText, setHashtagsText] = useState('#Kathmandu #TikNP');
   const [genreKey, setGenreKey] = useState('lifestyle');
   const [visibility, setVisibility] = useState<'Public' | 'Friends' | 'Private'>('Public');
-  const [allowComments, setAllowComments] = useState(true);
-  const [allowDuets, setAllowDuets] = useState(true);
+  const [isTemporary, setIsTemporary] = useState(false);
+  const [allowComments, setAllowComments] = useState(preferences.allowComments);
+  const [allowDuets, setAllowDuets] = useState(preferences.allowDuets);
 
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -72,11 +86,11 @@ export const CreateScreen: React.FC<{
   const recorderRef = useRef<MediaRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const selectedTrack = MUSIC_TRACKS.find((t) => t.id === selectedSoundId) ?? MUSIC_TRACKS[0];
+  const selectedTrack = MUSIC_TRACKS.find((tr) => tr.id === selectedSoundId) ?? MUSIC_TRACKS[0];
 
   useEffect(() => {
     return () => {
-      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current?.getTracks().forEach((trk) => trk.stop());
     };
   }, []);
 
@@ -88,7 +102,7 @@ export const CreateScreen: React.FC<{
 
   const startCamera = async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      showMessage('Camera unavailable — tap Shutter or Upload to edit a clip');
+      showMessage(t.createCamUnavailable);
       return;
     }
     try {
@@ -102,13 +116,13 @@ export const CreateScreen: React.FC<{
         }
       }, 60);
     } catch {
-      showMessage('Camera permission declined — Sample Clip ready in viewfinder');
+      showMessage(t.createCamDenied);
       setCameraActive(false);
     }
   };
 
   const stopCamera = () => {
-    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current?.getTracks().forEach((trk) => trk.stop());
     streamRef.current = null;
     setCameraActive(false);
     setIsRecording(false);
@@ -178,21 +192,23 @@ export const CreateScreen: React.FC<{
     setSelectedVideoUrl(objectUrl);
     stopCamera();
     setStep(2);
-    showMessage(`Loaded ${file.name}`);
+    showMessage(formatT(t.createFileLoaded, { name: file.name }));
   };
 
   const cycleSpeed = () => {
     const speeds: (0.5 | 1 | 1.5 | 2)[] = [0.5, 1, 1.5, 2];
     const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
     setSpeed(next);
-    showMessage(`Speed set to ${next}x`);
+    showMessage(formatT(t.createSpeedToast, { speed: next }));
   };
 
   const cycleTimer = () => {
     const timers: (0 | 3 | 10)[] = [0, 3, 10];
     const next = timers[(timers.indexOf(timerSec) + 1) % timers.length];
     setTimerSec(next);
-    showMessage(next === 0 ? 'Timer off' : `Countdown timer: ${next}s`);
+    showMessage(
+      next === 0 ? t.createTimerOff : formatT(t.createTimerToast, { sec: next })
+    );
   };
 
   const applyTemplate = (tpl: (typeof CREATOR_TEMPLATES)[number]) => {
@@ -202,15 +218,16 @@ export const CreateScreen: React.FC<{
     setTextOverlay(tpl.text);
     setSelectedVideoUrl(DEMO_VIDEO_URL);
     setStep(2);
-    showMessage(`Applied "${tpl.title}" template`);
+    showMessage(formatT(t.createTemplateApplied, { title: t[tpl.titleKey] }));
   };
 
   const handlePublish = (asDraft: boolean) => {
+    triggerHaptic('button3d', preferences.hapticsEnabled);
     const parsedTags = hashtagsText
       .split(/[\s,]+/)
-      .map((t) => t.trim())
+      .map((tagItem) => tagItem.trim())
       .filter(Boolean)
-      .map((t) => (t.startsWith('#') ? t : `#${t}`));
+      .map((tagItem) => (tagItem.startsWith('#') ? tagItem : `#${tagItem}`));
 
     publishOrSavePost({
       caption,
@@ -224,8 +241,19 @@ export const CreateScreen: React.FC<{
       filterPreset,
       textOverlay: textOverlay.trim() || undefined,
       isDraft: asDraft,
+      isTemporary: !asDraft && isTemporary,
     });
     onNavigate({ name: asDraft ? 'Profile' : 'Home' });
+  };
+
+  const requestExitStudio = () => {
+    const hasUnsavedWork = step > 1 || Boolean(caption.trim()) || Boolean(textOverlay.trim());
+    if (hasUnsavedWork) {
+      setShowDiscardConfirm(true);
+      return;
+    }
+    stopCamera();
+    onNavigate({ name: 'Home' });
   };
 
   return (
@@ -297,7 +325,7 @@ export const CreateScreen: React.FC<{
                   stopCamera();
                   onNavigate({ name: 'Home' });
                 }}
-                aria-label="Close camera"
+                aria-label={t.createCloseCamAria}
                 className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/70 cursor-pointer"
               >
                 <X size={20} />
@@ -317,7 +345,7 @@ export const CreateScreen: React.FC<{
                 onClick={() => setStep(2)}
                 className="px-3 py-1.5 rounded-full bg-[#F23868] text-white text-xs font-bold hover:opacity-90 cursor-pointer whitespace-nowrap"
               >
-                Next
+                {t.createNextStep}
               </button>
             </div>
 
@@ -332,7 +360,7 @@ export const CreateScreen: React.FC<{
                   {cameraActive ? <FlipHorizontal2 size={18} /> : <Camera size={18} />}
                 </span>
                 <span className="text-[10px] font-semibold drop-shadow">
-                  {cameraActive ? 'Flip' : 'Cam'}
+                  {cameraActive ? t.createToolFlip : t.createToolCam}
                 </span>
               </button>
 
@@ -355,7 +383,9 @@ export const CreateScreen: React.FC<{
                 <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center group-hover:bg-black/70">
                   <Wand2 size={18} className={filterPreset !== 'Original' ? 'text-[#FFD166]' : ''} />
                 </span>
-                <span className="text-[10px] font-semibold drop-shadow">Filters</span>
+                <span className="text-[10px] font-semibold drop-shadow">
+                  {t.createToolFilters}
+                </span>
               </button>
 
               <button
@@ -367,7 +397,7 @@ export const CreateScreen: React.FC<{
                   <Timer size={18} className={timerSec > 0 ? 'text-[#F23868]' : ''} />
                 </span>
                 <span className="text-[10px] font-semibold font-mono-num drop-shadow">
-                  {timerSec === 0 ? 'Timer' : `${timerSec}s`}
+                  {timerSec === 0 ? t.createToolTimer : `${timerSec}s`}
                 </span>
               </button>
 
@@ -379,7 +409,9 @@ export const CreateScreen: React.FC<{
                 <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center group-hover:bg-black/70">
                   <Grid size={18} className={showGrid ? 'text-[#25F4EE]' : ''} />
                 </span>
-                <span className="text-[10px] font-semibold drop-shadow">Grid</span>
+                <span className="text-[10px] font-semibold drop-shadow">
+                  {t.createToolGrid}
+                </span>
               </button>
 
               <button
@@ -390,7 +422,9 @@ export const CreateScreen: React.FC<{
                 <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center group-hover:bg-black/70">
                   <Type size={18} className={textOverlay ? 'text-[#FFD166]' : ''} />
                 </span>
-                <span className="text-[10px] font-semibold drop-shadow">Text</span>
+                <span className="text-[10px] font-semibold drop-shadow">
+                  {t.createToolText}
+                </span>
               </button>
             </div>
 
@@ -399,33 +433,38 @@ export const CreateScreen: React.FC<{
               <div className="absolute inset-x-4 top-20 bottom-44 z-20 rounded-2xl bg-black/75 backdrop-blur-md border border-white/15 p-4 flex flex-col justify-between overflow-y-auto">
                 <div>
                   <h3 className="font-display font-bold text-sm text-white">
-                    Nepal Quick Templates
+                    {t.createQuickTemplatesTitle}
                   </h3>
                   <p className="text-[11px] text-white/70 mt-0.5">
-                    Pick a preset look, sound, and overlay text
+                    {t.createQuickTemplatesSub}
                   </p>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 my-3">
-                  {CREATOR_TEMPLATES.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => applyTemplate(tpl)}
-                      className="relative aspect-[4/3] rounded-xl overflow-hidden border border-white/20 text-left cursor-pointer group"
-                    >
-                      <img
-                        src={getGenreCoverUrl(tpl.genre)}
-                        alt={tpl.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
-                      <div className="absolute bottom-2 inset-x-2 text-white">
-                        <div className="text-xs font-bold leading-tight">{tpl.title}</div>
-                        <div className="text-[10px] text-[#25F4EE]">{tpl.filter}</div>
-                      </div>
-                    </button>
-                  ))}
+                  {CREATOR_TEMPLATES.map((tpl) => {
+                    const tplTitle = t[tpl.titleKey];
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => applyTemplate(tpl)}
+                        className="relative aspect-[4/3] rounded-xl overflow-hidden border border-white/20 text-left cursor-pointer group"
+                      >
+                        <img
+                          src={getGenreCoverUrl(tpl.genre)}
+                          alt={tplTitle}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+                        <div className="absolute bottom-2 inset-x-2 text-white">
+                          <div className="text-xs font-bold leading-tight">{tplTitle}</div>
+                          <div className="text-[10px] text-[#25F4EE]">
+                            {translateFilterPreset(tpl.filter, t)}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -435,9 +474,9 @@ export const CreateScreen: React.FC<{
               <div className="absolute inset-x-3 bottom-44 z-40 rounded-2xl bg-[#14141C]/95 backdrop-blur-md border border-white/15 p-3.5 text-white space-y-2.5 shadow-2xl">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold">
-                    {activeDrawer === 'sound' && 'Select Trending Nepal Sound'}
-                    {activeDrawer === 'filters' && 'Visual LUT Filter'}
-                    {activeDrawer === 'text' && 'Add Text Overlay'}
+                    {activeDrawer === 'sound' && t.createSelectSound}
+                    {activeDrawer === 'filters' && t.createFilterLabel}
+                    {activeDrawer === 'text' && t.createOverlayLabel}
                   </span>
                   <button
                     type="button"
@@ -488,7 +527,7 @@ export const CreateScreen: React.FC<{
                             : 'bg-white/10 text-white/80'
                         }`}
                       >
-                        {preset}
+                        {translateFilterPreset(preset, t)}
                       </button>
                     ))}
                   </div>
@@ -499,7 +538,7 @@ export const CreateScreen: React.FC<{
                     type="text"
                     value={textOverlay}
                     onChange={(e) => setTextOverlay(e.target.value)}
-                    placeholder="Type overlay caption..."
+                    placeholder={t.createOverlayPlaceholder}
                     className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/20 text-xs text-white focus:outline-none focus:border-[#25F4EE]"
                   />
                 )}
@@ -542,13 +581,13 @@ export const CreateScreen: React.FC<{
                   <span className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center">
                     <Sparkles size={18} className="text-[#FFD166]" />
                   </span>
-                  <span className="text-[11px] font-semibold">Sample</span>
+                  <span className="text-[11px] font-semibold">{t.createSampleBtn}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleCaptureClick}
-                  aria-label={isRecording ? 'Stop recording' : 'Record short video'}
+                  aria-label={isRecording ? t.createStopRecord : t.createRecordClip}
                   className="w-20 h-20 rounded-full border-4 border-white/90 p-1.5 flex items-center justify-center cursor-pointer transition-transform active:scale-95"
                 >
                   <span
@@ -568,7 +607,7 @@ export const CreateScreen: React.FC<{
                   <span className="w-11 h-11 rounded-xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center">
                     <Upload size={18} />
                   </span>
-                  <span className="text-[11px] font-semibold">Upload</span>
+                  <span className="text-[11px] font-semibold">{t.createUploadBtn}</span>
                 </button>
               </div>
 
@@ -583,7 +622,7 @@ export const CreateScreen: React.FC<{
                       : 'border-transparent text-white/55 hover:text-white'
                   }`}
                 >
-                  Camera
+                  {t.createCameraBtn}
                 </button>
                 <button
                   type="button"
@@ -594,7 +633,7 @@ export const CreateScreen: React.FC<{
                       : 'border-transparent text-white/55 hover:text-white'
                   }`}
                 >
-                  Template
+                  {t.createTemplateBtn}
                 </button>
                 <button
                   type="button"
@@ -604,7 +643,7 @@ export const CreateScreen: React.FC<{
                   }}
                   className="pb-1 border-b-2 border-transparent text-white/75 hover:text-[#F23868] inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <Radio size={12} className="text-[#F23868]" /> LIVE
+                  <Radio size={12} className="text-[#F23868]" /> {t.live}
                 </button>
               </div>
             </div>
@@ -613,22 +652,20 @@ export const CreateScreen: React.FC<{
           {/* Desktop Companion Panel so 1440px screen has helpful studio info without crowding the viewfinder */}
           <div className="hidden lg:flex flex-col w-80 rounded-3xl bg-[#14141C] border border-white/10 p-5 text-white space-y-4">
             <div>
-              <h2 className="font-display text-lg font-bold">TikNP Short Studio</h2>
-              <p className="text-xs text-white/65 mt-1">
-                Capture directly with your webcam, upload a clip from disk, or apply a Nepal template.
-              </p>
+              <h2 className="font-display text-lg font-bold">{t.createStudioLabel}</h2>
+              <p className="text-xs text-white/65 mt-1">{t.createStudioDesc}</p>
             </div>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between py-2 border-b border-white/10">
-                <span className="text-white/60">Soundtrack</span>
+                <span className="text-white/60">{t.createSoundLabel}</span>
                 <span className="font-semibold text-[#25F4EE] truncate max-w-[150px]">{selectedTrack.title}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-white/10">
-                <span className="text-white/60">Filter Preset</span>
-                <span className="font-semibold">{filterPreset}</span>
+                <span className="text-white/60">{t.createFilterLabel}</span>
+                <span className="font-semibold">{translateFilterPreset(filterPreset, t)}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-white/10">
-                <span className="text-white/60">Clip Limit</span>
+                <span className="text-white/60">{t.createClipLimit}</span>
                 <span className="font-mono-num font-semibold">{durationLimit}s</span>
               </div>
             </div>
@@ -637,7 +674,8 @@ export const CreateScreen: React.FC<{
               onClick={cameraActive ? stopCamera : startCamera}
               className="w-full py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Camera size={14} /> {cameraActive ? 'Disable Webcam' : 'Enable Webcam'}
+              <Camera size={14} />{' '}
+              {cameraActive ? t.createDisableCam : t.createEnableCam}
             </button>
             <button
               type="button"
@@ -647,36 +685,54 @@ export const CreateScreen: React.FC<{
               }}
               className="w-full py-2.5 rounded-full bg-[#F23868] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Play size={14} /> Continue to Editor →
+              <Play size={14} /> {t.createContinueEditor} →
             </button>
           </div>
         </div>
       )}
 
-      {/* STEP 2: EDIT & SOUND */}
+      {/* STEP 2: EDIT SHORT (3D GLASS-MORPHISM WORKSPACE) */}
       {step === 2 && (
-        <div className="w-full h-full overflow-y-auto px-4 py-6 pb-24">
+        <div className="w-full h-full overflow-y-auto px-4 py-6 pb-24 bg-gradient-to-b from-[#090612] via-[#10091D] to-[#090612]">
           <div className="max-w-5xl mx-auto space-y-5">
             <div className="flex items-center justify-between text-white">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="px-4 py-2 rounded-full glass-3d bg-white/10 border border-white/15 text-xs font-bold cursor-pointer btn-3d"
+                >
+                  ← {t.createCameraBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={requestExitStudio}
+                  aria-label={t.createDiscardAria}
+                  className="w-9 h-9 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="text-center">
+                <span className="font-display font-extrabold text-base">{t.createStep2}</span>
+                <div className="text-[10px] text-[#25F4EE] font-mono-num">
+                  {t.createStep2Of3} · {trimEnd - trimStart}s @ {speed}x
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => setStep(1)}
-                className="px-4 py-2 rounded-full bg-white/10 text-xs font-bold cursor-pointer"
+                onClick={() => {
+                  triggerHaptic('button3d', preferences.hapticsEnabled);
+                  setStep(3);
+                }}
+                className="px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold cursor-pointer btn-3d shadow-lg"
               >
-                ← Back to Camera
-              </button>
-              <span className="font-display font-bold text-base">Edit & Sound</span>
-              <button
-                type="button"
-                onClick={() => setStep(3)}
-                className="px-5 py-2 rounded-full bg-[#F23868] text-white text-xs font-bold cursor-pointer"
-              >
-                Next →
+                {t.createNextStep} →
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-[360px_1fr] gap-6 items-start">
-              <div className="relative aspect-[9/16] max-h-[560px] w-full mx-auto rounded-3xl overflow-hidden bg-black border border-white/15 shadow-2xl">
+              <div className="relative aspect-[9/16] max-h-[560px] w-full mx-auto rounded-3xl overflow-hidden bg-black border border-white/20 shadow-[0_24px_60px_rgba(242,56,104,0.22)] card-3d">
                 <video
                   ref={previewVideoRef}
                   src={selectedVideoUrl}
@@ -686,112 +742,170 @@ export const CreateScreen: React.FC<{
                   playsInline
                   className={`w-full h-full object-cover ${getFilterCssClass(filterPreset)}`}
                 />
+                <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-transparent to-black/30" />
                 {textOverlay && (
                   <div className="absolute inset-x-4 top-1/3 flex justify-center pointer-events-none">
-                    <span className="px-4 py-2 rounded-xl bg-black/65 text-white font-display font-bold text-lg text-center border border-white/20">
+                    <span className="px-4 py-2 rounded-2xl glass-3d bg-black/65 text-white font-display font-bold text-lg text-center border border-white/25 shadow-xl">
                       {textOverlay}
                     </span>
                   </div>
                 )}
+                <div className="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] text-white">
+                  <span className="px-2.5 py-1 rounded-full glass-3d bg-black/60 border border-white/15 font-bold">
+                    🎵 {selectedTrack.title}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full glass-3d bg-[#25F4EE]/20 border border-[#25F4EE]/40 text-[#25F4EE] font-mono-num font-bold">
+                    {trimEnd - trimStart}s
+                  </span>
+                </div>
                 <div className="absolute bottom-3 inset-x-3 flex items-center justify-between text-xs text-white">
-                  <span className="px-2.5 py-1 rounded-full bg-black/60">{filterPreset}</span>
-                  <span className="px-2.5 py-1 rounded-full bg-black/60 font-mono-num">{speed}x</span>
+                  <span className="px-2.5 py-1 rounded-full glass-3d bg-black/65 border border-white/15">
+                    ✨ {translateFilterPreset(filterPreset, t)}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full glass-3d bg-black/65 border border-white/15 font-mono-num">
+                    {speed}x
+                  </span>
                 </div>
               </div>
 
-              <div className="rounded-3xl bg-[#14141C] border border-white/10 p-5 space-y-5 text-white">
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-white/70 flex items-center gap-1.5">
-                    <Sparkles size={14} className="text-[#FFD166]" /> Nepal Visual LUT Filter
+              <div className="rounded-3xl glass-3d bg-[#140F24]/90 border border-white/15 p-5 space-y-5 text-white shadow-2xl">
+                {/* Visual LUT Preset Cards */}
+                <div className="space-y-2.5">
+                  <label className="text-xs font-bold text-white/80 flex items-center gap-1.5">
+                    <Sparkles size={14} className="text-[#FFD166]" /> {t.createFilterLabel}
                   </label>
-                  <div className="flex flex-wrap gap-2">
-                    {FILTER_PRESETS.map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setFilterPreset(preset)}
-                        className={`px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
-                          filterPreset === preset
-                            ? 'border-[#F23868] bg-[#F23868]/20 text-white'
-                            : 'border-white/15 bg-black/40 text-white/75'
-                        }`}
-                      >
-                        {preset}
-                      </button>
-                    ))}
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 scene-3d">
+                    {FILTER_PRESETS.map((preset) => {
+                      const active = filterPreset === preset;
+                      const presetLabel = translateFilterPreset(preset, t);
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('tap', preferences.hapticsEnabled);
+                            setFilterPreset(preset);
+                          }}
+                          className={`rounded-2xl overflow-hidden border text-left cursor-pointer transition-all card-3d ${
+                            active
+                              ? 'border-[#F23868] ring-2 ring-[#F23868]/40'
+                              : 'border-white/15 bg-black/40 opacity-85 hover:opacity-100'
+                          }`}
+                        >
+                          <div className="h-10 w-full overflow-hidden">
+                            <img
+                              src={getGenreCoverUrl(genreKey)}
+                              alt={presetLabel}
+                              referrerPolicy="no-referrer"
+                              className={`w-full h-full object-cover ${getFilterCssClass(preset)}`}
+                            />
+                          </div>
+                          <div className="px-2 py-1.5 text-[10px] font-bold truncate text-center">
+                            {presetLabel}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-white/70 flex items-center gap-1.5">
-                    <Sliders size={14} /> Playback Speed
-                  </label>
-                  <div className="flex gap-2">
-                    {([0.5, 1, 1.5, 2] as const).map((sp) => (
-                      <button
-                        key={sp}
-                        type="button"
-                        onClick={() => setSpeed(sp)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold font-mono-num border cursor-pointer ${
-                          speed === sp
-                            ? 'border-[#F23868] bg-[#F23868]/20 text-white'
-                            : 'border-white/15 bg-black/40 text-white/75'
-                        }`}
-                      >
-                        {sp}x
-                      </button>
-                    ))}
+                {/* Speed & Sticker Overlay */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-white/80 flex items-center gap-1.5">
+                      <Sliders size={14} className="text-[#25F4EE]" /> {t.createSpeedLabel}
+                    </label>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {([0.5, 1, 1.5, 2] as const).map((sp) => (
+                        <button
+                          key={sp}
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('tap', preferences.hapticsEnabled);
+                            setSpeed(sp);
+                          }}
+                          className={`py-2 rounded-xl text-xs font-bold font-mono-num border cursor-pointer btn-3d ${
+                            speed === sp
+                              ? 'border-[#F23868] bg-[#F23868]/25 text-white'
+                              : 'border-white/15 bg-black/40 text-white/75'
+                          }`}
+                        >
+                          {sp}x
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
 
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-white/70 flex items-center gap-1.5">
-                    <Type size={14} /> Text Sticker Overlay
-                  </label>
-                  <input
-                    type="text"
-                    value={textOverlay}
-                    onChange={(e) => setTextOverlay(e.target.value)}
-                    placeholder="e.g. Good morning Pokhara! 🏔️"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#F23868]"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-xs font-semibold text-white/70 flex items-center gap-1">
-                      <Scissors size={13} /> Trim Start ({trimStart}s)
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-white/80 flex items-center gap-1.5">
+                      <Type size={14} className="text-[#FFD166]" /> {t.createOverlayLabel}
                     </label>
                     <input
-                      type="range"
-                      min={0}
-                      max={10}
-                      value={trimStart}
-                      onChange={(e) => setTrimStart(Math.min(Number(e.target.value), trimEnd - 3))}
-                      className="w-full mt-2 accent-[#F23868]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-white/70">
-                      Trim End ({trimEnd}s)
-                    </label>
-                    <input
-                      type="range"
-                      min={5}
-                      max={durationLimit}
-                      value={trimEnd}
-                      onChange={(e) => setTrimEnd(Math.max(Number(e.target.value), trimStart + 3))}
-                      className="w-full mt-2 accent-[#25F4EE]"
+                      type="text"
+                      value={textOverlay}
+                      onChange={(e) => setTextOverlay(e.target.value)}
+                      placeholder={t.createOverlayExample}
+                      className="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-[#F23868]"
                     />
                   </div>
                 </div>
 
+                {/* Timeline Trim Visualizer */}
+                <div className="p-3.5 rounded-2xl bg-black/45 border border-white/15 space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-white/85 flex items-center gap-1.5">
+                      <Scissors size={13} className="text-[#F23868]" /> {t.createTrimLabel}
+                    </span>
+                    <span className="font-mono-num text-[#25F4EE] font-bold">
+                      {trimStart}s → {trimEnd}s ({trimEnd - trimStart}s)
+                    </span>
+                  </div>
+                  <div className="relative h-6 rounded-xl bg-white/5 border border-white/10 overflow-hidden">
+                    <div
+                      className="absolute inset-y-0 bg-gradient-to-r from-[#F23868]/60 to-[#25F4EE]/60 border-x-2 border-white transition-all"
+                      style={{
+                        left: `${Math.round((trimStart / durationLimit) * 100)}%`,
+                        width: `${Math.max(12, Math.round(((trimEnd - trimStart) / durationLimit) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-semibold text-white/65">
+                        {formatT(t.createTrimIn, { sec: trimStart })}
+                      </label>
+                      <input
+                        type="range"
+                        min={0}
+                        max={10}
+                        value={trimStart}
+                        onChange={(e) => setTrimStart(Math.min(Number(e.target.value), trimEnd - 3))}
+                        className="w-full mt-1 accent-[#F23868]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-white/65">
+                        {formatT(t.createTrimOut, { sec: trimEnd })}
+                      </label>
+                      <input
+                        type="range"
+                        min={5}
+                        max={durationLimit}
+                        value={trimEnd}
+                        onChange={(e) => setTrimEnd(Math.max(Number(e.target.value), trimStart + 3))}
+                        className="w-full mt-1 accent-[#25F4EE]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Soundtrack Picker */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-white/70 flex items-center gap-1.5">
-                      <Music size={14} className="text-[#25F4EE]" /> Soundtrack
+                    <span className="font-bold text-white/80 flex items-center gap-1.5">
+                      <Music size={14} className="text-[#25F4EE]" /> {t.createSoundLabel}
                     </span>
-                    <span className="font-mono-num text-white/70">Mix {soundMix}%</span>
+                    <span className="font-mono-num text-[#25F4EE]">{soundMix}%</span>
                   </div>
                   <input
                     type="range"
@@ -808,8 +922,11 @@ export const CreateScreen: React.FC<{
                         <button
                           key={track.id}
                           type="button"
-                          onClick={() => setSelectedSoundId(track.id)}
-                          className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer ${
+                          onClick={() => {
+                            triggerHaptic('tap', preferences.hapticsEnabled);
+                            setSelectedSoundId(track.id);
+                          }}
+                          className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer card-3d ${
                             active
                               ? 'border-[#25F4EE] bg-[#25F4EE]/15'
                               : 'border-white/15 bg-black/40'
@@ -831,45 +948,121 @@ export const CreateScreen: React.FC<{
         </div>
       )}
 
-      {/* STEP 3: DETAILS & PUBLISH */}
+      {/* STEP 3: PUBLISH PAGE (3D GLASS-MORPHISM + PERMANENT VS 24H TEMPORARY) */}
       {step === 3 && (
-        <div className="w-full h-full overflow-y-auto px-4 py-6 pb-24">
-          <div className="max-w-3xl mx-auto rounded-3xl bg-[#14141C] border border-white/10 p-6 space-y-5 text-white">
+        <div className="w-full h-full overflow-y-auto px-4 py-6 pb-24 bg-gradient-to-b from-[#090612] via-[#10091D] to-[#090612]">
+          <div className="max-w-3xl mx-auto rounded-3xl glass-3d bg-[#140F24]/95 border border-white/15 p-6 space-y-5 text-white shadow-2xl">
             <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="px-4 py-2 rounded-full bg-white/10 text-xs font-bold cursor-pointer"
-              >
-                ← Back to Edit
-              </button>
-              <h2 className="font-display text-lg font-bold">Post Video</h2>
-              <span className="text-xs text-[#25F4EE] font-mono-num">{trimEnd - trimStart}s</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(2)}
+                  className="px-4 py-2 rounded-full glass-3d bg-white/10 border border-white/15 text-xs font-bold cursor-pointer btn-3d"
+                >
+                  ← {t.createStep2}
+                </button>
+                <button
+                  type="button"
+                  onClick={requestExitStudio}
+                  aria-label={t.createClosePublishAria}
+                  className="w-9 h-9 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <h2 className="font-display text-lg font-extrabold">{t.createStep3}</h2>
+              <span className="px-2.5 py-1 rounded-full bg-[#25F4EE]/15 text-xs text-[#25F4EE] font-mono-num font-bold">
+                {trimEnd - trimStart}s
+              </span>
             </div>
 
-            <div className="flex items-center gap-4">
-              <img
-                src={getGenreCoverUrl(genreKey)}
-                alt="Cover preview"
-                referrerPolicy="no-referrer"
-                className={`w-20 h-28 rounded-2xl object-cover border border-white/15 ${getFilterCssClass(filterPreset)}`}
-              />
-              <div className="flex-1 space-y-1.5">
-                <div className="text-xs font-semibold text-[#25F4EE]">
-                  {selectedTrack.title} • {filterPreset}
+            <div className="flex items-center gap-4 p-4 rounded-2xl bg-black/40 border border-white/10">
+              <div className="relative shrink-0">
+                <img
+                  src={getGenreCoverUrl(genreKey)}
+                  alt="Cover preview"
+                  referrerPolicy="no-referrer"
+                  className={`w-20 h-28 rounded-2xl object-cover border border-white/20 ${getFilterCssClass(filterPreset)}`}
+                />
+                {isTemporary && (
+                  <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-[#FFD166] text-[#090612] text-[9px] font-black">
+                    24H
+                  </span>
+                )}
+              </div>
+              <div className="flex-1 space-y-2">
+                <div className="text-xs font-semibold text-[#25F4EE] flex items-center gap-2 flex-wrap">
+                  <span>🎵 {selectedTrack.title}</span>
+                  <span>•</span>
+                  <span>✨ {translateFilterPreset(filterPreset, t)}</span>
                 </div>
                 <textarea
                   rows={3}
                   value={caption}
                   onChange={(e) => setCaption(e.target.value)}
-                  placeholder="Describe your Nepal video moment..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-[#F23868]"
+                  placeholder={t.createCaptionPlaceholder}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/55 border border-white/15 text-sm text-white focus:outline-none focus:border-[#F23868]"
                 />
               </div>
             </div>
 
+            {/* Post Persistence Mode: Permanent Feed Reel vs Temporary 24h Story */}
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-white/70">Hashtags</label>
+              <label className="text-xs font-bold text-white/80">
+                {t.createLifespanLabel}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('tap', preferences.hapticsEnabled);
+                    setIsTemporary(false);
+                  }}
+                  className={`p-3.5 rounded-2xl border text-left flex items-start gap-3 cursor-pointer card-3d ${
+                    !isTemporary
+                      ? 'border-[#25F4EE] bg-[#25F4EE]/15'
+                      : 'border-white/15 bg-black/40 opacity-80'
+                  }`}
+                >
+                  <Globe size={18} className="text-[#25F4EE] shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-extrabold text-white">
+                      {t.createPermanentPost}
+                    </div>
+                    <div className="text-[11px] text-white/65 mt-0.5">
+                      {t.createPermanentDesc}
+                    </div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('tap', preferences.hapticsEnabled);
+                    setIsTemporary(true);
+                  }}
+                  className={`p-3.5 rounded-2xl border text-left flex items-start gap-3 cursor-pointer card-3d ${
+                    isTemporary
+                      ? 'border-[#FFD166] bg-[#FFD166]/15'
+                      : 'border-white/15 bg-black/40 opacity-80'
+                  }`}
+                >
+                  <Clock size={18} className="text-[#FFD166] shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-extrabold text-white">
+                      {t.createTemporaryPost}
+                    </div>
+                    <div className="text-[11px] text-white/65 mt-0.5">
+                      {t.createTemporaryDesc}
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-white/80">
+                {t.discoverTabHashtags}
+              </label>
               <input
                 type="text"
                 value={hashtagsText}
@@ -894,24 +1087,24 @@ export const CreateScreen: React.FC<{
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-semibold text-white/70 mb-1.5">
-                  Genre Cover Category
+                <label className="block text-xs font-bold text-white/80 mb-1.5">
+                  {t.createGenreCoverLabel}
                 </label>
                 <select
                   value={genreKey}
                   onChange={(e) => setGenreKey(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white capitalize"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
                 >
                   {GENRE_OPTIONS.map((g) => (
                     <option key={g} value={g}>
-                      {g}
+                      {translateGenre(g, t)}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-white/70 mb-1.5">
-                  Who Can View
+                <label className="block text-xs font-bold text-white/80 mb-1.5">
+                  {t.createVisibilityLabel}
                 </label>
                 <div className="grid grid-cols-3 gap-1.5">
                   {(['Public', 'Friends', 'Private'] as const).map((v) => (
@@ -919,13 +1112,13 @@ export const CreateScreen: React.FC<{
                       key={v}
                       type="button"
                       onClick={() => setVisibility(v)}
-                      className={`py-2.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                      className={`py-2.5 rounded-xl text-xs font-bold border cursor-pointer btn-3d ${
                         visibility === v
-                          ? 'border-[#F23868] bg-[#F23868]/20 text-white'
+                          ? 'border-[#F23868] bg-[#F23868]/25 text-white'
                           : 'border-white/15 bg-black/40 text-white/70'
                       }`}
                     >
-                      {v}
+                      {translateVisibility(v, t)}
                     </button>
                   ))}
                 </div>
@@ -934,7 +1127,7 @@ export const CreateScreen: React.FC<{
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="flex items-center justify-between p-3.5 rounded-2xl bg-black/40 border border-white/15 cursor-pointer">
-                <span className="text-xs font-semibold">Allow Comments</span>
+                <span className="text-xs font-semibold">{t.settingsAllowComments}</span>
                 <input
                   type="checkbox"
                   checked={allowComments}
@@ -943,7 +1136,7 @@ export const CreateScreen: React.FC<{
                 />
               </label>
               <label className="flex items-center justify-between p-3.5 rounded-2xl bg-black/40 border border-white/15 cursor-pointer">
-                <span className="text-xs font-semibold">Allow Duets & Stitch</span>
+                <span className="text-xs font-semibold">{t.settingsAllowDuets}</span>
                 <input
                   type="checkbox"
                   checked={allowDuets}
@@ -957,21 +1150,72 @@ export const CreateScreen: React.FC<{
               <button
                 type="button"
                 onClick={() => handlePublish(true)}
-                className="px-5 py-2.5 rounded-full border border-white/20 bg-white/5 text-xs font-bold text-white cursor-pointer"
+                className="px-5 py-2.5 rounded-full glass-3d border border-white/20 bg-white/10 text-xs font-bold text-white cursor-pointer btn-3d"
               >
-                Save Draft
+                {t.createSaveDraft}
               </button>
               <button
                 type="button"
                 onClick={() => handlePublish(false)}
-                className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white text-xs font-bold shadow-lg cursor-pointer"
+                className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white text-xs font-extrabold shadow-lg cursor-pointer btn-3d"
               >
-                Publish Video
+                {isTemporary ? `${t.createPublishStory} ⚡` : t.createPublishNow}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Unsaved Draft Confirmation Modal */}
+      {showDiscardConfirm &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-4"
+            onClick={() => setShowDiscardConfirm(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-3xl glass-3d bg-[#140F24] border border-white/20 p-5 text-white space-y-4 shadow-2xl gift-pop-3d"
+            >
+              <div>
+                <h3 className="font-display font-bold text-base">{t.createLeaveTitle}</h3>
+                <p className="text-xs text-white/70 mt-1">{t.createLeaveDraftDesc}</p>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDiscardConfirm(false)}
+                  className="py-2 rounded-full bg-white/10 text-xs font-bold cursor-pointer"
+                >
+                  {t.createStay}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDiscardConfirm(false);
+                    handlePublish(true);
+                  }}
+                  className="py-2 rounded-full bg-[#25F4EE] text-[#090612] text-xs font-extrabold cursor-pointer"
+                >
+                  {t.createSaveDraft}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDiscardConfirm(false);
+                    stopCamera();
+                    onNavigate({ name: 'Home' });
+                  }}
+                  className="py-2 rounded-full bg-[#EF4444] text-white text-xs font-bold cursor-pointer"
+                >
+                  {t.createDiscard}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

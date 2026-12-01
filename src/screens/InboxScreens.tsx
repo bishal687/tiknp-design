@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   Bell,
@@ -12,6 +13,11 @@ import {
 } from 'lucide-react';
 import { AppRoute, NotificationCategory } from '../types/tiknp';
 import { useTikNp } from '../context/TikNpContext';
+import {
+  formatT,
+  translateNotificationCategory,
+  useTikNpI18n,
+} from '../i18n/translations';
 import { CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
 
 export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
@@ -24,6 +30,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
     toggleMuteConversation,
     deleteConversation,
   } = useTikNp();
+  const { t } = useTikNpI18n();
 
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [showNewChat, setShowNewChat] = useState(false);
@@ -37,9 +44,9 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
     <div className="max-w-3xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">Inbox</h1>
+          <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">{t.inbox}</h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Direct messages & creator activity
+            {t.inboxTitle}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -49,7 +56,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
             className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
           >
             <Bell size={14} className="text-[#F23868]" />
-            <span>Activity</span>
+            <span>{t.alerts}</span>
             {unreadNotificationsCount > 0 && (
               <span className="px-1.5 py-0.2 rounded-full bg-[#F23868] text-white text-[10px]">
                 {unreadNotificationsCount}
@@ -61,7 +68,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
             onClick={() => setShowNewChat(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
           >
-            <MessageSquarePlus size={14} /> New Chat
+            <MessageSquarePlus size={14} /> {t.inboxNewChat}
           </button>
         </div>
       </div>
@@ -78,16 +85,16 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                 : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
             }`}
           >
-            {tab}
+            {tab === 'all' ? t.all : t.inboxUnreadOnly}
           </button>
         ))}
       </div>
 
       {visibleConversations.length === 0 ? (
         <TikNpEmptyState
-          title={filter === 'unread' ? 'All caught up!' : 'No conversations yet'}
-          subtitle="Start a conversation with any Nepal creator on TikNP."
-          actionLabel="Start New Chat"
+          title={filter === 'unread' ? t.notificationsEmpty : t.inboxEmpty}
+          subtitle={t.inboxEmptySubtitle}
+          actionLabel={t.inboxStartNewChat}
           onAction={() => setShowNewChat(true)}
         />
       ) : (
@@ -134,7 +141,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                 <button
                   type="button"
                   onClick={() => toggleMuteConversation(conv.id)}
-                  title={conv.isMuted ? 'Unmute' : 'Mute'}
+                  title={conv.isMuted ? t.inboxUnmute : t.inboxMute}
                   className="w-8 h-8 rounded-full bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
                 >
                   {conv.isMuted ? <BellOff size={14} /> : <Volume2 size={14} />}
@@ -142,7 +149,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                 <button
                   type="button"
                   onClick={() => deleteConversation(conv.id)}
-                  title="Delete conversation"
+                  title={t.inboxDeleteConv}
                   className="w-8 h-8 rounded-full bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
                 >
                   <Trash2 size={14} />
@@ -153,57 +160,61 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
         </div>
       )}
 
-      {showNewChat && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
-          onClick={() => setShowNewChat(false)}
-        >
+      {showNewChat &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md max-h-[80vh] flex flex-col rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden shadow-2xl"
+            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/65 p-4"
+            onClick={() => setShowNewChat(false)}
           >
-            <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between">
-              <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
-                Message a Creator
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowNewChat(false)}
-                className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
-              >
-                <X size={15} />
-              </button>
-            </div>
-            <div className="p-4 space-y-2 overflow-y-auto">
-              {state.creators
-                .filter((c) => !c.isBlocked)
-                .map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      const conv = openOrCreateConversation(c);
-                      setShowNewChat(false);
-                      onNavigate({ name: 'ChatThread', conversationId: conv.id });
-                    }}
-                    className="w-full p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[var(--accent)] flex items-center gap-3 text-left cursor-pointer"
-                  >
-                    <CreatorAvatar displayName={c.displayName} size={38} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1 text-sm font-bold text-[var(--text-primary)]">
-                        <span className="truncate">{c.displayName}</span>
-                        {c.verified && <VerifiedBadge size={13} />}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md max-h-[80vh] flex flex-col rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden shadow-2xl"
+            >
+              <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between">
+                <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
+                  {t.inboxMsgCreator}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowNewChat(false)}
+                  aria-label={t.modalCloseAria}
+                  className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="p-4 space-y-2 overflow-y-auto">
+                {state.creators
+                  .filter((c) => !c.isBlocked)
+                  .map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        const conv = openOrCreateConversation(c);
+                        setShowNewChat(false);
+                        onNavigate({ name: 'ChatThread', conversationId: conv.id });
+                      }}
+                      className="w-full p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[var(--accent)] flex items-center gap-3 text-left cursor-pointer"
+                    >
+                      <CreatorAvatar displayName={c.displayName} size={38} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1 text-sm font-bold text-[var(--text-primary)]">
+                          <span className="truncate">{c.displayName}</span>
+                          {c.verified && <VerifiedBadge size={13} />}
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)] truncate">
+                          @{c.username} • {c.location}
+                        </div>
                       </div>
-                      <div className="text-xs text-[var(--text-secondary)] truncate">
-                        @{c.username} • {c.location}
-                      </div>
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  ))}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
@@ -214,6 +225,7 @@ export const ChatThreadScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ conversationId, onBack, onNavigate }) => {
   const { state, markConversationRead, sendChatMessage } = useTikNp();
+  const { t } = useTikNpI18n();
   const [text, setText] = useState('');
 
   const conv = state.conversations.find((c) => c.id === conversationId);
@@ -235,9 +247,9 @@ export const ChatThreadScreen: React.FC<{
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
         <TikNpEmptyState
-          title="Conversation Not Found"
-          subtitle="This chat thread may have been deleted."
-          actionLabel="Back to Inbox"
+          title={t.inboxConvNotFound}
+          subtitle={t.inboxConvDeletedDesc}
+          actionLabel={t.back}
           onAction={onBack}
         />
       </div>
@@ -273,7 +285,7 @@ export const ChatThreadScreen: React.FC<{
                 {conv.peerName}
               </div>
               <div className="text-[11px] text-[var(--text-secondary)]">
-                @{conv.peerUsername} {conv.isOnline ? '• Online' : ''}
+                @{conv.peerUsername} {conv.isOnline ? `• ${t.online}` : ''}
               </div>
             </div>
           </button>
@@ -323,7 +335,7 @@ export const ChatThreadScreen: React.FC<{
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={`Message @${conv.peerUsername}...`}
+          placeholder={formatT(t.chatMessageTo, { username: conv.peerUsername })}
           className="flex-1 px-4 py-2.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
         />
         <button
@@ -343,6 +355,7 @@ export const NotificationsScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
   const { state, markAllNotificationsRead, markNotificationRead, toggleFollow } = useTikNp();
+  const { t } = useTikNpI18n();
   const [category, setCategory] = useState<NotificationCategory>(NotificationCategory.ALL);
 
   const categories = Object.values(NotificationCategory);
@@ -363,7 +376,7 @@ export const NotificationsScreen: React.FC<{
             <ArrowLeft size={16} />
           </button>
           <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-            Activity & Alerts
+            {t.notificationsTitle}
           </h1>
         </div>
         <button
@@ -371,7 +384,7 @@ export const NotificationsScreen: React.FC<{
           onClick={markAllNotificationsRead}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
         >
-          <CheckCheck size={14} className="text-[#22C55E]" /> Mark all read
+          <CheckCheck size={14} className="text-[#22C55E]" /> {t.notificationsMarkAllRead}
         </button>
       </div>
 
@@ -387,15 +400,15 @@ export const NotificationsScreen: React.FC<{
                 : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
             }`}
           >
-            {cat}
+            {translateNotificationCategory(cat, t)}
           </button>
         ))}
       </div>
 
       {filtered.length === 0 ? (
         <TikNpEmptyState
-          title="No Activity Here"
-          subtitle="Likes, replies, new followers, and LIVE invites appear here."
+          title={t.notificationsEmpty}
+          subtitle={t.notifEmptySubtitle}
         />
       ) : (
         <div className="space-y-2.5">
@@ -433,7 +446,7 @@ export const NotificationsScreen: React.FC<{
                       </p>
                     )}
                     <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                      {item.timeLabel} • {item.category}
+                      {item.timeLabel} • {translateNotificationCategory(item.category, t)}
                     </div>
                   </div>
                 </div>
@@ -451,7 +464,7 @@ export const NotificationsScreen: React.FC<{
                         : 'bg-[var(--accent)] text-white'
                     }`}
                   >
-                    {creator.isFollowing ? 'Friends' : 'Follow Back'}
+                    {creator.isFollowing ? t.inboxFriends : t.inboxFollowBack}
                   </button>
                 )}
               </div>

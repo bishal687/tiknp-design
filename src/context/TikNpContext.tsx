@@ -12,6 +12,7 @@ import {
   GiftCelebrationEvent,
   GiftHistoryRecord,
   GiftItem,
+  GiftRarity,
   LiveChatMessage,
   LivePkBattle,
   LivePoll,
@@ -21,6 +22,7 @@ import {
   NotificationCategory,
   NotificationItem,
   PaymentProvider,
+  PkBattleHistoryRecord,
   PortHealthStatus,
   PostComment,
   SupporterEntry,
@@ -66,6 +68,7 @@ import {
   rankForYouPosts,
   rankLiveSessions,
 } from '../engine/tiknpAlgorithms';
+import { giftAnimationEngine, useGiftAnimationQueue } from '../engine/GiftAnimationEngine';
 
 const STORAGE_KEY = 'tiknp_web_state_v1';
 
@@ -80,6 +83,7 @@ interface PersistedTikNpState {
   liveSessions: LiveSession[];
   liveChats: Record<string, LiveChatMessage[]>;
   supportersByRoom: Record<string, SupporterEntry[]>;
+  pkBattleHistory: PkBattleHistoryRecord[];
   walletTransactions: WalletTransaction[];
   giftHistory: GiftHistoryRecord[];
   conversations: Conversation[];
@@ -111,6 +115,38 @@ function buildInitialState(): PersistedTikNpState {
     })),
     liveChats,
     supportersByRoom,
+    pkBattleHistory: [
+      {
+        id: 'pk_hist_1',
+        sessionId: 'live_1',
+        hostName: 'Sita Gurung',
+        hostUsername: 'sita_pokhara',
+        opponentName: 'Prakash Gandharba',
+        opponentUsername: 'sarangi_sessions',
+        hostScore: 1840,
+        opponentScore: 1520,
+        winnerSide: 'host',
+        durationSec: 180,
+        totalCoins: 3360,
+        topContributor: 'aarav_ktm',
+        endedAt: now - 3600_000 * 5,
+      },
+      {
+        id: 'pk_hist_2',
+        sessionId: 'live_2',
+        hostName: 'Prakash Gandharba',
+        hostUsername: 'sarangi_sessions',
+        opponentName: 'Roshni & Niraj',
+        opponentUsername: 'ktm_comedy_club',
+        hostScore: 1290,
+        opponentScore: 1610,
+        winnerSide: 'opponent',
+        durationSec: 180,
+        totalCoins: 2900,
+        topContributor: 'momo_dai',
+        endedAt: now - 3600_000 * 18,
+      },
+    ],
     walletTransactions: createSeedWalletTransactions(now),
     giftHistory: createSeedGiftHistory(now),
     conversations: createSeedConversations(now),
@@ -197,6 +233,9 @@ function loadPersistedState(): PersistedTikNpState {
       liveSessions: hydratedLiveSessions,
       liveChats: parsed.liveChats ?? fallback.liveChats,
       supportersByRoom: parsed.supportersByRoom ?? fallback.supportersByRoom,
+      pkBattleHistory: Array.isArray(parsed.pkBattleHistory)
+        ? parsed.pkBattleHistory
+        : fallback.pkBattleHistory,
       walletTransactions: Array.isArray(parsed.walletTransactions) ? parsed.walletTransactions : fallback.walletTransactions,
       giftHistory: hydratedGiftHistory,
       conversations: Array.isArray(parsed.conversations) ? parsed.conversations : fallback.conversations,
@@ -220,6 +259,7 @@ interface TikNpContextValue {
   authUiState: AuthUiState;
   toast: ToastMessage | null;
   latestGiftCelebration: GiftCelebrationEvent | null;
+  pendingGiftQueueCount: number;
   clearGiftCelebration: () => void;
   backendHealth: BackendHealthReport;
   isProbingBackend: boolean;
@@ -243,9 +283,17 @@ interface TikNpContextValue {
   // Theme & Settings
   setThemeMode: (mode: TikNpThemeMode) => void;
   toggleHideBalance: () => void;
-  updateProfile: (displayName: string, username: string, bio: string, location: string) => void;
+  updateProfile: (
+    displayName: string,
+    username: string,
+    bio: string,
+    location: string,
+    socialLinks?: { facebookUrl?: string; youtubeUrl?: string; websiteUrl?: string }
+  ) => void;
   updatePrivacyAndPrefs: (patch: Partial<UserPreferencesState>) => void;
   resetDemoData: () => void;
+  deactivateAccountTemporarily: () => void;
+  permanentlyDeleteAccount: () => void;
 
   // Auth
   clearAuthNotice: () => void;
@@ -287,6 +335,7 @@ interface TikNpContextValue {
     filterPreset?: string;
     textOverlay?: string;
     isDraft: boolean;
+    isTemporary?: boolean;
     existingPostId?: string;
   }) => VideoPost;
   deletePost: (postId: string) => void;
@@ -356,6 +405,7 @@ interface TikNpContextValue {
   openOrCreateConversation: (creator: CreatorProfile) => Conversation;
   markConversationRead: (conversationId: string) => void;
   sendChatMessage: (conversationId: string, text: string) => void;
+  sendDirectMediaShare: (targetCreator: CreatorProfile, shareText: string) => Conversation;
   toggleMuteConversation: (conversationId: string) => void;
   deleteConversation: (conversationId: string) => void;
   markAllNotificationsRead: () => void;
@@ -407,7 +457,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     resetRequestedEmail: null,
   });
   const [toast, setToast] = useState<ToastMessage | null>(null);
-  const [latestGiftCelebration, setLatestGiftCelebration] = useState<GiftCelebrationEvent | null>(null);
+  const giftQueueState = useGiftAnimationQueue();
+  const latestGiftCelebration = giftQueueState.active;
+  const pendingGiftQueueCount = giftQueueState.pendingCount;
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [isProbingBackend, setIsProbingBackend] = useState(false);
   const [backendHealth, setBackendHealth] = useState<BackendHealthReport>(() =>
@@ -415,16 +467,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const clearGiftCelebration = useCallback(() => {
-    setLatestGiftCelebration(null);
+    giftAnimationEngine.dismissCurrent();
   }, []);
-
-  useEffect(() => {
-    if (!latestGiftCelebration) return;
-    const timer = window.setTimeout(() => {
-      setLatestGiftCelebration(null);
-    }, 3200);
-    return () => window.clearTimeout(timer);
-  }, [latestGiftCelebration]);
 
   // Persist to localStorage
   useEffect(() => {
@@ -449,15 +493,14 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     if (!hasActivePk) return;
     const interval = window.setInterval(() => {
-      setState((prev) => ({
-        ...prev,
-        liveSessions: prev.liveSessions.map((s) => {
+      setState((prev) => {
+        const newHistoryRecords: PkBattleHistoryRecord[] = [];
+        const updatedSessions = prev.liveSessions.map((s) => {
           const pk = s.pkBattle;
           if (!pk || !pk.isActive || pk.status !== 'active') return s;
           const nextRem = Math.max(0, pk.remainingSec - 1);
           const inSurge = nextRem > 0 && nextRem <= (pk.surgeWindowSec ?? PK_RULES.SURGE_WINDOW_SEC);
           const surgeMult = inSurge ? pk.surgeMultiplier ?? PK_RULES.SURGE_MULTIPLIER : 1;
-          // Occasional ambient opponent fan burst every ~11s (with 2x surge if inside final 30s)
           const rivalBurst = nextRem > 0 && nextRem % 11 === 0 ? 45 * surgeMult : 0;
           const nextOppScore = pk.opponentScore + rivalBurst;
           if (nextRem === 0) {
@@ -469,13 +512,29 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 : winnerSide === 'opponent'
                   ? 0
                   : pk.hostWinStreak ?? 0;
+            const topSup = prev.supportersByRoom[s.id]?.[0]?.username ?? prev.preferences.myUsername;
+            newHistoryRecords.push({
+              id: `pk_hist_${Date.now()}_${s.id}`,
+              sessionId: s.id,
+              hostName: s.hostName,
+              hostUsername: s.hostUsername,
+              opponentName: pk.opponentName,
+              opponentUsername: pk.opponentUsername,
+              hostScore: pk.hostScore,
+              opponentScore: nextOppScore,
+              winnerSide,
+              durationSec: pk.durationSec,
+              totalCoins: pk.hostScore + nextOppScore,
+              topContributor: topSup,
+              endedAt: Date.now(),
+            });
             return {
               ...s,
               pkBattle: {
                 ...pk,
                 opponentScore: nextOppScore,
                 remainingSec: 0,
-                status: 'ended',
+                status: 'ended' as const,
                 winnerSide,
                 hostWinStreak: nextStreak,
               },
@@ -489,8 +548,16 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               remainingSec: nextRem,
             },
           };
-        }),
-      }));
+        });
+        return {
+          ...prev,
+          liveSessions: updatedSessions,
+          pkBattleHistory:
+            newHistoryRecords.length > 0
+              ? [...newHistoryRecords, ...prev.pkBattleHistory].slice(0, 30)
+              : prev.pkBattleHistory,
+        };
+      });
     }, 1000);
     return () => window.clearInterval(interval);
   }, [hasActivePk]);
@@ -637,7 +704,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const updateProfile = useCallback(
-    (displayName: string, username: string, bio: string, location: string) => {
+    (
+      displayName: string,
+      username: string,
+      bio: string,
+      location: string,
+      socialLinks?: { facebookUrl?: string; youtubeUrl?: string; websiteUrl?: string }
+    ) => {
       const cleanName = displayName.trim() || 'Aarav Shrestha';
       const cleanUser = username.trim().toLowerCase().replace(/^@/, '') || 'aarav_ktm';
       setState((prev) => ({
@@ -648,6 +721,18 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           myUsername: cleanUser,
           myBio: bio.trim(),
           myLocation: location.trim() || 'Nepal',
+          myFacebookUrl:
+            socialLinks?.facebookUrl !== undefined
+              ? socialLinks.facebookUrl.trim()
+              : prev.preferences.myFacebookUrl,
+          myYoutubeUrl:
+            socialLinks?.youtubeUrl !== undefined
+              ? socialLinks.youtubeUrl.trim()
+              : prev.preferences.myYoutubeUrl,
+          myWebsiteUrl:
+            socialLinks?.websiteUrl !== undefined
+              ? socialLinks.websiteUrl.trim()
+              : prev.preferences.myWebsiteUrl,
         },
         posts: prev.posts.map((p) =>
           p.creatorId === MY_USER_ID
@@ -668,9 +753,45 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const resetDemoData = useCallback(() => {
+    giftAnimationEngine.clearAll();
     const fresh = buildInitialState();
     setState(fresh);
     showMessage('Demo data restored');
+  }, [showMessage]);
+
+  const deactivateAccountTemporarily = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      preferences: {
+        ...prev.preferences,
+        accountStatus: 'deactivated_temp',
+        isLoggedIn: false,
+        isGuest: true,
+      },
+    }));
+    showMessage('Account temporarily deactivated — sign back in anytime within 30 days to restore.');
+  }, [showMessage]);
+
+  const permanentlyDeleteAccount = useCallback(() => {
+    giftAnimationEngine.clearAll();
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    const fresh = buildInitialState();
+    setState({
+      ...fresh,
+      preferences: {
+        ...fresh.preferences,
+        isLoggedIn: false,
+        isGuest: true,
+        authEmail: '',
+        accountStatus: 'active',
+      },
+      posts: fresh.posts.filter((p) => p.creatorId !== MY_USER_ID),
+    });
+    showMessage('Account & personal data permanently deleted');
   }, [showMessage]);
 
   const clearAuthNotice = useCallback(() => {
@@ -895,6 +1016,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const signOut = useCallback(() => {
+    giftAnimationEngine.clearAll();
     setState((prev) => ({
       ...prev,
       preferences: {
@@ -1151,6 +1273,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       filterPreset,
       textOverlay,
       isDraft,
+      isTemporary = false,
       existingPostId,
     }: {
       caption: string;
@@ -1164,6 +1287,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       filterPreset?: string;
       textOverlay?: string;
       isDraft: boolean;
+      isTemporary?: boolean;
       existingPostId?: string;
     }): VideoPost => {
       const now = Date.now();
@@ -1191,7 +1315,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         textOverlay,
         isDraft,
         visibility: isDraft ? 'Private' : visibility,
-        createdAtLabel: isDraft ? 'Draft' : 'Just now',
+        isTemporary: !isDraft && isTemporary,
+        expiresAtEpoch: !isDraft && isTemporary ? now + 24 * 60 * 60 * 1000 : null,
+        createdAtLabel: isDraft ? 'Draft' : isTemporary ? '24h Story' : 'Just now',
         createdAtEpoch: now,
       };
       setState((prev) => ({
@@ -1200,7 +1326,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           ? prev.posts.map((p) => (p.id === existingPostId ? post : p))
           : [post, ...prev.posts],
       }));
-      showMessage(isDraft ? 'Saved to Drafts' : 'Video published to your feed!');
+      showMessage(
+        isDraft
+          ? 'Saved to Drafts'
+          : isTemporary
+            ? '24h Temporary Reel published!'
+            : 'Video published permanently to your feed!'
+      );
       return post;
     },
     [showMessage, state.preferences.myDisplayName, state.preferences.myUsername]
@@ -1450,8 +1582,11 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           supportersByRoom: nextSupporters,
         };
       });
-      setLatestGiftCelebration({
+      giftAnimationEngine.enqueue({
         id: now,
+        giftId: gift.id,
+        category: gift.category,
+        rarity: gift.rarity,
         senderUsername: state.preferences.myUsername,
         recipientName,
         recipientUsername: cleanRecipientKey,
@@ -1665,12 +1800,22 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
       });
 
-      setLatestGiftCelebration({
+      giftAnimationEngine.enqueue({
         id: now,
+        giftId: pkg.id,
+        category: pkg.dominantCategory,
+        rarity:
+          pkg.expenseBand === 'Monthly VIP'
+            ? GiftRarity.LEGENDARY
+            : pkg.expenseBand === 'Weekly Social'
+              ? GiftRarity.EPIC
+              : GiftRarity.RARE,
+        isPackage: true,
+        packageEmojis: items.map((i) => i.emoji),
         senderUsername: state.preferences.myUsername,
         recipientName,
         recipientUsername: cleanRecipientKey,
-        giftName: `${pkg.name} (${items.length} gifts)`,
+        giftName: `${pkg.name} (${items.length})`,
         giftEmoji: leadEmoji,
         quantity: 1,
         totalCoins: split.senderDebitCoins,
@@ -2158,13 +2303,44 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const endPkBattle = useCallback(
     (sessionId: string) => {
-      setState((prev) => ({
-        ...prev,
-        liveSessions: prev.liveSessions.map((s) =>
-          s.id === sessionId ? { ...s, pkBattle: null } : s
-        ),
-      }));
-      showMessage('PK Battle closed');
+      setState((prev) => {
+        const target = prev.liveSessions.find((s) => s.id === sessionId);
+        const pk = target?.pkBattle;
+        const nextHist =
+          target && pk && pk.isActive
+            ? [
+                {
+                  id: `pk_hist_${Date.now()}_${sessionId}`,
+                  sessionId,
+                  hostName: target.hostName,
+                  hostUsername: target.hostUsername,
+                  opponentName: pk.opponentName,
+                  opponentUsername: pk.opponentUsername,
+                  hostScore: pk.hostScore,
+                  opponentScore: pk.opponentScore,
+                  winnerSide:
+                    pk.hostScore > pk.opponentScore
+                      ? ('host' as const)
+                      : pk.opponentScore > pk.hostScore
+                        ? ('opponent' as const)
+                        : ('draw' as const),
+                  durationSec: pk.durationSec,
+                  totalCoins: pk.hostScore + pk.opponentScore,
+                  topContributor: prev.supportersByRoom[sessionId]?.[0]?.username ?? prev.preferences.myUsername,
+                  endedAt: Date.now(),
+                },
+                ...prev.pkBattleHistory,
+              ].slice(0, 30)
+            : prev.pkBattleHistory;
+        return {
+          ...prev,
+          pkBattleHistory: nextHist,
+          liveSessions: prev.liveSessions.map((s) =>
+            s.id === sessionId ? { ...s, pkBattle: null } : s
+          ),
+        };
+      });
+      showMessage('PK Battle closed & archived to Battle History');
     },
     [showMessage]
   );
@@ -2316,6 +2492,49 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
   }, []);
 
+  const sendDirectMediaShare = useCallback(
+    (targetCreator: CreatorProfile, shareText: string): Conversation => {
+      const now = Date.now();
+      const timeStr = new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      const existing = state.conversations.find((c) => c.peerId === targetCreator.id);
+      const convId = existing?.id ?? `conv_${targetCreator.id}_${now}`;
+      const convObj: Conversation = existing
+        ? { ...existing, lastMessage: shareText, lastTimestampLabel: 'Just now', updatedAt: now }
+        : {
+            id: convId,
+            peerId: targetCreator.id,
+            peerName: targetCreator.displayName,
+            peerUsername: targetCreator.username,
+            lastMessage: shareText,
+            lastTimestampLabel: 'Just now',
+            unreadCount: 0,
+            isMuted: false,
+            isOnline: targetCreator.isLiveNow,
+            updatedAt: now,
+          };
+      const msg: ChatMessage = {
+        id: `msg_share_${now}`,
+        conversationId: convId,
+        senderIsMe: true,
+        text: shareText,
+        timestampLabel: timeStr,
+        dayGroup: 'Today',
+        createdAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        chatMessages: [...prev.chatMessages, msg],
+        conversations: [
+          convObj,
+          ...prev.conversations.filter((c) => c.id !== convId),
+        ].sort((a, b) => b.updatedAt - a.updatedAt),
+      }));
+      showMessage(`Sent to @${targetCreator.username} in Inbox!`);
+      return convObj;
+    },
+    [showMessage, state.conversations]
+  );
+
   const toggleMuteConversation = useCallback(
     (conversationId: string) => {
       let mutedNow = false;
@@ -2452,6 +2671,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       authUiState,
       toast,
       latestGiftCelebration,
+      pendingGiftQueueCount,
       clearGiftCelebration,
       backendHealth,
       isProbingBackend,
@@ -2476,6 +2696,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       updateProfile,
       updatePrivacyAndPrefs,
       resetDemoData,
+      deactivateAccountTemporarily,
+      permanentlyDeleteAccount,
       clearAuthNotice,
       authenticateUser,
       requestPasswordReset,
@@ -2521,6 +2743,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       openOrCreateConversation,
       markConversationRead,
       sendChatMessage,
+      sendDirectMediaShare,
       toggleMuteConversation,
       deleteConversation,
       markAllNotificationsRead,
@@ -2535,6 +2758,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       authUiState,
       toast,
       latestGiftCelebration,
+      pendingGiftQueueCount,
       clearGiftCelebration,
       backendHealth,
       isProbingBackend,
@@ -2559,6 +2783,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       updateProfile,
       updatePrivacyAndPrefs,
       resetDemoData,
+      deactivateAccountTemporarily,
+      permanentlyDeleteAccount,
       clearAuthNotice,
       authenticateUser,
       requestPasswordReset,
@@ -2604,6 +2830,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       openOrCreateConversation,
       markConversationRead,
       sendChatMessage,
+      sendDirectMediaShare,
       toggleMuteConversation,
       deleteConversation,
       markAllNotificationsRead,

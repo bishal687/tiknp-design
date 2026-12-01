@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   Calendar,
@@ -33,7 +34,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { AppRoute, LiveSession, LiveTemplate } from '../types/tiknp';
+import { AppRoute, CreatorProfile, LiveSession, LiveTemplate } from '../types/tiknp';
 import {
   DEMO_VIDEO_URL,
   formatCompactCount,
@@ -63,6 +64,56 @@ import {
   SendCoinsBottomSheet,
   SupportersBottomSheet,
 } from '../components/ModalsAndSheets';
+import { ShareSheetModal, ShareTargetPayload } from '../components/ShareSheetModal';
+import {
+  FloatingPkReactions,
+  FloatingReactionItem,
+  LiveSkeletonStage,
+  PkBattleBanner,
+  PkBattleChatOverlay,
+  PkBattleHistoryTab,
+  PkBattleInvitationModal,
+  PkBattleRecapModal,
+  PkConfettiCanvas,
+  PkLeaderboardCard,
+  PkPostMortemCard,
+  PkPowerSurgeMeter,
+  PkReactionPanel,
+  PkTutorialOverlay,
+} from '../components/LivePkSuite';
+import {
+  formatT,
+  translateFilterPreset,
+  Translations,
+  useTikNpI18n,
+} from '../i18n/translations';
+import {
+  playPkSpatialSfx,
+  triggerHaptic,
+  useFpsPerformance,
+  usePowerEfficiency,
+} from '../services/tiknpEffects';
+
+function translateLiveCategory(cat: string, t: Translations): string {
+  switch (cat) {
+    case 'For You':
+      return t.liveCatForYou;
+    case 'Music':
+      return t.liveCatMusic;
+    case 'Travel':
+      return t.liveCatTravel;
+    case 'Gaming':
+      return t.liveCatGaming;
+    case 'Technology':
+      return t.liveCatTech;
+    case 'Food':
+      return t.liveCatFood;
+    case 'Comedy':
+      return t.liveCatComedy;
+    default:
+      return cat;
+  }
+}
 
 const LIVE_FILTER_PRESETS = [
   'Original',
@@ -73,11 +124,11 @@ const LIVE_FILTER_PRESETS = [
 ];
 
 const STUDIO_SFX_PADS = [
-  { id: 'sfx_applause', label: 'Applause', emoji: '👏' },
-  { id: 'sfx_dholak', label: 'Dholak Beat', emoji: '🥁' },
-  { id: 'sfx_horn', label: 'Hype Horn', emoji: '📣' },
-  { id: 'sfx_laugh', label: 'Laugh', emoji: '😂' },
-  { id: 'sfx_fire', label: 'Fireworks', emoji: '🎆' },
+  { id: 'sfx_applause', labelKey: 'liveSfxApplause' as const, emoji: '👏' },
+  { id: 'sfx_dholak', labelKey: 'liveSfxDholak' as const, emoji: '🥁' },
+  { id: 'sfx_horn', labelKey: 'liveSfxHorn' as const, emoji: '📣' },
+  { id: 'sfx_laugh', labelKey: 'liveSfxLaugh' as const, emoji: '😂' },
+  { id: 'sfx_fire', labelKey: 'liveSfxFire' as const, emoji: '🎆' },
 ];
 
 function formatMmSs(totalSec: number): string {
@@ -93,7 +144,7 @@ const LiveTemplateOverlay: React.FC<{
   templateId?: string;
   hideBadge?: boolean;
 }> = ({ templateId, hideBadge = false }) => {
-  const tpl = LIVE_TEMPLATES.find((t) => t.id === templateId);
+  const tpl = LIVE_TEMPLATES.find((item) => item.id === templateId);
   if (!tpl) return null;
 
   return (
@@ -163,6 +214,7 @@ const LivePkSplitStage: React.FC<{
   onRematch?: () => void;
   onEndPk?: () => void;
 }> = ({ session, isHost, filterPreset, onGiftSide, onRematch, onEndPk }) => {
+  const { t } = useTikNpI18n();
   const pk = session.pkBattle;
   if (!pk || !pk.isActive) return null;
 
@@ -177,7 +229,7 @@ const LivePkSplitStage: React.FC<{
   const hostStreak = pk.hostWinStreak ?? 0;
 
   return (
-    <div className="relative w-full h-full flex flex-col bg-[#08080D] scene-3d">
+    <div className="relative w-full h-full flex flex-col bg-[#08080D]">
       {/* Split Video Panels */}
       <div className="relative flex-1 grid grid-cols-2 overflow-hidden">
         {/* Team Host (Red) */}
@@ -206,7 +258,8 @@ const LivePkSplitStage: React.FC<{
               onClick={() => onGiftSide('host')}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F23868]/95 hover:bg-[#F23868] text-white text-[11px] font-extrabold btn-3d cursor-pointer"
             >
-              <Gift size={12} /> Boost Red {inSurgeWindow ? `(${surgeMultiplier}×)` : ''}
+              <Gift size={12} /> {t.liveBoostRed}{' '}
+              {inSurgeWindow ? `(${surgeMultiplier}×)` : ''}
             </button>
           </div>
         </div>
@@ -235,7 +288,8 @@ const LivePkSplitStage: React.FC<{
               onClick={() => onGiftSide('opponent')}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#25F4EE]/95 hover:bg-[#25F4EE] text-[#0A0A0F] text-[11px] font-extrabold btn-3d cursor-pointer"
             >
-              <Zap size={12} /> Boost Cyan {inSurgeWindow ? `(${surgeMultiplier}×)` : ''}
+              <Zap size={12} /> {t.liveBoostCyan}{' '}
+              {inSurgeWindow ? `(${surgeMultiplier}×)` : ''}
             </button>
           </div>
         </div>
@@ -260,7 +314,7 @@ const LivePkSplitStage: React.FC<{
                   : 'bg-black/75 text-white border-white/20'
             }`}
           >
-            {pk.status === 'ended' ? 'TIME UP' : formatMmSs(pk.remainingSec)}
+            {pk.status === 'ended' ? t.liveTimeUp : formatMmSs(pk.remainingSec)}
           </span>
         </div>
 
@@ -268,11 +322,11 @@ const LivePkSplitStage: React.FC<{
         <div className="absolute top-[118px] inset-x-3 z-20 space-y-1.5">
           <div className="flex items-center justify-between text-[11px] font-extrabold text-white drop-shadow gap-1">
             <span className="px-2 py-0.5 rounded-full bg-[#F23868] font-mono-num tilt-badge-3d">
-              {pk.hostScore.toLocaleString()} pts
+              {pk.hostScore.toLocaleString()} {t.livePts}
             </span>
             <div className="flex items-center gap-1">
               <span className="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[#FFD166] text-[10px]">
-                ROUND {pk.roundNumber}
+                {t.liveRound} {pk.roundNumber}
               </span>
               {hostStreak > 0 && (
                 <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#FF7B54]/90 text-white text-[10px]">
@@ -281,7 +335,7 @@ const LivePkSplitStage: React.FC<{
               )}
             </div>
             <span className="px-2 py-0.5 rounded-full bg-[#25F4EE] text-[#0A0A0F] font-mono-num tilt-badge-3d">
-              {pk.opponentScore.toLocaleString()} pts
+              {pk.opponentScore.toLocaleString()} {t.livePts}
             </span>
           </div>
           <div
@@ -301,7 +355,11 @@ const LivePkSplitStage: React.FC<{
           {inSurgeWindow && (
             <div className="flex justify-center">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#0A0A0F] text-[10px] font-black tracking-wide shadow-lg">
-                <Zap size={10} /> FINAL {pk.surgeWindowSec ?? 30}s · {surgeMultiplier}× SURGE POINTS
+                <Zap size={10} />{' '}
+                {formatT(t.livePkFinalSurgeFull, {
+                  sec: pk.surgeWindowSec ?? 30,
+                  mult: surgeMultiplier,
+                })}
               </span>
             </div>
           )}
@@ -313,13 +371,13 @@ const LivePkSplitStage: React.FC<{
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFD166]/20 text-[#FFD166] text-xs font-extrabold">
               <Trophy size={14} />
               {pk.winnerSide === 'draw'
-                ? 'PK BATTLE DRAW!'
+                ? t.livePkDrawBanner
                 : pk.winnerSide === 'host'
-                  ? `WINNER: @${session.hostUsername}!`
-                  : `WINNER: @${pk.opponentUsername}!`}
+                  ? formatT(t.livePkWinnerBanner, { username: session.hostUsername })
+                  : formatT(t.livePkWinnerBanner, { username: pk.opponentUsername })}
             </div>
             <div className="text-xs text-white/80 font-mono-num">
-              {pk.hostScore.toLocaleString()} vs {pk.opponentScore.toLocaleString()} coins
+              {pk.hostScore.toLocaleString()} vs {pk.opponentScore.toLocaleString()} {t.coins}
             </div>
             {isHost && (
               <div className="flex items-center justify-center gap-2 pt-1">
@@ -329,7 +387,7 @@ const LivePkSplitStage: React.FC<{
                     onClick={onRematch}
                     className="px-3.5 py-1.5 rounded-full bg-[#F23868] text-white text-xs font-bold cursor-pointer"
                   >
-                    Rematch ⚡
+                    {t.liveRematch} ⚡
                   </button>
                 )}
                 {onEndPk && (
@@ -338,7 +396,7 @@ const LivePkSplitStage: React.FC<{
                     onClick={onEndPk}
                     className="px-3.5 py-1.5 rounded-full bg-white/15 text-white text-xs font-bold cursor-pointer"
                   >
-                    Close PK
+                    {t.liveClosePk}
                   </button>
                 )}
               </div>
@@ -359,6 +417,7 @@ const LivePollWidget: React.FC<{
   onVote: (optionIndex: number) => void;
   onClosePoll?: () => void;
 }> = ({ session, isHost, onVote, onClosePoll }) => {
+  const { t } = useTikNpI18n();
   const poll = session.activePoll;
   if (!poll) return null;
   const totalVotes = poll.options.reduce((sum, o) => sum + o.votes, 0);
@@ -370,12 +429,14 @@ const LivePollWidget: React.FC<{
           <Vote size={12} /> {poll.question}
         </span>
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-[10px] font-mono-num text-white/70">{totalVotes} votes</span>
+          <span className="text-[10px] font-mono-num text-white/70">
+            {totalVotes} {t.liveVotes}
+          </span>
           {isHost && onClosePoll && (
             <button
               type="button"
               onClick={onClosePoll}
-              aria-label="Close poll"
+              aria-label={t.close}
               className="text-white/60 hover:text-white cursor-pointer"
             >
               <X size={12} />
@@ -422,6 +483,7 @@ const StageRosterModal: React.FC<{
   session: LiveSession | null;
   onClose: () => void;
 }> = ({ open, session, onClose }) => {
+  const { t } = useTikNpI18n();
   const {
     state,
     inviteCreatorToStage,
@@ -449,9 +511,9 @@ const StageRosterModal: React.FC<{
     (c) => !c.isBlocked && !session.participants.some((p) => p.userId === c.id)
   );
 
-  return (
+  const modalNode = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4 scene-3d"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 backdrop-blur-md p-4"
       onClick={onClose}
     >
       <div
@@ -461,18 +523,21 @@ const StageRosterModal: React.FC<{
         <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between">
           <div>
             <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
-              16-Seat Multi-Guest Stage
+              {t.liveStageModalTitle}
             </h3>
             <p className="text-xs text-[var(--text-secondary)]">
-              {session.participants.length} of {maxSeats} seats occupied ·{' '}
-              {rules.allowGuestJoin ? 'Open Join' : 'Invite-Only'}
-              {rules.requireHostApproval ? ' · Host Approval' : ''}
+              {formatT(t.liveStageOccupancy, {
+                used: session.participants.length,
+                max: maxSeats,
+                joinMode: rules.allowGuestJoin ? t.liveStageOpenJoin : t.liveStageInviteOnly,
+                approval: rules.requireHostApproval ? t.liveStageHostApprovalTag : '',
+              })}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close stage modal"
+            aria-label={t.close}
             className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
           >
             <X size={15} />
@@ -483,9 +548,9 @@ const StageRosterModal: React.FC<{
           {/* Interactive 16-Seat Visual Matrix */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-bold uppercase text-[var(--text-secondary)]">
-              <span>Stage Grid (#1 – #{maxSeats})</span>
+              <span>{formatT(t.liveStageGridHeading, { max: maxSeats })}</span>
               <span className="font-mono-num text-[#25F4EE]">
-                {maxSeats - session.participants.length} open
+                {maxSeats - session.participants.length} {t.liveStageOpenSeats}
               </span>
             </div>
             <div className="grid grid-cols-4 gap-2">
@@ -515,9 +580,11 @@ const StageRosterModal: React.FC<{
                     ) : (
                       <>
                         <span className="text-[10px] font-mono-num font-bold text-[var(--text-secondary)]">
-                          Seat #{seatIdx + 1}
+                          {formatT(t.liveStageSeatLabel, { num: seatIdx + 1 })}
                         </span>
-                        <span className="text-[9px] text-[var(--text-secondary)]">Open</span>
+                        <span className="text-[9px] text-[var(--text-secondary)]">
+                          {t.liveStageSeatOpen}
+                        </span>
                       </>
                     )}
                   </div>
@@ -530,11 +597,12 @@ const StageRosterModal: React.FC<{
           <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2.5">
             <div className="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck size={14} className="text-[#25F4EE]" /> Stage Join Rules
+                <ShieldCheck size={14} className="text-[#25F4EE]" />{' '}
+                {t.liveStageJoinRulesTitle}
               </span>
               {!isHost && (
                 <span className="text-[10px] text-[var(--text-secondary)] font-normal">
-                  Host Controlled
+                  {t.liveStageHostControlled}
                 </span>
               )}
             </div>
@@ -542,22 +610,24 @@ const StageRosterModal: React.FC<{
               {[
                 {
                   key: 'allowGuestJoin' as const,
-                  label: rules.allowGuestJoin ? 'Open Guest Join' : 'Invite-Only',
+                  label: rules.allowGuestJoin
+                    ? t.liveStageRuleOpenGuest
+                    : t.liveStageRuleInviteOnly,
                   active: rules.allowGuestJoin,
                 },
                 {
                   key: 'requireHostApproval' as const,
-                  label: 'Host Approval Queue',
+                  label: t.liveStageRuleApprovalQueue,
                   active: rules.requireHostApproval,
                 },
                 {
                   key: 'pkLockedSeats' as const,
-                  label: 'Lock Seats in PK',
+                  label: t.liveStageRuleLockSeats,
                   active: rules.pkLockedSeats,
                 },
                 {
                   key: 'muteOnEntry' as const,
-                  label: 'Mute Guests on Entry',
+                  label: t.liveStageRuleMuteGuests,
                   active: rules.muteOnEntry,
                 },
               ].map((rule) => (
@@ -593,7 +663,7 @@ const StageRosterModal: React.FC<{
           {pendingRequests.length > 0 && (
             <div className="space-y-2">
               <div className="text-xs font-bold uppercase text-[#FFD166]">
-                Pending Seat Requests ({pendingRequests.length})
+                {formatT(t.liveStagePendingCount, { count: pendingRequests.length })}
               </div>
               {pendingRequests.map((req) => (
                 <div
@@ -607,7 +677,7 @@ const StageRosterModal: React.FC<{
                         {req.displayName}
                       </div>
                       <div className="text-[10px] text-[var(--text-secondary)]">
-                        @{req.username} · requesting stage seat
+                        @{req.username} · {t.liveStageRequestingText}
                       </div>
                     </div>
                   </div>
@@ -618,14 +688,14 @@ const StageRosterModal: React.FC<{
                         onClick={() => approveStageRequest(session.id, req.userId)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#22C55E] text-white text-[11px] font-bold cursor-pointer"
                       >
-                        <Check size={11} /> Approve
+                        <Check size={11} /> {t.liveStageApprove}
                       </button>
                       <button
                         type="button"
                         onClick={() => declineStageRequest(session.id, req.userId)}
                         className="px-2.5 py-1 rounded-full bg-white/10 text-[var(--text-secondary)] text-[11px] font-bold cursor-pointer"
                       >
-                        Decline
+                        {t.liveStageDecline}
                       </button>
                     </div>
                   )}
@@ -637,7 +707,7 @@ const StageRosterModal: React.FC<{
           {/* Seated Participants Controls */}
           <div className="space-y-2">
             <div className="text-xs font-bold uppercase text-[var(--text-secondary)]">
-              Seated Controls
+              {t.liveStageSeatedControls}
             </div>
             {session.participants.map((p) => (
               <div
@@ -648,7 +718,7 @@ const StageRosterModal: React.FC<{
                   <CreatorAvatar displayName={p.displayName} size={32} />
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-                      Seat #{p.seatIndex + 1} · {p.displayName} ({p.role})
+                      {formatT(t.liveStageSeatLabel, { num: p.seatIndex + 1 })} · {p.displayName} ({p.role})
                     </div>
                     <div className="text-[11px] text-[var(--text-secondary)] truncate">
                       @{p.username}
@@ -669,7 +739,7 @@ const StageRosterModal: React.FC<{
                       onClick={() => removeStageParticipant(session.id, p.userId)}
                       className="px-2.5 py-1 rounded-full bg-[#EF4444]/15 text-[#EF4444] text-[11px] font-bold cursor-pointer"
                     >
-                      Remove
+                      {t.liveStageRemove}
                     </button>
                   )}
                 </div>
@@ -680,7 +750,7 @@ const StageRosterModal: React.FC<{
           {isHost && availableCreatorsToInvite.length > 0 && (
             <div className="space-y-2">
               <div className="text-xs font-bold uppercase text-[var(--text-secondary)]">
-                Invite Creators to Stage
+                {t.liveStageInviteTitle}
               </div>
               {availableCreatorsToInvite.slice(0, 6).map((c) => (
                 <div
@@ -698,7 +768,7 @@ const StageRosterModal: React.FC<{
                     onClick={() => inviteCreatorToStage(session.id, c)}
                     className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[var(--accent)] text-white text-[11px] font-bold btn-3d cursor-pointer"
                   >
-                    <UserPlus size={12} /> Invite
+                    <UserPlus size={12} /> {t.liveStageInviteBtn}
                   </button>
                 </div>
               ))}
@@ -708,6 +778,8 @@ const StageRosterModal: React.FC<{
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalNode, document.body) : modalNode;
 };
 
 /**
@@ -717,6 +789,7 @@ export const LiveFeedScreen: React.FC<{
   initialSessionId?: string;
   onNavigate: (route: AppRoute) => void;
 }> = ({ initialSessionId, onNavigate }) => {
+  const { t } = useTikNpI18n();
   const {
     state,
     rankedLiveSessions,
@@ -728,11 +801,11 @@ export const LiveFeedScreen: React.FC<{
     leaveLiveStage,
     voteLivePoll,
     sendGift,
-    showMessage,
   } = useTikNp();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('For You');
   const [isMuted, setIsMuted] = useState(true);
+  const [isLoadingStage, setIsLoadingStage] = useState(true);
   const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
   const [extraLikes, setExtraLikes] = useState<Record<string, number>>({});
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; rightOffset: number }[]>([]);
@@ -743,6 +816,12 @@ export const LiveFeedScreen: React.FC<{
   const [supportersSessionId, setSupportersSessionId] = useState<string | null>(null);
   const [stageSessionId, setStageSessionId] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<string | null>(null);
+  const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsLoadingStage(false), 360);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -797,6 +876,7 @@ export const LiveFeedScreen: React.FC<{
   };
 
   const triggerHeartReaction = (sessionId: string) => {
+    triggerHaptic('tap', preferences.hapticsEnabled);
     setExtraLikes((prev) => ({ ...prev, [sessionId]: (prev[sessionId] ?? 0) + 1 }));
     const id = Date.now() + Math.random();
     const rightOffset = 14 + Math.round(Math.random() * 26);
@@ -820,20 +900,22 @@ export const LiveFeedScreen: React.FC<{
               onClick={() => onNavigate({ name: 'Home' })}
               className="pointer-events-auto inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-xs font-bold hover:bg-black/75 cursor-pointer whitespace-nowrap"
             >
-              <ArrowLeft size={13} /> Short Feed
+              <ArrowLeft size={13} /> {t.liveFeedShortBtn}
             </button>
 
             <div className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F23868]/90 text-white text-xs font-extrabold shadow whitespace-nowrap">
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
-              <span>LIVE Videos ({liveStreams.length})</span>
+              <span>
+                {formatT(t.liveFeedTitleCount, { count: liveStreams.length })}
+              </span>
             </div>
 
             <div className="pointer-events-auto flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => onNavigate({ name: 'LiveDiscovery' })}
-                title="Browse All LIVE & Schedule"
-                aria-label="Browse All LIVE"
+                title={t.liveFeedBrowseAllTitle}
+                aria-label={t.liveFeedBrowseAll}
                 className="w-8 h-8 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:bg-black/75 cursor-pointer"
               >
                 <LayoutGrid size={14} />
@@ -841,8 +923,8 @@ export const LiveFeedScreen: React.FC<{
               <button
                 type="button"
                 onClick={() => onNavigate({ name: 'GoLivePreview' })}
-                title="Go LIVE Studio"
-                aria-label="Go LIVE"
+                title={t.liveGoLive}
+                aria-label={t.liveGoLive}
                 className="w-8 h-8 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] text-white flex items-center justify-center shadow cursor-pointer"
               >
                 <Radio size={14} />
@@ -865,7 +947,7 @@ export const LiveFeedScreen: React.FC<{
                     : 'bg-black/50 border border-white/15 text-white/85 hover:text-white'
                 }`}
               >
-                {cat === 'For You' ? 'All LIVE' : cat}
+                {cat === 'For You' ? t.liveFeedAll : translateLiveCategory(cat, t)}
               </button>
             ))}
           </div>
@@ -878,7 +960,7 @@ export const LiveFeedScreen: React.FC<{
               type="button"
               onClick={() => scrollToIndex(activeIndex - 1)}
               disabled={activeIndex === 0}
-              aria-label="Previous LIVE stream"
+              aria-label={t.liveFeedPrevAria}
               className="w-8 h-8 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center disabled:opacity-30 hover:bg-black/85 cursor-pointer"
             >
               <ChevronUp size={16} />
@@ -887,7 +969,7 @@ export const LiveFeedScreen: React.FC<{
               type="button"
               onClick={() => scrollToIndex(activeIndex + 1)}
               disabled={activeIndex >= liveStreams.length - 1}
-              aria-label="Next LIVE stream"
+              aria-label={t.liveFeedNextAria}
               className="w-8 h-8 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center disabled:opacity-30 hover:bg-black/85 cursor-pointer"
             >
               <ChevronDown size={16} />
@@ -896,12 +978,16 @@ export const LiveFeedScreen: React.FC<{
         )}
 
         {/* Snap Vertical LIVE Streams */}
-        {liveStreams.length === 0 ? (
+        {isLoadingStage ? (
+          <LiveSkeletonStage />
+        ) : liveStreams.length === 0 ? (
           <div className="w-full h-full flex items-center justify-center p-6 bg-[var(--bg-primary)]">
             <TikNpEmptyState
-              title={`No LIVE streams in ${selectedCategory}`}
-              subtitle="Swipe to All LIVE or open Go LIVE Studio to broadcast now."
-              actionLabel="Show All LIVE"
+              title={formatT(t.liveFeedEmptyCat, {
+                category: translateLiveCategory(selectedCategory, t),
+              })}
+              subtitle={t.liveFeedEmptySub}
+              actionLabel={t.liveFeedShowAll}
               onAction={() => setSelectedCategory('For You')}
             />
           </div>
@@ -972,7 +1058,8 @@ export const LiveFeedScreen: React.FC<{
                             {session.hostVerified && <VerifiedBadge size={11} />}
                           </div>
                           <div className="text-[10px] text-white/70 font-mono-num">
-                            {formatCompactCount(session.viewerCount + (extraLikes[session.id] ?? 0))} watching
+                            {formatCompactCount(session.viewerCount + (extraLikes[session.id] ?? 0))}{' '}
+                            {t.liveViewers}
                           </div>
                         </div>
                         {!isMe && creator && (
@@ -985,7 +1072,7 @@ export const LiveFeedScreen: React.FC<{
                                 : 'bg-[#F23868] text-white'
                             }`}
                           >
-                            {isFollowing ? 'Following' : '+ Follow'}
+                            {isFollowing ? t.following : `+ ${t.follow}`}
                           </button>
                         )}
                       </div>
@@ -996,17 +1083,17 @@ export const LiveFeedScreen: React.FC<{
                           onClick={() =>
                             onNavigate({ name: 'LiveRoom', sessionId: session.id })
                           }
-                          title="Open Full Studio Room"
+                          title={t.liveFeedOpenRoomTitle}
                           className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-[10px] font-bold cursor-pointer"
                         >
-                          Room
+                          {t.liveFeedRoomBtn}
                         </button>
                         <button
                           type="button"
                           onClick={() => setSupportersSessionId(session.id)}
                           className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[#FFD166] text-[10px] font-bold cursor-pointer"
                         >
-                          <Trophy size={11} /> Top
+                          <Trophy size={11} /> {t.liveFeedTopBtn}
                         </button>
                         <button
                           type="button"
@@ -1101,13 +1188,15 @@ export const LiveFeedScreen: React.FC<{
                         onChange={(e) =>
                           setChatDrafts((prev) => ({ ...prev, [session.id]: e.target.value }))
                         }
-                        placeholder={`Comment as @${preferences.myUsername}...`}
+                        placeholder={formatT(t.liveFeedCommentAs, {
+                          username: preferences.myUsername,
+                        })}
                         className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-xs text-white placeholder:text-white/65 focus:outline-none focus:border-[#25F4EE]"
                       />
                       {draftText.trim() && (
                         <button
                           type="submit"
-                          aria-label="Send LIVE comment"
+                          aria-label={t.send}
                           className="w-9 h-9 rounded-full bg-[#F23868] text-white flex items-center justify-center shrink-0 cursor-pointer"
                         >
                           <Send size={14} />
@@ -1125,7 +1214,7 @@ export const LiveFeedScreen: React.FC<{
                             : 'bg-black/55 border-white/20 text-[#25F4EE]'
                         }`}
                       >
-                        {isOnStage ? 'On Stage' : '+ Stage'}
+                        {isOnStage ? t.liveFeedOnStageBtn : t.liveFeedJoinStageBtn}
                       </button>
 
                       <button
@@ -1139,7 +1228,7 @@ export const LiveFeedScreen: React.FC<{
                             quantity: 1,
                           })
                         }
-                        title="Quick send Himalayan Chiya (1 coin)"
+                        title={t.liveQuickChiyaTitle}
                         className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-[#FFD166]/40 text-sm flex items-center justify-center shrink-0 hover:scale-105 transition-transform cursor-pointer"
                       >
                         ☕
@@ -1156,7 +1245,7 @@ export const LiveFeedScreen: React.FC<{
                             quantity: 1,
                           })
                         }
-                        title="Quick send Laligurans Rose (10 coins)"
+                        title={t.liveQuickRoseTitle}
                         className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-[#F23868]/50 text-sm flex items-center justify-center shrink-0 hover:scale-105 transition-transform cursor-pointer"
                       >
                         🌹
@@ -1165,7 +1254,7 @@ export const LiveFeedScreen: React.FC<{
                       <button
                         type="button"
                         onClick={() => setGiftTarget({ session })}
-                        aria-label="Send Gift"
+                        aria-label={t.feedSendGift}
                         className="w-9 h-9 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] border border-[#FFD166]/60 text-white flex items-center justify-center shrink-0 shadow-lg cursor-pointer"
                       >
                         <Gift size={16} className="text-[#FFD166]" />
@@ -1174,7 +1263,7 @@ export const LiveFeedScreen: React.FC<{
                       <button
                         type="button"
                         onClick={() => triggerHeartReaction(session.id)}
-                        aria-label="Send heart reaction"
+                        aria-label={t.liveSendHeartAria}
                         className="w-9 h-9 rounded-full bg-[#F23868]/30 backdrop-blur-md border border-[#F23868]/60 text-[#F23868] flex items-center justify-center shrink-0 cursor-pointer"
                       >
                         <Heart size={16} fill="currentColor" />
@@ -1182,8 +1271,17 @@ export const LiveFeedScreen: React.FC<{
 
                       <button
                         type="button"
-                        onClick={() => showMessage(`Shared @${session.hostUsername}'s LIVE stream`)}
-                        aria-label="Share LIVE stream"
+                        onClick={() => {
+                          triggerHaptic('button3d', preferences.hapticsEnabled);
+                          setShareTarget({
+                            kind: 'live',
+                            id: session.id,
+                            title: session.title,
+                            subtitle: `Watch @${session.hostUsername} LIVE on TikNP`,
+                            shareUrl: `https://tiknp.app/live/${session.id}`,
+                          });
+                        }}
+                        aria-label={t.liveShareStreamAria}
                         className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
                       >
                         <Share2 size={14} />
@@ -1192,7 +1290,7 @@ export const LiveFeedScreen: React.FC<{
                       <button
                         type="button"
                         onClick={() => setReportTarget(`LIVE stream @${session.hostUsername}`)}
-                        aria-label="Report LIVE stream"
+                        aria-label={t.liveReportStreamAria}
                         className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white/75 hover:text-[#EF4444] flex items-center justify-center shrink-0 cursor-pointer"
                       >
                         <Flag size={13} />
@@ -1242,6 +1340,7 @@ export const LiveFeedScreen: React.FC<{
         targetLabel={reportTarget ?? ''}
         onClose={() => setReportTarget(null)}
       />
+      <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
     </div>
   );
 };
@@ -1249,6 +1348,7 @@ export const LiveFeedScreen: React.FC<{
 export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
   onNavigate,
 }) => {
+  const { t } = useTikNpI18n();
   const { state, rankedLiveSessions, showMessage } = useTikNp();
   const [selectedCategory, setSelectedCategory] = useState('For You');
   const [reminders, setReminders] = useState<Record<string, boolean>>({});
@@ -1267,14 +1367,14 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
   );
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6 scene-3d">
+    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
-            TikNP LIVE Hub
+            {t.liveDiscoveryTitle}
           </h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Ranked LIVE Discovery · 2× PK Surge Battles &amp; 16-Seat Studio Rooms
+            {t.liveHubSub}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -1283,14 +1383,15 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
             onClick={() => onNavigate({ name: 'LiveFeed' })}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] card-3d whitespace-nowrap cursor-pointer"
           >
-            <Eye size={14} className="text-[#25F4EE]" /> Swipe LIVE Feed
+            <Eye size={14} className="text-[#25F4EE]" />{' '}
+            {t.liveWatchAll}
           </button>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'GoLivePreview' })}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-bold btn-3d whitespace-nowrap cursor-pointer"
           >
-            <Radio size={15} /> Go LIVE Studio
+            <Radio size={15} /> {t.liveGoLive}
           </button>
         </div>
       </div>
@@ -1305,12 +1406,12 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-transparent" />
         <div className="relative z-10 max-w-lg space-y-2 text-white">
-          <LivePulseBadge label="HIMALAYAN STUDIO & PK ARENA" />
+          <LivePulseBadge label={t.liveDiscoveryHeroBadge} />
           <h2 className="font-display text-xl sm:text-2xl font-extrabold">
-            Launch PK Battles &amp; 16-Seat Studio Rooms
+            {t.liveHubHeroTitle}
           </h2>
           <p className="text-xs text-white/80">
-            Pick a LIVE template, battle fellow Nepali creators with Final-30s 2× Surge rounds, and manage 16 guest seats.
+            {t.liveHubHeroSub}
           </p>
         </div>
       </div>
@@ -1328,7 +1429,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                 : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {cat}
+            {translateLiveCategory(cat, t)}
           </button>
         ))}
       </div>
@@ -1336,17 +1437,19 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
       {/* Active Streams */}
       <section className="space-y-3">
         <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
-          Broadcasting Now ({activeRankedStreams.length})
+          {t.liveNow} ({activeRankedStreams.length})
         </h3>
         {activeRankedStreams.length === 0 ? (
           <TikNpEmptyState
-            title={`No LIVE streams in ${selectedCategory}`}
-            subtitle="Switch to For You or start your own broadcast in Go LIVE Studio."
-            actionLabel="Show All LIVE"
+            title={formatT(t.liveFeedEmptyCat, {
+              category: translateLiveCategory(selectedCategory, t),
+            })}
+            subtitle={t.liveHubEmptySub}
+            actionLabel={t.liveFeedShowAll}
             onAction={() => setSelectedCategory('For You')}
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 scene-3d">
             {activeRankedStreams.map(({ session, reasonTag }) => {
               const goalPct = Math.min(
                 100,
@@ -1369,14 +1472,14 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/35" />
                     <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                      <LivePulseBadge label="LIVE" />
+                      <LivePulseBadge label={t.live} />
                       {isPk && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-[10px] font-extrabold">
                           <Swords size={10} /> PK
                         </span>
                       )}
                       <span className="px-2.5 py-0.5 rounded-full bg-black/60 text-white text-[11px] font-semibold">
-                        {session.category}
+                        {translateLiveCategory(session.category, t)}
                       </span>
                     </div>
                     <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 text-white text-xs font-mono-num font-bold flex items-center gap-1">
@@ -1408,7 +1511,8 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                       </div>
                     </div>
                     <span className="text-xs font-mono-num font-bold text-[#FFD166] shrink-0">
-                      {session.participants.length}/{session.maxParticipants} on stage
+                      {session.participants.length}/{session.maxParticipants}{' '}
+                      {t.liveOnStage}
                     </span>
                   </div>
                 </button>
@@ -1421,7 +1525,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
       {/* Scheduled Streams */}
       <section className="space-y-3">
         <h3 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-          <Calendar size={16} className="text-[#25F4EE]" /> Upcoming LIVE Events
+          <Calendar size={16} className="text-[#25F4EE]" /> {t.liveScheduled}
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {scheduledStreams.map((s) => {
@@ -1441,7 +1545,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                       {s.scheduledTimeLabel}
                     </div>
                     <div className="text-[11px] text-[var(--text-secondary)]">
-                      @{s.hostUsername} • {s.category}
+                      @{s.hostUsername} • {translateLiveCategory(s.category, t)}
                     </div>
                   </div>
                 </div>
@@ -1449,7 +1553,11 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                   type="button"
                   onClick={() => {
                     setReminders((prev) => ({ ...prev, [s.id]: !reminded }));
-                    showMessage(reminded ? 'Reminder removed' : `Reminder set for @${s.hostUsername}`);
+                    showMessage(
+                      reminded
+                        ? t.liveReminderRemoved
+                        : formatT(t.liveReminderSetFor, { username: s.hostUsername })
+                    );
                   }}
                   className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
                     reminded
@@ -1457,7 +1565,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                       : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]'
                   }`}
                 >
-                  {reminded ? 'Reminded ✓' : 'Remind Me'}
+                  {reminded ? t.liveRemindedBtn : t.liveRemindMeBtn}
                 </button>
               </div>
             );
@@ -1477,10 +1585,12 @@ export const LiveRoomScreen: React.FC<{
   onBack: () => void;
   onNavigate: (route: AppRoute) => void;
 }> = ({ sessionId, onBack, onNavigate }) => {
+  const { t } = useTikNpI18n();
   const {
     state,
     preferences,
     getLiveChat,
+    getSupporters,
     sendLiveChat,
     joinLiveStageAsGuest,
     leaveLiveStage,
@@ -1502,23 +1612,44 @@ export const LiveRoomScreen: React.FC<{
   const [chatText, setChatText] = useState('');
   const [isVideoMuted, setIsVideoMuted] = useState(true);
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; rightOffset: number }[]>([]);
+  const [floatingReactions, setFloatingReactions] = useState<FloatingReactionItem[]>([]);
   const [activeDrawer, setActiveDrawer] = useState<
     'none' | 'pk' | 'templates' | 'filters' | 'studio'
   >('none');
+  const [pkDrawerTab, setPkDrawerTab] = useState<'opponents' | 'history'>('opponents');
 
   const [giftTargetSide, setGiftTargetSide] = useState<'host' | 'opponent' | null>(null);
   const [showSupporters, setShowSupporters] = useState(false);
   const [showStageDialog, setShowStageDialog] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [showRecapModal, setShowRecapModal] = useState(false);
+  const [postMortemDismissed, setPostMortemDismissed] = useState(false);
+  const [pendingInviteChallenger, setPendingInviteChallenger] = useState<CreatorProfile | null>(null);
+  const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
+  const [leadChangedPulse, setLeadChangedPulse] = useState(false);
 
   // Studio control form states
   const [titleDraft, setTitleDraft] = useState(session?.title ?? '');
   const [pinDraft, setPinDraft] = useState(session?.pinnedNotice ?? '');
   const [goalDraft, setGoalDraft] = useState(session?.giftGoalTarget ?? 2500);
   const [pkDuration, setPkDuration] = useState<60 | 180 | 300>(180);
-  const [pollQuestion, setPollQuestion] = useState('Which segment next?');
-  const [pollOptA, setPollOptA] = useState('Acoustic Jam');
-  const [pollOptB, setPollOptB] = useState('Q&A + PK');
+  const [pollQuestion, setPollQuestion] = useState(t.liveRoomDefaultPollQ);
+  const [pollOptA, setPollOptA] = useState(t.liveRoomDefaultPollA);
+  const [pollOptB, setPollOptB] = useState(t.liveRoomDefaultPollB);
+
+  const { isPowerSaving } = usePowerEfficiency(
+    preferences.powerEfficiencyAuto,
+    preferences.powerEfficiencyForced
+  );
+  const { fps, qualityTier, confettiParticleLimit, glowIntensityClass } = useFpsPerformance(
+    Boolean(session),
+    isPowerSaving
+  );
+
+  const prevLeaderRef = useRef<'host' | 'opponent' | 'tie' | null>(null);
+  const prevSurgeRef = useRef<boolean>(false);
+  const prevPkStatusRef = useRef<'active' | 'ended' | null>(null);
 
   useEffect(() => {
     if (!session) return;
@@ -1527,14 +1658,63 @@ export const LiveRoomScreen: React.FC<{
     setGoalDraft(session.giftGoalTarget);
   }, [session?.id]);
 
+  // Watch PK lead changes, 2x surge entry, and PK completion for spatial SFX + haptics
+  useEffect(() => {
+    const pk = session?.pkBattle;
+    if (!session || !pk || !pk.isActive) {
+      prevLeaderRef.current = null;
+      prevSurgeRef.current = false;
+      prevPkStatusRef.current = null;
+      return;
+    }
+
+    const currentLeader: 'host' | 'opponent' | 'tie' =
+      pk.hostScore > pk.opponentScore
+        ? 'host'
+        : pk.opponentScore > pk.hostScore
+          ? 'opponent'
+          : 'tie';
+
+    if (
+      prevLeaderRef.current &&
+      currentLeader !== 'tie' &&
+      prevLeaderRef.current !== 'tie' &&
+      prevLeaderRef.current !== currentLeader
+    ) {
+      setLeadChangedPulse(true);
+      playPkSpatialSfx('lead_change', preferences.soundEffectsEnabled);
+      triggerHaptic('surge', preferences.hapticsEnabled);
+      window.setTimeout(() => setLeadChangedPulse(false), 1500);
+    }
+    prevLeaderRef.current = currentLeader;
+
+    const inSurgeNow = getActivePkMultiplier(session) > 1;
+    if (inSurgeNow && !prevSurgeRef.current) {
+      playPkSpatialSfx('surge', preferences.soundEffectsEnabled);
+      triggerHaptic('surge', preferences.hapticsEnabled);
+    }
+    prevSurgeRef.current = inSurgeNow;
+
+    if (pk.status === 'ended' && prevPkStatusRef.current !== 'ended') {
+      setPostMortemDismissed(false);
+      playPkSpatialSfx('victory', preferences.soundEffectsEnabled);
+      triggerHaptic('victory', preferences.hapticsEnabled);
+    }
+    prevPkStatusRef.current = pk.status;
+  }, [
+    session,
+    preferences.soundEffectsEnabled,
+    preferences.hapticsEnabled,
+  ]);
+
   if (!session) {
     return (
       <div className="h-full w-full bg-black flex items-center justify-center p-6">
         <div className="max-w-md w-full">
           <TikNpEmptyState
-            title="LIVE Studio Ended"
-            subtitle="This broadcast has wrapped up or moved offline."
-            actionLabel="Back to LIVE Feed"
+            title={t.liveRoomEndedTitle}
+            subtitle={t.liveRoomEndedSub}
+            actionLabel={t.liveRoomBackFeed}
             onAction={() => onNavigate({ name: 'LiveFeed' })}
           />
         </div>
@@ -1545,6 +1725,7 @@ export const LiveRoomScreen: React.FC<{
   const isHost = session.hostId === MY_USER_ID;
   const isOnStage = session.participants.some((p) => p.userId === MY_USER_ID);
   const chatMessages = getLiveChat(session.id);
+  const supporters = getSupporters(session.id);
   const recentFloatingChat = chatMessages.slice(-4);
   const goalPct = Math.min(
     100,
@@ -1552,18 +1733,32 @@ export const LiveRoomScreen: React.FC<{
   );
   const activeFilter = session.filterPreset ?? 'Original';
   const hasPk = Boolean(session.pkBattle?.isActive);
-  const activeTemplate = LIVE_TEMPLATES.find((t) => t.id === session.templateId);
+  const inSurge = hasPk && getActivePkMultiplier(session) > 1;
+  const activeTemplate = LIVE_TEMPLATES.find((tpl) => tpl.id === session.templateId);
   const pkOpponents = state.creators.filter(
     (c) => !c.isBlocked && c.id !== session.hostId
   );
 
   const triggerHeartBurst = () => {
+    triggerHaptic('tap', preferences.hapticsEnabled);
     const id = Date.now() + Math.random();
     const rightOffset = 16 + Math.round(Math.random() * 24);
     setFloatingHearts((prev) => [...prev.slice(-8), { id, rightOffset }]);
     window.setTimeout(() => {
       setFloatingHearts((prev) => prev.filter((h) => h.id !== id));
     }, 820);
+  };
+
+  const handleSendPkReaction = (emoji: string) => {
+    triggerHaptic('tap', preferences.hapticsEnabled);
+    playPkSpatialSfx('reaction', preferences.soundEffectsEnabled, Math.random() * 1.4 - 0.7);
+    const id = Date.now() + Math.random();
+    const leftPct = 15 + Math.round(Math.random() * 70);
+    const tiltDeg = Math.round(Math.random() * 24 - 12);
+    setFloatingReactions((prev) => [...prev.slice(-14), { id, emoji, leftPct, tiltDeg }]);
+    window.setTimeout(() => {
+      setFloatingReactions((prev) => prev.filter((r) => r.id !== id));
+    }, 1500);
   };
 
   const handleChatSubmit = (e: React.FormEvent) => {
@@ -1577,6 +1772,7 @@ export const LiveRoomScreen: React.FC<{
     const opponent =
       state.creators.find((c) => c.id === session.pkBattle?.opponentId) ?? pkOpponents[0];
     if (opponent) {
+      setPostMortemDismissed(true);
       startPkBattle(session.id, opponent, pkDuration);
     }
   };
@@ -1621,7 +1817,7 @@ export const LiveRoomScreen: React.FC<{
                 <button
                   type="button"
                   onClick={onBack}
-                  aria-label="Back"
+                  aria-label={t.back}
                   className="w-9 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white flex items-center justify-center shrink-0 hover:bg-black/75 cursor-pointer"
                 >
                   <ArrowLeft size={16} />
@@ -1636,10 +1832,14 @@ export const LiveRoomScreen: React.FC<{
                     <div className="text-[10px] text-white/70 font-mono-num flex items-center gap-1.5">
                       <span>{formatCompactCount(session.viewerCount)}</span>
                       {session.hostMicMuted && (
-                        <span className="text-[#EF4444] font-bold">• MUTED</span>
+                        <span className="text-[#EF4444] font-bold">
+                          • {t.liveBadgeMuted}
+                        </span>
                       )}
                       {session.slowChatMode && (
-                        <span className="text-[#25F4EE] font-bold">• SLOW</span>
+                        <span className="text-[#25F4EE] font-bold">
+                          • {t.liveBadgeSlow}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -1650,13 +1850,13 @@ export const LiveRoomScreen: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleFollow(hostCreator.id)}
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer ${
+                        className={`ml-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer ${
                           hostCreator.isFollowing
                             ? 'bg-white/15 text-white'
                             : 'bg-[#F23868] text-white'
                         }`}
                       >
-                        {hostCreator.isFollowing ? 'Following' : 'Follow'}
+                        {hostCreator.isFollowing ? t.following : t.follow}
                       </button>
                     );
                   })()}
@@ -1669,7 +1869,7 @@ export const LiveRoomScreen: React.FC<{
                   onClick={() => setShowSupporters(true)}
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[#FFD166] text-[11px] font-bold cursor-pointer"
                 >
-                  <Trophy size={12} /> Top
+                  <Trophy size={12} /> {t.liveFeedTopBtn}
                 </button>
                 {isHost ? (
                   <button
@@ -1680,13 +1880,13 @@ export const LiveRoomScreen: React.FC<{
                     }}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#EF4444] text-white text-[11px] font-bold cursor-pointer"
                   >
-                    <PhoneOff size={12} /> End
+                    <PhoneOff size={12} /> {t.liveEndStream}
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setShowReport(true)}
-                    aria-label="Report stream"
+                    aria-label={t.liveRoomReportAria}
                     className="w-8 h-8 rounded-full bg-black/55 border border-white/15 text-white/80 flex items-center justify-center cursor-pointer"
                   >
                     <Flag size={13} />
@@ -1695,8 +1895,24 @@ export const LiveRoomScreen: React.FC<{
               </div>
             </div>
 
-            {/* Gift Goal & Title Strip (compact when PK Bar active) */}
-            {!hasPk && (
+            {/* Top PK Battle 3D Banner & Power Surge Bar OR Standard Gift Goal */}
+            {hasPk && session.pkBattle ? (
+              <div className="space-y-1.5">
+                <PkBattleBanner
+                  pk={session.pkBattle}
+                  inSurge={inSurge}
+                  fps={fps}
+                  qualityTier={qualityTier}
+                  onOpenTutorial={() => setShowTutorial(true)}
+                />
+                <PkPowerSurgeMeter
+                  pk={session.pkBattle}
+                  inSurge={inSurge}
+                  leadChangedPulse={leadChangedPulse}
+                  glowIntensityClass={glowIntensityClass}
+                />
+              </div>
+            ) : (
               <div className="px-3 py-2 rounded-2xl bg-black/55 backdrop-blur-md border border-white/15 text-white space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="font-bold truncate">{session.title}</span>
@@ -1767,7 +1983,7 @@ export const LiveRoomScreen: React.FC<{
                     <Swords size={17} />
                   </span>
                   <span className="text-[10px] font-semibold drop-shadow">
-                    {hasPk ? 'PK Live' : 'PK'}
+                    {hasPk ? t.liveBtnPkLive : 'PK'}
                   </span>
                 </button>
 
@@ -1784,7 +2000,9 @@ export const LiveRoomScreen: React.FC<{
                       className={activeTemplate ? 'text-[#25F4EE]' : ''}
                     />
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">Templates</span>
+                  <span className="text-[10px] font-semibold drop-shadow">
+                    {t.liveBtnTemplates}
+                  </span>
                 </button>
 
                 <button
@@ -1800,7 +2018,9 @@ export const LiveRoomScreen: React.FC<{
                       className={activeFilter !== 'Original' ? 'text-[#FFD166]' : ''}
                     />
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">Enhance</span>
+                  <span className="text-[10px] font-semibold drop-shadow">
+                    {t.liveBtnEnhance}
+                  </span>
                 </button>
 
                 <button
@@ -1821,7 +2041,7 @@ export const LiveRoomScreen: React.FC<{
                   onClick={() => {
                     const nextMuted = !session.hostMicMuted;
                     updateLiveRoomSettings(session.id, { hostMicMuted: nextMuted });
-                    showMessage(nextMuted ? 'Studio mic muted' : 'Studio mic live');
+                    showMessage(nextMuted ? t.liveRoomMicMuted : t.liveRoomMicLive);
                   }}
                   className="flex flex-col items-center gap-0.5 cursor-pointer group"
                 >
@@ -1833,7 +2053,7 @@ export const LiveRoomScreen: React.FC<{
                     )}
                   </span>
                   <span className="text-[10px] font-semibold drop-shadow">
-                    {session.hostMicMuted ? 'Muted' : 'Mic'}
+                    {session.hostMicMuted ? t.liveBtnMuted : t.liveBtnMic}
                   </span>
                 </button>
 
@@ -1847,7 +2067,9 @@ export const LiveRoomScreen: React.FC<{
                   <span className="w-10 h-10 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center group-hover:bg-black/75">
                     <SlidersHorizontal size={17} className="text-[#FFD166]" />
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">Studio</span>
+                  <span className="text-[10px] font-semibold drop-shadow">
+                    {t.liveBtnStudio}
+                  </span>
                 </button>
               </>
             )}
@@ -1874,7 +2096,7 @@ export const LiveRoomScreen: React.FC<{
                   <span className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FFD166] to-[#FF7B54] text-[#0A0A0F] flex items-center justify-center shadow">
                     <Gift size={17} />
                   </span>
-                  <span className="text-[10px] font-semibold">Gift</span>
+                  <span className="text-[10px] font-semibold">{t.feedSendGift}</span>
                 </button>
               </>
             )}
@@ -1885,10 +2107,10 @@ export const LiveRoomScreen: React.FC<{
             <div className="absolute inset-x-3 bottom-24 z-40 rounded-2xl bg-[#12121A]/95 backdrop-blur-md border border-white/15 p-4 text-white space-y-3 shadow-2xl max-h-[58%] overflow-y-auto">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#25F4EE]">
-                  {activeDrawer === 'pk' && '⚡ PK Battle Arena'}
-                  {activeDrawer === 'templates' && '🎨 LIVE Studio Templates'}
-                  {activeDrawer === 'filters' && '✨ Visual Studio LUT'}
-                  {activeDrawer === 'studio' && '🎛️ Studio Console & Poll'}
+                  {activeDrawer === 'pk' && t.liveRoomPkDrawerTitle}
+                  {activeDrawer === 'templates' && t.liveRoomTemplatesDrawerTitle}
+                  {activeDrawer === 'filters' && t.liveRoomFiltersDrawerTitle}
+                  {activeDrawer === 'studio' && t.liveRoomStudioDrawerTitle}
                 </span>
                 <button
                   type="button"
@@ -1901,7 +2123,37 @@ export const LiveRoomScreen: React.FC<{
 
               {activeDrawer === 'pk' && (
                 <div className="space-y-3">
-                  {hasPk && session.pkBattle ? (
+                  {/* PK Drawer Sub-Tabs: Opponents vs Battle History */}
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-black/45 border border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setPkDrawerTab('opponents')}
+                      className={`py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                        pkDrawerTab === 'opponents'
+                          ? 'bg-[#F23868] text-white'
+                          : 'text-white/65 hover:text-white'
+                      }`}
+                    >
+                      {t.liveTabOpponents}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPkDrawerTab('history')}
+                      className={`py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ${
+                        pkDrawerTab === 'history'
+                          ? 'bg-[#25F4EE] text-[#090612]'
+                          : 'text-white/65 hover:text-white'
+                      }`}
+                    >
+                      {formatT(t.liveRoomHistoryCount, {
+                        count: state.pkBattleHistory.length,
+                      })}
+                    </button>
+                  </div>
+
+                  {pkDrawerTab === 'history' ? (
+                    <PkBattleHistoryTab history={state.pkBattleHistory} />
+                  ) : hasPk && session.pkBattle ? (
                     <div className="space-y-2.5">
                       <div className="p-3 rounded-xl bg-black/50 border border-white/15 flex items-center justify-between text-xs">
                         <div>
@@ -1909,7 +2161,8 @@ export const LiveRoomScreen: React.FC<{
                             vs @{session.pkBattle.opponentUsername}
                           </div>
                           <div className="text-[11px] text-white/70 font-mono-num">
-                            {session.pkBattle.hostScore} : {session.pkBattle.opponentScore} coins
+                            {session.pkBattle.hostScore} : {session.pkBattle.opponentScore}{' '}
+                            {t.coins}
                           </div>
                         </div>
                         <span className="px-2.5 py-1 rounded-full bg-[#F23868] text-white font-mono-num font-bold text-[11px]">
@@ -1922,7 +2175,7 @@ export const LiveRoomScreen: React.FC<{
                           onClick={handleRematch}
                           className="py-2 rounded-full bg-[#F23868] text-white text-xs font-bold cursor-pointer"
                         >
-                          Restart Round ⚡
+                          {t.livePkRestartRound} ⚡
                         </button>
                         <button
                           type="button"
@@ -1932,14 +2185,16 @@ export const LiveRoomScreen: React.FC<{
                           }}
                           className="py-2 rounded-full bg-white/15 text-white text-xs font-bold cursor-pointer"
                         >
-                          End PK
+                          {t.livePkEnd}
                         </button>
                       </div>
                     </div>
                   ) : (
                     <>
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-white/70">Match Timer</span>
+                        <span className="text-white/70">
+                          {t.livePkMatchTimer}
+                        </span>
                         <div className="flex gap-1.5">
                           {([60, 180, 300] as const).map((sec) => (
                             <button
@@ -1952,14 +2207,26 @@ export const LiveRoomScreen: React.FC<{
                                   : 'bg-white/10 text-white/75'
                               }`}
                             >
-                              {sec / 60}m
+                              {formatT(t.liveRoomMinShort, { min: sec / 60 })}
                             </button>
                           ))}
                         </div>
                       </div>
                       <div className="space-y-1.5">
-                        <div className="text-[11px] text-white/70 font-semibold">
-                          Challenge a Nepal Creator
+                        <div className="flex items-center justify-between text-[11px] text-white/70 font-semibold">
+                          <span>{t.livePkChallengeCreator}</span>
+                          {pkOpponents[0] && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPendingInviteChallenger(pkOpponents[0]);
+                                setActiveDrawer('none');
+                              }}
+                              className="text-[#25F4EE] underline cursor-pointer"
+                            >
+                              {t.livePkPreviewInvite}
+                            </button>
+                          )}
                         </div>
                         {pkOpponents.slice(0, 5).map((opp) => (
                           <div
@@ -1975,16 +2242,28 @@ export const LiveRoomScreen: React.FC<{
                                 </div>
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                startPkBattle(session.id, opp, pkDuration);
-                                setActiveDrawer('none');
-                              }}
-                              className="px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-[11px] font-extrabold cursor-pointer shrink-0"
-                            >
-                              Battle ⚡
-                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPendingInviteChallenger(opp);
+                                  setActiveDrawer('none');
+                                }}
+                                className="px-2 py-1 rounded-full bg-white/10 text-white text-[10px] font-bold cursor-pointer"
+                              >
+                                {t.liveRoomInviteBtn}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  startPkBattle(session.id, opp, pkDuration);
+                                  setActiveDrawer('none');
+                                }}
+                                className="px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-[11px] font-extrabold cursor-pointer"
+                              >
+                                {t.livePkBattleBtn}
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -2007,7 +2286,7 @@ export const LiveRoomScreen: React.FC<{
                             filterPreset: tpl.filterPreset,
                             pinnedNotice: tpl.bannerText,
                           });
-                          showMessage(`Switched template to "${tpl.name}"`);
+                          showMessage(formatT(t.liveRoomSwitchedTpl, { name: tpl.name }));
                           setActiveDrawer('none');
                         }}
                         className={`relative p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
@@ -2047,7 +2326,7 @@ export const LiveRoomScreen: React.FC<{
                           : 'bg-white/10 text-white/80'
                       }`}
                     >
-                      {preset}
+                      {translateFilterPreset(preset, t)}
                     </button>
                   ))}
                 </div>
@@ -2058,19 +2337,22 @@ export const LiveRoomScreen: React.FC<{
                   {/* Soundboard SFX */}
                   <div>
                     <div className="text-[11px] font-bold text-white/70 mb-1.5">
-                      Stage Soundboard SFX
+                      {t.liveSfxHeading}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {STUDIO_SFX_PADS.map((pad) => (
-                        <button
-                          key={pad.id}
-                          type="button"
-                          onClick={() => triggerStudioSfx(session.id, pad.label, pad.emoji)}
-                          className="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold cursor-pointer"
-                        >
-                          {pad.emoji} {pad.label}
-                        </button>
-                      ))}
+                      {STUDIO_SFX_PADS.map((pad) => {
+                        const padLabel = t[pad.labelKey];
+                        return (
+                          <button
+                            key={pad.id}
+                            type="button"
+                            onClick={() => triggerStudioSfx(session.id, padLabel, pad.emoji)}
+                            className="px-2.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold cursor-pointer"
+                          >
+                            {pad.emoji} {padLabel}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -2080,7 +2362,7 @@ export const LiveRoomScreen: React.FC<{
                       type="text"
                       value={titleDraft}
                       onChange={(e) => setTitleDraft(e.target.value)}
-                      placeholder="Stream title..."
+                      placeholder={t.liveInputTitlePlaceholder}
                       className="w-full px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-[#25F4EE]"
                     />
                     <div className="flex gap-1.5">
@@ -2088,7 +2370,7 @@ export const LiveRoomScreen: React.FC<{
                         type="text"
                         value={pinDraft}
                         onChange={(e) => setPinDraft(e.target.value)}
-                        placeholder="Pin notice to stage..."
+                        placeholder={t.liveInputNoticePlaceholder}
                         className="flex-1 px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-[#FFD166]"
                       />
                       <button
@@ -2099,16 +2381,16 @@ export const LiveRoomScreen: React.FC<{
                             pinnedNotice: pinDraft.trim() || null,
                             giftGoalTarget: goalDraft,
                           });
-                          showMessage('Studio settings updated');
+                          showMessage(t.liveRoomStudioUpdated);
                         }}
                         className="px-3 py-2 rounded-xl bg-[#25F4EE] text-[#0A0A0F] font-bold cursor-pointer"
                       >
-                        Save
+                        {t.save}
                       </button>
                     </div>
                     <div className="flex items-center justify-between pt-1">
                       <span className="text-[11px] text-white/70">
-                        Goal: {goalDraft.toLocaleString()} coins
+                        {t.liveGoal}: {goalDraft.toLocaleString()} {t.coins}
                       </span>
                       <button
                         type="button"
@@ -2117,7 +2399,9 @@ export const LiveRoomScreen: React.FC<{
                             slowChatMode: !session.slowChatMode,
                           });
                           showMessage(
-                            !session.slowChatMode ? 'Slow chat enabled' : 'Slow chat disabled'
+                            !session.slowChatMode
+                              ? t.liveRoomSlowEnabled
+                              : t.liveRoomSlowDisabled
                           );
                         }}
                         className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
@@ -2126,7 +2410,7 @@ export const LiveRoomScreen: React.FC<{
                             : 'bg-white/10 text-white/70'
                         }`}
                       >
-                        {session.slowChatMode ? 'Slow Mode ON' : 'Slow Mode OFF'}
+                        {session.slowChatMode ? t.liveSlowModeOn : t.liveSlowModeOff}
                       </button>
                     </div>
                     <input
@@ -2142,12 +2426,14 @@ export const LiveRoomScreen: React.FC<{
 
                   {/* Quick Live Poll Launcher */}
                   <div className="space-y-1.5 pt-2 border-t border-white/10">
-                    <div className="text-[11px] font-bold text-white/70">Launch Live Poll</div>
+                    <div className="text-[11px] font-bold text-white/70">
+                      {t.livePollTitle}
+                    </div>
                     <input
                       type="text"
                       value={pollQuestion}
                       onChange={(e) => setPollQuestion(e.target.value)}
-                      placeholder="Poll question..."
+                      placeholder={t.livePollQPlaceholder}
                       className="w-full px-3 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
                     />
                     <div className="grid grid-cols-2 gap-1.5">
@@ -2155,14 +2441,14 @@ export const LiveRoomScreen: React.FC<{
                         type="text"
                         value={pollOptA}
                         onChange={(e) => setPollOptA(e.target.value)}
-                        placeholder="Option A"
+                        placeholder={t.livePollOptA}
                         className="px-2.5 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
                       />
                       <input
                         type="text"
                         value={pollOptB}
                         onChange={(e) => setPollOptB(e.target.value)}
-                        placeholder="Option B"
+                        placeholder={t.livePollOptB}
                         className="px-2.5 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
                       />
                     </div>
@@ -2174,13 +2460,22 @@ export const LiveRoomScreen: React.FC<{
                       }}
                       className="w-full py-2 rounded-full bg-[#9B5DE5] text-white font-bold cursor-pointer"
                     >
-                      Launch Poll
+                      {t.liveLaunchPollBtn}
                     </button>
                   </div>
                 </div>
               )}
             </div>
           )}
+
+          {/* PK Team Confetti + Floating 3D Reactions */}
+          {hasPk && session.pkBattle?.status === 'ended' && (
+            <PkConfettiCanvas
+              winnerSide={session.pkBattle.winnerSide ?? 'draw'}
+              particleCount={confettiParticleLimit}
+            />
+          )}
+          <FloatingPkReactions items={floatingReactions} />
 
           {/* Floating Hearts Burst */}
           {floatingHearts.map((heart) => (
@@ -2193,8 +2488,31 @@ export const LiveRoomScreen: React.FC<{
             </div>
           ))}
 
+          {/* PK Post-Mortem Card (auto shown on match completion) */}
+          {hasPk && session.pkBattle?.status === 'ended' && !postMortemDismissed && (
+            <div className="absolute bottom-24 inset-x-0 z-40">
+              <PkPostMortemCard
+                session={session}
+                supporters={supporters}
+                onOpenRecap={() => setShowRecapModal(true)}
+                onRematch={handleRematch}
+                onClosePk={() => setPostMortemDismissed(true)}
+              />
+            </div>
+          )}
+
           {/* Bottom Floating Chat + Studio Interactive Bar */}
           <div className="absolute bottom-4 inset-x-3 z-30 space-y-2">
+            {hasPk && (
+              <div className="space-y-1.5">
+                <div className="grid grid-cols-1 gap-1.5">
+                  <PkLeaderboardCard supporters={supporters} compact />
+                </div>
+                <PkBattleChatOverlay messages={chatMessages} />
+                <PkReactionPanel onSendReaction={handleSendPkReaction} />
+              </div>
+            )}
+
             <div className="max-w-[82%] space-y-1 pointer-events-none lg:hidden">
               {recentFloatingChat.map((msg) => (
                 <div
@@ -2217,13 +2535,13 @@ export const LiveRoomScreen: React.FC<{
                 type="text"
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
-                placeholder={`Say something as @${preferences.myUsername}...`}
+                placeholder={formatT(t.liveRoomChatAs, { username: preferences.myUsername })}
                 className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-xs text-white placeholder:text-white/65 focus:outline-none focus:border-[#25F4EE]"
               />
               {chatText.trim() && (
                 <button
                   type="submit"
-                  aria-label="Send message"
+                  aria-label={t.send}
                   className="w-9 h-9 rounded-full bg-[#F23868] text-white flex items-center justify-center shrink-0 cursor-pointer"
                 >
                   <Send size={14} />
@@ -2242,22 +2560,24 @@ export const LiveRoomScreen: React.FC<{
                       : 'bg-black/55 border-white/20 text-[#25F4EE]'
                   }`}
                 >
-                  {isOnStage ? 'On Stage' : '+ Stage'}
+                  {isOnStage ? t.liveFeedOnStageBtn : t.liveFeedJoinStageBtn}
                 </button>
               )}
 
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  triggerHaptic('gift', preferences.hapticsEnabled);
+                  playPkSpatialSfx('gift_host', preferences.soundEffectsEnabled);
                   sendGift({
                     gift: GIFT_CATALOG[2],
                     recipientName: session.hostName,
                     recipientUsername: session.hostUsername,
                     liveSessionId: session.id,
                     quantity: 1,
-                  })
-                }
-                title="Quick send Laligurans Rose (10 coins)"
+                  });
+                }}
+                title={t.liveQuickRoseTitle}
                 className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-[#F23868]/50 text-sm flex items-center justify-center shrink-0 hover:scale-105 transition-transform cursor-pointer"
               >
                 🌹
@@ -2266,7 +2586,7 @@ export const LiveRoomScreen: React.FC<{
               <button
                 type="button"
                 onClick={() => setGiftTargetSide('host')}
-                aria-label="Send Gift"
+                aria-label={t.feedSendGift}
                 className="w-9 h-9 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] border border-[#FFD166]/60 text-white flex items-center justify-center shrink-0 shadow-lg cursor-pointer"
               >
                 <Gift size={16} className="text-[#FFD166]" />
@@ -2278,7 +2598,7 @@ export const LiveRoomScreen: React.FC<{
                   triggerHeartBurst();
                   showMessage('❤️');
                 }}
-                aria-label="Send Heart"
+                aria-label={t.liveRoomSendHeart}
                 className="w-9 h-9 rounded-full bg-[#F23868]/30 backdrop-blur-md border border-[#F23868]/60 text-[#F23868] flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <Heart size={16} fill="currentColor" />
@@ -2286,8 +2606,17 @@ export const LiveRoomScreen: React.FC<{
 
               <button
                 type="button"
-                onClick={() => showMessage(`Shared @${session.hostUsername}'s LIVE Studio`)}
-                aria-label="Share LIVE Studio"
+                onClick={() => {
+                  triggerHaptic('button3d', preferences.hapticsEnabled);
+                  setShareTarget({
+                    kind: 'live',
+                    id: session.id,
+                    title: session.title,
+                    subtitle: `Join @${session.hostUsername}'s LIVE Studio on TikNP`,
+                    shareUrl: `https://tiknp.app/live/${session.id}`,
+                  });
+                }}
+                aria-label={t.feedShare}
                 className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <Share2 size={14} />
@@ -2301,7 +2630,7 @@ export const LiveRoomScreen: React.FC<{
           <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
             <div>
               <div className="flex items-center gap-2">
-                <LivePulseBadge label="STUDIO ROOM" />
+                <LivePulseBadge label={t.liveStudioRoomBadge} />
                 {activeTemplate && (
                   <span
                     className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-white/10"
@@ -2327,27 +2656,32 @@ export const LiveRoomScreen: React.FC<{
                   onClick={() => setActiveDrawer(activeDrawer === 'pk' ? 'none' : 'pk')}
                   className="flex-1 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <Swords size={13} /> {hasPk ? 'PK Battle Controls' : 'Start PK Battle'}
+                  <Swords size={13} />{' '}
+                  {hasPk ? t.livePkControlsBtn : t.liveStartPk}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowStageDialog(true)}
                   className="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  <Users size={13} className="text-[#25F4EE]" /> Stage ({session.participants.length})
+                  <Users size={13} className="text-[#25F4EE]" /> {t.liveStageBtn} (
+                  {session.participants.length})
                 </button>
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {STUDIO_SFX_PADS.map((pad) => (
-                  <button
-                    key={pad.id}
-                    type="button"
-                    onClick={() => triggerStudioSfx(session.id, pad.label, pad.emoji)}
-                    className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] whitespace-nowrap cursor-pointer"
-                  >
-                    {pad.emoji} {pad.label}
-                  </button>
-                ))}
+                {STUDIO_SFX_PADS.map((pad) => {
+                  const padLabel = t[pad.labelKey];
+                  return (
+                    <button
+                      key={pad.id}
+                      type="button"
+                      onClick={() => triggerStudioSfx(session.id, padLabel, pad.emoji)}
+                      className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] whitespace-nowrap cursor-pointer"
+                    >
+                      {pad.emoji} {padLabel}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -2378,13 +2712,15 @@ export const LiveRoomScreen: React.FC<{
               type="text"
               value={chatText}
               onChange={(e) => setChatText(e.target.value)}
-              placeholder={`Chat in Studio Room as @${preferences.myUsername}...`}
+              placeholder={formatT(t.liveRoomChatPlaceholder, {
+                username: preferences.myUsername,
+              })}
               className="flex-1 px-3.5 py-2 rounded-full bg-white/10 border border-white/15 text-xs text-white placeholder:text-white/55 focus:outline-none focus:border-[#25F4EE]"
             />
             <button
               type="submit"
               disabled={!chatText.trim()}
-              aria-label="Send message"
+              aria-label={t.send}
               className="w-9 h-9 rounded-full bg-[#F23868] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
             >
               <Send size={14} />
@@ -2421,6 +2757,30 @@ export const LiveRoomScreen: React.FC<{
         targetLabel={`LIVE studio @${session.hostUsername}`}
         onClose={() => setShowReport(false)}
       />
+      <PkTutorialOverlay open={showTutorial} onClose={() => setShowTutorial(false)} />
+      <PkBattleInvitationModal
+        challenger={pendingInviteChallenger}
+        onDecline={() => {
+          showMessage(t.liveRoomPkDeclined);
+          setPendingInviteChallenger(null);
+        }}
+        onAccept={() => {
+          if (pendingInviteChallenger) {
+            triggerHaptic('surge', preferences.hapticsEnabled);
+            playPkSpatialSfx('surge', preferences.soundEffectsEnabled);
+            startPkBattle(session.id, pendingInviteChallenger, pkDuration);
+          }
+          setPendingInviteChallenger(null);
+        }}
+      />
+      <PkBattleRecapModal
+        open={showRecapModal}
+        session={session}
+        supporters={supporters}
+        onClose={() => setShowRecapModal(false)}
+        onRematch={handleRematch}
+      />
+      <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
     </div>
   );
 };
@@ -2432,6 +2792,7 @@ export const GoLivePreviewScreen: React.FC<{
   onBack: () => void;
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
+  const { t } = useTikNpI18n();
   const { preferences, startLiveBroadcast, showMessage } = useTikNp();
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(LIVE_TEMPLATES[0].id);
   const [title, setTitle] = useState(LIVE_TEMPLATES[0].suggestedTitle);
@@ -2446,7 +2807,7 @@ export const GoLivePreviewScreen: React.FC<{
   >('none');
 
   const activeTemplate: LiveTemplate =
-    LIVE_TEMPLATES.find((t) => t.id === selectedTemplateId) ?? LIVE_TEMPLATES[0];
+    LIVE_TEMPLATES.find((tpl) => tpl.id === selectedTemplateId) ?? LIVE_TEMPLATES[0];
 
   const applyLiveTemplate = (tpl: LiveTemplate) => {
     setSelectedTemplateId(tpl.id);
@@ -2458,7 +2819,7 @@ export const GoLivePreviewScreen: React.FC<{
     setStartWithPk(tpl.stageMode === 'PK Battle');
     setLiveModeTab('live');
     setActiveToolDrawer('none');
-    showMessage(`Applied "${tpl.name}" LIVE template`);
+    showMessage(formatT(t.goLiveTplApplied, { name: tpl.name }));
   };
 
   const handleGoLive = () => {
@@ -2497,13 +2858,15 @@ export const GoLivePreviewScreen: React.FC<{
             <button
               type="button"
               onClick={onBack}
-              aria-label="Close LIVE Studio"
+              aria-label={t.close}
               className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/70 cursor-pointer"
             >
               <X size={20} />
             </button>
 
-            <LivePulseBadge label={startWithPk ? 'PK ARENA READY' : 'LIVE STUDIO'} />
+            <LivePulseBadge
+              label={startWithPk ? t.goLivePkReady : t.goLiveStudioBadge}
+            />
 
             <BackendHealthBadge onClick={() => onNavigate({ name: 'BackendCenter' })} />
           </div>
@@ -2516,7 +2879,7 @@ export const GoLivePreviewScreen: React.FC<{
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Add a title to go LIVE..."
+                placeholder={t.goLiveStreamTitle}
                 className="flex-1 min-w-0 bg-transparent text-sm font-bold text-white placeholder:text-white/55 focus:outline-none"
               />
             </div>
@@ -2533,14 +2896,14 @@ export const GoLivePreviewScreen: React.FC<{
                       : 'bg-white/10 text-white/75 hover:text-white'
                   }`}
                 >
-                  {cat}
+                  {translateLiveCategory(cat, t)}
                 </button>
               ))}
             </div>
 
             <div className="flex items-center justify-between text-[11px] text-white/80 pt-0.5 gap-2">
               <span className="font-mono-num text-[#FFD166] font-bold shrink-0">
-                Goal: {giftGoal.toLocaleString()}
+                {t.liveGoal}: {giftGoal.toLocaleString()}
               </span>
               <span
                 className="px-2 py-0.5 rounded-full text-[10px] font-extrabold truncate"
@@ -2567,7 +2930,9 @@ export const GoLivePreviewScreen: React.FC<{
               <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center">
                 <LayoutTemplate size={18} className="text-[#25F4EE]" />
               </span>
-              <span className="text-[10px] font-semibold">Templates</span>
+              <span className="text-[10px] font-semibold">
+                {t.liveBtnTemplates}
+              </span>
             </button>
 
             <button
@@ -2580,7 +2945,7 @@ export const GoLivePreviewScreen: React.FC<{
               <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center">
                 <Wand2 size={18} className={filterPreset !== 'Original' ? 'text-[#FFD166]' : ''} />
               </span>
-              <span className="text-[10px] font-semibold">Enhance</span>
+              <span className="text-[10px] font-semibold">{t.liveBtnEnhance}</span>
             </button>
 
             <button
@@ -2591,7 +2956,7 @@ export const GoLivePreviewScreen: React.FC<{
               <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center">
                 <Target size={18} className="text-[#FFD166]" />
               </span>
-              <span className="text-[10px] font-semibold">Goal</span>
+              <span className="text-[10px] font-semibold">{t.liveGoal}</span>
             </button>
 
             <button
@@ -2599,7 +2964,9 @@ export const GoLivePreviewScreen: React.FC<{
               onClick={() => {
                 setMultiGuestEnabled((v) => !v);
                 showMessage(
-                  !multiGuestEnabled ? 'Multi-guest stage enabled (16 seats)' : 'Solo stage enabled'
+                  !multiGuestEnabled
+                    ? t.goLiveMultiGuestEnabled
+                    : t.goLiveSoloEnabled
                 );
               }}
               className="flex flex-col items-center gap-0.5 cursor-pointer"
@@ -2607,7 +2974,7 @@ export const GoLivePreviewScreen: React.FC<{
               <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center">
                 <Users size={18} className={multiGuestEnabled ? 'text-[#25F4EE]' : ''} />
               </span>
-              <span className="text-[10px] font-semibold">Guests</span>
+              <span className="text-[10px] font-semibold">{t.goLiveGuests}</span>
             </button>
 
             <button
@@ -2618,11 +2985,7 @@ export const GoLivePreviewScreen: React.FC<{
                 if (nextPk) {
                   setSelectedTemplateId('tpl_pk');
                 }
-                showMessage(
-                  nextPk
-                    ? 'PK Battle Arena armed — will match on Go LIVE!'
-                    : 'Standard Studio Room mode'
-                );
+                showMessage(nextPk ? t.goLivePkArmed : t.goLiveStandardMode);
               }}
               className="flex flex-col items-center gap-0.5 cursor-pointer"
             >
@@ -2635,7 +2998,9 @@ export const GoLivePreviewScreen: React.FC<{
               >
                 <Swords size={18} />
               </span>
-              <span className="text-[10px] font-semibold">PK Match</span>
+              <span className="text-[10px] font-semibold">
+                {t.goLivePkMatch}
+              </span>
             </button>
           </div>
 
@@ -2644,9 +3009,9 @@ export const GoLivePreviewScreen: React.FC<{
             <div className="absolute inset-x-4 top-20 bottom-36 z-40 rounded-2xl bg-[#101018]/92 backdrop-blur-md border border-white/15 p-4 flex flex-col text-white shadow-2xl overflow-y-auto">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="font-display font-bold text-sm">LIVE Studio Templates</h3>
+                  <h3 className="font-display font-bold text-sm">{t.goLiveTemplate}</h3>
                   <p className="text-[11px] text-white/65">
-                    Pick a live layout, color look & PK/stage mode
+                    {t.goLiveTemplatesDesc}
                   </p>
                 </div>
                 <button
@@ -2705,7 +3070,9 @@ export const GoLivePreviewScreen: React.FC<{
             <div className="absolute inset-x-4 bottom-36 z-40 rounded-2xl bg-[#14141C]/95 backdrop-blur-md border border-white/15 p-4 text-white space-y-3 shadow-2xl">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold">
-                  {activeToolDrawer === 'enhance' ? 'Broadcast Visual Look' : 'Set LIVE Gift Goal'}
+                  {activeToolDrawer === 'enhance'
+                    ? t.goLiveBroadcastLook
+                    : t.goLiveGoalTarget}
                 </span>
                 <button
                   type="button"
@@ -2728,16 +3095,18 @@ export const GoLivePreviewScreen: React.FC<{
                           : 'bg-white/10 text-white/80'
                       }`}
                     >
-                      {preset}
+                      {translateFilterPreset(preset, t)}
                     </button>
                   ))}
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs">
-                    <span className="text-white/70">Target Coins</span>
+                    <span className="text-white/70">
+                      {t.goLiveTargetCoins}
+                    </span>
                     <span className="font-mono-num font-bold text-[#FFD166]">
-                      {giftGoal.toLocaleString()} coins
+                      {giftGoal.toLocaleString()} {t.coins}
                     </span>
                   </div>
                   <input
@@ -2762,7 +3131,7 @@ export const GoLivePreviewScreen: React.FC<{
               className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-extrabold text-sm shadow-xl hover:opacity-95 cursor-pointer flex items-center justify-center gap-2"
             >
               <Radio size={16} />
-              <span>{startWithPk ? 'Go LIVE + Start PK ⚡' : 'Go LIVE Studio'}</span>
+              <span>{startWithPk ? t.goLiveLaunchPk : t.goLiveLaunch}</span>
             </button>
 
             <div className="flex items-center gap-8 text-xs font-bold">
@@ -2778,7 +3147,7 @@ export const GoLivePreviewScreen: React.FC<{
                     : 'border-transparent text-white/60 hover:text-white'
                 }`}
               >
-                Template
+                {t.createTemplateBtn}
               </button>
               <button
                 type="button"
@@ -2792,7 +3161,7 @@ export const GoLivePreviewScreen: React.FC<{
                     : 'border-transparent text-white/60 hover:text-white'
                 }`}
               >
-                <Radio size={12} className="text-[#F23868]" /> LIVE
+                <Radio size={12} className="text-[#F23868]" /> {t.live}
               </button>
             </div>
           </div>
@@ -2801,36 +3170,36 @@ export const GoLivePreviewScreen: React.FC<{
         {/* Desktop Companion Checklist Card */}
         <div className="hidden lg:flex flex-col w-80 rounded-3xl bg-[#14141C] border border-white/10 p-5 text-white space-y-4">
           <div>
-            <h2 className="font-display text-lg font-bold">LIVE Studio Setup</h2>
+            <h2 className="font-display text-lg font-bold">{t.goLiveTitle}</h2>
             <p className="text-xs text-white/65 mt-1">
-              Choose a Nepal LIVE template, set your coin goal, or arm PK Battle mode before going live.
+              {t.goLiveDesktopDesc}
             </p>
           </div>
           <div className="space-y-2 text-xs">
             <div className="flex justify-between py-2 border-b border-white/10">
-              <span className="text-white/60">Template</span>
+              <span className="text-white/60">{t.goLiveTemplate}</span>
               <span className="font-semibold" style={{ color: activeTemplate.accentColor }}>
                 {activeTemplate.name}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-white/10">
-              <span className="text-white/60">Category</span>
-              <span className="font-semibold">{category}</span>
+              <span className="text-white/60">{t.goLiveCategory}</span>
+              <span className="font-semibold">{translateLiveCategory(category, t)}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-white/10">
-              <span className="text-white/60">Gift Goal</span>
+              <span className="text-white/60">{t.liveGoal}</span>
               <span className="font-mono-num font-bold text-[#FFD166]">
-                {giftGoal.toLocaleString()} coins
+                {giftGoal.toLocaleString()} {t.coins}
               </span>
             </div>
             <div className="flex justify-between py-2 border-b border-white/10">
-              <span className="text-white/60">Stage / PK</span>
+              <span className="text-white/60">{t.goLiveStageModeLabel}</span>
               <span className="font-semibold text-[#25F4EE]">
                 {startWithPk
-                  ? 'PK Battle Arena ⚡'
+                  ? t.goLivePkArenaValue
                   : multiGuestEnabled
-                    ? 'Multi-Guest (16)'
-                    : 'Solo Studio'}
+                    ? t.goLiveMultiGuest
+                    : t.goLiveSoloStudio}
               </span>
             </div>
           </div>
@@ -2842,13 +3211,12 @@ export const GoLivePreviewScreen: React.FC<{
             }}
             className="w-full py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
-            <LayoutTemplate size={14} className="text-[#25F4EE]" /> Browse LIVE Templates
+            <LayoutTemplate size={14} className="text-[#25F4EE]" />{' '}
+            {t.goLiveBrowseTemplates}
           </button>
           <div className="p-3 rounded-2xl bg-black/40 border border-white/10 text-[11px] text-white/70 flex items-start gap-2">
             <Sparkles size={14} className="text-[#25F4EE] shrink-0 mt-0.5" />
-            <span>
-              Inside the Studio Room you can start PK battles, launch polls, pin notices, and trigger SFX.
-            </span>
+            <span>{t.goLiveStudioHint}</span>
           </div>
         </div>
       </div>

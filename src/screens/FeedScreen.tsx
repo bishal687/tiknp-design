@@ -1,8 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   ChevronDown,
   ChevronUp,
+  Clock,
   Flag,
   Gift,
   Heart,
@@ -11,13 +12,23 @@ import {
   Music,
   Plus,
   Radio,
+  RefreshCw,
   Search,
   Share2,
+  WifiOff,
 } from 'lucide-react';
 import { AppRoute, VideoPost } from '../types/tiknp';
 import { formatCompactCount, GIFT_CATALOG, MUSIC_TRACKS, MY_USER_ID } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
+import { useOnlineStatus } from '../hooks/usePWAInstall';
 import {
+  cacheLatestVideos,
+  getCachedOfflineVideos,
+  triggerHaptic,
+} from '../services/tiknpEffects';
+import { formatT, useTikNpI18n } from '../i18n/translations';
+import {
+  Coin3DBadge,
   CreatorAvatar,
   LivePulseBadge,
   TikNpEmptyState,
@@ -29,6 +40,7 @@ import {
   ReportBottomSheet,
   SendCoinsBottomSheet,
 } from '../components/ModalsAndSheets';
+import { ShareSheetModal, ShareTargetPayload } from '../components/ShareSheetModal';
 
 export const FeedScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
@@ -36,14 +48,18 @@ export const FeedScreen: React.FC<{
 }> = ({ onNavigate, onOpenMoreMenu }) => {
   const {
     state,
+    preferences,
     rankedForYouFeed,
     rankedFollowingFeed,
     toggleLike,
     toggleSave,
-    incrementShare,
     toggleFollow,
     sendGift,
+    showMessage,
   } = useTikNp();
+
+  const isOnline = useOnlineStatus();
+  const { t } = useTikNpI18n();
 
   const [feedTab, setFeedTab] = useState<'forYou' | 'following'>('forYou');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -51,12 +67,38 @@ export const FeedScreen: React.FC<{
   const [expandedCaptions, setExpandedCaptions] = useState<Record<string, boolean>>({});
   const [commentsPost, setCommentsPost] = useState<VideoPost | null>(null);
   const [giftPost, setGiftPost] = useState<VideoPost | null>(null);
+  const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
   const [reportTarget, setReportTarget] = useState<string | null>(null);
 
+  // Pull-to-refresh & 3D skeleton state
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [pullOffset, setPullOffset] = useState(0);
+  const touchStartYRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsInitialLoading(false), 380);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   const rankedItems = feedTab === 'forYou' ? rankedForYouFeed : rankedFollowingFeed;
-  const posts = useMemo(() => rankedItems.map((r) => r.post), [rankedItems]);
+  const livePosts = useMemo(() => {
+    const now = Date.now();
+    return rankedItems
+      .map((r) => r.post)
+      .filter((p) => !p.expiresAtEpoch || p.expiresAtEpoch > now);
+  }, [rankedItems]);
+
+  // Cache last 5 loaded videos locally for offline unstable connectivity
+  useEffect(() => {
+    if (isOnline && livePosts.length > 0) {
+      cacheLatestVideos(livePosts);
+    }
+  }, [isOnline, livePosts]);
+
+  const offlineCachedPosts = useMemo(() => getCachedOfflineVideos(), []);
+  const posts = !isOnline && offlineCachedPosts.length > 0 ? offlineCachedPosts : livePosts;
 
   const creatorsById = useMemo(() => {
     const map: Record<string, (typeof state.creators)[number]> = {};
@@ -68,6 +110,44 @@ export const FeedScreen: React.FC<{
     () => state.liveSessions.filter((s) => !s.isScheduled).length,
     [state.liveSessions]
   );
+
+  const triggerPullRefresh = () => {
+    if (isRefreshing) return;
+    triggerHaptic('button3d', preferences.hapticsEnabled);
+    setIsRefreshing(true);
+    setPullOffset(56);
+    window.setTimeout(() => {
+      setIsRefreshing(false);
+      setPullOffset(0);
+      showMessage(isOnline ? t.feedForYouRefreshed : t.feedOfflineLoaded);
+    }, 850);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const el = containerRef.current;
+    if (el && el.scrollTop <= 2) {
+      touchStartYRef.current = e.touches[0].clientY;
+    } else {
+      touchStartYRef.current = null;
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (touchStartYRef.current === null || isRefreshing) return;
+    const delta = e.touches[0].clientY - touchStartYRef.current;
+    if (delta > 0) {
+      setPullOffset(Math.min(72, Math.round(delta * 0.45)));
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (pullOffset >= 44) {
+      triggerPullRefresh();
+    } else {
+      setPullOffset(0);
+    }
+    touchStartYRef.current = null;
+  };
 
   const handleScroll = () => {
     const el = containerRef.current;
@@ -90,19 +170,44 @@ export const FeedScreen: React.FC<{
     MUSIC_TRACKS.find((t) => t.title.toLowerCase() === soundTitle.toLowerCase())?.id ??
     MUSIC_TRACKS[0].id;
 
+  const openShareModal = (post: VideoPost) => {
+    triggerHaptic('button3d', preferences.hapticsEnabled);
+    setShareTarget({
+      kind: 'video',
+      id: post.id,
+      postId: post.id,
+      title: `@${post.creatorUsername}: ${post.caption.slice(0, 64)}`,
+      subtitle: `${post.hashtags.join(' ')} on TikNP Nepal`,
+      shareUrl: `https://tiknp.np/video/${post.id}`,
+    });
+  };
+
   return (
-    <div className="relative w-full h-full bg-black flex justify-center overflow-hidden pb-[62px] md:pb-0 scene-3d">
-      {/* Centered TikNP vertical stage on desktop, full width above bottom nav on mobile */}
+    <div className="relative w-full h-full bg-black flex justify-center overflow-hidden pb-[62px] md:pb-0">
       <div className="relative w-full max-w-[460px] h-full bg-black md:my-2 md:h-[calc(100%-16px)] md:rounded-3xl md:border md:border-[var(--border-color)] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
+        {/* Pull-to-Refresh 3D Coin-Spin Indicator */}
+        {(pullOffset > 6 || isRefreshing) && (
+          <div
+            className="absolute top-14 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-3d border border-[#FFD166]/60 bg-black/75 text-white text-[11px] font-bold shadow-xl transition-transform"
+            style={{ transform: `translate(-50%, ${Math.min(20, pullOffset * 0.25)}px)` }}
+          >
+            <Coin3DBadge size={22} spin={true} />
+            <span>{isRefreshing ? t.feedRefreshing : t.feedReleaseHint}</span>
+          </div>
+        )}
+
         {/* Top Overlay Header */}
         <div className="absolute top-0 inset-x-0 z-30 flex items-center justify-between gap-2 px-3.5 pt-3 pb-4 bg-gradient-to-b from-black/65 via-black/25 to-transparent pointer-events-none">
           <button
             type="button"
-            onClick={() => onNavigate({ name: 'LiveFeed' })}
+            onClick={() => {
+              triggerHaptic('tap', preferences.hapticsEnabled);
+              onNavigate({ name: 'LiveFeed' });
+            }}
             className="pointer-events-auto inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-[#140F24]/80 glass-3d border border-white/15 text-white text-[11px] font-bold hover:bg-black/80 transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
             <Radio size={13} className="text-[#F23868]" />
-            <span>LIVE</span>
+            <span>{t.live}</span>
             {liveActiveCount > 0 && (
               <span className="px-1.5 py-[1px] rounded-full bg-[#F23868] text-[10px] leading-none font-mono-num">
                 {liveActiveCount}
@@ -114,6 +219,7 @@ export const FeedScreen: React.FC<{
             <button
               type="button"
               onClick={() => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
                 setFeedTab('forYou');
                 setActiveIndex(0);
               }}
@@ -123,11 +229,12 @@ export const FeedScreen: React.FC<{
                   : 'text-white/75 hover:text-white'
               }`}
             >
-              For You
+              {t.forYou}
             </button>
             <button
               type="button"
               onClick={() => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
                 setFeedTab('following');
                 setActiveIndex(0);
               }}
@@ -137,15 +244,24 @@ export const FeedScreen: React.FC<{
                   : 'text-white/75 hover:text-white'
               }`}
             >
-              Following
+              {t.following}
             </button>
           </div>
 
           <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={triggerPullRefresh}
+              aria-label={t.feedAriaRefresh}
+              title={t.feedTitleRefresh}
+              className="w-8 h-8 rounded-full bg-[#140F24]/80 glass-3d border border-white/15 text-white flex items-center justify-center hover:bg-black/80 cursor-pointer"
+            >
+              <RefreshCw size={13} className={isRefreshing ? 'animate-spin text-[#FFD166]' : ''} />
+            </button>
+            <button
+              type="button"
               onClick={() => onNavigate({ name: 'Discover' })}
-              aria-label="Search & Discover"
+              aria-label={t.feedAriaSearch}
               className="w-8 h-8 rounded-full bg-[#140F24]/80 glass-3d border border-white/15 text-white flex items-center justify-center hover:bg-black/80 cursor-pointer"
             >
               <Search size={14} />
@@ -153,7 +269,7 @@ export const FeedScreen: React.FC<{
             <button
               type="button"
               onClick={onOpenMoreMenu}
-              aria-label="Quick Menu"
+              aria-label={t.feedAriaQuickMenu}
               className="w-8 h-8 rounded-full bg-[#140F24]/80 glass-3d border border-white/15 text-white flex items-center justify-center hover:bg-black/80 cursor-pointer"
             >
               <Menu size={14} />
@@ -161,14 +277,22 @@ export const FeedScreen: React.FC<{
           </div>
         </div>
 
-        {/* Desktop Up/Down Prev/Next Controls (left-aligned to stay clear of right action rail) */}
-        {posts.length > 1 && (
+        {/* Offline Banner in Feed when disconnected */}
+        {!isOnline && (
+          <div className="absolute top-12 left-1/2 -translate-x-1/2 z-30 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F59E0B]/95 text-[#090612] text-[10px] font-extrabold shadow-lg whitespace-nowrap">
+            <WifiOff size={11} />
+            <span>{t.offlineBanner}</span>
+          </div>
+        )}
+
+        {/* Desktop Up/Down Prev/Next Controls */}
+        {posts.length > 1 && !isInitialLoading && (
           <div className="hidden md:flex flex-col gap-2 absolute left-3 top-1/2 -translate-y-1/2 z-30">
             <button
               type="button"
               onClick={() => scrollToIndex(activeIndex - 1)}
               disabled={activeIndex === 0}
-              aria-label="Previous video"
+              aria-label={t.feedAriaPrev}
               className="w-8 h-8 rounded-full bg-black/55 border border-white/20 text-white flex items-center justify-center disabled:opacity-30 hover:bg-black/80 cursor-pointer"
             >
               <ChevronUp size={16} />
@@ -177,7 +301,7 @@ export const FeedScreen: React.FC<{
               type="button"
               onClick={() => scrollToIndex(activeIndex + 1)}
               disabled={activeIndex >= posts.length - 1}
-              aria-label="Next video"
+              aria-label={t.feedAriaNext}
               className="w-8 h-8 rounded-full bg-black/55 border border-white/20 text-white flex items-center justify-center disabled:opacity-30 hover:bg-black/80 cursor-pointer"
             >
               <ChevronDown size={16} />
@@ -185,13 +309,35 @@ export const FeedScreen: React.FC<{
           </div>
         )}
 
-        {/* Snap Vertical Feed */}
-        {posts.length === 0 ? (
+        {/* 3D Glass-Morphism Skeleton Loader */}
+        {isInitialLoading ? (
+          <div className="w-full h-full bg-[#090612] p-4 flex flex-col justify-between">
+            <div className="pt-12 flex justify-between items-center">
+              <div className="h-7 w-24 rounded-full skeleton-3d" />
+              <div className="h-7 w-28 rounded-full skeleton-3d" />
+            </div>
+            <div className="my-auto mx-auto w-56 h-56 rounded-3xl skeleton-3d flex items-center justify-center">
+              <Coin3DBadge size={42} spin />
+            </div>
+            <div className="flex items-end justify-between pb-4 gap-4">
+              <div className="flex-1 space-y-2.5">
+                <div className="h-5 w-36 rounded-full skeleton-3d" />
+                <div className="h-4 w-56 rounded-full skeleton-3d" />
+                <div className="h-8 w-44 rounded-full skeleton-3d" />
+              </div>
+              <div className="flex flex-col gap-3">
+                {[1, 2, 3, 4].map((n) => (
+                  <div key={n} className="w-10 h-10 rounded-full skeleton-3d" />
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : posts.length === 0 ? (
           <div className="w-full h-full flex items-center justify-center p-6 bg-[var(--bg-primary)]">
             <TikNpEmptyState
-              title="No Following Videos Yet"
-              subtitle="Follow creators in For You or Discover to populate your Following feed."
-              actionLabel="Browse For You"
+              title={t.feedNoFollowingTitle}
+              subtitle={t.feedNoFollowingDesc}
+              actionLabel={t.feedBrowseForYou}
               onAction={() => setFeedTab('forYou')}
             />
           </div>
@@ -199,11 +345,14 @@ export const FeedScreen: React.FC<{
           <div
             ref={containerRef}
             onScroll={handleScroll}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
             className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"
           >
-            {rankedItems.map((ranked, idx) => {
-              const post = ranked.post;
+            {posts.map((post, idx) => {
               const creator = creatorsById[post.creatorId];
+              const rankedMatch = rankedItems.find((r) => r.post.id === post.id);
               const isMe = post.creatorId === MY_USER_ID;
               const isFollowing = creator?.isFollowing ?? false;
               const isExpanded = Boolean(expandedCaptions[post.id]);
@@ -220,6 +369,7 @@ export const FeedScreen: React.FC<{
                     isMuted={isMuted}
                     onToggleMute={() => setIsMuted((m) => !m)}
                     onDoubleTapLike={() => {
+                      triggerHaptic('button3d', preferences.hapticsEnabled);
                       if (!post.isLiked) toggleLike(post.id);
                     }}
                     filterPreset={post.filterPreset}
@@ -227,7 +377,7 @@ export const FeedScreen: React.FC<{
                     muteClassName="top-[52px] left-3.5"
                   />
 
-                  {/* Right Action Rail (compact sizing & clean lower positioning, never touches top bar) */}
+                  {/* Right Action Rail */}
                   <div className="absolute right-2.5 bottom-4 md:bottom-5 z-30 flex flex-col items-center gap-2.5">
                     <div className="relative mb-1">
                       <CreatorAvatar
@@ -243,8 +393,13 @@ export const FeedScreen: React.FC<{
                       {!isMe && !isFollowing && (
                         <button
                           type="button"
-                          onClick={() => toggleFollow(post.creatorId)}
-                          aria-label={`Follow ${post.creatorDisplayName}`}
+                          onClick={() => {
+                            triggerHaptic('button3d', preferences.hapticsEnabled);
+                            toggleFollow(post.creatorId);
+                          }}
+                          aria-label={formatT(t.feedAriaFollowCreator, {
+                            name: post.creatorDisplayName,
+                          })}
                           className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-[18px] h-[18px] rounded-full bg-[#F23868] text-white flex items-center justify-center border border-black shadow cursor-pointer"
                         >
                           <Plus size={11} strokeWidth={3} />
@@ -254,10 +409,13 @@ export const FeedScreen: React.FC<{
 
                     <button
                       type="button"
-                      onClick={() => toggleLike(post.id)}
+                      onClick={() => {
+                        triggerHaptic('button3d', preferences.hapticsEnabled);
+                        toggleLike(post.id);
+                      }}
                       className="flex flex-col items-center gap-0.5 text-white cursor-pointer group"
                     >
-                      <div className="w-9 h-9 rounded-full bg-black/50 glass-3d border border-white/15 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <div className="w-10 h-10 rounded-full bg-black/50 glass-3d border border-white/15 flex items-center justify-center group-hover:scale-110 transition-transform">
                         <Heart
                           size={20}
                           className={post.isLiked ? 'text-[#F23868]' : 'text-white'}
@@ -271,10 +429,13 @@ export const FeedScreen: React.FC<{
 
                     <button
                       type="button"
-                      onClick={() => setCommentsPost(post)}
+                      onClick={() => {
+                        triggerHaptic('tap', preferences.hapticsEnabled);
+                        setCommentsPost(post);
+                      }}
                       className="flex flex-col items-center gap-0.5 text-white cursor-pointer group"
                     >
-                      <div className="w-9 h-9 rounded-full bg-black/50 glass-3d border border-white/15 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <div className="w-10 h-10 rounded-full bg-black/50 glass-3d border border-white/15 flex items-center justify-center group-hover:scale-110 transition-transform">
                         <MessageCircle size={19} />
                       </div>
                       <span className="font-mono-num text-[11px] font-bold leading-tight drop-shadow">
@@ -284,10 +445,13 @@ export const FeedScreen: React.FC<{
 
                     <button
                       type="button"
-                      onClick={() => toggleSave(post.id)}
+                      onClick={() => {
+                        triggerHaptic('button3d', preferences.hapticsEnabled);
+                        toggleSave(post.id);
+                      }}
                       className="flex flex-col items-center gap-0.5 text-white cursor-pointer group"
                     >
-                      <div className="w-9 h-9 rounded-full bg-black/50 glass-3d border border-white/15 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <div className="w-10 h-10 rounded-full bg-black/50 glass-3d border border-white/15 flex items-center justify-center group-hover:scale-110 transition-transform">
                         <Bookmark
                           size={19}
                           className={post.isSaved ? 'text-[#FFD166]' : 'text-white'}
@@ -301,22 +465,27 @@ export const FeedScreen: React.FC<{
 
                     <button
                       type="button"
-                      onClick={() => setGiftPost(post)}
+                      onClick={() => {
+                        triggerHaptic('gift', preferences.hapticsEnabled);
+                        setGiftPost(post);
+                      }}
                       className="flex flex-col items-center gap-0.5 text-white cursor-pointer group"
                     >
-                      <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#F23868]/90 to-[#9B5DE5]/90 border border-[#FFD166]/70 flex items-center justify-center group-hover:scale-110 transition-transform tilt-badge-3d">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#F23868]/90 to-[#9B5DE5]/90 border border-[#FFD166]/70 flex items-center justify-center group-hover:scale-110 transition-transform tilt-badge-3d">
                         <Gift size={18} className="text-[#FFD166]" />
                       </div>
-                      <span className="text-[10px] font-bold leading-tight drop-shadow">Gift</span>
+                      <span className="text-[10px] font-bold leading-tight drop-shadow">{t.feedSendGift}</span>
                     </button>
 
+                    {/* 3D Glass-Morphism Share Button */}
                     <button
                       type="button"
-                      onClick={() => incrementShare(post.id)}
+                      onClick={() => openShareModal(post)}
+                      aria-label={t.feedShare}
                       className="flex flex-col items-center gap-0.5 text-white cursor-pointer group"
                     >
-                      <div className="w-9 h-9 rounded-full bg-black/45 backdrop-blur-sm border border-white/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                        <Share2 size={18} />
+                      <div className="w-10 h-10 rounded-full glass-3d bg-gradient-to-br from-[#25F4EE]/30 to-[#F23868]/30 border border-white/30 flex items-center justify-center group-hover:scale-110 transition-transform btn-3d">
+                        <Share2 size={18} className="text-[#25F4EE]" />
                       </div>
                       <span className="font-mono-num text-[11px] font-bold leading-tight drop-shadow">
                         {formatCompactCount(post.sharesCount)}
@@ -324,8 +493,8 @@ export const FeedScreen: React.FC<{
                     </button>
                   </div>
 
-                  {/* Bottom-Left Creator, Caption, Hashtags, Music & Quick-Chiya/Report Row */}
-                  <div className="absolute left-3.5 right-[64px] bottom-4 md:bottom-5 z-30 space-y-1.5 text-white">
+                  {/* Bottom-Left Creator, Caption, Hashtags, Music & Quick-Gift Row */}
+                  <div className="absolute left-3.5 right-[68px] bottom-4 md:bottom-5 z-30 space-y-1.5 text-white">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <button
                         type="button"
@@ -345,12 +514,17 @@ export const FeedScreen: React.FC<{
                           onClick={() => toggleFollow(post.creatorId)}
                           className="px-2.5 py-0.5 rounded-full bg-[#F23868] hover:bg-[#ff4575] text-white text-[10px] font-bold shadow cursor-pointer"
                         >
-                          Follow
+                          {t.follow}
                         </button>
                       )}
-                      {creator?.isLiveNow && <LivePulseBadge label="LIVE" />}
+                      {creator?.isLiveNow && <LivePulseBadge label={t.live} />}
+                      {post.isTemporary && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FFD166]/20 border border-[#FFD166]/50 text-[#FFD166] text-[10px] font-bold">
+                          <Clock size={10} /> {t.feed24hTemp}
+                        </span>
+                      )}
                       <span className="text-[11px] text-white/75 drop-shadow">
-                        · {post.createdAtLabel} · {ranked.reasonTag}
+                        · {post.createdAtLabel} {rankedMatch ? `· ${rankedMatch.reasonTag}` : ''}
                       </span>
                     </div>
 
@@ -404,6 +578,7 @@ export const FeedScreen: React.FC<{
                           <button
                             type="button"
                             onClick={() => {
+                              triggerHaptic('gift', preferences.hapticsEnabled);
                               sendGift({
                                 gift: quickGift,
                                 recipientName: post.creatorDisplayName,
@@ -412,7 +587,9 @@ export const FeedScreen: React.FC<{
                                 quantity: 1,
                               });
                             }}
-                            title={`Quick send ${quickGift.name} (${quickGift.coinCost} coins)`}
+                            title={formatT(t.feedAriaQuickSend, {
+                              gift: `${quickGift.name} (${quickGift.coinCost} ${t.coins})`,
+                            })}
                             className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#140F24]/85 border border-[#FFD166]/45 text-[11px] font-bold text-[#FFD166] hover:border-[#FFD166] cursor-pointer"
                           >
                             <span>{quickGift.emoji}</span>
@@ -423,9 +600,9 @@ export const FeedScreen: React.FC<{
 
                       <button
                         type="button"
-                        onClick={() => setReportTarget(`@${post.creatorUsername}'s video`)}
-                        aria-label="Report video"
-                        title="Report video"
+                        onClick={() => setReportTarget(`@${post.creatorUsername}`)}
+                        aria-label={t.feedAriaReport}
+                        title={t.feedAriaReport}
                         className="shrink-0 w-7 h-7 rounded-full bg-black/55 backdrop-blur-md border border-white/15 flex items-center justify-center text-white/75 hover:text-[#EF4444] cursor-pointer"
                       >
                         <Flag size={12} />
@@ -450,6 +627,7 @@ export const FeedScreen: React.FC<{
         onClose={() => setGiftPost(null)}
         onNavigateWallet={() => onNavigate({ name: 'Wallet' })}
       />
+      <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
       <ReportBottomSheet
         open={Boolean(reportTarget)}
         targetLabel={reportTarget ?? ''}

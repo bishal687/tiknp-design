@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
   Award,
@@ -28,6 +29,7 @@ import {
   AppRoute,
   CreatorGender,
   CreatorProfile,
+  ExpenseGiftPackage,
   GiftCelebrationEvent,
   GiftCategory,
   GiftItem,
@@ -43,6 +45,9 @@ import {
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
+import { playGiftCelebrationSfx, triggerHaptic } from '../services/tiknpEffects';
+import { formatT, translateCategory, useTikNpI18n } from '../i18n/translations';
+import { getStageProfile, GiftAnimationStage } from './GiftAnimationStage';
 import {
   BackendHealthBadge,
   Coin3DBadge,
@@ -56,19 +61,22 @@ const SheetOverlay: React.FC<{
   onClose: () => void;
   title: string;
   subtitle?: string;
+  footer?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ open, onClose, title, subtitle, children }) => {
-  if (!open) return null;
-  return (
+}> = ({ open, onClose, title, subtitle, footer, children }) => {
+  const { t } = useTikNpI18n();
+  if (!open || typeof document === 'undefined') return null;
+
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4 scene-3d"
+      className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[88vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] glass-3d gift-pop-3d border border-[var(--border-color)] overflow-hidden"
+        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] glass-3d gift-pop-3d border border-[var(--border-color)] overflow-hidden"
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border-color)] shrink-0">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--border-color)] shrink-0">
           <div className="min-w-0">
             <h3 className="font-display text-base font-bold text-[var(--text-primary)] truncate">
               {title}
@@ -80,15 +88,21 @@ const SheetOverlay: React.FC<{
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close modal"
+            aria-label={t.modalCloseAria}
             className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X size={16} />
           </button>
         </div>
-        <div className="overflow-y-auto flex-1">{children}</div>
+        <div className="overflow-y-auto flex-1 min-h-0">{children}</div>
+        {footer && (
+          <div className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-secondary)]/95 backdrop-blur-md px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+            {footer}
+          </div>
+        )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
@@ -97,6 +111,7 @@ export const CommentsBottomSheet: React.FC<{
   onClose: () => void;
 }> = ({ post, onClose }) => {
   const { state, addComment, toggleCommentLike } = useTikNp();
+  const { t } = useTikNpI18n();
   const [text, setText] = useState('');
   const [replyTarget, setReplyTarget] = useState<{ id: string; username: string } | null>(null);
 
@@ -132,109 +147,19 @@ export const CommentsBottomSheet: React.FC<{
     <SheetOverlay
       open={Boolean(post)}
       onClose={onClose}
-      title={`${postComments.length} Comments`}
-      subtitle={post ? `On @${post.creatorUsername}'s video` : undefined}
-    >
-      <div className="flex flex-col h-full max-h-[70vh]">
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-          {topLevel.length === 0 ? (
-            <div className="text-center py-10 text-sm text-[var(--text-secondary)]">
-              Be the first to drop a comment!
-            </div>
-          ) : (
-            topLevel.map((comment) => {
-              const replies = repliesByParent[comment.id] ?? [];
-              return (
-                <div key={comment.id} className="space-y-2.5">
-                  <div className="flex items-start gap-3">
-                    <CreatorAvatar displayName={comment.authorName} size={34} />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 text-xs">
-                        <span className="font-semibold text-[var(--text-primary)]">
-                          @{comment.authorUsername}
-                        </span>
-                        <span className="text-[var(--text-secondary)]">{comment.createdAtLabel}</span>
-                      </div>
-                      <p className="text-sm text-[var(--text-primary)] mt-1 break-words">
-                        {comment.text}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setReplyTarget({ id: comment.id, username: comment.authorUsername })
-                        }
-                        className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] cursor-pointer"
-                      >
-                        <Reply size={12} /> Reply
-                      </button>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => toggleCommentLike(comment.id)}
-                      className="flex flex-col items-center gap-0.5 text-xs text-[var(--text-secondary)] cursor-pointer shrink-0"
-                    >
-                      <Heart
-                        size={15}
-                        className={comment.isLiked ? 'text-[#F23868]' : ''}
-                        fill={comment.isLiked ? '#F23868' : 'none'}
-                      />
-                      <span className="font-mono-num text-[11px]">{comment.likesCount}</span>
-                    </button>
-                  </div>
-
-                  {replies.length > 0 && (
-                    <div className="pl-11 space-y-2 border-l border-[var(--border-color)] ml-4">
-                      {replies.map((reply) => (
-                        <div key={reply.id} className="flex items-start gap-2.5">
-                          <CreatorAvatar displayName={reply.authorName} size={26} />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 text-xs">
-                              <span className="font-semibold text-[var(--text-primary)]">
-                                @{reply.authorUsername}
-                              </span>
-                              <span className="text-[var(--text-secondary)]">
-                                {reply.createdAtLabel}
-                              </span>
-                            </div>
-                            <p className="text-xs text-[var(--text-primary)] mt-0.5 break-words">
-                              {reply.text}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => toggleCommentLike(reply.id)}
-                            className="flex items-center gap-1 text-xs text-[var(--text-secondary)] cursor-pointer"
-                          >
-                            <Heart
-                              size={13}
-                              className={reply.isLiked ? 'text-[#F23868]' : ''}
-                              fill={reply.isLiked ? '#F23868' : 'none'}
-                            />
-                            <span className="font-mono-num text-[11px]">{reply.likesCount}</span>
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="border-t border-[var(--border-color)] bg-[var(--bg-primary)] px-4 py-3 space-y-2"
-        >
+      title={`${postComments.length} ${t.commentsCount}`}
+      subtitle={post ? formatT(t.commentsOnVideo, { username: post.creatorUsername }) : undefined}
+      footer={
+        <form onSubmit={handleSubmit} className="space-y-2">
           {replyTarget && (
             <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-[var(--bg-tertiary)] text-xs text-[var(--text-secondary)]">
-              <span>Replying to @{replyTarget.username}</span>
+              <span>{formatT(t.commentsReplyingTo, { username: replyTarget.username })}</span>
               <button
                 type="button"
                 onClick={() => setReplyTarget(null)}
                 className="text-[var(--accent)] font-semibold cursor-pointer"
               >
-                Cancel
+                {t.cancel}
               </button>
             </div>
           )}
@@ -243,8 +168,12 @@ export const CommentsBottomSheet: React.FC<{
               type="text"
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder={replyTarget ? `Reply to @${replyTarget.username}...` : 'Add a comment...'}
-              className="flex-1 px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
+              placeholder={
+                replyTarget
+                  ? formatT(t.commentsReplyPlaceholder, { username: replyTarget.username })
+                  : t.commentsPlaceholder
+              }
+              className="flex-1 px-4 py-2.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
             />
             <button
               type="submit"
@@ -255,6 +184,92 @@ export const CommentsBottomSheet: React.FC<{
             </button>
           </div>
         </form>
+      }
+    >
+      <div className="px-5 py-4 space-y-4">
+        {topLevel.length === 0 ? (
+          <div className="text-center py-10 text-sm text-[var(--text-secondary)]">
+            {t.commentsEmpty}
+          </div>
+        ) : (
+          topLevel.map((comment) => {
+            const replies = repliesByParent[comment.id] ?? [];
+            return (
+              <div key={comment.id} className="space-y-2.5">
+                <div className="flex items-start gap-3">
+                  <CreatorAvatar displayName={comment.authorName} size={34} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="font-semibold text-[var(--text-primary)]">
+                        @{comment.authorUsername}
+                      </span>
+                      <span className="text-[var(--text-secondary)]">{comment.createdAtLabel}</span>
+                    </div>
+                    <p className="text-sm text-[var(--text-primary)] mt-1 break-words">
+                      {comment.text}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReplyTarget({ id: comment.id, username: comment.authorUsername })
+                      }
+                      className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] cursor-pointer"
+                    >
+                      <Reply size={12} /> {t.commentsReply}
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleCommentLike(comment.id)}
+                    className="flex flex-col items-center gap-0.5 text-xs text-[var(--text-secondary)] cursor-pointer shrink-0"
+                  >
+                    <Heart
+                      size={15}
+                      className={comment.isLiked ? 'text-[#F23868]' : ''}
+                      fill={comment.isLiked ? '#F23868' : 'none'}
+                    />
+                    <span className="font-mono-num text-[11px]">{comment.likesCount}</span>
+                  </button>
+                </div>
+
+                {replies.length > 0 && (
+                  <div className="pl-11 space-y-2 border-l border-[var(--border-color)] ml-4">
+                    {replies.map((reply) => (
+                      <div key={reply.id} className="flex items-start gap-2.5">
+                        <CreatorAvatar displayName={reply.authorName} size={26} />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 text-xs">
+                            <span className="font-semibold text-[var(--text-primary)]">
+                              @{reply.authorUsername}
+                            </span>
+                            <span className="text-[var(--text-secondary)]">
+                              {reply.createdAtLabel}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[var(--text-primary)] mt-0.5 break-words">
+                            {reply.text}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toggleCommentLike(reply.id)}
+                          className="flex items-center gap-1 text-xs text-[var(--text-secondary)] cursor-pointer"
+                        >
+                          <Heart
+                            size={13}
+                            className={reply.isLiked ? 'text-[#F23868]' : ''}
+                            fill={reply.isLiked ? '#F23868' : 'none'}
+                          />
+                          <span className="font-mono-num text-[11px]">{reply.likesCount}</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
     </SheetOverlay>
   );
@@ -286,12 +301,17 @@ export const SendCoinsBottomSheet: React.FC<{
   onNavigateWallet,
 }) => {
   const { state, preferences, sendGift, sendGiftPackage } = useTikNp();
-  const initialTab: 'short_feed' | 'live_premium' | 'all' =
+  const { t } = useTikNpI18n();
+  type GiftSheetTab = 'short_feed' | 'live_premium' | 'packages' | 'all';
+  const initialTab: GiftSheetTab =
     defaultTier ?? (liveSessionId ? 'live_premium' : 'short_feed');
 
-  const [tierTab, setTierTab] = useState<'short_feed' | 'live_premium' | 'all'>(initialTab);
+  const [tierTab, setTierTab] = useState<GiftSheetTab>(initialTab);
   const [categoryFilter, setCategoryFilter] = useState<'All' | GiftCategory>('All');
   const [selectedGift, setSelectedGift] = useState<GiftItem>(GIFT_CATALOG[0]);
+  const [selectedPackage, setSelectedPackage] = useState<ExpenseGiftPackage>(
+    EXPENSE_GIFT_PACKAGES[0]
+  );
   const [quantity, setQuantity] = useState<number>(1);
   const [selectedSide, setSelectedSide] = useState<'host' | 'opponent'>(pkSide ?? 'host');
 
@@ -331,8 +351,8 @@ export const SendCoinsBottomSheet: React.FC<{
     );
   }, [liveSessionId, recommendedPackages]);
 
-  React.useEffect(() => {
-    const resolvedTab: 'short_feed' | 'live_premium' | 'all' =
+  useEffect(() => {
+    const resolvedTab: GiftSheetTab =
       defaultTier ?? (liveSessionId ? 'live_premium' : 'short_feed');
     setTierTab(resolvedTab);
     setCategoryFilter('All');
@@ -345,24 +365,44 @@ export const SendCoinsBottomSheet: React.FC<{
       GIFT_CATALOG.find((g) => g.tier === resolvedTab) ??
       GIFT_CATALOG[0];
     setSelectedGift(firstMatch);
+    if (primaryRecommendedPkg) {
+      setSelectedPackage(primaryRecommendedPkg);
+    }
     setQuantity(1);
     if (pkSide) setSelectedSide(pkSide);
     else setSelectedSide('host');
-  }, [pkSide, open, defaultTier, liveSessionId, genderTargetForPackages]);
+  }, [pkSide, open, defaultTier, liveSessionId, genderTargetForPackages, primaryRecommendedPkg]);
 
   const visibleGifts = useMemo(() => {
     return GIFT_CATALOG.filter((g) => {
-      if (tierTab !== 'all' && g.tier !== tierTab) return false;
+      if (tierTab !== 'all' && tierTab !== 'packages' && g.tier !== tierTab) return false;
       if (categoryFilter !== 'All' && g.category !== categoryFilter) return false;
       return true;
     });
   }, [tierTab, categoryFilter]);
 
-  const totalCost = selectedGift.coinCost * quantity;
+  const isPackageMode = tierTab === 'packages';
+  const totalCost = isPackageMode
+    ? selectedPackage.totalCoins
+    : selectedGift.coinCost * quantity;
   const coinSplit = useMemo(() => computeGiftCoinSplit(totalCost), [totalCost]);
   const canAffordSelected = preferences.coinBalance >= totalCost;
 
   const handleSend = () => {
+    triggerHaptic('button3d', preferences.hapticsEnabled);
+    if (isPackageMode) {
+      const ok = sendGiftPackage({
+        pkg: selectedPackage,
+        recipientName: targetName,
+        recipientUsername: targetUsername,
+        recipientGender: resolvedGender,
+        liveSessionId,
+        pkSide: hasPkChoice || pkSide ? selectedSide : undefined,
+      });
+      if (ok) onClose();
+      return;
+    }
+
     const ok = sendGift({
       gift: selectedGift,
       recipientName: targetName,
@@ -372,12 +412,11 @@ export const SendCoinsBottomSheet: React.FC<{
       pkSide: hasPkChoice || pkSide ? selectedSide : undefined,
       quantity,
     });
-    if (ok) {
-      onClose();
-    }
+    if (ok) onClose();
   };
 
-  const handleSendPackage = (pkg: (typeof EXPENSE_GIFT_PACKAGES)[number]) => {
+  const handleSendPackage = (pkg: ExpenseGiftPackage) => {
+    triggerHaptic('button3d', preferences.hapticsEnabled);
     const ok = sendGiftPackage({
       pkg,
       recipientName: targetName,
@@ -393,19 +432,173 @@ export const SendCoinsBottomSheet: React.FC<{
 
   const genderBadgeText =
     resolvedGender === 'female'
-      ? '♀ Female Creator'
+      ? t.sendGiftGenderFemale
       : resolvedGender === 'duo'
-        ? '👥 Co-Ed Duo'
-        : '♂ Male Creator';
+        ? t.sendGiftGenderDuo
+        : t.sendGiftGenderMale;
+
+  const selectedPkgItems = useMemo(
+    () =>
+      selectedPackage.giftIds
+        .map((id) => GIFT_CATALOG.find((g) => g.id === id))
+        .filter((g): g is GiftItem => Boolean(g)),
+    [selectedPackage]
+  );
+
+  // Sticky Footer — Guarantees Send Gift / Send Package CTA is ALWAYS visible above the fold
+  const pinnedFooter = (
+    <div className="space-y-2.5">
+      {isPackageMode ? (
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex -space-x-1 shrink-0">
+              {selectedPkgItems.map((it) => (
+                <span key={it.id} className="text-xl drop-shadow">
+                  {it.emoji}
+                </span>
+              ))}
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                {selectedPackage.name}
+              </div>
+              <div className="text-[11px] font-mono-num text-[#FFD166] truncate">
+                {selectedPackage.totalCoins.toLocaleString()} {t.coins} · ≈ NPR{' '}
+                {selectedPackage.priceNprEst.toLocaleString()}
+              </div>
+            </div>
+          </div>
+          <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#9B5DE5]/20 text-[#D8B4FE] border border-[#9B5DE5]/40">
+            {selectedPackage.expenseBand}
+          </span>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-2xl shrink-0">{selectedGift.emoji}</span>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                  {selectedGift.name}
+                </div>
+                <div className="text-[11px] font-mono-num text-[#FFD166] truncate">
+                  {selectedGift.coinCost} {t.coins} •{' '}
+                  <span className="text-[var(--text-secondary)]">
+                    {translateCategory(selectedGift.category, t)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] shrink-0">
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                aria-label={t.sendGiftDecQtyAria}
+                className="w-7 h-7 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+              >
+                <Minus size={13} />
+              </button>
+              <span className="font-mono-num text-xs font-extrabold w-6 text-center text-[var(--text-primary)]">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.min(99, q + 1))}
+                aria-label={t.sendGiftIncQtyAria}
+                className="w-7 h-7 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+              >
+                <Plus size={13} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              {[1, 5, 10, 25].map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => setQuantity(q)}
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono-num font-bold cursor-pointer ${
+                    quantity === q
+                      ? 'bg-[#F23868] text-white'
+                      : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  ×{q}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
+              ≈ NPR {Math.max(1, Math.round(totalCost * 0.9)).toLocaleString()}
+            </span>
+          </div>
+        </>
+      )}
+
+      {/* Double-Entry Coin Flow Preview */}
+      <div className="px-3 py-1.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-between gap-2 text-[11px]">
+        <span className="font-mono-num font-bold text-[#F23868] truncate">
+          {formatT(t.sendGiftYouSplit, { amount: coinSplit.senderDebitCoins.toLocaleString() })}
+        </span>
+        <span className="text-[var(--text-secondary)] shrink-0">→</span>
+        <span className="font-mono-num font-bold text-[#22C55E] truncate">
+          @{targetUsername} (+{coinSplit.receiverCreditCoins.toLocaleString()} 🪙 · {coinSplit.creatorSharePct}%)
+        </span>
+        {coinSplit.platformFeeCoins > 0 && (
+          <span className="font-mono-num text-[10px] text-[var(--text-secondary)] shrink-0">
+            {formatT(t.sendGiftPoolSplit, { amount: coinSplit.platformFeeCoins })}
+          </span>
+        )}
+      </div>
+
+      {canAffordSelected ? (
+        <button
+          type="button"
+          onClick={handleSend}
+          className="w-full min-h-[44px] py-2.5 px-4 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm btn-3d cursor-pointer flex items-center justify-center gap-2"
+        >
+          <Send size={15} />
+          <span className="truncate">
+            {isPackageMode
+              ? formatT(t.sendGiftSendPackBtn, {
+                  name: selectedPackage.name,
+                  cost: totalCost.toLocaleString(),
+                })
+              : formatT(t.sendGiftSendBtn, {
+                  name: selectedGift.name,
+                  qty: quantity,
+                  cost: totalCost.toLocaleString(),
+                })}
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onNavigateWallet();
+          }}
+          className="w-full min-h-[44px] py-2.5 px-4 rounded-full bg-[#FFD166] text-[#090612] font-display font-extrabold text-sm btn-3d cursor-pointer"
+        >
+          {formatT(t.sendGiftNeedCoins, {
+            amount: (totalCost - preferences.coinBalance).toLocaleString(),
+          })}
+        </button>
+      )}
+    </div>
+  );
 
   return (
     <SheetOverlay
       open={open}
       onClose={onClose}
-      title="Send Gift & Packages"
-      subtitle={`To ${targetName} (@${targetUsername})`}
+      title={t.sendGiftTitle}
+      subtitle={formatT(t.sendGiftTo, { name: targetName, username: targetUsername })}
+      footer={pinnedFooter}
     >
-      <div className="p-5 space-y-4">
+      <div className="p-4 space-y-3.5">
         {hasPkChoice && (
           <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
             <button
@@ -434,8 +627,8 @@ export const SendCoinsBottomSheet: React.FC<{
         )}
 
         {/* Creator Detail Analysis + Gender-Matched Quick Package */}
-        {primaryRecommendedPkg && (
-          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#231438] via-[#1B122E] to-[#12182C] border border-[#F23868]/35 card-3d space-y-2.5">
+        {primaryRecommendedPkg && !isPackageMode && (
+          <div className="p-3 rounded-2xl bg-gradient-to-r from-[#231438] via-[#1B122E] to-[#12182C] border border-[#F23868]/35 card-3d space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span
@@ -454,7 +647,7 @@ export const SendCoinsBottomSheet: React.FC<{
                 )}
               </div>
               <span className="text-[10px] font-bold text-[#FFD166]">
-                {primaryRecommendedPkg.expenseBand} Pick
+                {primaryRecommendedPkg.expenseBand} {t.sendGiftQuickPick}
               </span>
             </div>
 
@@ -472,22 +665,24 @@ export const SendCoinsBottomSheet: React.FC<{
                 onClick={() => handleSendPackage(primaryRecommendedPkg)}
                 className="shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-[11px] font-extrabold btn-3d cursor-pointer whitespace-nowrap"
               >
-                Send Pack • {primaryRecommendedPkg.totalCoins}🪙
+                {formatT(t.sendGiftQuickSendPack, {
+                  cost: primaryRecommendedPkg.totalCoins,
+                })}
               </button>
             </div>
           </div>
         )}
 
         {/* Balance Pill */}
-        <div className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-tertiary)] border border-[var(--border-color)]">
+        <div className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-[var(--bg-tertiary)] border border-[var(--border-color)]">
           <div className="flex items-center gap-2.5">
-            <Coin3DBadge size={34} spin />
+            <Coin3DBadge size={32} spin />
             <div>
               <div className="text-[10px] uppercase tracking-wider text-[var(--text-secondary)]">
-                Your Sender Balance
+                {t.sendGiftBalance}
               </div>
               <div className="font-mono-num font-extrabold text-sm text-[var(--text-primary)]">
-                {preferences.coinBalance.toLocaleString()} coins
+                {preferences.coinBalance.toLocaleString()} {t.coins}
               </div>
             </div>
           </div>
@@ -499,215 +694,224 @@ export const SendCoinsBottomSheet: React.FC<{
             }}
             className="px-3.5 py-1.5 rounded-full bg-[#FFD166] text-[#0A0A0F] text-xs font-extrabold hover:opacity-90 whitespace-nowrap cursor-pointer"
           >
-            + Recharge
+            {t.sendGiftRecharge}
           </button>
         </div>
 
-        {/* Tier Tabs: Short Feed (Small) | LIVE Premium | All */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-          {[
-            { id: 'short_feed' as const, label: 'Short Feed' },
-            { id: 'live_premium' as const, label: 'LIVE Premium' },
-            { id: 'all' as const, label: 'All Gifts' },
-          ].map((t) => (
+        {/* Tier Tabs: Short Feed | LIVE Premium | Packages | All Gifts */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+          {(
+            [
+              { id: 'short_feed', label: t.sendGiftTabShort },
+              { id: 'live_premium', label: t.sendGiftTabLive },
+              { id: 'packages', label: `${t.sendGiftTabPackages} (${EXPENSE_GIFT_PACKAGES.length})` },
+              { id: 'all', label: t.sendGiftTabAll },
+            ] as const
+          ).map((tabItem) => (
             <button
-              key={t.id}
+              key={tabItem.id}
               type="button"
               onClick={() => {
-                setTierTab(t.id);
-                const first = GIFT_CATALOG.find(
-                  (g) =>
-                    (t.id === 'all' || g.tier === t.id) &&
-                    (categoryFilter === 'All' || g.category === categoryFilter)
-                );
-                if (first) setSelectedGift(first);
+                setTierTab(tabItem.id);
+                if (tabItem.id !== 'packages') {
+                  const first = GIFT_CATALOG.find(
+                    (g) =>
+                      (tabItem.id === 'all' || g.tier === tabItem.id) &&
+                      (categoryFilter === 'All' || g.category === categoryFilter)
+                  );
+                  if (first) setSelectedGift(first);
+                }
               }}
-              className={`py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                tierTab === t.id
+              className={`py-2 px-2 rounded-xl text-[11px] font-bold transition-colors cursor-pointer truncate ${
+                tierTab === tabItem.id
                   ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white shadow'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {t.label}
+              {tabItem.label}
             </button>
           ))}
         </div>
 
-        {/* Gifted Category Filter Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {(['All', ...GIFT_CATEGORIES] as const).map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => {
-                setCategoryFilter(cat);
-                const first = GIFT_CATALOG.find(
-                  (g) =>
-                    (tierTab === 'all' || g.tier === tierTab) &&
-                    (cat === 'All' || g.category === cat)
+        {isPackageMode ? (
+          <div className="space-y-2.5">
+            <div className="text-[11px] text-[var(--text-secondary)]">
+              {t.sendGiftPkgSelectPrompt}
+            </div>
+            <div className="grid grid-cols-1 gap-2.5">
+              {EXPENSE_GIFT_PACKAGES.map((pkg) => {
+                const active = selectedPackage.id === pkg.id;
+                const pkgItems = pkg.giftIds
+                  .map((id) => GIFT_CATALOG.find((g) => g.id === id))
+                  .filter((g): g is GiftItem => Boolean(g));
+                const affordable = preferences.coinBalance >= pkg.totalCoins;
+                return (
+                  <div
+                    key={pkg.id}
+                    onClick={() => setSelectedPackage(pkg)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => e.key === 'Enter' && setSelectedPackage(pkg)}
+                    className={`p-3.5 rounded-2xl border transition-all cursor-pointer card-3d ${
+                      active
+                        ? 'border-[#F23868] bg-gradient-to-r from-[#F23868]/20 to-[#9B5DE5]/20 shadow-[0_0_20px_rgba(242,56,104,0.28)]'
+                        : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#9B5DE5]/60'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className="px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider"
+                            style={{
+                              backgroundColor: `${pkg.accentColor}22`,
+                              color: pkg.accentColor,
+                            }}
+                          >
+                            {pkg.badge}
+                          </span>
+                          <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                            {pkg.expenseBand}
+                          </span>
+                        </div>
+                        <div className="font-display text-sm font-extrabold text-[var(--text-primary)] mt-1">
+                          {pkg.name}
+                        </div>
+                        <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                          {pkg.tagline}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
+                          {pkg.totalCoins.toLocaleString()} 🪙
+                        </div>
+                        <div className="font-mono-num text-[10px] text-[var(--text-secondary)]">
+                          ≈ NPR {pkg.priceNprEst.toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-color)]/60">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] text-[var(--text-secondary)]">
+                          {t.sendGiftIncludes}
+                        </span>
+                        {pkgItems.map((it) => (
+                          <span
+                            key={it.id}
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs"
+                          >
+                            <span>{it.emoji}</span>
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (!affordable) {
+                            onClose();
+                            onNavigateWallet();
+                            return;
+                          }
+                          handleSendPackage(pkg);
+                        }}
+                        className={`px-3 py-1.5 rounded-full text-[11px] font-extrabold cursor-pointer whitespace-nowrap ${
+                          affordable
+                            ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white btn-3d'
+                            : 'bg-[#FFD166] text-[#090612]'
+                        }`}
+                      >
+                        {affordable ? t.sendGiftSendPack : t.recharge}
+                      </button>
+                    </div>
+                  </div>
                 );
-                if (first) setSelectedGift(first);
-              }}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                categoryFilter === cat
-                  ? 'bg-[#25F4EE] text-[#090612]'
-                  : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        {visibleGifts.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[var(--text-secondary)]">
-            No gifts in this tier + category. Switch to All Gifts to view full Nepal catalog.
+              })}
+            </div>
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2.5">
-            {visibleGifts.map((gift) => {
-              const selected = selectedGift.id === gift.id;
-              const rarityColor = getRarityColor(gift.rarity);
-              const isGenderMatch = gift.recommendedFor === genderTargetForPackages;
-              return (
+          <>
+            {/* Gifted Category Filter Chips */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {(['All', ...GIFT_CATEGORIES] as const).map((cat) => (
                 <button
-                  key={gift.id}
+                  key={cat}
                   type="button"
-                  onClick={() => setSelectedGift(gift)}
-                  className={`relative p-3 rounded-2xl border text-center card-3d cursor-pointer flex flex-col items-center ${
-                    selected
-                      ? 'border-[#F23868] bg-gradient-to-b from-[#F23868]/25 to-[#9B5DE5]/20 shadow-[0_0_22px_rgba(242,56,104,0.34)]'
-                      : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#9B5DE5]/60'
+                  onClick={() => {
+                    setCategoryFilter(cat);
+                    const first = GIFT_CATALOG.find(
+                      (g) =>
+                        (tierTab === 'all' || g.tier === tierTab) &&
+                        (cat === 'All' || g.category === cat)
+                    );
+                    if (first) setSelectedGift(first);
+                  }}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    categoryFilter === cat
+                      ? 'bg-[#25F4EE] text-[#090612]'
+                      : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {isGenderMatch && (
-                    <span className="absolute top-1.5 left-1.5 px-1.5 py-[1px] rounded-full text-[8px] font-extrabold bg-[#FFD166]/20 text-[#FFD166]">
-                      {genderTargetForPackages === 'female' ? '♀ Match' : '♂ Match'}
-                    </span>
-                  )}
-                  {gift.animated && (
-                    <span
-                      className="absolute top-1.5 right-1.5 px-1.5 py-[1px] rounded-full text-[8px] font-extrabold uppercase"
-                      style={{ backgroundColor: `${rarityColor}25`, color: rarityColor }}
-                    >
-                      FX
-                    </span>
-                  )}
-                  <span className="text-3xl drop-shadow mt-1">{gift.emoji}</span>
-                  <div className="mt-1.5 font-semibold text-[11px] text-[var(--text-primary)] truncate w-full">
-                    {gift.name}
-                  </div>
-                  <div className="text-[9px] text-[var(--text-secondary)] truncate w-full">
-                    {gift.category}
-                  </div>
-                  <div className="mt-0.5 font-mono-num text-[11px] font-extrabold text-[#FFD166] inline-flex items-center gap-1">
-                    <span>🪙</span>
-                    <span>{gift.coinCost.toLocaleString()}</span>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Selected Gift + Live Sender-to-Receiver Coin Flow + Send CTA */}
-        <div className="pt-2 border-t border-[var(--border-color)] space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="text-2xl">{selectedGift.emoji}</span>
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-                  {selectedGift.name}
-                </div>
-                <div className="text-[11px] font-mono-num text-[#FFD166]">
-                  {selectedGift.coinCost} coin{selectedGift.coinCost > 1 ? 's' : ''} •{' '}
-                  <span className="text-[var(--text-secondary)]">{selectedGift.category}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="inline-flex items-center gap-2 px-2 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)]">
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                aria-label="Decrease quantity"
-                className="w-7 h-7 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
-              >
-                <Minus size={13} />
-              </button>
-              <span className="font-mono-num text-xs font-extrabold w-6 text-center text-[var(--text-primary)]">
-                {quantity}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.min(99, q + 1))}
-                aria-label="Increase quantity"
-                className="w-7 h-7 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
-              >
-                <Plus size={13} />
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              {[1, 5, 10, 25].map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => setQuantity(q)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-mono-num font-bold cursor-pointer ${
-                    quantity === q
-                      ? 'bg-[#F23868] text-white'
-                      : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  ×{q}
+                  {translateCategory(cat, t)}
                 </button>
               ))}
             </div>
-            <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
-              ≈ NPR {Math.max(1, Math.round(totalCost * 0.9)).toLocaleString()}
-            </span>
-          </div>
 
-          {/* Double-Entry Coin Flow Preview */}
-          <div className="px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-between gap-2 text-[11px]">
-            <span className="font-mono-num font-bold text-[#F23868] truncate">
-              You (-{coinSplit.senderDebitCoins.toLocaleString()} 🪙)
-            </span>
-            <span className="text-[var(--text-secondary)] shrink-0">→</span>
-            <span className="font-mono-num font-bold text-[#22C55E] truncate">
-              @{targetUsername} (+{coinSplit.receiverCreditCoins.toLocaleString()} 🪙 · {coinSplit.creatorSharePct}%)
-            </span>
-            {coinSplit.platformFeeCoins > 0 && (
-              <span className="font-mono-num text-[10px] text-[var(--text-secondary)] shrink-0">
-                Pool {coinSplit.platformFeeCoins}
-              </span>
+            {visibleGifts.length === 0 ? (
+              <div className="py-6 text-center text-xs text-[var(--text-secondary)]">
+                {t.sendGiftEmptyCat}
+              </div>
+            ) : (
+              <div className="grid grid-cols-3 gap-2.5">
+                {visibleGifts.map((gift) => {
+                  const selected = selectedGift.id === gift.id;
+                  const rarityColor = getRarityColor(gift.rarity);
+                  const isGenderMatch = gift.recommendedFor === genderTargetForPackages;
+                  return (
+                    <button
+                      key={gift.id}
+                      type="button"
+                      onClick={() => setSelectedGift(gift)}
+                      className={`relative p-3 rounded-2xl border text-center card-3d cursor-pointer flex flex-col items-center ${
+                        selected
+                          ? 'border-[#F23868] bg-gradient-to-b from-[#F23868]/25 to-[#9B5DE5]/20 shadow-[0_0_22px_rgba(242,56,104,0.34)]'
+                          : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#9B5DE5]/60'
+                      }`}
+                    >
+                      {isGenderMatch && (
+                        <span className="absolute top-1.5 left-1.5 px-1.5 py-[1px] rounded-full text-[8px] font-extrabold bg-[#FFD166]/20 text-[#FFD166]">
+                          {genderTargetForPackages === 'female'
+                            ? t.sendGiftGenderMatchF
+                            : t.sendGiftGenderMatchM}
+                        </span>
+                      )}
+                      {gift.animated && (
+                        <span
+                          className="absolute top-1.5 right-1.5 px-1.5 py-[1px] rounded-full text-[8px] font-extrabold uppercase"
+                          style={{ backgroundColor: `${rarityColor}25`, color: rarityColor }}
+                        >
+                          FX
+                        </span>
+                      )}
+                      <span className="text-3xl drop-shadow mt-1">{gift.emoji}</span>
+                      <div className="mt-1.5 font-semibold text-[11px] text-[var(--text-primary)] truncate w-full">
+                        {gift.name}
+                      </div>
+                      <div className="text-[9px] text-[var(--text-secondary)] truncate w-full">
+                        {translateCategory(gift.category, t)}
+                      </div>
+                      <div className="mt-0.5 font-mono-num text-[11px] font-extrabold text-[#FFD166] inline-flex items-center gap-1">
+                        <span>🪙</span>
+                        <span>{gift.coinCost.toLocaleString()}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             )}
-          </div>
-
-          {canAffordSelected ? (
-            <button
-              type="button"
-              onClick={handleSend}
-              className="w-full py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm btn-3d cursor-pointer"
-            >
-              Send {selectedGift.name} ×{quantity} • {totalCost.toLocaleString()} coins
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onNavigateWallet();
-              }}
-              className="w-full py-3 rounded-full bg-[#FFD166] text-[#090612] font-display font-extrabold text-sm btn-3d cursor-pointer"
-            >
-              Need {(totalCost - preferences.coinBalance).toLocaleString()} more coins • Recharge
-            </button>
-          )}
-        </div>
+          </>
+        )}
       </div>
     </SheetOverlay>
   );
@@ -717,68 +921,99 @@ export const GiftCelebrationOverlay: React.FC<{
   celebration: GiftCelebrationEvent | null;
   onDismiss: () => void;
 }> = ({ celebration, onDismiss }) => {
-  if (!celebration) return null;
+  const { preferences, pendingGiftQueueCount } = useTikNp();
+  const { t } = useTikNpI18n();
+
+  useEffect(() => {
+    if (!celebration) return;
+    playGiftCelebrationSfx(
+      celebration.giftId,
+      celebration.rarity,
+      preferences.soundEffectsEnabled
+    );
+  }, [celebration, preferences.soundEffectsEnabled]);
+
+  if (!celebration || typeof document === 'undefined') return null;
   const fallbackSplit = computeGiftCoinSplit(celebration.totalCoins);
   const senderDebited = celebration.totalCoins ?? fallbackSplit.senderDebitCoins;
   const receiverCredited = celebration.receiverCreditedCoins ?? fallbackSplit.receiverCreditCoins;
   const hasPkSurge = (celebration.pkMultiplierApplied ?? 1) > 1;
+  const profile = getStageProfile(celebration.giftId);
 
-  return (
+  const badgeText = celebration.isPackage
+    ? t.giftBadgePackage
+    : celebration.isPremium
+      ? t.giftBadgeLive
+      : t.giftBadgeShort;
+
+  return createPortal(
     <div
       onClick={onDismiss}
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/65 backdrop-blur-md p-6 cursor-pointer scene-3d"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/72 backdrop-blur-md p-5 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-xs rounded-3xl bg-gradient-to-b from-[#2A1848] via-[#150E26] to-[#0B0714] border border-[#F23868]/60 p-6 text-center text-white shadow-[0_0_55px_rgba(242,56,104,0.52)] gift-pop-3d space-y-3"
+        className={`relative w-full max-w-sm rounded-3xl bg-gradient-to-b ${profile.gradient} border p-5 text-center text-white gift-pop-3d space-y-3`}
+        style={{
+          borderColor: profile.borderGlow,
+          boxShadow: `0 0 58px ${profile.borderGlow}`,
+        }}
       >
-        <div className="pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 w-40 h-40 rounded-full bg-[#F23868]/35 blur-2xl" />
         <div className="relative z-10 flex items-center justify-center gap-1.5 flex-wrap">
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD166]/20 border border-[#FFD166]/45 text-[#FFD166] text-[10px] font-extrabold uppercase tracking-wider">
             <Sparkles size={11} />
-            {celebration.isPremium ? 'LIVE Premium Gift' : 'Short Feed Gift'}
+            {badgeText}
           </span>
           {hasPkSurge && (
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#25F4EE]/20 border border-[#25F4EE]/50 text-[#25F4EE] text-[10px] font-extrabold uppercase tracking-wider">
-              ⚡ {celebration.pkMultiplierApplied}× PK SURGE
+              {formatT(t.giftPkSurge, { mult: celebration.pkMultiplierApplied ?? 1 })}
+            </span>
+          )}
+          {pendingGiftQueueCount > 0 && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 border border-white/30 text-white text-[10px] font-extrabold font-mono-num">
+              {formatT(t.giftQueuedCount, { count: pendingGiftQueueCount })}
             </span>
           )}
         </div>
 
-        <div className="relative z-10 text-6xl py-1 float-3d drop-shadow-[0_10px_22px_rgba(255,209,102,0.6)]">
-          {celebration.giftEmoji}
-        </div>
+        {/* Bespoke Gift Choreography Stage */}
+        <GiftAnimationStage celebration={celebration} />
 
         <div className="relative z-10 space-y-1">
           <div className="font-display font-extrabold text-base">
-            @{celebration.senderUsername} sent {celebration.giftName}
-            {celebration.quantity > 1 ? ` ×${celebration.quantity}` : ''}
+            {formatT(t.giftSentLine, {
+              sender: celebration.senderUsername,
+              gift: `${celebration.giftName}${
+                celebration.quantity > 1 ? ` ×${celebration.quantity}` : ''
+              }`,
+            })}
           </div>
-          <div className="text-xs text-white/75">To {celebration.recipientName}</div>
+          <div className="text-xs text-white/75">
+            {formatT(t.giftToRecipient, { recipient: celebration.recipientName })}
+          </div>
         </div>
 
         {/* Double-entry Coin Settlement Banner */}
-        <div className="relative z-10 rounded-2xl bg-black/40 border border-white/10 px-3 py-2.5 space-y-1.5">
+        <div className="relative z-10 rounded-2xl bg-black/45 border border-white/10 px-3 py-2.5 space-y-1">
           <div className="flex items-center justify-center gap-2 font-mono-num font-extrabold text-xs">
             <span className="text-[#FF7AA2]">-{senderDebited.toLocaleString()}</span>
             <Coin3DBadge size={18} spin />
             <span className="text-white/60">→</span>
             <span className="text-[#22C55E]">+{receiverCredited.toLocaleString()}</span>
           </div>
-          <div className="text-[10px] text-white/65">
-            Sender deducted · Creator credited
-          </div>
+          <div className="text-[10px] text-white/65">{t.giftSettlementNote}</div>
         </div>
 
         <button
           type="button"
           onClick={onDismiss}
-          className="relative z-10 w-full py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-bold text-xs btn-3d cursor-pointer"
+          className="relative z-10 w-full min-h-[42px] py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-bold text-xs btn-3d cursor-pointer"
         >
-          Awesome!
+          {t.giftAwesome}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
@@ -786,58 +1021,61 @@ export const CreateMenuBottomSheet: React.FC<{
   open: boolean;
   onClose: () => void;
   onNavigate: (route: AppRoute) => void;
-}> = ({ open, onClose, onNavigate }) => (
-  <SheetOverlay
-    open={open}
-    onClose={onClose}
-    title="Create on TikNP"
-    subtitle="Share a Nepal short video or start a LIVE stage"
-  >
-    <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 scene-3d">
-      <button
-        type="button"
-        onClick={() => {
-          onClose();
-          onNavigate({ name: 'Create' });
-        }}
-        className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] text-left card-3d cursor-pointer"
-      >
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F23868] to-[#FF7B54] text-white flex items-center justify-center shrink-0 tilt-badge-3d">
-          <Video size={22} />
-        </div>
-        <div>
-          <div className="font-display font-bold text-sm text-[var(--text-primary)]">
-            Create Short Video
+}> = ({ open, onClose, onNavigate }) => {
+  const { t } = useTikNpI18n();
+  return (
+    <SheetOverlay
+      open={open}
+      onClose={onClose}
+      title={t.createMenuTitle}
+      subtitle={t.createMenuSubtitle}
+    >
+      <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 scene-3d">
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onNavigate({ name: 'Create' });
+          }}
+          className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] text-left card-3d cursor-pointer"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#F23868] to-[#FF7B54] text-white flex items-center justify-center shrink-0 tilt-badge-3d">
+            <Video size={22} />
           </div>
-          <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Record clip, upload video, LUT filters & Nepali sounds
+          <div>
+            <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+              {t.createShortTitle}
+            </div>
+            <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+              {t.createShortDesc}
+            </div>
           </div>
-        </div>
-      </button>
+        </button>
 
-      <button
-        type="button"
-        onClick={() => {
-          onClose();
-          onNavigate({ name: 'GoLivePreview' });
-        }}
-        className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#25F4EE] text-left card-3d cursor-pointer"
-      >
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#9B5DE5] to-[#25F4EE] text-white flex items-center justify-center shrink-0 tilt-badge-3d">
-          <Radio size={22} />
-        </div>
-        <div>
-          <div className="font-display font-bold text-sm text-[var(--text-primary)]">
-            Go LIVE Studio
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onNavigate({ name: 'GoLivePreview' });
+          }}
+          className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#25F4EE] text-left card-3d cursor-pointer"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#9B5DE5] to-[#25F4EE] text-white flex items-center justify-center shrink-0 tilt-badge-3d">
+            <Radio size={22} />
           </div>
-          <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-            Host live stage, set gift goal & invite up to 16 guests
+          <div>
+            <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+              {t.createLiveTitle}
+            </div>
+            <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+              {t.createLiveDesc}
+            </div>
           </div>
-        </div>
-      </button>
-    </div>
-  </SheetOverlay>
-);
+        </button>
+      </div>
+    </SheetOverlay>
+  );
+};
 
 export const MoreMenuBottomSheet: React.FC<{
   open: boolean;
@@ -845,32 +1083,33 @@ export const MoreMenuBottomSheet: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ open, onClose, onNavigate }) => {
   const { preferences, unreadNotificationsCount } = useTikNp();
+  const { t } = useTikNpI18n();
 
   const shortcuts: { label: string; route: AppRoute; icon: React.ReactNode; badge?: string }[] = [
-    { label: 'Discover', route: { name: 'Discover' }, icon: <Compass size={18} /> },
-    { label: 'LIVE Rooms', route: { name: 'LiveDiscovery' }, icon: <Radio size={18} className="text-[#F23868]" /> },
-    { label: 'Notifications', route: { name: 'Notifications' }, icon: <Bell size={18} />, badge: unreadNotificationsCount > 0 ? String(unreadNotificationsCount) : undefined },
-    { label: 'Coin Wallet', route: { name: 'Wallet' }, icon: <Wallet size={18} className="text-[#FFD166]" /> },
-    { label: 'Gift Catalog', route: { name: 'GiftCatalog' }, icon: <Gift size={18} className="text-[#9B5DE5]" /> },
-    { label: 'Creator Studio', route: { name: 'Studio' }, icon: <Clapperboard size={18} className="text-[#25F4EE]" /> },
-    { label: 'Earnings', route: { name: 'Earnings' }, icon: <TrendingUp size={18} className="text-[#22C55E]" /> },
-    { label: 'Settings', route: { name: 'Settings' }, icon: <Settings size={18} /> },
-    { label: 'Backend Center', route: { name: 'BackendCenter' }, icon: <Activity size={18} /> },
+    { label: t.discover, route: { name: 'Discover' }, icon: <Compass size={18} /> },
+    { label: t.quickLiveRooms, route: { name: 'LiveDiscovery' }, icon: <Radio size={18} className="text-[#F23868]" /> },
+    { label: t.quickNotifications, route: { name: 'Notifications' }, icon: <Bell size={18} />, badge: unreadNotificationsCount > 0 ? String(unreadNotificationsCount) : undefined },
+    { label: t.quickCoinWallet, route: { name: 'Wallet' }, icon: <Wallet size={18} className="text-[#FFD166]" /> },
+    { label: t.quickGiftCatalog, route: { name: 'GiftCatalog' }, icon: <Gift size={18} className="text-[#9B5DE5]" /> },
+    { label: t.quickCreatorStudio, route: { name: 'Studio' }, icon: <Clapperboard size={18} className="text-[#25F4EE]" /> },
+    { label: t.quickEarnings, route: { name: 'Earnings' }, icon: <TrendingUp size={18} className="text-[#22C55E]" /> },
+    { label: t.settings, route: { name: 'Settings' }, icon: <Settings size={18} /> },
+    { label: t.backend, route: { name: 'BackendCenter' }, icon: <Activity size={18} /> },
   ];
 
   return (
     <SheetOverlay
       open={open}
       onClose={onClose}
-      title="TikNP Quick Menu"
-      subtitle={`@${preferences.myUsername} • ${preferences.isGuest ? 'Guest Preview' : 'Signed In'}`}
+      title={t.quickMenuTitle}
+      subtitle={`@${preferences.myUsername} • ${preferences.isGuest ? t.guestPreview : t.signedIn}`}
     >
       <div className="p-5 space-y-5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FFD166]/15 border border-[#FFD166]/35 text-xs font-bold text-[#FFD166]">
             <Coins size={14} />
             <span className="font-mono-num">
-              {preferences.hideBalance ? '••••••' : `${preferences.coinBalance.toLocaleString()} coins`}
+              {preferences.hideBalance ? '••••••' : `${preferences.coinBalance.toLocaleString()} ${t.coins}`}
             </span>
           </div>
           <BackendHealthBadge
@@ -883,7 +1122,7 @@ export const MoreMenuBottomSheet: React.FC<{
 
         <div className="space-y-2">
           <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-            Theme Appearance
+            {t.themeAppearance}
           </div>
           <ThemeSelectorRow />
         </div>
@@ -905,7 +1144,7 @@ export const MoreMenuBottomSheet: React.FC<{
                 </span>
               )}
               <div className="text-[var(--text-primary)]">{item.icon}</div>
-              <span className="text-xs font-medium text-[var(--text-primary)] whitespace-nowrap">
+              <span className="text-xs font-medium text-[var(--text-primary)] truncate w-full text-center">
                 {item.label}
               </span>
             </button>
@@ -922,19 +1161,20 @@ export const SupportersBottomSheet: React.FC<{
   onClose: () => void;
 }> = ({ open, sessionId, onClose }) => {
   const { getSupporters } = useTikNp();
+  const { t } = useTikNpI18n();
   const supporters = getSupporters(sessionId);
 
   return (
     <SheetOverlay
       open={open}
       onClose={onClose}
-      title="Top Room Supporters"
-      subtitle="Coin contributions during this LIVE session"
+      title={t.supportersTitle}
+      subtitle={t.supportersSubtitle}
     >
       <div className="p-5 space-y-3">
         {supporters.length === 0 ? (
           <div className="text-center py-8 text-sm text-[var(--text-secondary)]">
-            No gifts sent yet. Be the first supporter!
+            {t.supportersEmpty}
           </div>
         ) : (
           supporters.map((s, idx) => (
@@ -957,7 +1197,7 @@ export const SupportersBottomSheet: React.FC<{
               <div className="flex items-center gap-2 shrink-0">
                 <span className="text-lg">{s.topGiftEmoji}</span>
                 <span className="font-mono-num text-xs font-bold text-[#FFD166]">
-                  {s.coinsContributed.toLocaleString()} coins
+                  {s.coinsContributed.toLocaleString()} {t.coins}
                 </span>
               </div>
             </div>
@@ -968,56 +1208,56 @@ export const SupportersBottomSheet: React.FC<{
   );
 };
 
-const REPORT_REASONS = [
-  'Spam or misleading engagement',
-  'Harassment or hate speech',
-  'Intellectual property or repost',
-  'Unsafe or dangerous challenge',
-  'Scam or fraudulent promotion',
-];
-
 export const ReportBottomSheet: React.FC<{
   open: boolean;
   targetLabel: string;
   onClose: () => void;
 }> = ({ open, targetLabel, onClose }) => {
   const { reportContent } = useTikNp();
-  const [selected, setSelected] = useState(REPORT_REASONS[0]);
+  const { t } = useTikNpI18n();
+  const reasons = [
+    t.reportReason1,
+    t.reportReason2,
+    t.reportReason3,
+    t.reportReason4,
+    t.reportReason5,
+  ];
+  const [selected, setSelected] = useState(0);
 
   return (
     <SheetOverlay
       open={open}
       onClose={onClose}
-      title="Report Content"
-      subtitle={`Target: ${targetLabel}`}
+      title={t.reportTitle}
+      subtitle={formatT(t.reportTarget, { label: targetLabel })}
     >
       <div className="p-5 space-y-4">
         <div className="space-y-2">
-          {REPORT_REASONS.map((reason) => (
+          {reasons.map((reason, idx) => (
             <button
               key={reason}
               type="button"
-              onClick={() => setSelected(reason)}
+              onClick={() => setSelected(idx)}
               className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border text-left text-sm cursor-pointer ${
-                selected === reason
+                selected === idx
                   ? 'border-[#EF4444] bg-[#EF4444]/10 text-[var(--text-primary)] font-semibold'
                   : 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
               }`}
             >
               <span>{reason}</span>
-              <Flag size={14} className={selected === reason ? 'text-[#EF4444]' : 'opacity-40'} />
+              <Flag size={14} className={selected === idx ? 'text-[#EF4444]' : 'opacity-40'} />
             </button>
           ))}
         </div>
         <button
           type="button"
           onClick={() => {
-            reportContent(targetLabel, selected);
+            reportContent(targetLabel, reasons[selected] ?? reasons[0]);
             onClose();
           }}
           className="w-full py-3 rounded-full bg-[#EF4444] text-white text-sm font-bold hover:opacity-90 cursor-pointer"
         >
-          Submit Safety Report
+          {t.reportSubmit}
         </button>
       </div>
     </SheetOverlay>
@@ -1031,6 +1271,7 @@ export const ConnectionsBottomSheet: React.FC<{
   onOpenCreator: (creator: CreatorProfile) => void;
 }> = ({ open, initialTab = 'following', onClose, onOpenCreator }) => {
   const { state, toggleFollow } = useTikNp();
+  const { t } = useTikNpI18n();
   const [tab, setTab] = useState<'followers' | 'following'>(initialTab);
 
   const list = useMemo(() => {
@@ -1039,21 +1280,26 @@ export const ConnectionsBottomSheet: React.FC<{
   }, [state.creators, tab]);
 
   return (
-    <SheetOverlay open={open} onClose={onClose} title="Creator Connections">
+    <SheetOverlay open={open} onClose={onClose} title={t.connectionsTitle}>
       <div className="p-5 space-y-4">
         <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-          {(['following', 'followers'] as const).map((t) => (
+          {(
+            [
+              { id: 'following', label: t.following },
+              { id: 'followers', label: t.followers },
+            ] as const
+          ).map((item) => (
             <button
-              key={t}
+              key={item.id}
               type="button"
-              onClick={() => setTab(t)}
-              className={`py-2 rounded-xl text-xs font-bold capitalize cursor-pointer ${
-                tab === t
+              onClick={() => setTab(item.id)}
+              className={`py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                tab === item.id
                   ? 'bg-[var(--accent)] text-white'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {t}
+              {item.label}
             </button>
           ))}
         </div>
@@ -1061,7 +1307,7 @@ export const ConnectionsBottomSheet: React.FC<{
         <div className="space-y-2.5">
           {list.length === 0 ? (
             <div className="text-center py-8 text-sm text-[var(--text-secondary)]">
-              No creators in this list yet.
+              {t.connectionsEmpty}
             </div>
           ) : (
             list.map((c) => (
@@ -1086,7 +1332,7 @@ export const ConnectionsBottomSheet: React.FC<{
                       {c.verified && <VerifiedBadge size={13} />}
                     </div>
                     <div className="text-xs text-[var(--text-secondary)] truncate">
-                      @{c.username} • {formatCompactCount(c.followersCount)} followers
+                      @{c.username} • {formatCompactCount(c.followersCount)} {t.followers}
                     </div>
                   </div>
                 </button>
@@ -1099,7 +1345,7 @@ export const ConnectionsBottomSheet: React.FC<{
                       : 'bg-[var(--accent)] text-white'
                   }`}
                 >
-                  {c.isFollowing ? 'Following' : 'Follow'}
+                  {c.isFollowing ? t.following : t.follow}
                 </button>
               </div>
             ))
@@ -1113,50 +1359,45 @@ export const ConnectionsBottomSheet: React.FC<{
 export const HelpGuidelinesDialog: React.FC<{
   open: boolean;
   onClose: () => void;
-}> = ({ open, onClose }) => (
-  <SheetOverlay
-    open={open}
-    onClose={onClose}
-    title="TikNP Safety & Creator Guidelines"
-    subtitle="Community standards for Nepal creators & viewers"
-  >
-    <div className="p-5 space-y-4 text-sm text-[var(--text-secondary)]">
-      <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-        <ShieldCheck size={20} className="text-[#22C55E] shrink-0 mt-0.5" />
-        <div>
-          <div className="font-semibold text-[var(--text-primary)]">Respectful Nepal Community</div>
-          <p className="text-xs mt-1">
-            Keep videos, LIVE chats, and comments welcoming. Harassment, hate speech, and impersonation are removed.
-          </p>
+}> = ({ open, onClose }) => {
+  const { t } = useTikNpI18n();
+  return (
+    <SheetOverlay
+      open={open}
+      onClose={onClose}
+      title={t.helpTitle}
+      subtitle={t.helpSubtitle}
+    >
+      <div className="p-5 space-y-4 text-sm text-[var(--text-secondary)]">
+        <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+          <ShieldCheck size={20} className="text-[#22C55E] shrink-0 mt-0.5" />
+          <div>
+            <div className="font-semibold text-[var(--text-primary)]">{t.helpCard1Title}</div>
+            <p className="text-xs mt-1">{t.helpCard1Desc}</p>
+          </div>
+        </div>
+        <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+          <Award size={20} className="text-[#FFD166] shrink-0 mt-0.5" />
+          <div>
+            <div className="font-semibold text-[var(--text-primary)]">{t.helpCard2Title}</div>
+            <p className="text-xs mt-1">{t.helpCard2Desc}</p>
+          </div>
+        </div>
+        <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+          <Users size={20} className="text-[#25F4EE] shrink-0 mt-0.5" />
+          <div>
+            <div className="font-semibold text-[var(--text-primary)]">{t.helpCard3Title}</div>
+            <p className="text-xs mt-1">{t.helpCard3Desc}</p>
+          </div>
+        </div>
+        <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+          <UserPlus size={20} className="text-[var(--accent)] shrink-0 mt-0.5" />
+          <div>
+            <div className="font-semibold text-[var(--text-primary)]">{t.helpCard4Title}</div>
+            <p className="text-xs mt-1">{t.helpCard4Desc}</p>
+          </div>
         </div>
       </div>
-      <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-        <Award size={20} className="text-[#FFD166] shrink-0 mt-0.5" />
-        <div>
-          <div className="font-semibold text-[var(--text-primary)]">Coins & Creator Payout Policy</div>
-          <p className="text-xs mt-1">
-            Coin recharges include a 10% platform service fee notice for Khalti & eSewa. Creator cash-out remains paused during Nepal compliance review.
-          </p>
-        </div>
-      </div>
-      <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-        <Users size={20} className="text-[#25F4EE] shrink-0 mt-0.5" />
-        <div>
-          <div className="font-semibold text-[var(--text-primary)]">Multi-Guest LIVE Safety</div>
-          <p className="text-xs mt-1">
-            LIVE hosts can invite up to 16 creators onto the stage, mute microphones, or remove guests at any moment.
-          </p>
-        </div>
-      </div>
-      <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-        <UserPlus size={20} className="text-[var(--accent)] shrink-0 mt-0.5" />
-        <div>
-          <div className="font-semibold text-[var(--text-primary)]">Creator Support</div>
-          <p className="text-xs mt-1">
-            Need help with your account or safety report? Contact support@tiknp.np from your registered email.
-          </p>
-        </div>
-      </div>
-    </div>
-  </SheetOverlay>
-);
+    </SheetOverlay>
+  );
+};
