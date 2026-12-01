@@ -52,16 +52,24 @@ export const LiveSkeletonStage: React.FC = () => (
   </div>
 );
 
+const formatPkClock = (sec: number): string => {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+};
+
 export const PkBattleBanner: React.FC<{
   pk: LivePkBattle;
   inSurge: boolean;
-  fps: number;
-  qualityTier: 'high' | 'balanced' | 'eco';
+  fps?: number;
+  qualityTier?: 'high' | 'balanced' | 'eco';
   onOpenTutorial: () => void;
-}> = ({ pk, inSurge, fps, qualityTier, onOpenTutorial }) => {
+}> = ({ pk, inSurge, onOpenTutorial }) => {
   const { t } = useTikNpI18n();
   const isEnded = pk.status === 'ended';
   const isMatchPoint = !isEnded && pk.remainingSec <= 15 && pk.remainingSec > 0;
+  const hostStreak = pk.hostWinStreak ?? 0;
   const label = isEnded
     ? pk.winnerSide === 'host'
       ? t.pkVictoryRed
@@ -76,26 +84,42 @@ export const PkBattleBanner: React.FC<{
 
   return (
     <div
-      className={`mx-auto w-fit max-w-full px-3.5 py-1 rounded-full glass-3d border text-[10px] font-extrabold tracking-wider uppercase flex items-center gap-2 transition-all ${
+      className={`mx-auto w-fit max-w-full px-3 py-1 rounded-full glass-3d border text-[10px] font-extrabold tracking-wider uppercase flex items-center gap-1.5 transition-all ${
         isEnded
           ? 'border-[#FFD166]/80 bg-[#FFD166]/20 text-[#FFD166]'
           : inSurge || isMatchPoint
-            ? 'border-[#F23868] bg-[#F23868]/30 text-white pk-surge-glow'
-            : 'border-[#25F4EE]/45 bg-black/60 text-white'
+            ? 'border-[#F23868] bg-[#F23868]/35 text-white pk-surge-glow'
+            : 'border-[#25F4EE]/45 bg-black/65 text-white'
       }`}
     >
-      <Swords size={11} className={inSurge ? 'text-[#FFD166] animate-pulse' : 'text-[#25F4EE]'} />
+      <span className="px-1.5 py-[1px] rounded-full bg-white/15 font-mono-num text-[9px] text-[#FFD166] shrink-0">
+        R{pk.roundNumber}
+      </span>
+      {hostStreak > 0 && (
+        <span className="inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded-full bg-[#FF7B54]/85 text-white font-mono-num text-[9px] shrink-0">
+          <Flame size={9} /> {hostStreak}
+        </span>
+      )}
+      <Swords size={11} className={inSurge ? 'text-[#FFD166] shrink-0' : 'text-[#25F4EE] shrink-0'} />
       <span className="truncate">{label}</span>
-      <span className="px-1.5 py-[1px] rounded bg-white/10 font-mono-num text-[9px] text-white/80">
-        {fps}fps·{qualityTier}
+      <span
+        className={`px-2 py-[1px] rounded-full font-mono-num text-[10px] font-black shrink-0 ${
+          isEnded
+            ? 'bg-[#FFD166] text-[#090612]'
+            : isMatchPoint || inSurge
+              ? 'bg-[#EF4444] text-white'
+              : 'bg-black/60 text-white border border-white/15'
+        }`}
+      >
+        {isEnded ? t.liveTimeUp : formatPkClock(pk.remainingSec)}
       </span>
       <button
         type="button"
         onClick={onOpenTutorial}
         aria-label={t.pkOpenTutorialAria}
-        className="text-[#25F4EE] hover:text-white cursor-pointer"
+        className="w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-[#25F4EE] hover:text-white cursor-pointer shrink-0"
       >
-        <HelpCircle size={12} />
+        <HelpCircle size={11} />
       </button>
     </div>
   );
@@ -106,49 +130,278 @@ export const PkPowerSurgeMeter: React.FC<{
   inSurge: boolean;
   leadChangedPulse: boolean;
   glowIntensityClass: string;
-}> = ({ pk, inSurge, leadChangedPulse, glowIntensityClass }) => {
+  hostUsername?: string;
+}> = ({ pk, inSurge, leadChangedPulse, glowIntensityClass, hostUsername }) => {
   const { t } = useTikNpI18n();
+  const prevScoresRef = React.useRef<{ host: number; opp: number; round: number; oppId: string }>({
+    host: pk.hostScore,
+    opp: pk.opponentScore,
+    round: pk.roundNumber,
+    oppId: pk.opponentId,
+  });
+  const [hostDelta, setHostDelta] = useState<{ key: number; value: number } | null>(null);
+  const [oppDelta, setOppDelta] = useState<{ key: number; value: number } | null>(null);
+
+  useEffect(() => {
+    const prev = prevScoresRef.current;
+    const isSameMatch = prev.round === pk.roundNumber && prev.oppId === pk.opponentId;
+    if (isSameMatch) {
+      const hDiff = pk.hostScore - prev.host;
+      const oDiff = pk.opponentScore - prev.opp;
+      if (hDiff > 0) {
+        setHostDelta({ key: Date.now() + Math.random(), value: hDiff });
+      }
+      if (oDiff > 0) {
+        setOppDelta({ key: Date.now() + Math.random() + 0.1, value: oDiff });
+      }
+    }
+    prevScoresRef.current = {
+      host: pk.hostScore,
+      opp: pk.opponentScore,
+      round: pk.roundNumber,
+      oppId: pk.opponentId,
+    };
+  }, [pk.hostScore, pk.opponentScore, pk.roundNumber, pk.opponentId]);
+
+  useEffect(() => {
+    if (!hostDelta) return;
+    const timer = window.setTimeout(() => setHostDelta(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [hostDelta]);
+
+  useEffect(() => {
+    if (!oppDelta) return;
+    const timer = window.setTimeout(() => setOppDelta(null), 1200);
+    return () => window.clearTimeout(timer);
+  }, [oppDelta]);
+
   const total = pk.hostScore + pk.opponentScore;
-  const hostPct = total === 0 ? 50 : Math.max(10, Math.min(90, Math.round((pk.hostScore / total) * 100)));
+  const hostPct = total === 0 ? 50 : Math.max(8, Math.min(92, Math.round((pk.hostScore / total) * 100)));
   const oppPct = 100 - hostPct;
+  const diff = Math.abs(pk.hostScore - pk.opponentScore);
+  const leader: 'host' | 'opponent' | 'tie' =
+    pk.hostScore > pk.opponentScore ? 'host' : pk.opponentScore > pk.hostScore ? 'opponent' : 'tie';
+  const surgeMult = pk.surgeMultiplier ?? 2;
 
   return (
     <div
-      className={`px-3 py-2 rounded-2xl glass-3d border transition-transform duration-300 ${
+      className={`relative px-3 py-2 rounded-2xl glass-3d bg-[#090612]/80 border transition-transform duration-300 ${
         leadChangedPulse
-          ? 'scale-[1.03] border-[#FFD166] shadow-[0_0_24px_rgba(255,209,102,0.55)]'
+          ? 'scale-[1.02] border-[#FFD166] shadow-[0_0_24px_rgba(255,209,102,0.55)]'
           : inSurge
-            ? 'border-[#F23868]/70 pk-surge-glow'
+            ? 'border-[#F23868]/80 pk-surge-glow'
             : 'border-white/20'
       }`}
     >
-      <div className="flex items-center justify-between text-[10px] font-extrabold mb-1">
-        <span className="text-[#FF7AA2] font-mono-num">
-          {t.pkRedTeam} {pk.hostScore.toLocaleString()} ⚡
-        </span>
-        <span className="text-white/80 uppercase tracking-wider">
-          {leadChangedPulse
-            ? t.pkLeadChange
-            : inSurge
-              ? t.pkSurgeWindow
-              : t.pkPowerSurgeBar}
-        </span>
-        <span className="text-[#25F4EE] font-mono-num">
-          ⚡ {pk.opponentScore.toLocaleString()} {t.pkCyanTeam}
-        </span>
+      {/* Competitive Gift-Score Counter Row */}
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        {/* Red Team Score */}
+        <div className="relative flex items-center gap-1.5 min-w-0">
+          {leader === 'host' && (
+            <Crown size={13} className="text-[#FFD166] shrink-0 drop-shadow-[0_0_6px_rgba(255,209,102,0.7)]" />
+          )}
+          <span
+            key={`h-${pk.hostScore}`}
+            className={`font-mono-num text-sm font-black text-white drop-shadow ${
+              hostDelta ? 'pk-score-bump text-[#FF7AA2]' : ''
+            }`}
+          >
+            {pk.hostScore.toLocaleString()}
+          </span>
+          <span className="text-[10px] font-bold text-[#FF7AA2]/90 font-mono-num">
+            {hostPct}%
+          </span>
+          {hostUsername && (
+            <span className="hidden sm:inline text-[10px] text-white/60 truncate max-w-[72px]">
+              @{hostUsername}
+            </span>
+          )}
+          {hostDelta && (
+            <span
+              key={hostDelta.key}
+              className="absolute -top-4 left-2 px-1.5 py-0.5 rounded-full bg-[#F23868] text-white font-mono-num text-[10px] font-black shadow-lg pk-delta-rise pointer-events-none whitespace-nowrap"
+            >
+              +{hostDelta.value.toLocaleString()} ⚡
+            </span>
+          )}
+        </div>
+
+        {/* Center Differential / Surge Pill */}
+        <div className="shrink-0">
+          {leadChangedPulse ? (
+            <span className="px-2 py-0.5 rounded-full bg-[#FFD166] text-[#090612] text-[10px] font-black uppercase tracking-wide whitespace-nowrap">
+              {t.pkLeadChange}
+            </span>
+          ) : inSurge ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#090612] text-[10px] font-black font-mono-num uppercase whitespace-nowrap">
+              <Zap size={10} fill="currentColor" /> {surgeMult}× {t.liveSurgeActive}
+            </span>
+          ) : diff === 0 ? (
+            <span className="px-2 py-0.5 rounded-full bg-white/10 text-white/85 text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap">
+              {t.pkTied}
+            </span>
+          ) : (
+            <span
+              className={`px-2 py-0.5 rounded-full font-mono-num text-[10px] font-extrabold whitespace-nowrap border ${
+                leader === 'host'
+                  ? 'bg-[#F23868]/25 border-[#F23868]/50 text-[#FF8FB1]'
+                  : 'bg-[#25F4EE]/20 border-[#25F4EE]/50 text-[#25F4EE]'
+              }`}
+            >
+              {leader === 'host' ? '◀ ' : ''}
+              {formatT(t.pkLeadBy, { pts: diff.toLocaleString() })}
+              {leader === 'opponent' ? ' ▶' : ''}
+            </span>
+          )}
+        </div>
+
+        {/* Cyan Team Score */}
+        <div className="relative flex items-center justify-end gap-1.5 min-w-0">
+          <span className="text-[10px] font-bold text-[#25F4EE]/90 font-mono-num">
+            {oppPct}%
+          </span>
+          <span
+            key={`o-${pk.opponentScore}`}
+            className={`font-mono-num text-sm font-black text-white drop-shadow ${
+              oppDelta ? 'pk-score-bump text-[#25F4EE]' : ''
+            }`}
+          >
+            {pk.opponentScore.toLocaleString()}
+          </span>
+          {leader === 'opponent' && (
+            <Crown size={13} className="text-[#FFD166] shrink-0 drop-shadow-[0_0_6px_rgba(255,209,102,0.7)]" />
+          )}
+          {oppDelta && (
+            <span
+              key={oppDelta.key}
+              className="absolute -top-4 right-2 px-1.5 py-0.5 rounded-full bg-[#25F4EE] text-[#090612] font-mono-num text-[10px] font-black shadow-lg pk-delta-rise pointer-events-none whitespace-nowrap"
+            >
+              +{oppDelta.value.toLocaleString()} ⚡
+            </span>
+          )}
+        </div>
       </div>
-      <div className="relative h-2.5 rounded-full bg-black/70 overflow-hidden flex border border-white/15">
+
+      {/* Real-Time Tug-of-War Battle Progress Bar */}
+      <div className="relative h-3.5 rounded-full bg-black/80 overflow-hidden flex border border-white/20 shadow-inner">
         <div
-          className={`h-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] transition-all duration-300 ${glowIntensityClass}`}
+          className={`h-full bg-gradient-to-r from-[#F23868] via-[#FF5E7E] to-[#FF7B54] transition-[width] duration-300 ease-out ${glowIntensityClass}`}
           style={{ width: `${hostPct}%` }}
         />
         <div
-          className={`h-full bg-gradient-to-r from-[#38BDF8] to-[#25F4EE] transition-all duration-300 ${glowIntensityClass}`}
+          className={`h-full bg-gradient-to-r from-[#38BDF8] via-[#25F4EE] to-[#00E5D4] transition-[width] duration-300 ease-out ${glowIntensityClass}`}
           style={{ width: `${oppPct}%` }}
         />
+        {/* 50% Midline Reference */}
         <div
-          className="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_10px_#fff] transition-all duration-300"
-          style={{ left: `calc(${hostPct}% - 2px)` }}
+          aria-hidden="true"
+          className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1px] bg-white/35 pointer-events-none"
+        />
+        {/* Live Clash Spark Marker */}
+        <div
+          aria-hidden="true"
+          className="absolute top-0 bottom-0 w-2 -ml-1 flex items-center justify-center transition-[left] duration-300 ease-out pointer-events-none"
+          style={{ left: `${hostPct}%` }}
+        >
+          <span
+            className={`w-1.5 h-full bg-white shadow-[0_0_12px_#fff,0_0_18px_#FFD166] ${
+              inSurge ? 'pk-clash-spark' : ''
+            }`}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const PkDesktopScoreboardCard: React.FC<{
+  session: LiveSession;
+  onGiftSide: (side: 'host' | 'opponent') => void;
+}> = ({ session, onGiftSide }) => {
+  const { t } = useTikNpI18n();
+  const pk = session.pkBattle;
+  if (!pk || !pk.isActive) return null;
+
+  const total = pk.hostScore + pk.opponentScore;
+  const hostPct = total === 0 ? 50 : Math.max(8, Math.min(92, Math.round((pk.hostScore / total) * 100)));
+  const oppPct = 100 - hostPct;
+  const inSurge = pk.status === 'active' && pk.remainingSec > 0 && pk.remainingSec <= (pk.surgeWindowSec ?? 30);
+  const hostLeading = pk.hostScore > pk.opponentScore;
+  const oppLeading = pk.opponentScore > pk.hostScore;
+
+  return (
+    <div className="px-5 py-3.5 border-b border-white/10 bg-gradient-to-r from-[#F23868]/12 via-[#140F24] to-[#25F4EE]/12 space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD166]">
+          <Swords size={12} className="text-[#F23868]" /> {t.pkLiveScoreboard}
+        </span>
+        <span
+          className={`px-2 py-0.5 rounded-full font-mono-num text-[11px] font-extrabold ${
+            pk.status === 'ended'
+              ? 'bg-[#FFD166] text-[#090612]'
+              : inSurge
+                ? 'bg-[#EF4444] text-white pk-surge-glow'
+                : 'bg-white/10 text-white'
+          }`}
+        >
+          R{pk.roundNumber} · {pk.status === 'ended' ? t.liveTimeUp : formatPkClock(pk.remainingSec)}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div className="p-2.5 rounded-2xl bg-[#F23868]/15 border border-[#F23868]/40 space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-bold">
+            <span className="text-[#FF8FB1] truncate">@{session.hostUsername}</span>
+            {hostLeading && <Crown size={12} className="text-[#FFD166] shrink-0" />}
+          </div>
+          <div className="flex items-baseline justify-between">
+            <span className="font-mono-num text-base font-black text-white">
+              {pk.hostScore.toLocaleString()}
+            </span>
+            <span className="font-mono-num text-[10px] text-[#FF8FB1] font-bold">{hostPct}%</span>
+          </div>
+          {pk.status === 'active' && (
+            <button
+              type="button"
+              onClick={() => onGiftSide('host')}
+              className="w-full py-1.5 rounded-full bg-[#F23868] hover:bg-[#e12b5a] text-white text-[11px] font-extrabold cursor-pointer transition-colors"
+            >
+              {t.liveBoostRed}
+            </button>
+          )}
+        </div>
+
+        <div className="p-2.5 rounded-2xl bg-[#25F4EE]/12 border border-[#25F4EE]/40 space-y-1">
+          <div className="flex items-center justify-between text-[11px] font-bold">
+            <span className="text-[#25F4EE] truncate">@{pk.opponentUsername}</span>
+            {oppLeading && <Crown size={12} className="text-[#FFD166] shrink-0" />}
+          </div>
+          <div className="flex items-baseline justify-between">
+            <span className="font-mono-num text-base font-black text-white">
+              {pk.opponentScore.toLocaleString()}
+            </span>
+            <span className="font-mono-num text-[10px] text-[#25F4EE] font-bold">{oppPct}%</span>
+          </div>
+          {pk.status === 'active' && (
+            <button
+              type="button"
+              onClick={() => onGiftSide('opponent')}
+              className="w-full py-1.5 rounded-full bg-[#25F4EE] hover:bg-[#19dfd9] text-[#090612] text-[11px] font-extrabold cursor-pointer transition-colors"
+            >
+              {t.liveBoostCyan}
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="relative h-2 rounded-full bg-black/70 overflow-hidden flex border border-white/15">
+        <div
+          className="h-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] transition-[width] duration-300"
+          style={{ width: `${hostPct}%` }}
+        />
+        <div
+          className="h-full bg-gradient-to-r from-[#38BDF8] to-[#25F4EE] transition-[width] duration-300"
+          style={{ width: `${oppPct}%` }}
         />
       </div>
     </div>
@@ -163,6 +416,30 @@ export const PkLeaderboardCard: React.FC<{
   const top3 = useMemo(() => supporters.slice(0, 3), [supporters]);
   if (top3.length === 0) return null;
 
+  if (compact) {
+    return (
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-[80%] py-0.5">
+        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-[#FFD166]/20 border border-[#FFD166]/45 text-[#FFD166] text-[10px] font-extrabold shrink-0">
+          <Crown size={10} />
+          <span>MVP</span>
+        </span>
+        {top3.map((entry, idx) => (
+          <div
+            key={entry.username}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] text-white shrink-0"
+          >
+            <span className="text-[#FFD166] font-mono-num font-black">#{idx + 1}</span>
+            <span>{entry.topGiftEmoji}</span>
+            <span className="font-bold max-w-[78px] truncate">@{entry.username}</span>
+            <span className="font-mono-num text-[#25F4EE] font-bold">
+              {entry.coinsContributed.toLocaleString()}
+            </span>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-2xl glass-3d border border-[#FFD166]/35 bg-black/55 px-2.5 py-2 text-white space-y-1">
       <div className="flex items-center justify-between text-[10px] font-extrabold text-[#FFD166]">
@@ -171,7 +448,7 @@ export const PkLeaderboardCard: React.FC<{
         </span>
         <span className="text-white/60 font-mono-num">{t.live}</span>
       </div>
-      <div className={`grid ${compact ? 'grid-cols-3 gap-1' : 'grid-cols-1 gap-1'}`}>
+      <div className="grid grid-cols-1 gap-1">
         {top3.map((entry, idx) => (
           <div
             key={entry.username}
@@ -182,11 +459,9 @@ export const PkLeaderboardCard: React.FC<{
               <span>{entry.topGiftEmoji}</span>
               <span className="truncate">@{entry.username}</span>
             </span>
-            {!compact && (
-              <span className="font-mono-num font-bold text-[#25F4EE] shrink-0">
-                {entry.coinsContributed.toLocaleString()}
-              </span>
-            )}
+            <span className="font-mono-num font-bold text-[#25F4EE] shrink-0">
+              {entry.coinsContributed.toLocaleString()}
+            </span>
           </div>
         ))}
       </div>

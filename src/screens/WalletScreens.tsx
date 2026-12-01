@@ -13,6 +13,7 @@ import {
   EyeOff,
   Gift,
   Info,
+  Play,
   Send,
   ShieldAlert,
   Sparkles,
@@ -43,6 +44,7 @@ import {
 import { useTikNp } from '../context/TikNpContext';
 import { Coin3DBadge, CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
 import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
+import { giftAnimationEngine } from '../engine/GiftAnimationEngine';
 import { formatT, translateCategory, translateRarity, useTikNpI18n } from '../i18n/translations';
 
 const CreatorPackagePickerModal: React.FC<{
@@ -220,6 +222,8 @@ export const WalletScreen: React.FC<{
 }> = ({ onBack, onNavigate }) => {
   const { state, preferences, toggleHideBalance, sendGiftPackage } = useTikNp();
   const { t } = useTikNpI18n();
+  const [walletTab, setWalletTab] = useState<'overview' | 'gift_history'>('overview');
+  const [giftDirFilter, setGiftDirFilter] = useState<'all' | 'sent' | 'received'>('all');
   const [txFilter, setTxFilter] = useState<'all' | 'credit' | 'debit'>('all');
   const [expensePeriod, setExpensePeriod] = useState<'daily' | 'monthly'>('monthly');
   const [packageGenderTab, setPackageGenderTab] = useState<'female' | 'male'>('female');
@@ -229,6 +233,51 @@ export const WalletScreen: React.FC<{
     if (txFilter === 'all') return state.walletTransactions;
     return state.walletTransactions.filter((txItem) => txItem.txType === txFilter);
   }, [state.walletTransactions, txFilter]);
+
+  const filteredGiftHistory = useMemo(() => {
+    if (giftDirFilter === 'all') return state.giftHistory;
+    return state.giftHistory.filter((g) => g.direction === giftDirFilter);
+  }, [state.giftHistory, giftDirFilter]);
+
+  const giftHistoryTotals = useMemo(() => {
+    let sentCoins = 0;
+    let sentCount = 0;
+    let receivedCoins = 0;
+    let receivedCount = 0;
+    for (const gh of state.giftHistory) {
+      if (gh.direction === 'sent') {
+        sentCoins += gh.coinCost;
+        sentCount += 1;
+      } else {
+        receivedCoins += gh.receiverCreditedCoins ?? gh.coinCost;
+        receivedCount += 1;
+      }
+    }
+    return { sentCoins, sentCount, receivedCoins, receivedCount };
+  }, [state.giftHistory]);
+
+  const replayGift3D = (giftName: string, giftEmoji: string, coinCost: number) => {
+    const cleanName = giftName.replace(/\s*×\d+$/, '').toLowerCase();
+    const matched =
+      GIFT_CATALOG.find((g) => g.name.toLowerCase() === cleanName) ??
+      GIFT_CATALOG.find((g) => g.emoji === giftEmoji);
+    const qtyMatch = giftName.match(/×(\d+)$/);
+    const quantity = qtyMatch ? Number(qtyMatch[1]) || 1 : 1;
+
+    giftAnimationEngine.enqueue({
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      giftId: matched?.id,
+      giftName: matched?.name ?? giftName.replace(/\s*×\d+$/, ''),
+      giftEmoji: matched?.emoji ?? giftEmoji,
+      quantity,
+      totalCoins: coinCost,
+      senderUsername: preferences.myUsername,
+      recipientName: preferences.myUsername,
+      isPremium: matched ? matched.tier === 'live_premium' : coinCost >= 50,
+      rarity: matched?.rarity,
+      isPreview: true,
+    });
+  };
 
   const shortFeedGifts = useMemo(
     () => GIFT_CATALOG.filter((g) => g.tier === 'short_feed'),
@@ -428,7 +477,7 @@ export const WalletScreen: React.FC<{
   );
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
@@ -458,6 +507,255 @@ export const WalletScreen: React.FC<{
           <span>{preferences.hideBalance ? t.walletShowBalance : t.walletHideShort}</span>
         </button>
       </div>
+
+      {/* Wallet Section Tabs: Overview | Gift History */}
+      <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+        <button
+          type="button"
+          onClick={() => setWalletTab('overview')}
+          className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            walletTab === 'overview'
+              ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Wallet size={14} />
+          <span>{t.walletTabOverview}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setWalletTab('gift_history')}
+          className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            walletTab === 'gift_history'
+              ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <Gift size={14} />
+          <span>{t.walletTabGiftHistory}</span>
+          <span
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono-num ${
+              walletTab === 'gift_history'
+                ? 'bg-white/20 text-white'
+                : 'bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+            }`}
+          >
+            {state.giftHistory.length}
+          </span>
+        </button>
+      </div>
+
+      {walletTab === 'gift_history' ? (
+        <section className="space-y-4">
+          {/* Gift History Header & Summary Cards */}
+          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#F23868]/15 text-[#F23868] flex items-center justify-center">
+                  <Gift size={18} />
+                </div>
+                <div>
+                  <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                    {t.walletGiftHistoryTitle}
+                  </h2>
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    {t.walletGiftHistorySub}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                {[
+                  { id: 'all' as const, label: t.all },
+                  { id: 'sent' as const, label: t.catalogSent },
+                  { id: 'received' as const, label: t.catalogReceived },
+                ].map((dir) => (
+                  <button
+                    key={dir.id}
+                    type="button"
+                    onClick={() => setGiftDirFilter(dir.id)}
+                    className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                      giftDirFilter === dir.id
+                        ? 'bg-[var(--accent)] text-white'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {dir.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                  <ArrowUpRight size={13} className="text-[#F23868]" />
+                  <span>{t.walletTotalSentLabel}</span>
+                </div>
+                <div className="font-display font-mono-num text-lg font-extrabold text-[#F23868]">
+                  {preferences.hideBalance
+                    ? '••••'
+                    : `${giftHistoryTotals.sentCoins.toLocaleString()} 🪙`}
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+                  {formatT(t.walletGiftsCount, { count: giftHistoryTotals.sentCount })}
+                </div>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                  <ArrowDownLeft size={13} className="text-[#22C55E]" />
+                  <span>{t.walletTotalReceivedLabel}</span>
+                </div>
+                <div className="font-display font-mono-num text-lg font-extrabold text-[#22C55E]">
+                  {preferences.hideBalance
+                    ? '••••'
+                    : `+${giftHistoryTotals.receivedCoins.toLocaleString()} 🪙`}
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+                  {formatT(t.walletGiftsCount, { count: giftHistoryTotals.receivedCount })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {filteredGiftHistory.length === 0 ? (
+            <TikNpEmptyState
+              title={formatT(t.catalogNoHistoryTitle, {
+                filter:
+                  giftDirFilter === 'received'
+                    ? t.catalogReceived
+                    : giftDirFilter === 'sent'
+                      ? t.catalogSent
+                      : t.all,
+              })}
+              subtitle={t.catalogNoHistorySub}
+            />
+          ) : (
+            <div className="space-y-2.5">
+              {filteredGiftHistory.map((gh) => {
+                const isSent = gh.direction === 'sent';
+                const cat = gh.giftCategory ?? resolveGiftCategory(gh.giftName, gh.coinCost);
+                const senderHandle = isSent ? preferences.myUsername : gh.peerUsername;
+                const receiverHandle = isSent ? gh.peerUsername : preferences.myUsername;
+                const formattedDate = new Date(gh.timestamp).toLocaleDateString(undefined, {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                });
+                const matchedCreator = state.creators.find(
+                  (c) => c.username.toLowerCase() === gh.peerUsername.toLowerCase()
+                );
+
+                return (
+                  <div
+                    key={gh.id}
+                    className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 card-3d"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div
+                        className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border ${
+                          isSent
+                            ? 'bg-[#F23868]/10 border-[#F23868]/30'
+                            : 'bg-[#22C55E]/10 border-[#22C55E]/30'
+                        }`}
+                      >
+                        {gh.giftEmoji}
+                      </div>
+
+                      <div className="min-w-0 space-y-1">
+                        {/* Gift Item Name & Direction Badge */}
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-extrabold text-[var(--text-primary)]">
+                            {gh.giftName}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isSent
+                                ? 'bg-[#F23868]/15 text-[#F23868]'
+                                : 'bg-[#22C55E]/15 text-[#22C55E]'
+                            }`}
+                          >
+                            {isSent ? <ArrowUpRight size={10} /> : <ArrowDownLeft size={10} />}
+                            {isSent ? t.walletDirectionSent : t.walletDirectionReceived}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-[10px] font-semibold text-[var(--text-secondary)]">
+                            {translateCategory(cat, t)}
+                          </span>
+                        </div>
+
+                        {/* Sender -> Receiver */}
+                        <div className="flex items-center gap-1.5 flex-wrap text-xs text-[var(--text-primary)]">
+                          <span className="text-[var(--text-secondary)]">{t.walletFromToLabel}:</span>
+                          <span className="font-semibold">
+                            @{senderHandle}
+                            {isSent ? ` (${t.walletYouTag})` : ''}
+                          </span>
+                          <span className="text-[var(--text-secondary)]">→</span>
+                          {matchedCreator && isSent ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onNavigate({ name: 'UserProfile', creatorId: matchedCreator.id })
+                              }
+                              className="font-semibold text-[#25F4EE] hover:underline cursor-pointer"
+                            >
+                              @{receiverHandle}
+                            </button>
+                          ) : (
+                            <span className="font-semibold">
+                              @{receiverHandle}
+                              {!isSent ? ` (${t.walletYouTag})` : ''}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Date */}
+                        <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                          <Calendar size={11} />
+                          <span>
+                            {t.walletDateLabel}: {formattedDate} • {gh.createdAtLabel}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pl-0">
+                      <div className="text-left sm:text-right">
+                        <div
+                          className={`font-mono-num text-sm font-extrabold ${
+                            isSent ? 'text-[#F23868]' : 'text-[#22C55E]'
+                          }`}
+                        >
+                          {isSent ? '-' : '+'}
+                          {gh.coinCost.toLocaleString()} 🪙
+                        </div>
+                        {gh.receiverCreditedCoins !== undefined && (
+                          <div className="text-[10px] font-mono-num text-[var(--text-secondary)]">
+                            {isSent
+                              ? `@${gh.peerUsername} +${gh.receiverCreditedCoins.toLocaleString()} 🪙`
+                              : `${t.earningsCreatorLabel} +${gh.receiverCreditedCoins.toLocaleString()} 🪙`}
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => replayGift3D(gh.giftName, gh.giftEmoji, gh.coinCost)}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-xs font-bold text-[#25F4EE] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <Play size={12} />
+                        <span>{t.walletPreviewBtn}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
 
       {/* Centered Balance Hero matching Reference Wallet */}
       <div className="relative rounded-3xl overflow-hidden border border-[#F23868]/30 bg-gradient-to-b from-[#1E1338] via-[#140F24] to-[#0E091A] p-6 text-white shadow-2xl space-y-5 card-3d scene-3d">
@@ -1198,6 +1496,8 @@ export const WalletScreen: React.FC<{
           </div>
         )}
       </section>
+        </>
+      )}
 
       <CreatorPackagePickerModal
         open={Boolean(pickerPkg)}
@@ -1237,7 +1537,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-5 pb-24 space-y-5">
+    <div className="max-w-5xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
@@ -1364,7 +1664,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
       <button
         type="button"
         onClick={() => setConfirmOpen(true)}
-        className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer btn-3d"
+        className="w-full min-h-[44px] py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer btn-3d"
       >
         {formatT(t.rechargeContinue, { price: selectedPkg.priceNpr.toLocaleString(), provider })}
       </button>
@@ -1469,7 +1769,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
   }, [state.giftHistory, historyFilter]);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-5 pb-24 space-y-5">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
@@ -1629,13 +1929,39 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                           ? ` • ${g.recommendedFor === 'female' ? t.catalogFemale : t.catalogMale}`
                           : ''}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => setPickerGift(g)}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        <Send size={11} /> {t.send}
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            giftAnimationEngine.enqueue({
+                              id: Date.now(),
+                              giftId: g.id,
+                              category: g.category,
+                              rarity: g.rarity,
+                              senderUsername: preferences.myUsername,
+                              recipientName: preferences.myDisplayName,
+                              recipientUsername: preferences.myUsername,
+                              giftName: g.name,
+                              giftEmoji: g.emoji,
+                              quantity: 1,
+                              totalCoins: g.coinCost,
+                              isPremium: g.tier === 'live_premium',
+                              isPreview: true,
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[#25F4EE]/45 text-[#25F4EE] text-[11px] font-bold hover:bg-[#25F4EE]/15 cursor-pointer"
+                          title={t.preview3d}
+                        >
+                          <Play size={10} fill="currentColor" /> 3D
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPickerGift(g)}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-bold cursor-pointer"
+                        >
+                          <Send size={11} /> {t.send}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1717,13 +2043,40 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         (≈ NPR {pkg.priceNprEst.toLocaleString()})
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setPickerPkg(pkg)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold cursor-pointer"
-                    >
-                      <Send size={12} /> {t.sendGiftSendPack}
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          giftAnimationEngine.enqueue({
+                            id: Date.now(),
+                            giftId: pkg.id,
+                            category: pkg.dominantCategory,
+                            rarity: GiftRarity.EPIC,
+                            isPackage: true,
+                            packageEmojis: items.map((i) => i.emoji),
+                            senderUsername: preferences.myUsername,
+                            recipientName: preferences.myDisplayName,
+                            recipientUsername: preferences.myUsername,
+                            giftName: `${pkg.name} (${items.length})`,
+                            giftEmoji: items[0]?.emoji ?? '🎁',
+                            quantity: 1,
+                            totalCoins: pkg.totalCoins,
+                            isPremium: true,
+                            isPreview: true,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-[var(--bg-primary)] border border-[#25F4EE]/45 text-[#25F4EE] text-xs font-extrabold hover:bg-[#25F4EE]/15 cursor-pointer"
+                      >
+                        <Play size={11} fill="currentColor" /> 3D
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPickerPkg(pkg)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold cursor-pointer"
+                      >
+                        <Send size={12} /> {t.sendGiftSendPack}
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
@@ -1769,20 +2122,33 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           ) : (
             <div className="space-y-2.5">
               {filteredHistory.map((gh) => {
+                const isSent = gh.direction === 'sent';
                 const cat = gh.giftCategory ?? resolveGiftCategory(gh.giftName, gh.coinCost);
                 const gender =
                   gh.recipientGender ?? resolveCreatorGender(gh.peerUsername, state.creators);
+                const senderHandle = isSent ? preferences.myUsername : gh.peerUsername;
+                const receiverHandle = isSent ? gh.peerUsername : preferences.myUsername;
+                const formattedDate = new Date(gh.timestamp).toLocaleDateString(undefined, {
+                  year: 'numeric',
+                  month: 'short',
+                  day: 'numeric',
+                });
+                const cleanName = gh.giftName.replace(/\s*×\d+$/, '').toLowerCase();
+                const matchedGift =
+                  GIFT_CATALOG.find((g) => g.name.toLowerCase() === cleanName) ??
+                  GIFT_CATALOG.find((g) => g.emoji === gh.giftEmoji);
+
                 return (
                   <div
                     key={gh.id}
-                    className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="text-2xl shrink-0">{gh.giftEmoji}</span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-sm font-bold text-[var(--text-primary)]">
-                            @{gh.peerUsername}
+                            {gh.giftName}
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
@@ -1801,22 +2167,43 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                             {translateCategory(cat, t)}
                           </span>
                         </div>
-                        <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-                          {gh.direction === 'sent'
-                            ? formatT(t.catalogSentItem, { name: gh.giftName })
-                            : formatT(t.catalogReceivedItem, { name: gh.giftName })}{' '}
-                          • {gh.createdAtLabel}
+                        <div className="text-xs text-[var(--text-secondary)] truncate">
+                          @{senderHandle} → @{receiverHandle} • {formattedDate} ({gh.createdAtLabel})
                         </div>
                       </div>
                     </div>
-                    <span
-                      className={`font-mono-num text-xs font-bold shrink-0 ${
-                        gh.direction === 'received' ? 'text-[#22C55E]' : 'text-[#F23868]'
-                      }`}
-                    >
-                      {gh.direction === 'received' ? '+' : '-'}
-                      {gh.coinCost}
-                    </span>
+                    <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
+                      <span
+                        className={`font-mono-num text-xs font-bold ${
+                          gh.direction === 'received' ? 'text-[#22C55E]' : 'text-[#F23868]'
+                        }`}
+                      >
+                        {gh.direction === 'received' ? '+' : '-'}
+                        {gh.coinCost}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          giftAnimationEngine.enqueue({
+                            id: Date.now() + Math.floor(Math.random() * 1000),
+                            giftId: matchedGift?.id,
+                            giftName: matchedGift?.name ?? gh.giftName.replace(/\s*×\d+$/, ''),
+                            giftEmoji: matchedGift?.emoji ?? gh.giftEmoji,
+                            quantity: 1,
+                            totalCoins: gh.coinCost,
+                            senderUsername: preferences.myUsername,
+                            recipientName: preferences.myUsername,
+                            isPremium: matchedGift ? matchedGift.tier === 'live_premium' : gh.coinCost >= 50,
+                            rarity: matchedGift?.rarity,
+                            isPreview: true,
+                          });
+                        }}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-xs font-bold text-[#25F4EE] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      >
+                        <Play size={12} />
+                        <span>{t.walletPreviewBtn}</span>
+                      </button>
+                    </div>
                   </div>
                 );
               })}
@@ -1869,7 +2256,7 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   const sampleMicro1 = computeGiftCoinSplit(1);
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-5 pb-24 space-y-5">
+    <div className="max-w-5xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
       <div className="flex items-center gap-3">
         <button
           type="button"

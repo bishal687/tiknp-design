@@ -1291,49 +1291,92 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       existingPostId?: string;
     }): VideoPost => {
       const now = Date.now();
-      const post: VideoPost = {
-        id: existingPostId ?? `p_user_${now}`,
-        creatorId: MY_USER_ID,
-        creatorUsername: state.preferences.myUsername,
-        creatorDisplayName: state.preferences.myDisplayName,
-        creatorVerified: false,
-        caption: caption.trim() || 'Fresh clip from Kathmandu ✨',
-        hashtags: hashtags.length > 0 ? hashtags : ['#TikNP', '#Nepal'],
-        soundTitle: soundTitle || 'Original Sound',
-        soundArtist: soundArtist || state.preferences.myDisplayName,
-        durationSec: durationSec || 18,
-        likesCount: 0,
-        commentsCount: 0,
-        sharesCount: 0,
-        savesCount: 0,
-        viewsCount: isDraft ? 0 : 1,
-        isLiked: false,
-        isSaved: false,
-        genreKey: genreKey || 'lifestyle',
-        videoUri: videoUri ?? DEMO_VIDEO_URL,
-        filterPreset,
-        textOverlay,
-        isDraft,
-        visibility: isDraft ? 'Private' : visibility,
-        isTemporary: !isDraft && isTemporary,
-        expiresAtEpoch: !isDraft && isTemporary ? now + 24 * 60 * 60 * 1000 : null,
-        createdAtLabel: isDraft ? 'Draft' : isTemporary ? '24h Story' : 'Just now',
-        createdAtEpoch: now,
-      };
-      setState((prev) => ({
-        ...prev,
-        posts: existingPostId
-          ? prev.posts.map((p) => (p.id === existingPostId ? post : p))
-          : [post, ...prev.posts],
-      }));
+      let updatedPost: VideoPost | null = null;
+      setState((prev) => {
+        const prevPost = existingPostId ? prev.posts.find((p) => p.id === existingPostId) : undefined;
+        const post: VideoPost = {
+          id: existingPostId ?? `p_user_${now}`,
+          creatorId: prevPost?.creatorId ?? MY_USER_ID,
+          creatorUsername: prevPost?.creatorUsername ?? prev.preferences.myUsername,
+          creatorDisplayName: prevPost?.creatorDisplayName ?? prev.preferences.myDisplayName,
+          creatorVerified: prevPost?.creatorVerified ?? false,
+          caption: caption.trim() || 'Fresh clip from Kathmandu ✨',
+          hashtags: hashtags.length > 0 ? hashtags : ['#TikNP', '#Nepal'],
+          soundTitle: soundTitle || 'Original Sound',
+          soundArtist: soundArtist || prev.preferences.myDisplayName,
+          durationSec: durationSec || 18,
+          likesCount: prevPost?.likesCount ?? 0,
+          commentsCount: prevPost?.commentsCount ?? 0,
+          sharesCount: prevPost?.sharesCount ?? 0,
+          savesCount: prevPost?.savesCount ?? 0,
+          viewsCount: prevPost ? (isDraft ? prevPost.viewsCount : Math.max(1, prevPost.viewsCount)) : isDraft ? 0 : 1,
+          isLiked: prevPost?.isLiked ?? false,
+          isSaved: prevPost?.isSaved ?? false,
+          genreKey: genreKey || 'lifestyle',
+          videoUri: videoUri ?? prevPost?.videoUri ?? DEMO_VIDEO_URL,
+          filterPreset,
+          textOverlay,
+          isDraft,
+          visibility: isDraft ? 'Private' : visibility,
+          isTemporary: !isDraft && isTemporary,
+          expiresAtEpoch: !isDraft && isTemporary ? now + 24 * 60 * 60 * 1000 : null,
+          createdAtLabel: isDraft
+            ? 'Draft'
+            : prevPost && !prevPost.isDraft
+              ? 'Edited'
+              : isTemporary
+                ? '24h Story'
+                : 'Just now',
+          createdAtEpoch: prevPost?.createdAtEpoch ?? now,
+        };
+        updatedPost = post;
+        return {
+          ...prev,
+          posts: existingPostId && prevPost
+            ? prev.posts.map((p) => (p.id === existingPostId ? post : p))
+            : [post, ...prev.posts],
+        };
+      });
       showMessage(
         isDraft
           ? 'Saved to Drafts'
-          : isTemporary
-            ? '24h Temporary Reel published!'
-            : 'Video published permanently to your feed!'
+          : existingPostId
+            ? 'Short video edits saved!'
+            : isTemporary
+              ? '24h Temporary Reel published!'
+              : 'Video published permanently to your feed!'
       );
-      return post;
+      return (
+        updatedPost ?? {
+          id: existingPostId ?? `p_user_${now}`,
+          creatorId: MY_USER_ID,
+          creatorUsername: state.preferences.myUsername,
+          creatorDisplayName: state.preferences.myDisplayName,
+          creatorVerified: false,
+          caption: caption.trim() || 'Fresh clip from Kathmandu ✨',
+          hashtags: hashtags.length > 0 ? hashtags : ['#TikNP', '#Nepal'],
+          soundTitle: soundTitle || 'Original Sound',
+          soundArtist: soundArtist || state.preferences.myDisplayName,
+          durationSec: durationSec || 18,
+          likesCount: 0,
+          commentsCount: 0,
+          sharesCount: 0,
+          savesCount: 0,
+          viewsCount: isDraft ? 0 : 1,
+          isLiked: false,
+          isSaved: false,
+          genreKey: genreKey || 'lifestyle',
+          videoUri: videoUri ?? DEMO_VIDEO_URL,
+          filterPreset,
+          textOverlay,
+          isDraft,
+          visibility: isDraft ? 'Private' : visibility,
+          isTemporary: !isDraft && isTemporary,
+          expiresAtEpoch: !isDraft && isTemporary ? now + 24 * 60 * 60 * 1000 : null,
+          createdAtLabel: isDraft ? 'Draft' : isTemporary ? '24h Story' : 'Just now',
+          createdAtEpoch: now,
+        }
+      );
     },
     [showMessage, state.preferences.myDisplayName, state.preferences.myUsername]
   );

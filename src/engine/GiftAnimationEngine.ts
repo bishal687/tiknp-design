@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { GiftCelebrationEvent, GiftRarity } from '../types/tiknp';
+import { GiftTriggerCue, playGiftTriggerCue } from '../services/tiknpEffects';
+
+export interface GiftAudioTrigger {
+  delayMs: number;
+  cue: GiftTriggerCue;
+}
 
 export interface GiftAnimationSpec {
   id: string;
@@ -10,6 +16,7 @@ export interface GiftAnimationSpec {
   baseDurationMs: number;
   priority: number;
   stageEffectLabel: string;
+  audioTriggers: GiftAudioTrigger[];
 }
 
 export const GIFT_ANIMATION_SPECS: Record<string, GiftAnimationSpec> = {
@@ -17,51 +24,79 @@ export const GIFT_ANIMATION_SPECS: Record<string, GiftAnimationSpec> = {
     id: 'g_chiya',
     primaryClass: 'gift-chiya-cup',
     secondaryClass: 'gift-steam-rise',
-    baseDurationMs: 2700,
+    baseDurationMs: 3400,
     priority: 1,
-    stageEffectLabel: 'Warm Cup Tilt & Steam',
+    stageEffectLabel: '3D Spiced Chiya & Rising Steam',
+    audioTriggers: [
+      { delayMs: 0, cue: 'chiya_clink' },
+      { delayMs: 420, cue: 'chiya_steam' },
+      { delayMs: 1100, cue: 'chiya_chime' },
+    ],
   },
   g_momo: {
     id: 'g_momo',
     primaryClass: 'gift-momo-bounce',
     secondaryClass: 'gift-steam-rise',
     ringClass: 'gift-shockwave-ring',
-    baseDurationMs: 2800,
+    baseDurationMs: 3500,
     priority: 1,
-    stageEffectLabel: 'Steamer Bounce & Shockwave',
+    stageEffectLabel: '3D Bamboo Steamer & Jhol Shockwave',
+    audioTriggers: [
+      { delayMs: 0, cue: 'momo_thud' },
+      { delayMs: 340, cue: 'momo_thud' },
+      { delayMs: 620, cue: 'momo_steam' },
+      { delayMs: 1150, cue: 'momo_shockwave' },
+    ],
   },
   g_rose: {
     id: 'g_rose',
     primaryClass: 'gift-rose-bloom',
     secondaryClass: 'gift-petal-fall',
-    baseDurationMs: 2900,
+    baseDurationMs: 3600,
     priority: 1,
-    stageEffectLabel: '3D Rose Bloom & Petals',
+    stageEffectLabel: '3D Laligurans Bloom & Petals',
+    audioTriggers: [
+      { delayMs: 60, cue: 'rose_bloom_1' },
+      { delayMs: 480, cue: 'rose_bloom_2' },
+      { delayMs: 920, cue: 'rose_bloom_3' },
+    ],
   },
   g_selroti: {
     id: 'g_selroti',
     primaryClass: 'gift-selroti-spin',
     secondaryClass: 'gift-steam-rise',
-    baseDurationMs: 3000,
+    baseDurationMs: 3600,
     priority: 2,
-    stageEffectLabel: 'Golden Ring Spin',
+    stageEffectLabel: '3D Brass Thal & Sel Roti Spin',
+    audioTriggers: [
+      { delayMs: 40, cue: 'selroti_spin' },
+      { delayMs: 820, cue: 'selroti_sparkle' },
+    ],
   },
   g_laphing: {
     id: 'g_laphing',
     primaryClass: 'gift-spice-shake',
     secondaryClass: 'gift-steam-rise',
     ringClass: 'gift-shockwave-ring',
-    baseDurationMs: 3000,
+    baseDurationMs: 3600,
     priority: 2,
-    stageEffectLabel: 'Fiery Spice Quake',
+    stageEffectLabel: '3D Fiery Laphing Bowl Quake',
+    audioTriggers: [
+      { delayMs: 0, cue: 'laphing_quake' },
+      { delayMs: 640, cue: 'laphing_embers' },
+    ],
   },
   g_marigold: {
     id: 'g_marigold',
     primaryClass: 'gift-garland-sway',
     secondaryClass: 'gift-petal-fall',
-    baseDurationMs: 3200,
+    baseDurationMs: 3700,
     priority: 2,
-    stageEffectLabel: 'Festival Garland Sway',
+    stageEffectLabel: '3D Sayapatri Garland Pendulum',
+    audioTriggers: [
+      { delayMs: 60, cue: 'marigold_drop' },
+      { delayMs: 920, cue: 'marigold_sway' },
+    ],
   },
   g_khukuri: {
     id: 'g_khukuri',
@@ -69,85 +104,129 @@ export const GIFT_ANIMATION_SPECS: Record<string, GiftAnimationSpec> = {
     secondaryClass: 'gift-slash-right',
     accentClass: 'gift-steam-rise',
     ringClass: 'gift-shockwave-ring',
-    baseDurationMs: 3300,
+    baseDurationMs: 3800,
     priority: 2,
-    stageEffectLabel: 'Twin Blade Cross Slash',
+    stageEffectLabel: '3D Twin Khukuri Cross Clash',
+    audioTriggers: [
+      { delayMs: 0, cue: 'khukuri_whoosh' },
+      { delayMs: 380, cue: 'khukuri_clash' },
+    ],
   },
   g_dhaka: {
     id: 'g_dhaka',
     primaryClass: 'gift-crown-drop',
     secondaryClass: 'gift-steam-rise',
     ringClass: 'gift-shockwave-ring',
-    baseDurationMs: 3400,
+    baseDurationMs: 3900,
     priority: 3,
-    stageEffectLabel: 'Royal Crown Drop',
+    stageEffectLabel: '3D Palpali Dhaka Crown Descent',
+    audioTriggers: [
+      { delayMs: 60, cue: 'dhaka_drop' },
+      { delayMs: 780, cue: 'dhaka_crown' },
+    ],
   },
   g_lantern: {
     id: 'g_lantern',
     primaryClass: 'gift-lantern-ascent',
     secondaryClass: 'gift-steam-rise',
-    baseDurationMs: 3600,
+    baseDurationMs: 4100,
     priority: 3,
-    stageEffectLabel: 'Lantern Sky Ascent',
+    stageEffectLabel: '3D Swayambhu Sky Lantern Ascent',
+    audioTriggers: [
+      { delayMs: 50, cue: 'lantern_ignite' },
+      { delayMs: 900, cue: 'lantern_chime' },
+    ],
   },
   g_sarangi: {
     id: 'g_sarangi',
     primaryClass: 'gift-garland-sway',
     secondaryClass: 'gift-sarangi-wave',
     accentClass: 'gift-note-float',
-    baseDurationMs: 3600,
+    baseDurationMs: 4100,
     priority: 3,
-    stageEffectLabel: 'Sarangi Resonance & Notes',
+    stageEffectLabel: '3D Sarangi Bow & Resonance Waves',
+    audioTriggers: [
+      { delayMs: 60, cue: 'sarangi_bow_1' },
+      { delayMs: 960, cue: 'sarangi_bow_2' },
+    ],
   },
   g_yacht: {
     id: 'g_yacht',
     primaryClass: 'gift-yacht-cruise',
     secondaryClass: 'gift-steam-rise',
-    baseDurationMs: 3800,
+    baseDurationMs: 4300,
     priority: 3,
-    stageEffectLabel: 'Phewa Wave Cruise',
+    stageEffectLabel: '3D Phewa Lake Wave Cruise',
+    audioTriggers: [
+      { delayMs: 40, cue: 'yacht_wave' },
+      { delayMs: 780, cue: 'yacht_horn' },
+    ],
   },
   g_supercar: {
     id: 'g_supercar',
     primaryClass: 'gift-supercar-drift',
     secondaryClass: 'gift-laser-streak',
     accentClass: 'gift-steam-rise',
-    baseDurationMs: 4200,
+    baseDurationMs: 4500,
     priority: 4,
-    stageEffectLabel: 'Neon Drift & Laser Streaks',
+    stageEffectLabel: '3D Neon Supercar Drift & Lasers',
+    audioTriggers: [
+      { delayMs: 0, cue: 'supercar_rev' },
+      { delayMs: 480, cue: 'supercar_drift' },
+      { delayMs: 1050, cue: 'supercar_laser' },
+    ],
   },
   g_palace: {
     id: 'g_palace',
     primaryClass: 'gift-palace-rise',
     secondaryClass: 'gift-firework-burst',
-    baseDurationMs: 4400,
+    baseDurationMs: 4700,
     priority: 4,
-    stageEffectLabel: 'Royal Palace Rise & Fireworks',
+    stageEffectLabel: '3D Patan Pagoda Rise & Fireworks',
+    audioTriggers: [
+      { delayMs: 60, cue: 'palace_rise' },
+      { delayMs: 750, cue: 'palace_firework' },
+      { delayMs: 1400, cue: 'palace_firework' },
+      { delayMs: 2100, cue: 'palace_firework' },
+    ],
   },
   g_everest: {
     id: 'g_everest',
     primaryClass: 'gift-palace-rise',
     secondaryClass: 'gift-everest-snow',
     accentClass: 'gift-crown-drop',
-    baseDurationMs: 4600,
+    baseDurationMs: 4900,
     priority: 4,
-    stageEffectLabel: 'Summit Crown & Blizzard',
+    stageEffectLabel: '3D Sagarmatha Crown & Blizzard',
+    audioTriggers: [
+      { delayMs: 40, cue: 'everest_wind' },
+      { delayMs: 950, cue: 'everest_crown' },
+    ],
   },
   g_galaxy: {
     id: 'g_galaxy',
     primaryClass: 'gift-crown-drop',
     secondaryClass: 'gift-galaxy-orbit',
-    baseDurationMs: 5000,
+    baseDurationMs: 5200,
     priority: 5,
-    stageEffectLabel: 'Cosmic Orbit & Crown',
+    stageEffectLabel: '3D Annapurna Cosmic Orbit',
+    audioTriggers: [
+      { delayMs: 60, cue: 'galaxy_swell' },
+      { delayMs: 950, cue: 'galaxy_chime' },
+    ],
   },
   package: {
     id: 'package',
     primaryClass: 'gift-pack-parade',
     secondaryClass: 'gift-firework-burst',
-    baseDurationMs: 4200,
+    baseDurationMs: 4400,
     priority: 4,
-    stageEffectLabel: 'Bundle Parade & Orbit',
+    stageEffectLabel: '3D Treasure Chest & Coin Burst',
+    audioTriggers: [
+      { delayMs: 40, cue: 'pack_bounce' },
+      { delayMs: 420, cue: 'pack_open' },
+      { delayMs: 820, cue: 'pack_coins' },
+    ],
   },
 };
 
@@ -155,9 +234,10 @@ const DEFAULT_FALLBACK_SPEC: GiftAnimationSpec = {
   id: 'default',
   primaryClass: 'float-3d',
   secondaryClass: 'gift-steam-rise',
-  baseDurationMs: 2800,
+  baseDurationMs: 3400,
   priority: 1,
   stageEffectLabel: '3D Gift Spotlight',
+  audioTriggers: [{ delayMs: 0, cue: 'default_chime' }],
 };
 
 function priorityFromRarity(rarity?: GiftRarity): number {
@@ -178,15 +258,15 @@ function priorityFromRarity(rarity?: GiftRarity): number {
 function durationFromRarity(rarity?: GiftRarity): number {
   switch (rarity) {
     case GiftRarity.EXCLUSIVE:
-      return 5000;
+      return 5200;
     case GiftRarity.LEGENDARY:
-      return 4400;
+      return 4600;
     case GiftRarity.EPIC:
-      return 3800;
+      return 4100;
     case GiftRarity.RARE:
-      return 3200;
+      return 3600;
     default:
-      return 2700;
+      return 3400;
   }
 }
 
@@ -214,7 +294,13 @@ export interface GiftAnimationQueueSnapshot {
   isPowerSaving: boolean;
 }
 
-const INTER_GIFT_GAP_MS = 140;
+const INTER_GIFT_GAP_MS = 180;
+const COMBO_WINDOW_MS = 8000;
+
+interface ComboState {
+  count: number;
+  lastTimestamp: number;
+}
 
 class GiftAnimationEngine {
   private active: GiftCelebrationEvent | null = null;
@@ -222,8 +308,11 @@ class GiftAnimationEngine {
   private queue: GiftCelebrationEvent[] = [];
   private isTransitioning = false;
   private isPowerSaving = false;
+  private soundEnabled = true;
   private activeTimerId: number | null = null;
   private gapTimerId: number | null = null;
+  private audioTimerIds: number[] = [];
+  private comboTracker: Record<string, ComboState> = {};
   private listeners = new Set<() => void>();
   private snapshot: GiftAnimationQueueSnapshot = {
     active: null,
@@ -255,22 +344,54 @@ class GiftAnimationEngine {
       window.clearTimeout(this.gapTimerId);
       this.gapTimerId = null;
     }
+    if (this.audioTimerIds.length > 0) {
+      this.audioTimerIds.forEach((id) => window.clearTimeout(id));
+      this.audioTimerIds = [];
+    }
   }
 
-  private computeDurationMs(spec: GiftAnimationSpec): number {
-    if (!this.isPowerSaving) return spec.baseDurationMs;
-    return Math.max(1900, Math.round(spec.baseDurationMs * 0.78));
+  private computeDurationMs(spec: GiftAnimationSpec, comboCount = 1): number {
+    const comboExtension = comboCount >= 2 ? Math.min(1200, (comboCount - 1) * 320) : 0;
+    const base = spec.baseDurationMs + comboExtension;
+    if (!this.isPowerSaving) return base;
+    return Math.max(1900, Math.round(base * 0.78));
+  }
+
+  private getComboKey(event: GiftCelebrationEvent): string {
+    const giftKey = (event.giftId ?? event.giftName.replace(/\s*×\d+$/, '')).trim().toLowerCase();
+    return event.isPackage ? `pkg:${giftKey}` : giftKey;
+  }
+
+  private scheduleSpecAudio(spec: GiftAnimationSpec, comboLevel: number) {
+    const paceScale = this.isPowerSaving ? 0.78 : 1;
+    if (comboLevel >= 2) {
+      playGiftTriggerCue('combo_surge', this.soundEnabled, comboLevel);
+    }
+    spec.audioTriggers.forEach((trigger) => {
+      const scaledDelay = Math.round(trigger.delayMs * paceScale);
+      if (scaledDelay <= 0) {
+        playGiftTriggerCue(trigger.cue, this.soundEnabled, comboLevel);
+      } else {
+        const timerId = window.setTimeout(() => {
+          playGiftTriggerCue(trigger.cue, this.soundEnabled, comboLevel);
+        }, scaledDelay);
+        this.audioTimerIds.push(timerId);
+      }
+    });
   }
 
   private startPlayback(event: GiftCelebrationEvent) {
     this.clearTimers();
     const spec = resolveGiftAnimationSpec(event);
+    const comboCount = event.comboCount ?? 1;
     this.active = event;
     this.activeSpec = spec;
     this.isTransitioning = false;
     this.emit();
 
-    const durationMs = this.computeDurationMs(spec);
+    this.scheduleSpecAudio(spec, comboCount);
+
+    const durationMs = this.computeDurationMs(spec, comboCount);
     this.activeTimerId = window.setTimeout(() => {
       this.dismissCurrent();
     }, durationMs);
@@ -291,12 +412,69 @@ class GiftAnimationEngine {
   }
 
   public enqueue(event: GiftCelebrationEvent): void {
+    const now = Date.now();
+    let enriched: GiftCelebrationEvent = event;
+
+    if (!event.isPreview) {
+      const key = this.getComboKey(event);
+      const prev = this.comboTracker[key];
+      const withinWindow = Boolean(prev && now - prev.lastTimestamp <= COMBO_WINDOW_MS);
+      const nextCount = withinWindow ? prev.count + 1 : 1;
+      const nextIntensity = nextCount >= 2 ? Math.min(4, nextCount) : 1;
+      this.comboTracker[key] = { count: nextCount, lastTimestamp: now };
+
+      enriched = {
+        ...event,
+        comboCount: nextCount,
+        comboIntensity: nextIntensity,
+      };
+
+      // If the exact same non-preview gift is currently on stage, escalate its 3D combo in-place
+      if (
+        this.active &&
+        !this.active.isPreview &&
+        this.getComboKey(this.active) === key &&
+        nextCount >= 2
+      ) {
+        const spec = resolveGiftAnimationSpec(enriched);
+        this.clearTimers();
+        this.active = {
+          ...this.active,
+          quantity: this.active.quantity + enriched.quantity,
+          totalCoins: this.active.totalCoins + enriched.totalCoins,
+          receiverCreditedCoins:
+            (this.active.receiverCreditedCoins ?? 0) + (enriched.receiverCreditedCoins ?? 0),
+          platformFeeCoins:
+            (this.active.platformFeeCoins ?? 0) + (enriched.platformFeeCoins ?? 0),
+          pkMultiplierApplied: enriched.pkMultiplierApplied ?? this.active.pkMultiplierApplied,
+          comboCount: nextCount,
+          comboIntensity: nextIntensity,
+        };
+        this.activeSpec = spec;
+        this.isTransitioning = false;
+        this.emit();
+
+        this.scheduleSpecAudio(spec, nextCount);
+        const durationMs = this.computeDurationMs(spec, nextCount);
+        this.activeTimerId = window.setTimeout(() => {
+          this.dismissCurrent();
+        }, durationMs);
+        return;
+      }
+    } else {
+      enriched = {
+        ...event,
+        comboCount: event.comboCount ?? 1,
+        comboIntensity: event.comboIntensity ?? 1,
+      };
+    }
+
     // Guarantee non-overlapping display: only start immediately when idle and not mid-reset
     if (!this.active && !this.isTransitioning) {
-      this.startPlayback(event);
+      this.startPlayback(enriched);
       return;
     }
-    this.insertByPriority(event);
+    this.insertByPriority(enriched);
     this.emit();
   }
 
@@ -335,6 +513,7 @@ class GiftAnimationEngine {
 
   public clearAll(): void {
     this.clearTimers();
+    this.comboTracker = {};
     this.active = null;
     this.activeSpec = null;
     this.queue = [];
@@ -346,6 +525,10 @@ class GiftAnimationEngine {
     if (this.isPowerSaving === enabled) return;
     this.isPowerSaving = enabled;
     this.emit();
+  }
+
+  public setSoundEnabled(enabled: boolean): void {
+    this.soundEnabled = enabled;
   }
 
   public getSnapshot = (): GiftAnimationQueueSnapshot => this.snapshot;

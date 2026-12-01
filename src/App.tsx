@@ -88,6 +88,11 @@ const AppShell: React.FC = () => {
     giftAnimationEngine.setPowerSaving(isPowerSaving);
   }, [isPowerSaving]);
 
+  // Sync sound-effects preference into gift animation audio trigger engine
+  useEffect(() => {
+    giftAnimationEngine.setSoundEnabled(preferences.soundEffectsEnabled);
+  }, [preferences.soundEffectsEnabled]);
+
   // Tactile haptic pulse when gift celebration triggers
   useEffect(() => {
     if (latestGiftCelebration) {
@@ -153,6 +158,7 @@ const AppShell: React.FC = () => {
         return (
           <CreateScreen
             initialSoundId={currentRoute.initialSoundId}
+            editPostId={currentRoute.editPostId}
             onNavigate={navigate}
           />
         );
@@ -256,10 +262,10 @@ const AppShell: React.FC = () => {
   ];
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div className="h-dvh w-full overflow-hidden flex bg-[var(--bg-primary)] text-[var(--text-primary)]">
       {/* Desktop Left Navigation Rail */}
       {showDesktopRail && (
-        <aside className="hidden md:flex flex-col w-60 shrink-0 border-r border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 justify-between">
+        <aside className="hidden md:flex flex-col md:w-52 lg:w-64 shrink-0 border-r border-[var(--border-color)] bg-[var(--bg-secondary)] p-3 lg:p-4 justify-between">
           <div className="space-y-5 overflow-y-auto no-scrollbar">
             <button
               type="button"
@@ -358,7 +364,7 @@ const AppShell: React.FC = () => {
 
       {/* Main Content Area */}
       <main
-        className={`flex-1 h-full relative ${
+        className={`flex-1 min-w-0 min-h-0 h-full relative ${
           currentRoute.name === 'Home' ||
           currentRoute.name === 'LiveFeed' ||
           currentRoute.name === 'LiveRoom' ||
@@ -385,7 +391,7 @@ const AppShell: React.FC = () => {
 
       {/* Mobile Fixed Bottom Navigation Bar */}
       {showMobileBottomNav && (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[62px] bg-[var(--bg-secondary)]/95 backdrop-blur-lg border-t border-[var(--border-color)] px-2 flex items-center justify-around">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 min-h-[62px] pb-[env(safe-area-inset-bottom)] bg-[var(--bg-secondary)]/95 backdrop-blur-lg border-t border-[var(--border-color)] px-2 py-1 flex items-center justify-around">
           {primaryNav.map((item) => {
             const active = currentRoute.name === item.name;
             if (item.name === 'Create') {
@@ -398,10 +404,12 @@ const AppShell: React.FC = () => {
                     setShowCreateMenu(true);
                   }}
                   aria-label={tCopy.navCreateAria}
-                  className="w-11 h-8 rounded-xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#FF7B54] p-[2px] shadow-[0_0_16px_rgba(242,56,104,0.45)] cursor-pointer btn-3d"
+                  className="w-12 min-h-[44px] flex items-center justify-center cursor-pointer"
                 >
-                  <span className="w-full h-full rounded-[10px] bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-primary)]">
-                    <Plus size={17} strokeWidth={3} />
+                  <span className="w-11 h-8 rounded-xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#FF7B54] p-[2px] shadow-[0_0_16px_rgba(242,56,104,0.45)] btn-3d block">
+                    <span className="w-full h-full rounded-[10px] bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-primary)]">
+                      <Plus size={17} strokeWidth={3} />
+                    </span>
                   </span>
                 </button>
               );
@@ -411,14 +419,14 @@ const AppShell: React.FC = () => {
                 key={item.name}
                 type="button"
                 onClick={() => navigate({ name: item.name } as AppRoute)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 px-3 py-1 cursor-pointer ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-3 py-1 cursor-pointer ${
                   active ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'
                 }`}
               >
                 {item.icon}
                 <span className="text-[10px] font-semibold leading-none">{item.label}</span>
                 {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute top-0 right-1.5 px-1.5 py-[1px] rounded-full bg-[#F23868] text-white font-mono-num text-[9px] font-bold">
+                  <span className="absolute top-0.5 right-1.5 px-1.5 py-[1px] rounded-full bg-[#F23868] text-white font-mono-num text-[9px] font-bold">
                     {item.badge}
                   </span>
                 )}
@@ -432,7 +440,7 @@ const AppShell: React.FC = () => {
       {toast && (
         <div
           onClick={clearToast}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-full glass-3d gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-24px)] truncate px-4 py-2.5 rounded-full glass-3d gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
         >
           {toast.text}
         </div>

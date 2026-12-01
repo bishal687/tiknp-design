@@ -34,7 +34,7 @@ export const SplashGateScreen: React.FC<{ onDone: (route: AppRoute) => void }> =
   }, [onDone, preferences.isGuest, preferences.isLoggedIn]);
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-center bg-[#090612] px-6 text-center relative overflow-hidden">
+    <div className="min-h-dvh w-full flex flex-col items-center justify-center bg-[#090612] px-4 sm:px-6 text-center relative overflow-hidden">
       <img
         src="/assets/images/img_live_portal.jpg"
         alt="Himalayan Backdrop"
@@ -115,7 +115,7 @@ export const AuthScreen: React.FC<{
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#090612] flex flex-col justify-center py-8 px-4 sm:px-6 relative overflow-hidden">
+    <div className="min-h-dvh w-full bg-[#090612] flex flex-col justify-center py-8 px-4 sm:px-6 relative overflow-hidden">
       {/* Himalayan scenic backdrop & atmospheric violet-pink glow */}
       <img
         src="/assets/images/img_live_portal.jpg"

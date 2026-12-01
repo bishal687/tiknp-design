@@ -136,27 +136,27 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8 space-y-6">
       {/* Header Toolbar */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h1 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <h1 className="font-display text-xl font-extrabold text-[var(--text-primary)] truncate">
             @{preferences.myUsername}
           </h1>
-          {preferences.privateAccount && <Lock size={14} className="text-[var(--text-secondary)]" />}
+          {preferences.privateAccount && <Lock size={14} className="text-[var(--text-secondary)] shrink-0" />}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigate({ name: 'Studio' })}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
           >
             <Clapperboard size={14} className="text-[#25F4EE]" /> {t.profileStudio}
           </button>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'Wallet' })}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#FFD166]/15 border border-[#FFD166]/35 text-xs font-bold text-[#FFD166] cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-2 rounded-full bg-[#FFD166]/15 border border-[#FFD166]/35 text-xs font-bold text-[#FFD166] cursor-pointer"
           >
             <Wallet size={14} />
             <span className="font-mono-num">
@@ -167,7 +167,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
             type="button"
             onClick={() => onNavigate({ name: 'Settings' })}
             aria-label={t.settings}
-            className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
+            className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
           >
             <Settings size={16} />
           </button>
@@ -224,7 +224,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
         )}
 
         {/* Stats */}
-        <div className="flex items-center justify-center gap-7 py-2">
+        <div className="flex items-center justify-center gap-4 sm:gap-7 py-2">
           <button
             type="button"
             onClick={() => setShowConnections(true)}
@@ -257,7 +257,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
           <button
             type="button"
             onClick={openEdit}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer btn-3d"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer btn-3d"
           >
             <Edit3 size={13} /> {t.profileEdit}
           </button>
@@ -273,14 +273,14 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                 shareUrl: `https://tiknp.app/@${preferences.myUsername}`,
               });
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] cursor-pointer btn-3d"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] cursor-pointer btn-3d"
           >
             <Share2 size={13} className="text-[#25F4EE]" /> {t.profileShareProfile}
           </button>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'Create' })}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer btn-3d"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-5 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer btn-3d"
           >
             <Video size={13} /> {t.createShortTitle}
           </button>
@@ -355,7 +355,16 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
               </button>
 
               {post.creatorId === MY_USER_ID && (
-                <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
+                <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate({ name: 'Create', editPostId: post.id })}
+                    aria-label={t.editVideoBtn}
+                    className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-full bg-black/70 border border-white/20 text-white hover:border-[#25F4EE] hover:text-[#25F4EE] text-[10px] font-bold cursor-pointer"
+                  >
+                    <Edit3 size={11} />
+                    <span>{t.editVideoBtn}</span>
+                  </button>
                   {post.isDraft && (
                     <button
                       type="button"
@@ -369,11 +378,13 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                           visibility: 'Public',
                           durationSec: post.durationSec,
                           videoUri: post.videoUri,
+                          filterPreset: post.filterPreset,
+                          textOverlay: post.textOverlay,
                           isDraft: false,
                           existingPostId: post.id,
                         })
                       }
-                      className="px-2 py-1 rounded-full bg-[#22C55E] text-white text-[10px] font-bold cursor-pointer"
+                      className="min-h-[32px] px-2.5 py-1 rounded-full bg-[#22C55E] text-white text-[10px] font-bold cursor-pointer"
                     >
                       {t.profilePublishBtn}
                     </button>
@@ -382,7 +393,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                     type="button"
                     onClick={() => deletePost(post.id)}
                     aria-label={t.profileDeletePost}
-                    className="w-7 h-7 rounded-full bg-black/65 text-white hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-full bg-black/65 text-white hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
                   >
                     <Trash2 size={12} />
                   </button>
@@ -607,8 +618,8 @@ export const UserProfileScreen: React.FC<{
   );
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-5 pb-24 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}
@@ -711,7 +722,7 @@ export const UserProfileScreen: React.FC<{
           </div>
         )}
 
-        <div className="flex items-center gap-7 py-2">
+        <div className="flex items-center gap-4 sm:gap-7 py-2">
           <div>
             <div className="font-mono-num text-lg font-extrabold">
               {formatCompactCount(creator.followingCount)}
@@ -939,8 +950,8 @@ export const CreatorStudioScreen: React.FC<{
   const maxVal = Math.max(...weeklyBars.map((b) => b.views));
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-5 pb-24 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -1060,7 +1071,7 @@ export const SettingsScreen: React.FC<{
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-5 pb-24 space-y-6">
+    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
       <div className="flex items-center gap-3">
         <button
           type="button"

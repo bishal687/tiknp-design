@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bookmark,
   Clock,
+  Edit3,
   Eye,
   Flame,
   Hash,
@@ -25,6 +26,7 @@ import {
   formatCompactCount,
   getGenreCoverUrl,
   MUSIC_TRACKS,
+  MY_USER_ID,
   TRENDING_HASHTAGS,
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
@@ -119,7 +121,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
     activeTab === 'top' || activeTab === section;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8 space-y-6">
       {/* Offline Indicator Banner */}
       {!isOnline && (
         <div className="p-3 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/45 flex items-center justify-between gap-2 text-xs font-bold text-[#FFD166]">
@@ -134,7 +136,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
 
       {/* Header & Search */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
               {t.discoverHeaderTitle}
@@ -654,7 +656,7 @@ export const HashtagDetailScreen: React.FC<{
   );
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-5 pb-24 space-y-5">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -738,7 +740,7 @@ export const SoundDetailScreen: React.FC<{
   );
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-5 pb-24 space-y-5">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
       <div className="flex items-center gap-3">
         <button
           type="button"
@@ -832,12 +834,12 @@ export const VideoDetailScreen: React.FC<{
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-5 pb-24">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24">
       <div className="flex items-center gap-3 mb-4">
         <button
           type="button"
           onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
+          className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
         >
           <ArrowLeft size={16} />
         </button>
@@ -846,7 +848,7 @@ export const VideoDetailScreen: React.FC<{
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-[380px_1fr] gap-6 items-start">
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(280px,380px)_1fr] gap-6 items-start">
         <div className="relative aspect-[9/16] max-h-[640px] w-full rounded-3xl overflow-hidden border border-[var(--border-color)] bg-black shadow-2xl">
           <TikNpVideoPlayer
             videoUri={post.videoUri}
@@ -878,9 +880,20 @@ export const VideoDetailScreen: React.FC<{
                 </div>
               </div>
             </button>
-            <span className="px-2.5 py-1 rounded-full bg-[var(--bg-tertiary)] text-xs font-semibold text-[var(--text-secondary)]">
-              {post.visibility}
-            </span>
+            <div className="flex items-center gap-2">
+              {post.creatorId === MY_USER_ID && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ name: 'Create', editPostId: post.id })}
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold hover:bg-[#25F4EE]/25 transition-colors cursor-pointer"
+                >
+                  <Edit3 size={14} /> {t.editVideoBtn}
+                </button>
+              )}
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                {post.visibility}
+              </span>
+            </div>
           </div>
 
           <p className="text-sm text-[var(--text-primary)] leading-relaxed">{post.caption}</p>

@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertCircle,
   ArrowLeft,
   Calendar,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
+  Crown,
   Eye,
   Flag,
   Flame,
@@ -24,11 +27,14 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  SwitchCamera,
   Swords,
   Target,
   Trophy,
   UserPlus,
   Users,
+  Video,
+  VideoOff,
   Vote,
   Wand2,
   X,
@@ -75,6 +81,7 @@ import {
   PkBattleInvitationModal,
   PkBattleRecapModal,
   PkConfettiCanvas,
+  PkDesktopScoreboardCard,
   PkLeaderboardCard,
   PkPostMortemCard,
   PkPowerSurgeMeter,
@@ -93,6 +100,13 @@ import {
   useFpsPerformance,
   usePowerEfficiency,
 } from '../services/tiknpEffects';
+import {
+  createMicLevelMonitor,
+  MediaPermissionsStatus,
+  queryMediaPermissions,
+  requestDeviceStream,
+  stopMediaStream,
+} from '../services/mediaPermissions';
 
 function translateLiveCategory(cat: string, t: Translations): string {
   switch (cat) {
@@ -204,98 +218,256 @@ const LiveTemplateOverlay: React.FC<{
 };
 
 /**
- * Split-Screen 50/50 PK Battle Arena Stage + Tug-of-War Scoreboard
+ * Split-Screen 50/50 PK Battle Arena Stage + Real-Time Score Impact Overlays
  */
 const LivePkSplitStage: React.FC<{
   session: LiveSession;
   isHost: boolean;
   filterPreset: string;
   onGiftSide: (side: 'host' | 'opponent') => void;
+  onQuickCheer?: (side: 'host' | 'opponent') => void;
   onRematch?: () => void;
   onEndPk?: () => void;
-}> = ({ session, isHost, filterPreset, onGiftSide, onRematch, onEndPk }) => {
+  hostMediaStream?: MediaStream | null;
+  isHostCamActive?: boolean;
+  hostFacingMode?: 'user' | 'environment';
+  hideTopScoreBar?: boolean;
+  hasRightToolRail?: boolean;
+  boostBottomClass?: string;
+}> = ({
+  session,
+  isHost,
+  filterPreset,
+  onGiftSide,
+  onQuickCheer,
+  onRematch,
+  onEndPk,
+  hostMediaStream = null,
+  isHostCamActive = false,
+  hostFacingMode = 'user',
+  hideTopScoreBar = false,
+  hasRightToolRail = false,
+  boostBottomClass = 'bottom-[196px]',
+}) => {
   const { t } = useTikNpI18n();
   const pk = session.pkBattle;
+  const pkHostVideoRef = useRef<HTMLVideoElement | null>(null);
+  const prevScoresRef = useRef<{ host: number; opp: number; round: number }>({
+    host: pk?.hostScore ?? 0,
+    opp: pk?.opponentScore ?? 0,
+    round: pk?.roundNumber ?? 0,
+  });
+  const [hostPop, setHostPop] = useState<{ id: number; delta: number } | null>(null);
+  const [oppPop, setOppPop] = useState<{ id: number; delta: number } | null>(null);
+
+  useEffect(() => {
+    if (isHost && isHostCamActive && hostMediaStream && pkHostVideoRef.current) {
+      pkHostVideoRef.current.srcObject = hostMediaStream;
+      pkHostVideoRef.current.play().catch(() => {});
+    }
+  }, [isHost, isHostCamActive, hostMediaStream]);
+
+  useEffect(() => {
+    if (!pk || !pk.isActive) return;
+    const prev = prevScoresRef.current;
+    if (prev.round === pk.roundNumber) {
+      if (pk.hostScore > prev.host) {
+        setHostPop({ id: Date.now() + Math.random(), delta: pk.hostScore - prev.host });
+      }
+      if (pk.opponentScore > prev.opp) {
+        setOppPop({ id: Date.now() + Math.random() + 0.1, delta: pk.opponentScore - prev.opp });
+      }
+    }
+    prevScoresRef.current = {
+      host: pk.hostScore,
+      opp: pk.opponentScore,
+      round: pk.roundNumber,
+    };
+  }, [pk?.hostScore, pk?.opponentScore, pk?.roundNumber, pk?.isActive]);
+
+  useEffect(() => {
+    if (!hostPop) return;
+    const timer = window.setTimeout(() => setHostPop(null), 1300);
+    return () => window.clearTimeout(timer);
+  }, [hostPop]);
+
+  useEffect(() => {
+    if (!oppPop) return;
+    const timer = window.setTimeout(() => setOppPop(null), 1300);
+    return () => window.clearTimeout(timer);
+  }, [oppPop]);
+
   if (!pk || !pk.isActive) return null;
 
   const totalScore = pk.hostScore + pk.opponentScore;
   const hostPct =
     totalScore === 0
       ? 50
-      : Math.max(12, Math.min(88, Math.round((pk.hostScore / totalScore) * 100)));
+      : Math.max(8, Math.min(92, Math.round((pk.hostScore / totalScore) * 100)));
   const oppPct = 100 - hostPct;
   const surgeMultiplier = getActivePkMultiplier(session);
   const inSurgeWindow = surgeMultiplier > 1;
   const hostStreak = pk.hostWinStreak ?? 0;
+  const hostLeading = pk.hostScore > pk.opponentScore;
+  const oppLeading = pk.opponentScore > pk.hostScore;
+  const tagTopClass = hideTopScoreBar
+    ? 'top-[146px] sm:top-[154px]'
+    : 'top-[174px] md:top-[206px]';
 
   return (
     <div className="relative w-full h-full flex flex-col bg-[#08080D]">
       {/* Split Video Panels */}
       <div className="relative flex-1 grid grid-cols-2 overflow-hidden">
         {/* Team Host (Red) */}
-        <div className="relative h-full overflow-hidden border-r border-white/15">
-          <img
-            src={getGenreCoverUrl(session.genreKey)}
-            alt={session.hostName}
-            referrerPolicy="no-referrer"
-            className={`w-full h-full object-cover opacity-90 ${getFilterCssClass(filterPreset)}`}
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/80" />
-          <div className="absolute inset-0 shadow-[inset_0_0_30px_rgba(242,56,104,0.35)] pointer-events-none" />
+        <div
+          className={`relative h-full overflow-hidden border-r border-white/15 ${
+            hostLeading ? 'ring-1 ring-inset ring-[#FFD166]/45' : ''
+          }`}
+        >
+          {isHost && isHostCamActive && hostMediaStream ? (
+            <video
+              ref={pkHostVideoRef}
+              muted
+              playsInline
+              autoPlay
+              className={`w-full h-full object-cover ${
+                hostFacingMode === 'user' ? '-scale-x-100' : ''
+              } ${getFilterCssClass(filterPreset)}`}
+            />
+          ) : (
+            <img
+              src={getGenreCoverUrl(session.genreKey)}
+              alt={session.hostName}
+              referrerPolicy="no-referrer"
+              className={`w-full h-full object-cover opacity-90 ${getFilterCssClass(filterPreset)}`}
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-transparent to-black/85" />
+          <div className="absolute inset-0 shadow-[inset_0_0_34px_rgba(242,56,104,0.38)] pointer-events-none" />
 
           {/* Host Battle Tag */}
-          <div className="absolute top-[168px] left-2.5 right-2 flex items-center justify-between gap-1">
-            <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#F23868]/85 text-white text-[10px] font-extrabold shadow min-w-0">
+          <div className={`absolute ${tagTopClass} left-2.5 right-2 flex items-center justify-between gap-1 z-20`}>
+            <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#F23868]/90 border border-white/25 text-white text-[10px] font-extrabold shadow-lg min-w-0 max-w-full">
               <CreatorAvatar displayName={session.hostName} size={18} />
               <span className="truncate">@{session.hostUsername}</span>
+              {hostLeading && <Crown size={11} className="text-[#FFD166] shrink-0" />}
             </div>
           </div>
 
-          {/* Center-bottom quick Support button */}
-          <div className="absolute bottom-40 left-2.5 right-2.5 flex justify-center z-20">
-            <button
-              type="button"
-              onClick={() => onGiftSide('host')}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#F23868]/95 hover:bg-[#F23868] text-white text-[11px] font-extrabold btn-3d cursor-pointer"
+          {/* Floating Live Score Impact Badge (Red) */}
+          {hostPop && (
+            <div
+              key={hostPop.id}
+              className="absolute top-[36%] left-1/2 -translate-x-1/2 z-30 pointer-events-none pk-delta-rise"
             >
-              <Gift size={12} /> {t.liveBoostRed}{' '}
-              {inSurgeWindow ? `(${surgeMultiplier}×)` : ''}
-            </button>
-          </div>
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F23868] border border-[#FFD166]/70 text-white font-mono-num text-xs font-black shadow-[0_8px_24px_rgba(242,56,104,0.65)] whitespace-nowrap">
+                +{hostPop.delta.toLocaleString()} ⚡
+              </span>
+            </div>
+          )}
+
+          {/* Quick Support & Cheer Buttons (Red) */}
+          {pk.status === 'active' && (
+            <div className={`absolute ${boostBottomClass} left-2 right-2 flex items-center justify-center gap-1.5 z-20`}>
+              <button
+                type="button"
+                onClick={() => onGiftSide('host')}
+                className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-full bg-[#F23868]/95 hover:bg-[#F23868] text-white text-[11px] font-extrabold btn-3d cursor-pointer whitespace-nowrap"
+              >
+                <Gift size={12} /> {t.liveBoostRed}
+                {inSurgeWindow ? ` ${surgeMultiplier}×` : ''}
+              </button>
+              {onQuickCheer && (
+                <button
+                  type="button"
+                  onClick={() => onQuickCheer('host')}
+                  aria-label={`${t.liveBoostRed} ${t.pkQuickCheer}`}
+                  className="inline-flex items-center justify-center min-h-[36px] px-2.5 py-1.5 rounded-full bg-black/65 hover:bg-black/85 border border-[#F23868]/65 text-[#FF8FB1] text-[10px] font-black font-mono-num cursor-pointer active:scale-90 transition-transform whitespace-nowrap"
+                >
+                  ⚡+1
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Team Opponent (Cyan) */}
-        <div className="relative h-full overflow-hidden">
+        <div
+          className={`relative h-full overflow-hidden ${
+            oppLeading ? 'ring-1 ring-inset ring-[#FFD166]/45' : ''
+          }`}
+        >
           <img
             src={getGenreCoverUrl(pk.opponentGenreKey)}
             alt={pk.opponentName}
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover opacity-90"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-transparent to-black/80" />
-          <div className="absolute inset-0 shadow-[inset_0_0_30px_rgba(37,244,238,0.28)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-transparent to-black/85" />
+          <div className="absolute inset-0 shadow-[inset_0_0_34px_rgba(37,244,238,0.3)] pointer-events-none" />
 
-          <div className="absolute top-[168px] left-2 right-2.5 flex items-center justify-end gap-1">
-            <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#25F4EE]/90 text-[#0A0A0F] text-[10px] font-extrabold shadow min-w-0">
+          {/* Opponent Battle Tag — cleared from Right Studio Tool Rail */}
+          <div
+            className={`absolute ${tagTopClass} ${
+              hasRightToolRail ? 'left-2.5 right-14 justify-start' : 'left-2 right-2.5 justify-end'
+            } flex items-center gap-1 z-20`}
+          >
+            <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#25F4EE]/92 border border-white/25 text-[#090612] text-[10px] font-extrabold shadow-lg min-w-0 max-w-full">
+              {oppLeading && <Crown size={11} className="text-[#9A6700] shrink-0" />}
               <CreatorAvatar displayName={pk.opponentName} size={18} />
               <span className="truncate">@{pk.opponentUsername}</span>
             </div>
           </div>
 
-          <div className="absolute bottom-40 left-2.5 right-2.5 flex justify-center z-20">
-            <button
-              type="button"
-              onClick={() => onGiftSide('opponent')}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#25F4EE]/95 hover:bg-[#25F4EE] text-[#0A0A0F] text-[11px] font-extrabold btn-3d cursor-pointer"
+          {/* Floating Live Score Impact Badge (Cyan) */}
+          {oppPop && (
+            <div
+              key={oppPop.id}
+              className="absolute top-[36%] left-1/2 -translate-x-1/2 z-30 pointer-events-none pk-delta-rise"
             >
-              <Zap size={12} /> {t.liveBoostCyan}{' '}
-              {inSurgeWindow ? `(${surgeMultiplier}×)` : ''}
-            </button>
-          </div>
+              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#25F4EE] border border-white/75 text-[#090612] font-mono-num text-xs font-black shadow-[0_8px_24px_rgba(37,244,238,0.65)] whitespace-nowrap">
+                +{oppPop.delta.toLocaleString()} ⚡
+              </span>
+            </div>
+          )}
+
+          {/* Quick Support & Cheer Buttons (Cyan) */}
+          {pk.status === 'active' && (
+            <div
+              className={`absolute ${boostBottomClass} left-2 ${
+                hasRightToolRail ? 'right-14' : 'right-2'
+              } flex items-center justify-center gap-1.5 z-20`}
+            >
+              <button
+                type="button"
+                onClick={() => onGiftSide('opponent')}
+                className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-full bg-[#25F4EE]/95 hover:bg-[#25F4EE] text-[#0A0A0F] text-[11px] font-extrabold btn-3d cursor-pointer whitespace-nowrap"
+              >
+                <Zap size={12} /> {t.liveBoostCyan}
+                {inSurgeWindow ? ` ${surgeMultiplier}×` : ''}
+              </button>
+              {onQuickCheer && (
+                <button
+                  type="button"
+                  onClick={() => onQuickCheer('opponent')}
+                  aria-label={`${t.liveBoostCyan} ${t.pkQuickCheer}`}
+                  className="inline-flex items-center justify-center min-h-[36px] px-2.5 py-1.5 rounded-full bg-black/65 hover:bg-black/85 border border-[#25F4EE]/65 text-[#25F4EE] text-[10px] font-black font-mono-num cursor-pointer active:scale-90 transition-transform whitespace-nowrap"
+                >
+                  ⚡+1
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Center 3D VS Emblem & Countdown */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none">
+        {/* Center Glowing Split Seam */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[2px] bg-gradient-to-b from-[#F23868] via-[#FFD166] to-[#25F4EE] opacity-75 pointer-events-none z-10"
+        />
+
+        {/* Center 3D VS Core */}
+        <div className="absolute top-[43%] left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center gap-1 pointer-events-none">
           <div
             className={`w-12 h-12 rounded-full bg-gradient-to-br from-[#F23868] via-[#FFD166] to-[#25F4EE] p-0.5 shadow-2xl float-3d ${
               inSurgeWindow ? 'pk-surge-glow' : ''
@@ -305,65 +477,76 @@ const LivePkSplitStage: React.FC<{
               {inSurgeWindow ? `${surgeMultiplier}×` : 'VS'}
             </div>
           </div>
-          <span
-            className={`px-2.5 py-0.5 rounded-full font-mono-num text-[11px] font-extrabold border shadow ${
-              pk.status === 'ended'
-                ? 'bg-[#FFD166] text-[#0A0A0F] border-white/40'
-                : inSurgeWindow
-                  ? 'bg-[#EF4444] text-white border-[#FFD166]/60 animate-pulse'
-                  : 'bg-black/75 text-white border-white/20'
-            }`}
-          >
-            {pk.status === 'ended' ? t.liveTimeUp : formatMmSs(pk.remainingSec)}
-          </span>
-        </div>
-
-        {/* Top PK Score Tug-of-War Bar */}
-        <div className="absolute top-[118px] inset-x-3 z-20 space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-extrabold text-white drop-shadow gap-1">
-            <span className="px-2 py-0.5 rounded-full bg-[#F23868] font-mono-num tilt-badge-3d">
-              {pk.hostScore.toLocaleString()} {t.livePts}
+          {!hideTopScoreBar && (
+            <span
+              className={`px-2.5 py-0.5 rounded-full font-mono-num text-[11px] font-extrabold border shadow ${
+                pk.status === 'ended'
+                  ? 'bg-[#FFD166] text-[#0A0A0F] border-white/40'
+                  : inSurgeWindow
+                    ? 'bg-[#EF4444] text-white border-[#FFD166]/60'
+                    : 'bg-black/80 text-white border-white/20'
+              }`}
+            >
+              {pk.status === 'ended' ? t.liveTimeUp : formatMmSs(pk.remainingSec)}
             </span>
-            <div className="flex items-center gap-1">
-              <span className="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[#FFD166] text-[10px]">
-                {t.liveRound} {pk.roundNumber}
-              </span>
-              {hostStreak > 0 && (
-                <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#FF7B54]/90 text-white text-[10px]">
-                  <Flame size={10} /> {hostStreak}
-                </span>
-              )}
-            </div>
-            <span className="px-2 py-0.5 rounded-full bg-[#25F4EE] text-[#0A0A0F] font-mono-num tilt-badge-3d">
-              {pk.opponentScore.toLocaleString()} {t.livePts}
-            </span>
-          </div>
-          <div
-            className={`h-2.5 w-full rounded-full overflow-hidden flex border border-white/25 bg-black/60 shadow-lg ${
-              inSurgeWindow ? 'pk-surge-glow' : ''
-            }`}
-          >
-            <div
-              className="h-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] transition-all duration-300"
-              style={{ width: `${hostPct}%` }}
-            />
-            <div
-              className="h-full bg-gradient-to-r from-[#38BDF8] to-[#25F4EE] transition-all duration-300"
-              style={{ width: `${oppPct}%` }}
-            />
-          </div>
-          {inSurgeWindow && (
-            <div className="flex justify-center">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#0A0A0F] text-[10px] font-black tracking-wide shadow-lg">
-                <Zap size={10} />{' '}
-                {formatT(t.livePkFinalSurgeFull, {
-                  sec: pk.surgeWindowSec ?? 30,
-                  mult: surgeMultiplier,
-                })}
-              </span>
-            </div>
           )}
         </div>
+
+        {/* Standalone Top PK Score Tug-of-War Bar (used in LiveFeedScreen where header meter isn't mounted) */}
+        {!hideTopScoreBar && (
+          <div className="absolute top-[108px] md:top-[146px] inset-x-3 z-20 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-extrabold text-white drop-shadow gap-1">
+              <span className="px-2 py-0.5 rounded-full bg-[#F23868] font-mono-num tilt-badge-3d">
+                {hostLeading ? '👑 ' : ''}
+                {pk.hostScore.toLocaleString()} {t.livePts}
+              </span>
+              <div className="flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[#FFD166] text-[10px]">
+                  {t.liveRound} {pk.roundNumber}
+                </span>
+                {hostStreak > 0 && (
+                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#FF7B54]/90 text-white text-[10px]">
+                    <Flame size={10} /> {hostStreak}
+                  </span>
+                )}
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-[#25F4EE] text-[#0A0A0F] font-mono-num tilt-badge-3d">
+                {oppLeading ? '👑 ' : ''}
+                {pk.opponentScore.toLocaleString()} {t.livePts}
+              </span>
+            </div>
+            <div
+              className={`relative h-3 w-full rounded-full overflow-hidden flex border border-white/25 bg-black/70 shadow-lg ${
+                inSurgeWindow ? 'pk-surge-glow' : ''
+              }`}
+            >
+              <div
+                className="h-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] transition-[width] duration-300"
+                style={{ width: `${hostPct}%` }}
+              />
+              <div
+                className="h-full bg-gradient-to-r from-[#38BDF8] to-[#25F4EE] transition-[width] duration-300"
+                style={{ width: `${oppPct}%` }}
+              />
+              <div
+                aria-hidden="true"
+                className="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_8px_#fff] transition-[left] duration-300"
+                style={{ left: `calc(${hostPct}% - 2px)` }}
+              />
+            </div>
+            {inSurgeWindow && (
+              <div className="flex justify-center">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#0A0A0F] text-[10px] font-black tracking-wide shadow-lg">
+                  <Zap size={10} />{' '}
+                  {formatT(t.livePkFinalSurgeFull, {
+                    sec: pk.surgeWindowSec ?? 30,
+                    mult: surgeMultiplier,
+                  })}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Result Banner when Match Ends */}
         {pk.status === 'ended' && (
@@ -783,6 +966,66 @@ const StageRosterModal: React.FC<{
 };
 
 /**
+ * Compact Circular SVG Progress Ring Button for LIVE Gift Goals
+ */
+const GoalRingButton: React.FC<{
+  pct: number;
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  className?: string;
+}> = ({ pct, active, onClick, label, className = '' }) => {
+  const clamped = Math.max(0, Math.min(100, pct));
+  const radius = 14;
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (clamped / 100) * circumference;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`inline-flex items-center gap-1.5 min-h-[40px] pl-1.5 pr-2.5 py-1 rounded-full backdrop-blur-md border text-[11px] font-bold font-mono-num transition-all active:scale-95 cursor-pointer ${
+        active
+          ? 'bg-[#FFD166] text-[#090612] border-[#FFD166] shadow-[0_0_18px_rgba(255,209,102,0.45)]'
+          : 'bg-black/55 border-white/15 text-white hover:border-[#FFD166]/60'
+      } ${className}`}
+    >
+      <span className="relative w-7 h-7 flex items-center justify-center shrink-0">
+        <svg viewBox="0 0 36 36" className="w-7 h-7 -rotate-90" aria-hidden="true">
+          <circle
+            cx="18"
+            cy="18"
+            r={radius}
+            fill="none"
+            stroke={active ? 'rgba(9,6,18,0.2)' : 'rgba(255,255,255,0.18)'}
+            strokeWidth="3"
+          />
+          <circle
+            cx="18"
+            cy="18"
+            r={radius}
+            fill="none"
+            stroke={active ? '#090612' : '#FFD166'}
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeDasharray={circumference}
+            strokeDashoffset={strokeDashoffset}
+            className="transition-all duration-300"
+          />
+        </svg>
+        <Target
+          size={12}
+          className={`absolute ${active ? 'text-[#090612]' : 'text-[#FFD166]'}`}
+        />
+      </span>
+      <span>{clamped}%</span>
+    </button>
+  );
+};
+
+/**
  * Vertical Snap-Scroll LIVE Videos Feed for Viewers (launched when clicking Home -> LIVE)
  */
 export const LiveFeedScreen: React.FC<{
@@ -815,6 +1058,7 @@ export const LiveFeedScreen: React.FC<{
   } | null>(null);
   const [supportersSessionId, setSupportersSessionId] = useState<string | null>(null);
   const [stageSessionId, setStageSessionId] = useState<string | null>(null);
+  const [goalPopoverSessionId, setGoalPopoverSessionId] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<string | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
 
@@ -879,7 +1123,7 @@ export const LiveFeedScreen: React.FC<{
     triggerHaptic('tap', preferences.hapticsEnabled);
     setExtraLikes((prev) => ({ ...prev, [sessionId]: (prev[sessionId] ?? 0) + 1 }));
     const id = Date.now() + Math.random();
-    const rightOffset = 14 + Math.round(Math.random() * 26);
+    const rightOffset = 18 + Math.round(Math.random() * 24);
     setFloatingHearts((prev) => [...prev.slice(-8), { id, rightOffset }]);
     window.setTimeout(() => {
       setFloatingHearts((prev) => prev.filter((h) => h.id !== id));
@@ -889,384 +1133,377 @@ export const LiveFeedScreen: React.FC<{
   const activeStageSession =
     liveStreams.find((s) => s.id === stageSessionId) ?? null;
 
+  const activeLiveSession = liveStreams[activeIndex] ?? null;
+  const activeSessionChat = activeLiveSession ? getLiveChat(activeLiveSession.id) : [];
+  const activeGoalPct = activeLiveSession
+    ? Math.min(
+        100,
+        Math.round(
+          (activeLiveSession.giftGoalCurrent / Math.max(1, activeLiveSession.giftGoalTarget)) * 100
+        )
+      )
+    : 0;
+  const activeDraftText = activeLiveSession ? chatDrafts[activeLiveSession.id] ?? '' : '';
+
   return (
-    <div className="relative w-full h-full bg-black flex justify-center overflow-hidden">
-      <div className="relative w-full max-w-[460px] h-full bg-black md:my-2 md:h-[calc(100%-16px)] md:rounded-3xl md:border md:border-[var(--border-color)] overflow-hidden shadow-2xl">
-        {/* Top Overlay Header */}
-        <div className="absolute top-0 inset-x-0 z-30 px-3 pt-3 pb-1.5 space-y-2 pointer-events-none">
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => onNavigate({ name: 'Home' })}
-              className="pointer-events-auto inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-xs font-bold hover:bg-black/75 cursor-pointer whitespace-nowrap"
-            >
-              <ArrowLeft size={13} /> {t.liveFeedShortBtn}
-            </button>
-
-            <div className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F23868]/90 text-white text-xs font-extrabold shadow whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
-              <span>
-                {formatT(t.liveFeedTitleCount, { count: liveStreams.length })}
-              </span>
-            </div>
-
-            <div className="pointer-events-auto flex items-center gap-1.5">
+    <div className="relative w-full h-full bg-[#06040C] flex items-center justify-center overflow-hidden">
+      <div className="w-full h-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center lg:gap-6 lg:px-6">
+        {/* Vertical LIVE Video Stage */}
+        <div className="relative w-full max-w-[460px] h-full lg:h-[calc(100%-24px)] bg-black lg:rounded-3xl lg:border lg:border-white/15 overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
+          {/* Top Overlay Header (Mobile: Back button only; Desktop: Full controls + Categories) */}
+          <div className="absolute top-0 inset-x-0 z-30 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-black/75 via-black/30 to-transparent space-y-2.5 pointer-events-none">
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => onNavigate({ name: 'LiveDiscovery' })}
-                title={t.liveFeedBrowseAllTitle}
-                aria-label={t.liveFeedBrowseAll}
-                className="w-8 h-8 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:bg-black/75 cursor-pointer"
+                onClick={() => onNavigate({ name: 'Home' })}
+                className="pointer-events-auto inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white text-xs font-bold hover:bg-black/75 active:scale-95 transition-all cursor-pointer whitespace-nowrap shadow-lg"
               >
-                <LayoutGrid size={14} />
+                <ArrowLeft size={15} /> {t.liveFeedShortBtn}
               </button>
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'GoLivePreview' })}
-                title={t.liveGoLive}
-                aria-label={t.liveGoLive}
-                className="w-8 h-8 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] text-white flex items-center justify-center shadow cursor-pointer"
-              >
-                <Radio size={14} />
-              </button>
-            </div>
-          </div>
 
-          <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {['For You', 'Music', 'Travel', 'Gaming', 'Technology', 'Food', 'Comedy'].map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setSelectedCategory(cat);
-                  setActiveIndex(0);
-                }}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 backdrop-blur-md transition-colors cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-white text-black'
-                    : 'bg-black/50 border border-white/15 text-white/85 hover:text-white'
-                }`}
-              >
-                {cat === 'For You' ? t.liveFeedAll : translateLiveCategory(cat, t)}
-              </button>
-            ))}
-          </div>
-        </div>
+              <div className="hidden md:inline-flex pointer-events-auto items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold shadow-lg whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
+                <span>
+                  {formatT(t.liveFeedTitleCount, { count: liveStreams.length })}
+                </span>
+              </div>
 
-        {/* Desktop Up/Down Prev/Next Controls */}
-        {liveStreams.length > 1 && (
-          <div className="hidden md:flex flex-col gap-2 absolute right-3 top-1/2 -translate-y-1/2 z-30">
-            <button
-              type="button"
-              onClick={() => scrollToIndex(activeIndex - 1)}
-              disabled={activeIndex === 0}
-              aria-label={t.liveFeedPrevAria}
-              className="w-8 h-8 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center disabled:opacity-30 hover:bg-black/85 cursor-pointer"
-            >
-              <ChevronUp size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToIndex(activeIndex + 1)}
-              disabled={activeIndex >= liveStreams.length - 1}
-              aria-label={t.liveFeedNextAria}
-              className="w-8 h-8 rounded-full bg-black/60 border border-white/20 text-white flex items-center justify-center disabled:opacity-30 hover:bg-black/85 cursor-pointer"
-            >
-              <ChevronDown size={16} />
-            </button>
-          </div>
-        )}
-
-        {/* Snap Vertical LIVE Streams */}
-        {isLoadingStage ? (
-          <LiveSkeletonStage />
-        ) : liveStreams.length === 0 ? (
-          <div className="w-full h-full flex items-center justify-center p-6 bg-[var(--bg-primary)]">
-            <TikNpEmptyState
-              title={formatT(t.liveFeedEmptyCat, {
-                category: translateLiveCategory(selectedCategory, t),
-              })}
-              subtitle={t.liveFeedEmptySub}
-              actionLabel={t.liveFeedShowAll}
-              onAction={() => setSelectedCategory('For You')}
-            />
-          </div>
-        ) : (
-          <div
-            ref={containerRef}
-            onScroll={handleScroll}
-            className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"
-          >
-            {liveStreams.map((session, idx) => {
-              const creator = creatorsById[session.hostId];
-              const isMe = session.hostId === MY_USER_ID;
-              const isFollowing = creator?.isFollowing ?? false;
-              const isOnStage = session.participants.some((p) => p.userId === MY_USER_ID);
-              const chatMessages = getLiveChat(session.id).slice(-4);
-              const goalPct = Math.min(
-                100,
-                Math.round((session.giftGoalCurrent / Math.max(1, session.giftGoalTarget)) * 100)
-              );
-              const draftText = chatDrafts[session.id] ?? '';
-              const hasPk = Boolean(session.pkBattle?.isActive);
-
-              return (
-                <div
-                  key={session.id}
-                  className="relative w-full h-full snap-start shrink-0 overflow-hidden"
+              <div className="hidden md:flex pointer-events-auto items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ name: 'LiveDiscovery' })}
+                  title={t.liveFeedBrowseAllTitle}
+                  aria-label={t.liveFeedBrowseAll}
+                  className="w-10 h-10 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:bg-black/75 active:scale-95 transition-all cursor-pointer"
                 >
-                  {/* Video or Split-Screen PK Battle Stage */}
-                  {hasPk ? (
-                    <LivePkSplitStage
-                      session={session}
-                      isHost={isMe}
-                      filterPreset={session.filterPreset ?? 'Original'}
-                      onGiftSide={(side) => setGiftTarget({ session, pkSide: side })}
-                    />
-                  ) : (
-                    <>
-                      <TikNpVideoPlayer
-                        videoUri={DEMO_VIDEO_URL}
-                        genreKey={session.genreKey}
-                        filterPreset={session.filterPreset}
-                        isActive={idx === activeIndex}
-                        isMuted={isMuted}
-                        onToggleMute={() => setIsMuted((m) => !m)}
-                        onDoubleTapLike={() => triggerHeartReaction(session.id)}
-                      />
-                      <LiveTemplateOverlay templateId={session.templateId} />
-                    </>
-                  )}
+                  <LayoutGrid size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ name: 'GoLivePreview' })}
+                  title={t.liveGoLive}
+                  aria-label={t.liveGoLive}
+                  className="w-10 h-10 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] text-white flex items-center justify-center shadow-lg active:scale-95 transition-all cursor-pointer"
+                >
+                  <Radio size={16} />
+                </button>
+              </div>
+            </div>
 
-                  {/* Viewer LIVE Header Strip */}
-                  <div className="absolute top-[74px] inset-x-3 z-30 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="inline-flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 min-w-0">
-                        <CreatorAvatar
-                          displayName={session.hostName}
-                          size={30}
-                          isLive
-                          onClick={() =>
-                            isMe
-                              ? onNavigate({ name: 'Profile' })
-                              : onNavigate({ name: 'UserProfile', creatorId: session.hostId })
-                          }
-                        />
-                        <div className="min-w-0 text-white">
-                          <div className="flex items-center gap-1 text-xs font-bold truncate">
-                            <span className="truncate max-w-[88px]">{session.hostName}</span>
-                            {session.hostVerified && <VerifiedBadge size={11} />}
-                          </div>
-                          <div className="text-[10px] text-white/70 font-mono-num">
-                            {formatCompactCount(session.viewerCount + (extraLikes[session.id] ?? 0))}{' '}
-                            {t.liveViewers}
-                          </div>
-                        </div>
-                        {!isMe && creator && (
-                          <button
-                            type="button"
-                            onClick={() => toggleFollow(creator.id)}
-                            className={`ml-0.5 px-2 py-1 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer ${
-                              isFollowing
-                                ? 'bg-white/15 text-white'
-                                : 'bg-[#F23868] text-white'
-                            }`}
-                          >
-                            {isFollowing ? t.following : `+ ${t.follow}`}
-                          </button>
-                        )}
-                      </div>
+            <div className="hidden md:flex pointer-events-auto items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {['For You', 'Music', 'Travel', 'Gaming', 'Technology', 'Food', 'Comedy'].map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    setActiveIndex(0);
+                  }}
+                  className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap shrink-0 backdrop-blur-md transition-all cursor-pointer ${
+                    selectedCategory === cat
+                      ? 'bg-white text-black shadow-md'
+                      : 'bg-black/50 border border-white/15 text-white/80 hover:text-white'
+                  }`}
+                >
+                  {cat === 'For You' ? t.liveFeedAll : translateLiveCategory(cat, t)}
+                </button>
+              ))}
+            </div>
+          </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onNavigate({ name: 'LiveRoom', sessionId: session.id })
-                          }
-                          title={t.liveFeedOpenRoomTitle}
-                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-[10px] font-bold cursor-pointer"
-                        >
-                          {t.liveFeedRoomBtn}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setSupportersSessionId(session.id)}
-                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[#FFD166] text-[10px] font-bold cursor-pointer"
-                        >
-                          <Trophy size={11} /> {t.liveFeedTopBtn}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setStageSessionId(session.id)}
-                          className="inline-flex items-center gap-1 px-2 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[#25F4EE] text-[10px] font-bold cursor-pointer"
-                        >
-                          <Users size={11} /> {session.participants.length}/{session.maxParticipants}
-                        </button>
-                      </div>
-                    </div>
+          {/* Desktop Up/Down Prev/Next Controls */}
+          {liveStreams.length > 1 && (
+            <div className="hidden md:flex flex-col gap-2 absolute left-3 top-1/2 -translate-y-1/2 z-30">
+              <button
+                type="button"
+                onClick={() => scrollToIndex(activeIndex - 1)}
+                disabled={activeIndex === 0}
+                aria-label={t.liveFeedPrevAria}
+                className="w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white flex items-center justify-center disabled:opacity-30 hover:bg-black/85 cursor-pointer"
+              >
+                <ChevronUp size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToIndex(activeIndex + 1)}
+                disabled={activeIndex >= liveStreams.length - 1}
+                aria-label={t.liveFeedNextAria}
+                className="w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white flex items-center justify-center disabled:opacity-30 hover:bg-black/85 cursor-pointer"
+              >
+                <ChevronDown size={16} />
+              </button>
+            </div>
+          )}
 
-                    {/* Gift Goal & Stream Title Bar (hidden during PK bar overlap, replaced cleanly below PK bar) */}
-                    {!hasPk && (
-                      <div className="px-3 py-1.5 rounded-2xl bg-black/50 backdrop-blur-md border border-white/15 text-white space-y-1">
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-semibold truncate">{session.title}</span>
-                          <span className="font-mono-num font-bold text-[#FFD166] shrink-0">
-                            {session.giftGoalCurrent.toLocaleString()}/{session.giftGoalTarget.toLocaleString()}
-                          </span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#FFD166] to-[#F23868] transition-all"
-                            style={{ width: `${goalPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
+          {/* Snap Vertical LIVE Streams */}
+          {isLoadingStage ? (
+            <LiveSkeletonStage />
+          ) : liveStreams.length === 0 ? (
+            <div className="w-full h-full flex items-center justify-center p-6 bg-[var(--bg-primary)]">
+              <TikNpEmptyState
+                title={formatT(t.liveFeedEmptyCat, {
+                  category: translateLiveCategory(selectedCategory, t),
+                })}
+                subtitle={t.liveFeedEmptySub}
+                actionLabel={t.liveFeedShowAll}
+                onAction={() => setSelectedCategory('For You')}
+              />
+            </div>
+          ) : (
+            <div
+              ref={containerRef}
+              onScroll={handleScroll}
+              className="w-full h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar"
+            >
+              {liveStreams.map((session, idx) => {
+                const creator = creatorsById[session.hostId];
+                const isMe = session.hostId === MY_USER_ID;
+                const isFollowing = creator?.isFollowing ?? false;
+                const isOnStage = session.participants.some((p) => p.userId === MY_USER_ID);
+                const chatMessages = getLiveChat(session.id).slice(-4);
+                const goalPct = Math.min(
+                  100,
+                  Math.round((session.giftGoalCurrent / Math.max(1, session.giftGoalTarget)) * 100)
+                );
+                const draftText = chatDrafts[session.id] ?? '';
+                const hasPk = Boolean(session.pkBattle?.isActive);
+                const isGoalOpen = goalPopoverSessionId === session.id;
 
-                    {/* Pinned Studio Notice or Live Poll */}
-                    {!hasPk && session.pinnedNotice && (
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] text-white/90 max-w-full truncate">
-                        <Pin size={10} className="text-[#FFD166] shrink-0" />
-                        <span className="truncate">{session.pinnedNotice}</span>
-                      </div>
-                    )}
-
-                    {session.activePoll && (
-                      <LivePollWidget
+                return (
+                  <div
+                    key={session.id}
+                    className="relative w-full h-full snap-start shrink-0 overflow-hidden"
+                  >
+                    {/* Video or Split-Screen PK Battle Stage */}
+                    {hasPk ? (
+                      <LivePkSplitStage
                         session={session}
                         isHost={isMe}
-                        onVote={(optIdx) => voteLivePoll(session.id, optIdx)}
+                        filterPreset={session.filterPreset ?? 'Original'}
+                        hasRightToolRail
+                        boostBottomClass="bottom-[196px]"
+                        onGiftSide={(side) => setGiftTarget({ session, pkSide: side })}
                       />
+                    ) : (
+                      <>
+                        <TikNpVideoPlayer
+                          videoUri={DEMO_VIDEO_URL}
+                          genreKey={session.genreKey}
+                          filterPreset={session.filterPreset}
+                          isActive={idx === activeIndex}
+                          isMuted={isMuted}
+                          onToggleMute={() => setIsMuted((m) => !m)}
+                          onDoubleTapLike={() => triggerHeartReaction(session.id)}
+                          unmuteHint={t.feedTapUnmute}
+                          muteClassName="top-[116px] md:top-[188px] left-3"
+                        />
+                        <LiveTemplateOverlay templateId={session.templateId} />
+                      </>
                     )}
-                  </div>
 
-                  {/* Floating Hearts Burst */}
-                  {idx === activeIndex &&
-                    floatingHearts.map((heart) => (
-                      <div
-                        key={heart.id}
-                        className="absolute bottom-24 z-30 pointer-events-none animate-heart-burst text-[#F23868]"
-                        style={{ right: heart.rightOffset }}
-                      >
-                        <Heart size={28} fill="#F23868" />
-                      </div>
-                    ))}
-
-                  {/* Bottom Viewer Overlay: Floating LIVE Chat + Interactive Dock */}
-                  <div className="absolute bottom-4 inset-x-3 z-30 space-y-2">
-                    <div className="max-w-[82%] space-y-1 pointer-events-none">
-                      {chatMessages.map((msg) => (
-                        <div
-                          key={msg.id}
-                          className={`inline-block px-3 py-1 rounded-2xl text-xs backdrop-blur-md ${
-                            msg.isGift
-                              ? 'bg-gradient-to-r from-[#FFD166]/35 to-[#F23868]/40 border border-[#FFD166]/50 text-white'
-                              : 'bg-black/45 border border-white/10 text-white/95'
-                          }`}
-                        >
-                          <span className="font-bold text-[#25F4EE] mr-1.5">
-                            @{msg.senderName}
-                          </span>
-                          {msg.giftEmoji && <span className="mr-1">{msg.giftEmoji}</span>}
-                          <span>{msg.message}</span>
+                    {/* Viewer LIVE Host Strip (Spacious & Uncluttered) */}
+                    <div className="absolute top-[60px] md:top-[96px] inset-x-3 z-30 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-2 pl-1.5 pr-2 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/15 min-w-0 shadow-lg">
+                          <CreatorAvatar
+                            displayName={session.hostName}
+                            size={32}
+                            isLive
+                            onClick={() =>
+                              isMe
+                                ? onNavigate({ name: 'Profile' })
+                                : onNavigate({ name: 'UserProfile', creatorId: session.hostId })
+                            }
+                          />
+                          <div className="min-w-0 text-white">
+                            <div className="flex items-center gap-1 text-xs font-bold truncate">
+                              <span className="truncate max-w-[120px] sm:max-w-[140px]">
+                                {session.hostName}
+                              </span>
+                              {session.hostVerified && <VerifiedBadge size={11} />}
+                            </div>
+                            <div className="flex items-center gap-1 text-[10px] text-white/75 font-mono-num">
+                              <Eye size={10} className="text-[#25F4EE]" />
+                              <span>
+                                {formatCompactCount(
+                                  session.viewerCount + (extraLikes[session.id] ?? 0)
+                                )}
+                              </span>
+                              <span className="hidden sm:inline">{t.liveViewers}</span>
+                            </div>
+                          </div>
+                          {!isMe && creator && (
+                            <button
+                              type="button"
+                              onClick={() => toggleFollow(creator.id)}
+                              className={`ml-0.5 min-h-[30px] px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all active:scale-95 cursor-pointer ${
+                                isFollowing
+                                  ? 'bg-white/15 text-white hover:bg-white/25'
+                                  : 'bg-[#F23868] text-white shadow-[0_0_12px_rgba(242,56,104,0.45)]'
+                              }`}
+                            >
+                              {isFollowing ? t.following : `+ ${t.follow}`}
+                            </button>
+                          )}
                         </div>
-                      ))}
-                    </div>
 
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!draftText.trim()) return;
-                        sendLiveChat(session.id, draftText);
-                        setChatDrafts((prev) => ({ ...prev, [session.id]: '' }));
-                      }}
-                      className="flex items-center gap-1.5"
-                    >
-                      <input
-                        type="text"
-                        value={draftText}
-                        onChange={(e) =>
-                          setChatDrafts((prev) => ({ ...prev, [session.id]: e.target.value }))
-                        }
-                        placeholder={formatT(t.liveFeedCommentAs, {
-                          username: preferences.myUsername,
-                        })}
-                        className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-xs text-white placeholder:text-white/65 focus:outline-none focus:border-[#25F4EE]"
-                      />
-                      {draftText.trim() && (
-                        <button
-                          type="submit"
-                          aria-label={t.send}
-                          className="w-9 h-9 rounded-full bg-[#F23868] text-white flex items-center justify-center shrink-0 cursor-pointer"
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!hasPk && (
+                            <GoalRingButton
+                              pct={goalPct}
+                              active={isGoalOpen}
+                              label={t.liveGoal}
+                              className="md:hidden"
+                              onClick={() =>
+                                setGoalPopoverSessionId((prev) =>
+                                  prev === session.id ? null : session.id
+                                )
+                              }
+                            />
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigate({ name: 'LiveRoom', sessionId: session.id })
+                            }
+                            title={t.liveFeedOpenRoomTitle}
+                            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-xs font-bold hover:border-[#25F4EE]/60 active:scale-95 transition-all cursor-pointer shadow-lg"
+                          >
+                            <Radio size={13} className="text-[#25F4EE]" />
+                            <span>{t.liveFeedRoomBtn}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Gift Goal & Pinned Studio Notice Card (Desktop always shown; Mobile shown when Goal icon tapped) */}
+                      {!hasPk && (
+                        <div
+                          className={`${
+                            isGoalOpen ? 'block gift-pop-3d' : 'hidden md:block'
+                          } p-3 rounded-2xl bg-[#100C1E]/88 backdrop-blur-xl border border-white/15 text-white space-y-2 shadow-2xl`}
                         >
-                          <Send size={14} />
-                        </button>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-white leading-snug line-clamp-1">
+                                {session.title}
+                              </div>
+                              <div className="flex items-center gap-2 mt-0.5 text-[11px] text-white/70">
+                                <span>{translateLiveCategory(session.category, t)}</span>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-mono-num font-bold text-[#FFD166]">
+                                  {session.giftGoalCurrent.toLocaleString()} /{' '}
+                                  {session.giftGoalTarget.toLocaleString()} {t.coins}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  triggerHaptic('gift', preferences.hapticsEnabled);
+                                  sendGift({
+                                    gift: GIFT_CATALOG[0],
+                                    recipientName: session.hostName,
+                                    recipientUsername: session.hostUsername,
+                                    liveSessionId: session.id,
+                                    quantity: 1,
+                                  });
+                                }}
+                                title={t.liveQuickChiyaTitle}
+                                className="min-h-[30px] px-2.5 py-1 rounded-full bg-[#FFD166]/20 border border-[#FFD166]/50 text-[#FFD166] text-[11px] font-bold hover:bg-[#FFD166]/30 cursor-pointer whitespace-nowrap"
+                              >
+                                ☕ +{GIFT_CATALOG[0].coinCost}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setGoalPopoverSessionId(null)}
+                                aria-label={t.close}
+                                className="md:hidden w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+                              >
+                                <X size={13} />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-[#FFD166] via-[#FF7B54] to-[#F23868] transition-all duration-300"
+                              style={{ width: `${goalPct}%` }}
+                            />
+                          </div>
+
+                          {session.pinnedNotice && (
+                            <div className="flex items-center gap-1.5 pt-1 border-t border-white/10 text-[11px] text-white/85">
+                              <Pin size={11} className="text-[#FFD166] shrink-0" />
+                              <span className="truncate">{session.pinnedNotice}</span>
+                            </div>
+                          )}
+                        </div>
                       )}
 
+                      {session.activePoll && (
+                        <LivePollWidget
+                          session={session}
+                          isHost={isMe}
+                          onVote={(optIdx) => voteLivePoll(session.id, optIdx)}
+                        />
+                      )}
+                    </div>
+
+                    {/* Right Ergonomic Action Rail (44px Hit Targets) */}
+                    <div className="absolute right-2.5 bottom-[88px] z-30 flex flex-col items-center gap-2.5 text-white">
                       <button
                         type="button"
-                        onClick={() =>
-                          isOnStage ? leaveLiveStage(session.id) : joinLiveStageAsGuest(session.id)
-                        }
-                        className={`px-2.5 h-9 rounded-full backdrop-blur-md border text-[11px] font-bold shrink-0 cursor-pointer whitespace-nowrap ${
-                          isOnStage
-                            ? 'bg-[#EF4444]/30 border-[#EF4444]/60 text-white'
-                            : 'bg-black/55 border-white/20 text-[#25F4EE]'
-                        }`}
+                        onClick={() => setSupportersSessionId(session.id)}
+                        className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                       >
-                        {isOnStage ? t.liveFeedOnStageBtn : t.liveFeedJoinStageBtn}
+                        <span className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center text-[#FFD166] shadow-lg group-hover:border-[#FFD166]/60 transition-colors">
+                          <Trophy size={18} />
+                        </span>
+                        <span className="text-[10px] font-bold drop-shadow">
+                          {t.liveFeedTopBtn}
+                        </span>
                       </button>
 
                       <button
                         type="button"
-                        onClick={() =>
-                          sendGift({
-                            gift: GIFT_CATALOG[0],
-                            recipientName: session.hostName,
-                            recipientUsername: session.hostUsername,
-                            liveSessionId: session.id,
-                            quantity: 1,
-                          })
-                        }
-                        title={t.liveQuickChiyaTitle}
-                        className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-[#FFD166]/40 text-sm flex items-center justify-center shrink-0 hover:scale-105 transition-transform cursor-pointer"
+                        onClick={() => setStageSessionId(session.id)}
+                        className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                       >
-                        ☕
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          sendGift({
-                            gift: GIFT_CATALOG[2],
-                            recipientName: session.hostName,
-                            recipientUsername: session.hostUsername,
-                            liveSessionId: session.id,
-                            quantity: 1,
-                          })
-                        }
-                        title={t.liveQuickRoseTitle}
-                        className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-[#F23868]/50 text-sm flex items-center justify-center shrink-0 hover:scale-105 transition-transform cursor-pointer"
-                      >
-                        🌹
+                        <span className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center text-[#25F4EE] shadow-lg group-hover:border-[#25F4EE]/60 transition-colors">
+                          <Users size={18} />
+                        </span>
+                        <span className="text-[10px] font-bold font-mono-num drop-shadow">
+                          {session.participants.length}/{session.maxParticipants}
+                        </span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setGiftTarget({ session })}
                         aria-label={t.feedSendGift}
-                        className="w-9 h-9 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] border border-[#FFD166]/60 text-white flex items-center justify-center shrink-0 shadow-lg cursor-pointer"
+                        className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                       >
-                        <Gift size={16} className="text-[#FFD166]" />
+                        <span className="w-11 h-11 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] border border-[#FFD166]/70 flex items-center justify-center shadow-[0_8px_20px_rgba(242,56,104,0.45)] group-hover:scale-105 transition-transform">
+                          <Gift size={19} className="text-[#FFD166]" />
+                        </span>
+                        <span className="text-[10px] font-bold drop-shadow">
+                          {t.feedSendGift}
+                        </span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => triggerHeartReaction(session.id)}
                         aria-label={t.liveSendHeartAria}
-                        className="w-9 h-9 rounded-full bg-[#F23868]/30 backdrop-blur-md border border-[#F23868]/60 text-[#F23868] flex items-center justify-center shrink-0 cursor-pointer"
+                        className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                       >
-                        <Heart size={16} fill="currentColor" />
+                        <span className="w-11 h-11 rounded-full bg-[#F23868]/25 backdrop-blur-md border border-[#F23868]/55 text-[#F23868] flex items-center justify-center shadow-lg">
+                          <Heart size={19} fill="currentColor" />
+                        </span>
+                        <span className="text-[10px] font-bold font-mono-num drop-shadow">
+                          {formatCompactCount(session.viewerCount + (extraLikes[session.id] ?? 0))}
+                        </span>
                       </button>
 
                       <button
@@ -1282,24 +1519,260 @@ export const LiveFeedScreen: React.FC<{
                           });
                         }}
                         aria-label={t.liveShareStreamAria}
-                        className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                        className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                       >
-                        <Share2 size={14} />
+                        <span className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-[#25F4EE] flex items-center justify-center shadow-lg">
+                          <Share2 size={17} />
+                        </span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setReportTarget(`LIVE stream @${session.hostUsername}`)}
                         aria-label={t.liveReportStreamAria}
-                        className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white/75 hover:text-[#EF4444] flex items-center justify-center shrink-0 cursor-pointer"
+                        className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-white/75 hover:text-[#EF4444] flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
                       >
-                        <Flag size={13} />
+                        <Flag size={14} />
                       </button>
-                    </form>
+                    </div>
+
+                    {/* Floating Hearts Burst */}
+                    {idx === activeIndex &&
+                      floatingHearts.map((heart) => (
+                        <div
+                          key={heart.id}
+                          className="absolute bottom-28 z-30 pointer-events-none animate-heart-burst text-[#F23868]"
+                          style={{ right: heart.rightOffset }}
+                        >
+                          <Heart size={28} fill="#F23868" />
+                        </div>
+                      ))}
+
+                    {/* Bottom Scrim */}
+                    <div className="absolute inset-x-0 bottom-0 h-56 pointer-events-none bg-gradient-to-t from-black/90 via-black/45 to-transparent z-20" />
+
+                    {/* Bottom Viewer Overlay: Floating LIVE Chat + Clean Composer Dock */}
+                    <div className="absolute bottom-[max(14px,env(safe-area-inset-bottom))] inset-x-3 z-30 space-y-2.5">
+                      <div className="max-w-[78%] lg:hidden space-y-1.5 pointer-events-none [mask-image:linear-gradient(to_bottom,transparent,black_24%)]">
+                        {chatMessages.map((msg) => (
+                          <div
+                            key={msg.id}
+                            className={`inline-block px-3 py-1.5 rounded-2xl text-xs backdrop-blur-md shadow-sm ${
+                              msg.isGift
+                                ? 'bg-gradient-to-r from-[#FFD166]/35 to-[#F23868]/45 border border-[#FFD166]/55 text-white'
+                                : 'bg-black/45 border border-white/10 text-white/95'
+                            }`}
+                          >
+                            <span className="font-bold text-[#25F4EE] mr-1.5">
+                              @{msg.senderName}
+                            </span>
+                            {msg.giftEmoji && <span className="mr-1">{msg.giftEmoji}</span>}
+                            <span>{msg.message}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!draftText.trim()) return;
+                          sendLiveChat(session.id, draftText);
+                          setChatDrafts((prev) => ({ ...prev, [session.id]: '' }));
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <input
+                          type="text"
+                          value={draftText}
+                          onChange={(e) =>
+                            setChatDrafts((prev) => ({ ...prev, [session.id]: e.target.value }))
+                          }
+                          placeholder={formatT(t.liveFeedCommentAs, {
+                            username: preferences.myUsername,
+                          })}
+                          className="flex-1 min-w-0 h-11 px-4 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-xs text-white placeholder:text-white/60 focus:outline-none focus:border-[#25F4EE]"
+                        />
+                        {draftText.trim() && (
+                          <button
+                            type="submit"
+                            aria-label={t.send}
+                            className="w-11 h-11 rounded-full bg-[#F23868] text-white flex items-center justify-center shrink-0 shadow-lg active:scale-95 transition-transform cursor-pointer"
+                          >
+                            <Send size={16} />
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            isOnStage ? leaveLiveStage(session.id) : joinLiveStageAsGuest(session.id)
+                          }
+                          className={`px-3.5 h-11 rounded-full backdrop-blur-md border text-xs font-bold shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
+                            isOnStage
+                              ? 'bg-[#EF4444]/30 border-[#EF4444]/60 text-white'
+                              : 'bg-black/55 border-white/15 text-[#25F4EE] hover:border-[#25F4EE]/50'
+                          }`}
+                        >
+                          {isOnStage ? t.liveFeedOnStageBtn : t.liveFeedJoinStageBtn}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('gift', preferences.hapticsEnabled);
+                            sendGift({
+                              gift: GIFT_CATALOG[0],
+                              recipientName: session.hostName,
+                              recipientUsername: session.hostUsername,
+                              liveSessionId: session.id,
+                              quantity: 1,
+                            });
+                          }}
+                          title={t.liveQuickChiyaTitle}
+                          className="w-11 h-11 rounded-full bg-black/55 backdrop-blur-md border border-[#FFD166]/45 text-base flex items-center justify-center shrink-0 active:scale-90 transition-transform cursor-pointer"
+                        >
+                          ☕
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerHaptic('gift', preferences.hapticsEnabled);
+                            sendGift({
+                              gift: GIFT_CATALOG[2],
+                              recipientName: session.hostName,
+                              recipientUsername: session.hostUsername,
+                              liveSessionId: session.id,
+                              quantity: 1,
+                            });
+                          }}
+                          title={t.liveQuickRoseTitle}
+                          className="w-11 h-11 rounded-full bg-black/55 backdrop-blur-md border border-[#F23868]/50 text-base flex items-center justify-center shrink-0 active:scale-90 transition-transform cursor-pointer"
+                        >
+                          🌹
+                        </button>
+                      </form>
+                    </div>
                   </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Desktop Companion Live Chat & Stage Deck */}
+        {activeLiveSession && (
+          <div className="hidden lg:flex flex-col w-[390px] h-[calc(100%-24px)] rounded-3xl bg-[#140F24]/95 border border-white/10 text-white overflow-hidden shadow-2xl">
+            <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <LivePulseBadge label={t.live} />
+                  <span className="text-xs text-white/70 truncate">
+                    {translateLiveCategory(activeLiveSession.category, t)} ·{' '}
+                    <span className="font-mono-num">
+                      {formatCompactCount(activeLiveSession.viewerCount)}
+                    </span>
+                  </span>
                 </div>
-              );
-            })}
+                <div className="font-display font-bold text-sm text-white mt-1.5 truncate">
+                  {activeLiveSession.title}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onNavigate({ name: 'LiveRoom', sessionId: activeLiveSession.id })
+                }
+                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {t.liveFeedRoomBtn}
+              </button>
+            </div>
+
+            {/* Live Goal Summary inside Desktop Panel */}
+            <div className="px-5 py-3.5 border-b border-white/10 bg-black/25 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-white/80">{t.liveGoal}</span>
+                <span className="font-mono-num font-bold text-[#FFD166]">
+                  {activeLiveSession.giftGoalCurrent.toLocaleString()} /{' '}
+                  {activeLiveSession.giftGoalTarget.toLocaleString()} {t.coins} ({activeGoalPct}%)
+                </span>
+              </div>
+              <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#FFD166] via-[#FF7B54] to-[#F23868] transition-all duration-300"
+                  style={{ width: `${activeGoalPct}%` }}
+                />
+              </div>
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setGiftTarget({ session: activeLiveSession })}
+                  className="flex-1 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Gift size={13} className="text-[#FFD166]" /> {t.feedSendGift}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStageSessionId(activeLiveSession.id)}
+                  className="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center gap-1.5 font-mono-num cursor-pointer"
+                >
+                  <Users size={13} className="text-[#25F4EE]" />
+                  {activeLiveSession.participants.length}/{activeLiveSession.maxParticipants}
+                </button>
+              </div>
+            </div>
+
+            {/* Full Scrollable Live Chat Stream */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              {activeSessionChat.map((msg) => (
+                <div
+                  key={msg.id}
+                  className={`px-3 py-2 rounded-2xl text-xs ${
+                    msg.isGift
+                      ? 'bg-gradient-to-r from-[#FFD166]/20 to-[#F23868]/25 border border-[#FFD166]/45 text-white'
+                      : 'bg-white/5 border border-white/10 text-white/95'
+                  }`}
+                >
+                  <span className="font-bold text-[#25F4EE] mr-1.5">@{msg.senderName}</span>
+                  {msg.giftEmoji && <span className="mr-1">{msg.giftEmoji}</span>}
+                  <span>{msg.message}</span>
+                </div>
+              ))}
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!activeDraftText.trim()) return;
+                sendLiveChat(activeLiveSession.id, activeDraftText);
+                setChatDrafts((prev) => ({ ...prev, [activeLiveSession.id]: '' }));
+              }}
+              className="p-3.5 border-t border-white/10 bg-black/35 flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={activeDraftText}
+                onChange={(e) =>
+                  setChatDrafts((prev) => ({
+                    ...prev,
+                    [activeLiveSession.id]: e.target.value,
+                  }))
+                }
+                placeholder={formatT(t.liveFeedCommentAs, {
+                  username: preferences.myUsername,
+                })}
+                className="flex-1 px-3.5 py-2.5 rounded-full bg-white/10 border border-white/15 text-xs text-white placeholder:text-white/55 focus:outline-none focus:border-[#25F4EE]"
+              />
+              <button
+                type="submit"
+                disabled={!activeDraftText.trim()}
+                aria-label={t.send}
+                className="w-10 h-10 rounded-full bg-[#F23868] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+              >
+                <Send size={14} />
+              </button>
+            </form>
           </div>
         )}
       </div>
@@ -1366,30 +1839,35 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
     [state.liveSessions]
   );
 
+  const totalLiveViewers = useMemo(
+    () => activeRankedStreams.reduce((sum, item) => sum + item.session.viewerCount, 0),
+    [activeRankedStreams]
+  );
+
   return (
-    <div className="max-w-5xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
             {t.liveDiscoveryTitle}
           </h1>
-          <p className="text-xs text-[var(--text-secondary)]">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
             {t.liveHubSub}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => onNavigate({ name: 'LiveFeed' })}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] card-3d whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] card-3d whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Eye size={14} className="text-[#25F4EE]" />{' '}
+            <Eye size={15} className="text-[#25F4EE]" />{' '}
             {t.liveWatchAll}
           </button>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'GoLivePreview' })}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-bold btn-3d whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-bold btn-3d whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Radio size={15} /> {t.liveGoLive}
           </button>
@@ -1397,22 +1875,38 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
       </div>
 
       {/* Hero Portal Card */}
-      <div className="relative rounded-3xl overflow-hidden border border-[var(--border-color)] bg-black min-h-[190px] flex items-end p-6 card-3d">
+      <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#090612] min-h-[210px] flex items-end p-6 sm:p-8 card-3d">
         <img
           src="/assets/images/img_live_portal.jpg"
           alt="TikNP LIVE Portal"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover opacity-75"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-transparent" />
-        <div className="relative z-10 max-w-lg space-y-2 text-white">
-          <LivePulseBadge label={t.liveDiscoveryHeroBadge} />
-          <h2 className="font-display text-xl sm:text-2xl font-extrabold">
-            {t.liveHubHeroTitle}
-          </h2>
-          <p className="text-xs text-white/80">
-            {t.liveHubHeroSub}
-          </p>
+        <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-black/20" />
+        <div className="relative z-10 w-full flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-white">
+          <div className="max-w-xl space-y-2.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <LivePulseBadge label={t.liveDiscoveryHeroBadge} />
+              <span className="text-xs text-white/75 font-mono-num">
+                {activeRankedStreams.length} {t.liveNow} · {formatCompactCount(totalLiveViewers)}{' '}
+                {t.liveViewers}
+              </span>
+            </div>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold leading-tight [text-wrap:balance]">
+              {t.liveHubHeroTitle}
+            </h2>
+            <p className="text-xs sm:text-sm text-white/80 max-w-lg">
+              {t.liveHubHeroSub}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'LiveFeed' })}
+            className="self-start sm:self-end inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-full bg-white text-[#090612] text-xs font-extrabold shadow-xl hover:bg-[#25F4EE] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Radio size={15} className="text-[#F23868]" />
+            <span>{t.liveWatchAll}</span>
+          </button>
         </div>
       </div>
 
@@ -1423,7 +1917,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
             key={cat}
             type="button"
             onClick={() => setSelectedCategory(cat)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               selectedCategory === cat
                 ? 'bg-[var(--accent)] text-white btn-3d'
                 : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -1435,10 +1929,12 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
       </div>
 
       {/* Active Streams */}
-      <section className="space-y-3">
-        <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
-          {t.liveNow} ({activeRankedStreams.length})
-        </h3>
+      <section className="space-y-4">
+        <div className="flex items-baseline justify-between">
+          <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
+            {t.liveNow} ({activeRankedStreams.length})
+          </h3>
+        </div>
         {activeRankedStreams.length === 0 ? (
           <TikNpEmptyState
             title={formatT(t.liveFeedEmptyCat, {
@@ -1449,7 +1945,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
             onAction={() => setSelectedCategory('For You')}
           />
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 scene-3d">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 scene-3d">
             {activeRankedStreams.map(({ session, reasonTag }) => {
               const goalPct = Math.min(
                 100,
@@ -1461,32 +1957,38 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                   key={session.id}
                   type="button"
                   onClick={() => onNavigate({ name: 'LiveFeed', initialSessionId: session.id })}
-                  className="rounded-3xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-left card-3d cursor-pointer group"
+                  className="rounded-3xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-left card-3d cursor-pointer group flex flex-col"
                 >
-                  <div className="relative h-44 bg-black">
+                  <div className="relative h-52 w-full bg-black overflow-hidden">
                     <img
                       src={getGenreCoverUrl(session.genreKey)}
                       alt={session.title}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/35" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/35" />
                     <div className="absolute top-3 left-3 flex items-center gap-1.5">
                       <LivePulseBadge label={t.live} />
                       {isPk && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-[10px] font-extrabold">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-[10px] font-extrabold shadow">
                           <Swords size={10} /> PK
                         </span>
                       )}
-                      <span className="px-2.5 py-0.5 rounded-full bg-black/60 text-white text-[11px] font-semibold">
-                        {translateLiveCategory(session.category, t)}
-                      </span>
                     </div>
-                    <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/60 text-white text-xs font-mono-num font-bold flex items-center gap-1">
-                      <Eye size={12} /> {formatCompactCount(session.viewerCount)}
+                    <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md text-white text-xs font-mono-num font-bold flex items-center gap-1">
+                      <Eye size={12} className="text-[#25F4EE]" />{' '}
+                      {formatCompactCount(session.viewerCount)}
                     </div>
-                    <div className="absolute bottom-3 inset-x-3 text-white space-y-1">
-                      <div className="font-display font-bold text-sm line-clamp-1">
+                    <div className="absolute bottom-3.5 inset-x-4 text-white space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-bold text-[#25F4EE]">
+                          {translateLiveCategory(session.category, t)}
+                        </span>
+                        <span className="font-mono-num font-bold text-[#FFD166]">
+                          {goalPct}%
+                        </span>
+                      </div>
+                      <div className="font-display font-bold text-sm leading-snug line-clamp-1">
                         {session.title}
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-white/20 overflow-hidden">
@@ -1497,9 +1999,9 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                       </div>
                     </div>
                   </div>
-                  <div className="p-3.5 flex items-center justify-between gap-3">
+                  <div className="p-4 flex items-center justify-between gap-3 w-full">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <CreatorAvatar displayName={session.hostName} size={36} isLive />
+                      <CreatorAvatar displayName={session.hostName} size={38} isLive />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1 text-sm font-bold text-[var(--text-primary)] truncate">
                           <span className="truncate">{session.hostName}</span>
@@ -1523,20 +2025,20 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
       </section>
 
       {/* Scheduled Streams */}
-      <section className="space-y-3">
-        <h3 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-          <Calendar size={16} className="text-[#25F4EE]" /> {t.liveScheduled}
+      <section className="space-y-4">
+        <h3 className="font-display text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+          <Calendar size={18} className="text-[#25F4EE]" /> {t.liveScheduled}
         </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {scheduledStreams.map((s) => {
             const reminded = Boolean(reminders[s.id]);
             return (
               <div
                 key={s.id}
-                className="p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] flex items-center justify-between gap-3"
+                className="p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] flex items-center justify-between gap-3 hover:border-[#25F4EE]/50 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <CreatorAvatar displayName={s.hostName} size={42} />
+                  <CreatorAvatar displayName={s.hostName} size={44} />
                   <div className="min-w-0">
                     <div className="text-sm font-bold text-[var(--text-primary)] truncate">
                       {s.title}
@@ -1544,8 +2046,8 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                     <div className="text-xs text-[#25F4EE] font-semibold mt-0.5">
                       {s.scheduledTimeLabel}
                     </div>
-                    <div className="text-[11px] text-[var(--text-secondary)]">
-                      @{s.hostUsername} • {translateLiveCategory(s.category, t)}
+                    <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                      @{s.hostUsername} · {translateLiveCategory(s.category, t)}
                     </div>
                   </div>
                 </div>
@@ -1559,10 +2061,10 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                         : formatT(t.liveReminderSetFor, { username: s.hostUsername })
                     );
                   }}
-                  className={`px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[40px] px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     reminded
                       ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/40'
-                      : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]'
+                      : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent)]'
                   }`}
                 >
                   {reminded ? t.liveRemindedBtn : t.liveRemindMeBtn}
@@ -1597,6 +2099,7 @@ export const LiveRoomScreen: React.FC<{
     endLiveBroadcast,
     updateLiveRoomSettings,
     startPkBattle,
+    boostPkScore,
     endPkBattle,
     launchLivePoll,
     voteLivePoll,
@@ -1628,6 +2131,7 @@ export const LiveRoomScreen: React.FC<{
   const [pendingInviteChallenger, setPendingInviteChallenger] = useState<CreatorProfile | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
   const [leadChangedPulse, setLeadChangedPulse] = useState(false);
+  const [showMobileGoal, setShowMobileGoal] = useState(false);
 
   // Studio control form states
   const [titleDraft, setTitleDraft] = useState(session?.title ?? '');
@@ -1647,9 +2151,97 @@ export const LiveRoomScreen: React.FC<{
     isPowerSaving
   );
 
+  // Host real camera & microphone states inside LIVE Studio Room
+  const [hostCamActive, setHostCamActive] = useState(false);
+  const [hostFacingMode, setHostFacingMode] = useState<'user' | 'environment'>('user');
+  const [hostHasAudio, setHostHasAudio] = useState(false);
+  const [hostMicLevel, setHostMicLevel] = useState(0);
+  const [hostPermDenied, setHostPermDenied] = useState(false);
+  const [hostStream, setHostStream] = useState<MediaStream | null>(null);
+  const hostVideoRef = useRef<HTMLVideoElement | null>(null);
+  const hostStreamRef = useRef<MediaStream | null>(null);
+  const hostMicStopRef = useRef<(() => void) | null>(null);
+  const hostMountedRef = useRef(true);
+
   const prevLeaderRef = useRef<'host' | 'opponent' | 'tie' | null>(null);
   const prevSurgeRef = useRef<boolean>(false);
   const prevPkStatusRef = useRef<'active' | 'ended' | null>(null);
+
+  useEffect(() => {
+    hostMountedRef.current = true;
+    return () => {
+      hostMountedRef.current = false;
+      hostMicStopRef.current?.();
+      stopMediaStream(hostStreamRef.current);
+      hostStreamRef.current = null;
+    };
+  }, []);
+
+  const stopHostMedia = () => {
+    hostMicStopRef.current?.();
+    hostMicStopRef.current = null;
+    stopMediaStream(hostStreamRef.current);
+    hostStreamRef.current = null;
+    setHostStream(null);
+    setHostCamActive(false);
+    setHostHasAudio(false);
+    setHostMicLevel(0);
+  };
+
+  const startHostMedia = async (overrideFacing?: 'user' | 'environment') => {
+    const targetFacing = overrideFacing ?? hostFacingMode;
+    hostMicStopRef.current?.();
+    hostMicStopRef.current = null;
+    stopMediaStream(hostStreamRef.current);
+
+    const res = await requestDeviceStream({
+      video: true,
+      audio: true,
+      facingMode: targetFacing,
+    });
+    if (!hostMountedRef.current) {
+      stopMediaStream(res.stream);
+      return;
+    }
+
+    if (!res.stream || (!res.hasVideo && !res.hasAudio)) {
+      setHostStream(null);
+      setHostCamActive(false);
+      setHostHasAudio(false);
+      if (res.errorKind === 'denied') {
+        setHostPermDenied(true);
+        showMessage(t.permDeniedHint);
+      } else {
+        showMessage(t.createCamUnavailable);
+      }
+      return;
+    }
+
+    hostStreamRef.current = res.stream;
+    setHostStream(res.stream);
+    setHostPermDenied(false);
+    setHostFacingMode(targetFacing);
+    setHostCamActive(res.hasVideo);
+    setHostHasAudio(res.hasAudio);
+
+    const mutedNow = Boolean(session?.hostMicMuted);
+    res.stream.getAudioTracks().forEach((track) => {
+      track.enabled = !mutedNow;
+    });
+
+    if (res.hasAudio) {
+      hostMicStopRef.current = createMicLevelMonitor(res.stream, (lvl) => {
+        if (hostMountedRef.current) setHostMicLevel(lvl);
+      });
+    }
+
+    window.setTimeout(() => {
+      if (hostVideoRef.current && hostStreamRef.current) {
+        hostVideoRef.current.srcObject = hostStreamRef.current;
+        hostVideoRef.current.play().catch(() => {});
+      }
+    }, 50);
+  };
 
   useEffect(() => {
     if (!session) return;
@@ -1657,6 +2249,22 @@ export const LiveRoomScreen: React.FC<{
     setPinDraft(session.pinnedNotice ?? '');
     setGoalDraft(session.giftGoalTarget);
   }, [session?.id]);
+
+  // Re-attach solo video ref when switching out of PK split stage while camera is live
+  useEffect(() => {
+    if (!session?.pkBattle?.isActive && hostCamActive && hostStream && hostVideoRef.current) {
+      hostVideoRef.current.srcObject = hostStream;
+      hostVideoRef.current.play().catch(() => {});
+    }
+  }, [session?.pkBattle?.isActive, hostCamActive, hostStream]);
+
+  // Keep host audio track synced with room mute toggle
+  useEffect(() => {
+    if (!hostStreamRef.current || !session) return;
+    hostStreamRef.current.getAudioTracks().forEach((track) => {
+      track.enabled = !session.hostMicMuted;
+    });
+  }, [session?.hostMicMuted]);
 
   // Watch PK lead changes, 2x surge entry, and PK completion for spatial SFX + haptics
   useEffect(() => {
@@ -1782,16 +2390,41 @@ export const LiveRoomScreen: React.FC<{
       <div className="w-full h-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center lg:gap-6 lg:px-6">
         {/* Full-Bleed Dark Studio Room Stage (matches Camera Screen Studio styling) */}
         <div className="relative w-full max-w-[440px] h-full lg:h-[calc(100%-24px)] bg-[#0A0A0F] lg:rounded-3xl lg:border lg:border-white/15 overflow-hidden shadow-2xl">
-          {/* Live Stage Video / Split PK Battle */}
+          {/* Live Stage Video / Split PK Battle / Real Host Camera Stream */}
           {hasPk ? (
             <LivePkSplitStage
               session={session}
               isHost={isHost}
               filterPreset={activeFilter}
+              hostMediaStream={hostStream}
+              isHostCamActive={hostCamActive}
+              hostFacingMode={hostFacingMode}
+              hideTopScoreBar
+              hasRightToolRail
+              boostBottomClass="bottom-[212px] lg:bottom-[192px]"
               onGiftSide={(side) => setGiftTargetSide(side)}
+              onQuickCheer={(side) => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
+                playPkSpatialSfx(
+                  side === 'host' ? 'gift_host' : 'gift_opponent',
+                  preferences.soundEffectsEnabled
+                );
+                boostPkScore(session.id, side, inSurge ? 2 : 1);
+              }}
               onRematch={handleRematch}
               onEndPk={() => endPkBattle(session.id)}
             />
+          ) : isHost && hostCamActive ? (
+            <>
+              <video
+                ref={hostVideoRef}
+                muted
+                playsInline
+                autoPlay
+                className={`w-full h-full object-cover ${hostFacingMode === 'user' ? '-scale-x-100' : ''} ${getFilterCssClass(activeFilter)}`}
+              />
+              <LiveTemplateOverlay templateId={session.templateId} hideBadge />
+            </>
           ) : (
             <>
               <TikNpVideoPlayer
@@ -1802,43 +2435,54 @@ export const LiveRoomScreen: React.FC<{
                 isMuted={isVideoMuted}
                 onToggleMute={() => setIsVideoMuted((m) => !m)}
                 onDoubleTapLike={triggerHeartBurst}
+                unmuteHint={t.feedTapUnmute}
+                muteClassName="top-[74px] md:top-[185px] left-3"
               />
               <LiveTemplateOverlay templateId={session.templateId} hideBadge />
             </>
           )}
 
           {/* Scrims */}
-          <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/65 via-transparent to-black/85" />
+          <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/70 via-transparent to-black/85" />
 
           {/* Top Studio Header */}
-          <div className="absolute top-0 inset-x-0 z-30 px-3 pt-3 space-y-2">
+          <div className="absolute top-0 inset-x-0 z-30 px-3 pt-[max(12px,env(safe-area-inset-top))] space-y-2">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <button
                   type="button"
-                  onClick={onBack}
+                  onClick={() => {
+                    stopHostMedia();
+                    onBack();
+                  }}
                   aria-label={t.back}
-                  className="w-9 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white flex items-center justify-center shrink-0 hover:bg-black/75 cursor-pointer"
+                  className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center shrink-0 hover:bg-black/75 active:scale-95 transition-all cursor-pointer shadow-lg"
                 >
                   <ArrowLeft size={16} />
                 </button>
-                <div className="inline-flex items-center gap-2 pl-1 pr-2 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 min-w-0">
-                  <CreatorAvatar displayName={session.hostName} size={28} isLive />
+                <div className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/15 min-w-0 shadow-lg">
+                  <CreatorAvatar displayName={session.hostName} size={30} isLive />
                   <div className="min-w-0 text-white">
                     <div className="flex items-center gap-1 text-xs font-bold truncate">
-                      <span className="truncate max-w-[84px]">{session.hostName}</span>
+                      <span className="truncate max-w-[100px] sm:max-w-[124px]">
+                        {session.hostName}
+                      </span>
                       {session.hostVerified && <VerifiedBadge size={11} />}
                     </div>
-                    <div className="text-[10px] text-white/70 font-mono-num flex items-center gap-1.5">
+                    <div className="text-[10px] text-white/75 font-mono-num flex items-center gap-1.5">
+                      <Eye size={10} className="text-[#25F4EE]" />
                       <span>{formatCompactCount(session.viewerCount)}</span>
+                      {isHost && hostHasAudio && !session.hostMicMuted && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+                      )}
                       {session.hostMicMuted && (
                         <span className="text-[#EF4444] font-bold">
-                          • {t.liveBadgeMuted}
+                          · {t.liveBadgeMuted}
                         </span>
                       )}
                       {session.slowChatMode && (
                         <span className="text-[#25F4EE] font-bold">
-                          • {t.liveBadgeSlow}
+                          · {t.liveBadgeSlow}
                         </span>
                       )}
                     </div>
@@ -1850,7 +2494,7 @@ export const LiveRoomScreen: React.FC<{
                       <button
                         type="button"
                         onClick={() => toggleFollow(hostCreator.id)}
-                        className={`ml-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap cursor-pointer ${
+                        className={`ml-0.5 min-h-[28px] px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap active:scale-95 transition-all cursor-pointer ${
                           hostCreator.isFollowing
                             ? 'bg-white/15 text-white'
                             : 'bg-[#F23868] text-white'
@@ -1864,32 +2508,42 @@ export const LiveRoomScreen: React.FC<{
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                {!hasPk && (
+                  <GoalRingButton
+                    pct={goalPct}
+                    active={showMobileGoal}
+                    label={t.liveGoal}
+                    className="md:hidden"
+                    onClick={() => setShowMobileGoal((v) => !v)}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => setShowSupporters(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[#FFD166] text-[11px] font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[#FFD166] text-xs font-bold hover:border-[#FFD166]/50 active:scale-95 transition-all cursor-pointer shadow-lg"
                 >
-                  <Trophy size={12} /> {t.liveFeedTopBtn}
+                  <Trophy size={13} /> {t.liveFeedTopBtn}
                 </button>
                 {isHost ? (
                   <button
                     type="button"
                     onClick={() => {
+                      stopHostMedia();
                       endLiveBroadcast(session.id);
                       onNavigate({ name: 'LiveDiscovery' });
                     }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#EF4444] text-white text-[11px] font-bold cursor-pointer"
+                    className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-full bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-bold active:scale-95 transition-all cursor-pointer shadow-lg whitespace-nowrap"
                   >
-                    <PhoneOff size={12} /> {t.liveEndStream}
+                    <PhoneOff size={13} /> {t.liveEndStream}
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setShowReport(true)}
                     aria-label={t.liveRoomReportAria}
-                    className="w-8 h-8 rounded-full bg-black/55 border border-white/15 text-white/80 flex items-center justify-center cursor-pointer"
+                    className="w-10 h-10 rounded-full bg-black/55 border border-white/15 text-white/80 hover:text-[#EF4444] flex items-center justify-center active:scale-95 transition-all cursor-pointer"
                   >
-                    <Flag size={13} />
+                    <Flag size={14} />
                   </button>
                 )}
               </div>
@@ -1910,34 +2564,48 @@ export const LiveRoomScreen: React.FC<{
                   inSurge={inSurge}
                   leadChangedPulse={leadChangedPulse}
                   glowIntensityClass={glowIntensityClass}
+                  hostUsername={session.hostUsername}
                 />
               </div>
             ) : (
-              <div className="px-3 py-2 rounded-2xl bg-black/55 backdrop-blur-md border border-white/15 text-white space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[11px]">
+              <div
+                className={`${
+                  showMobileGoal ? 'block gift-pop-3d' : 'hidden md:block'
+                } p-3 rounded-2xl bg-[#100C1E]/88 backdrop-blur-xl border border-white/15 text-white space-y-2 shadow-2xl`}
+              >
+                <div className="flex items-start justify-between gap-2 text-xs">
                   <span className="font-bold truncate">{session.title}</span>
-                  <span className="font-mono-num font-bold text-[#FFD166] shrink-0">
-                    {session.giftGoalCurrent.toLocaleString()} / {session.giftGoalTarget.toLocaleString()}
-                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono-num font-bold text-[#FFD166]">
+                      {session.giftGoalCurrent.toLocaleString()} / {session.giftGoalTarget.toLocaleString()}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowMobileGoal(false)}
+                      aria-label={t.close}
+                      className="md:hidden w-6 h-6 rounded-full bg-white/15 flex items-center justify-center text-white cursor-pointer"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
                 </div>
-                <div className="h-1.5 rounded-full bg-white/20 overflow-hidden">
+                <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#FFD166] to-[#F23868] transition-all"
+                    className="h-full rounded-full bg-gradient-to-r from-[#FFD166] via-[#FF7B54] to-[#F23868] transition-all duration-300"
                     style={{ width: `${goalPct}%` }}
                   />
                 </div>
+                {session.pinnedNotice && (
+                  <div className="flex items-center gap-1.5 pt-1 border-t border-white/10 text-[11px] text-white/85">
+                    <Pin size={11} className="text-[#FFD166] shrink-0" />
+                    <span className="truncate">{session.pinnedNotice}</span>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Pinned Notice / Active Poll / Multi-Guest Seats */}
+            {/* Active Poll / Multi-Guest Seats */}
             <div className="space-y-1.5 pr-12">
-              {!hasPk && session.pinnedNotice && (
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] text-white/95 max-w-full">
-                  <Pin size={10} className="text-[#FFD166] shrink-0" />
-                  <span className="truncate">{session.pinnedNotice}</span>
-                </div>
-              )}
-
               {session.activePoll && (
                 <LivePollWidget
                   session={session}
@@ -1952,7 +2620,7 @@ export const LiveRoomScreen: React.FC<{
                   {session.participants.map((p) => (
                     <div
                       key={p.userId}
-                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-black/60 border border-white/20 text-[10px] text-white shrink-0"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[10px] text-white shrink-0"
                     >
                       <CreatorAvatar displayName={p.displayName} size={18} />
                       <span className="font-semibold">@{p.username}</span>
@@ -1964,25 +2632,61 @@ export const LiveRoomScreen: React.FC<{
             </div>
           </div>
 
-          {/* Right Vertical Studio Tool Rail (matching CreateScreen Camera Rail — NO Camera button!) */}
-          <div className="absolute right-3 top-24 z-30 flex flex-col items-center gap-3 text-white">
+          {/* Right Vertical Studio Tool Rail (PK, Cam, Flip, Mic + Live VU, Templates, Enhance, Stage, Studio) */}
+          <div className="absolute right-2.5 top-[116px] z-30 flex flex-col items-center gap-2.5 text-white max-h-[calc(100%-230px)] overflow-y-auto no-scrollbar py-1">
             {isHost && (
               <>
                 <button
                   type="button"
-                  onClick={() => setActiveDrawer(activeDrawer === 'pk' ? 'none' : 'pk')}
-                  className="flex flex-col items-center gap-0.5 cursor-pointer group"
+                  onClick={() => (hostCamActive ? stopHostMedia() : startHostMedia())}
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                 >
                   <span
-                    className={`w-10 h-10 rounded-full backdrop-blur-md flex items-center justify-center border ${
-                      hasPk
-                        ? 'bg-[#F23868]/80 border-white/40 text-white'
+                    className={`w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center border shadow-lg transition-colors ${
+                      hostCamActive
+                        ? 'bg-[#22C55E]/25 border-[#22C55E]/70 text-[#22C55E]'
+                        : 'bg-black/50 border-white/15 text-white group-hover:bg-black/75'
+                    }`}
+                  >
+                    {hostCamActive ? <Video size={18} /> : <VideoOff size={18} />}
+                  </span>
+                  <span className="text-[10px] font-bold drop-shadow">
+                    {hostCamActive ? t.liveCamOn : t.liveCamOff}
+                  </span>
+                </button>
+
+                {hostCamActive && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startHostMedia(hostFacingMode === 'user' ? 'environment' : 'user')
+                    }
+                    className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
+                  >
+                    <span className="w-11 h-11 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center shadow-lg group-hover:bg-black/75">
+                      <SwitchCamera size={18} className="text-[#25F4EE]" />
+                    </span>
+                    <span className="text-[10px] font-bold drop-shadow">
+                      {t.permFlipCam}
+                    </span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setActiveDrawer(activeDrawer === 'pk' ? 'none' : 'pk')}
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
+                >
+                  <span
+                    className={`w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center border shadow-lg transition-colors ${
+                      hasPk || activeDrawer === 'pk'
+                        ? 'bg-[#F23868]/85 border-white/40 text-white'
                         : 'bg-black/50 border-white/15 group-hover:bg-black/75'
                     }`}
                   >
-                    <Swords size={17} />
+                    <Swords size={18} />
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">
+                  <span className="text-[10px] font-bold drop-shadow">
                     {hasPk ? t.liveBtnPkLive : 'PK'}
                   </span>
                 </button>
@@ -1992,15 +2696,21 @@ export const LiveRoomScreen: React.FC<{
                   onClick={() =>
                     setActiveDrawer(activeDrawer === 'templates' ? 'none' : 'templates')
                   }
-                  className="flex flex-col items-center gap-0.5 cursor-pointer group"
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                 >
-                  <span className="w-10 h-10 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center group-hover:bg-black/75">
+                  <span
+                    className={`w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center border shadow-lg transition-colors ${
+                      activeDrawer === 'templates'
+                        ? 'bg-[#25F4EE]/20 border-[#25F4EE]/60'
+                        : 'bg-black/50 border-white/15 group-hover:bg-black/75'
+                    }`}
+                  >
                     <LayoutTemplate
-                      size={17}
+                      size={18}
                       className={activeTemplate ? 'text-[#25F4EE]' : ''}
                     />
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">
+                  <span className="text-[10px] font-bold drop-shadow">
                     {t.liveBtnTemplates}
                   </span>
                 </button>
@@ -2010,15 +2720,21 @@ export const LiveRoomScreen: React.FC<{
                   onClick={() =>
                     setActiveDrawer(activeDrawer === 'filters' ? 'none' : 'filters')
                   }
-                  className="flex flex-col items-center gap-0.5 cursor-pointer group"
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                 >
-                  <span className="w-10 h-10 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center group-hover:bg-black/75">
+                  <span
+                    className={`w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center border shadow-lg transition-colors ${
+                      activeDrawer === 'filters'
+                        ? 'bg-[#FFD166]/25 border-[#FFD166]/60'
+                        : 'bg-black/50 border-white/15 group-hover:bg-black/75'
+                    }`}
+                  >
                     <Wand2
-                      size={17}
+                      size={18}
                       className={activeFilter !== 'Original' ? 'text-[#FFD166]' : ''}
                     />
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">
+                  <span className="text-[10px] font-bold drop-shadow">
                     {t.liveBtnEnhance}
                   </span>
                 </button>
@@ -2026,33 +2742,42 @@ export const LiveRoomScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => setShowStageDialog(true)}
-                  className="flex flex-col items-center gap-0.5 cursor-pointer group"
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                 >
-                  <span className="w-10 h-10 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center group-hover:bg-black/75">
-                    <Users size={17} className="text-[#25F4EE]" />
+                  <span className="w-11 h-11 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center shadow-lg group-hover:bg-black/75">
+                    <Users size={18} className="text-[#25F4EE]" />
                   </span>
-                  <span className="text-[10px] font-semibold font-mono-num drop-shadow">
+                  <span className="text-[10px] font-bold font-mono-num drop-shadow">
                     {session.participants.length}/{session.maxParticipants}
                   </span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
+                    if (!hostHasAudio && session.hostMicMuted) {
+                      await startHostMedia();
+                    }
                     const nextMuted = !session.hostMicMuted;
                     updateLiveRoomSettings(session.id, { hostMicMuted: nextMuted });
                     showMessage(nextMuted ? t.liveRoomMicMuted : t.liveRoomMicLive);
                   }}
-                  className="flex flex-col items-center gap-0.5 cursor-pointer group"
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                 >
-                  <span className="w-10 h-10 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center group-hover:bg-black/75">
+                  <span
+                    className={`relative w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center border shadow-lg transition-colors ${
+                      session.hostMicMuted
+                        ? 'bg-[#EF4444]/20 border-[#EF4444]/50'
+                        : 'bg-black/50 border-white/15 group-hover:bg-black/75'
+                    }`}
+                  >
                     {session.hostMicMuted ? (
-                      <MicOff size={17} className="text-[#EF4444]" />
+                      <MicOff size={18} className="text-[#EF4444]" />
                     ) : (
-                      <Mic size={17} />
+                      <Mic size={18} className={hostHasAudio && hostMicLevel > 10 ? 'text-[#25F4EE]' : ''} />
                     )}
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">
+                  <span className="text-[10px] font-bold drop-shadow">
                     {session.hostMicMuted ? t.liveBtnMuted : t.liveBtnMic}
                   </span>
                 </button>
@@ -2062,12 +2787,18 @@ export const LiveRoomScreen: React.FC<{
                   onClick={() =>
                     setActiveDrawer(activeDrawer === 'studio' ? 'none' : 'studio')
                   }
-                  className="flex flex-col items-center gap-0.5 cursor-pointer group"
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
                 >
-                  <span className="w-10 h-10 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center group-hover:bg-black/75">
-                    <SlidersHorizontal size={17} className="text-[#FFD166]" />
+                  <span
+                    className={`w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center border shadow-lg transition-colors ${
+                      activeDrawer === 'studio'
+                        ? 'bg-[#FFD166]/25 border-[#FFD166]/60'
+                        : 'bg-black/50 border-white/15 group-hover:bg-black/75'
+                    }`}
+                  >
+                    <SlidersHorizontal size={18} className="text-[#FFD166]" />
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">
+                  <span className="text-[10px] font-bold drop-shadow">
                     {t.liveBtnStudio}
                   </span>
                 </button>
@@ -2079,24 +2810,24 @@ export const LiveRoomScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => setShowStageDialog(true)}
-                  className="flex flex-col items-center gap-0.5 cursor-pointer"
+                  className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
                 >
-                  <span className="w-10 h-10 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center">
-                    <Users size={17} className="text-[#25F4EE]" />
+                  <span className="w-11 h-11 rounded-full bg-black/50 border border-white/15 backdrop-blur-md flex items-center justify-center shadow-lg">
+                    <Users size={18} className="text-[#25F4EE]" />
                   </span>
-                  <span className="text-[10px] font-semibold font-mono-num">
+                  <span className="text-[10px] font-bold font-mono-num drop-shadow">
                     {session.participants.length}/{session.maxParticipants}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setGiftTargetSide('host')}
-                  className="flex flex-col items-center gap-0.5 cursor-pointer"
+                  className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
                 >
-                  <span className="w-10 h-10 rounded-full bg-gradient-to-br from-[#FFD166] to-[#FF7B54] text-[#0A0A0F] flex items-center justify-center shadow">
-                    <Gift size={17} />
+                  <span className="w-11 h-11 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] border border-[#FFD166]/70 text-[#FFD166] flex items-center justify-center shadow-lg">
+                    <Gift size={19} />
                   </span>
-                  <span className="text-[10px] font-semibold">{t.feedSendGift}</span>
+                  <span className="text-[10px] font-bold drop-shadow">{t.feedSendGift}</span>
                 </button>
               </>
             )}
@@ -2502,24 +3233,30 @@ export const LiveRoomScreen: React.FC<{
           )}
 
           {/* Bottom Floating Chat + Studio Interactive Bar */}
-          <div className="absolute bottom-4 inset-x-3 z-30 space-y-2">
+          <div className="absolute bottom-[max(14px,env(safe-area-inset-bottom))] inset-x-3 z-30 space-y-2">
+            {isHost && hostPermDenied && (
+              <div className="px-3 py-2 rounded-2xl bg-[#F59E0B]/20 border border-[#FFD166]/45 text-[11px] text-[#FFD166] flex items-center gap-2">
+                <AlertCircle size={13} className="shrink-0" />
+                <span className="truncate">{t.permDeniedHint}</span>
+              </div>
+            )}
             {hasPk && (
               <div className="space-y-1.5">
-                <div className="grid grid-cols-1 gap-1.5">
-                  <PkLeaderboardCard supporters={supporters} compact />
+                <PkLeaderboardCard supporters={supporters} compact />
+                <div className="hidden lg:block">
+                  <PkBattleChatOverlay messages={chatMessages} />
                 </div>
-                <PkBattleChatOverlay messages={chatMessages} />
                 <PkReactionPanel onSendReaction={handleSendPkReaction} />
               </div>
             )}
 
-            <div className="max-w-[82%] space-y-1 pointer-events-none lg:hidden">
-              {recentFloatingChat.map((msg) => (
+            <div className="max-w-[78%] space-y-1.5 pointer-events-none lg:hidden [mask-image:linear-gradient(to_bottom,transparent,black_24%)]">
+              {(hasPk ? recentFloatingChat.slice(-2) : recentFloatingChat).map((msg) => (
                 <div
                   key={msg.id}
-                  className={`inline-block px-3 py-1 rounded-2xl text-xs backdrop-blur-md ${
+                  className={`inline-block px-3 py-1.5 rounded-2xl text-xs backdrop-blur-md shadow-sm ${
                     msg.isGift
-                      ? 'bg-gradient-to-r from-[#FFD166]/35 to-[#F23868]/40 border border-[#FFD166]/50 text-white'
+                      ? 'bg-gradient-to-r from-[#FFD166]/35 to-[#F23868]/45 border border-[#FFD166]/55 text-white'
                       : 'bg-black/45 border border-white/10 text-white/95'
                   }`}
                 >
@@ -2530,131 +3267,157 @@ export const LiveRoomScreen: React.FC<{
               ))}
             </div>
 
-            <form onSubmit={handleChatSubmit} className="flex items-center gap-1.5">
+            <form onSubmit={handleChatSubmit} className="flex items-center gap-2">
               <input
                 type="text"
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
                 placeholder={formatT(t.liveRoomChatAs, { username: preferences.myUsername })}
-                className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-xs text-white placeholder:text-white/65 focus:outline-none focus:border-[#25F4EE]"
+                className="flex-1 min-w-[100px] h-11 px-4 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-xs text-white placeholder:text-white/60 focus:outline-none focus:border-[#25F4EE]"
               />
               {chatText.trim() && (
                 <button
                   type="submit"
                   aria-label={t.send}
-                  className="w-9 h-9 rounded-full bg-[#F23868] text-white flex items-center justify-center shrink-0 cursor-pointer"
+                  className="w-11 h-11 rounded-full bg-[#F23868] text-white flex items-center justify-center shrink-0 shadow-lg active:scale-95 transition-transform cursor-pointer"
                 >
-                  <Send size={14} />
+                  <Send size={16} />
                 </button>
               )}
 
-              {!isHost && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                {!isHost && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isOnStage ? leaveLiveStage(session.id) : joinLiveStageAsGuest(session.id)
+                    }
+                    className={`px-3.5 h-11 rounded-full backdrop-blur-md border text-xs font-bold shrink-0 cursor-pointer whitespace-nowrap transition-colors ${
+                      isOnStage
+                        ? 'bg-[#EF4444]/30 border-[#EF4444]/60 text-white'
+                        : 'bg-black/55 border-white/15 text-[#25F4EE]'
+                    }`}
+                  >
+                    {isOnStage ? t.liveFeedOnStageBtn : t.liveFeedJoinStageBtn}
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  onClick={() =>
-                    isOnStage ? leaveLiveStage(session.id) : joinLiveStageAsGuest(session.id)
-                  }
-                  className={`px-2.5 h-9 rounded-full backdrop-blur-md border text-[11px] font-bold shrink-0 cursor-pointer ${
-                    isOnStage
-                      ? 'bg-[#EF4444]/30 border-[#EF4444]/60 text-white'
-                      : 'bg-black/55 border-white/20 text-[#25F4EE]'
-                  }`}
+                  onClick={() => {
+                    triggerHaptic('gift', preferences.hapticsEnabled);
+                    playPkSpatialSfx('gift_host', preferences.soundEffectsEnabled);
+                    sendGift({
+                      gift: GIFT_CATALOG[2],
+                      recipientName: session.hostName,
+                      recipientUsername: session.hostUsername,
+                      liveSessionId: session.id,
+                      quantity: 1,
+                    });
+                  }}
+                  title={t.liveQuickRoseTitle}
+                  className="w-11 h-11 rounded-full bg-black/55 backdrop-blur-md border border-[#F23868]/50 text-base flex items-center justify-center shrink-0 active:scale-90 transition-transform cursor-pointer"
                 >
-                  {isOnStage ? t.liveFeedOnStageBtn : t.liveFeedJoinStageBtn}
+                  🌹
                 </button>
-              )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('gift', preferences.hapticsEnabled);
-                  playPkSpatialSfx('gift_host', preferences.soundEffectsEnabled);
-                  sendGift({
-                    gift: GIFT_CATALOG[2],
-                    recipientName: session.hostName,
-                    recipientUsername: session.hostUsername,
-                    liveSessionId: session.id,
-                    quantity: 1,
-                  });
-                }}
-                title={t.liveQuickRoseTitle}
-                className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-[#F23868]/50 text-sm flex items-center justify-center shrink-0 hover:scale-105 transition-transform cursor-pointer"
-              >
-                🌹
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setGiftTargetSide('host')}
+                  aria-label={t.feedSendGift}
+                  className="w-11 h-11 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] border border-[#FFD166]/65 text-white flex items-center justify-center shrink-0 shadow-lg active:scale-90 transition-transform cursor-pointer"
+                >
+                  <Gift size={18} className="text-[#FFD166]" />
+                </button>
 
-              <button
-                type="button"
-                onClick={() => setGiftTargetSide('host')}
-                aria-label={t.feedSendGift}
-                className="w-9 h-9 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] border border-[#FFD166]/60 text-white flex items-center justify-center shrink-0 shadow-lg cursor-pointer"
-              >
-                <Gift size={16} className="text-[#FFD166]" />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHeartBurst();
+                    showMessage('❤️');
+                  }}
+                  aria-label={t.liveRoomSendHeart}
+                  className="w-11 h-11 rounded-full bg-[#F23868]/30 backdrop-blur-md border border-[#F23868]/60 text-[#F23868] flex items-center justify-center shrink-0 active:scale-90 transition-transform cursor-pointer"
+                >
+                  <Heart size={18} fill="currentColor" />
+                </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHeartBurst();
-                  showMessage('❤️');
-                }}
-                aria-label={t.liveRoomSendHeart}
-                className="w-9 h-9 rounded-full bg-[#F23868]/30 backdrop-blur-md border border-[#F23868]/60 text-[#F23868] flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <Heart size={16} fill="currentColor" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  triggerHaptic('button3d', preferences.hapticsEnabled);
-                  setShareTarget({
-                    kind: 'live',
-                    id: session.id,
-                    title: session.title,
-                    subtitle: `Join @${session.hostUsername}'s LIVE Studio on TikNP`,
-                    shareUrl: `https://tiknp.app/live/${session.id}`,
-                  });
-                }}
-                aria-label={t.feedShare}
-                className="w-8 h-9 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <Share2 size={14} />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('button3d', preferences.hapticsEnabled);
+                    setShareTarget({
+                      kind: 'live',
+                      id: session.id,
+                      title: session.title,
+                      subtitle: `Join @${session.hostUsername}'s LIVE Studio on TikNP`,
+                      shareUrl: `https://tiknp.app/live/${session.id}`,
+                    });
+                  }}
+                  aria-label={t.feedShare}
+                  className="w-11 h-11 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white flex items-center justify-center shrink-0 active:scale-90 transition-transform cursor-pointer"
+                >
+                  <Share2 size={16} />
+                </button>
+              </div>
             </form>
           </div>
         </div>
 
         {/* Desktop Companion Studio Chat & Telemetry Deck */}
-        <div className="hidden lg:flex flex-col w-96 h-[calc(100%-24px)] rounded-3xl bg-[#14141C] border border-white/10 text-white overflow-hidden shadow-2xl">
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
-            <div>
+        <div className="hidden lg:flex flex-col w-[400px] h-[calc(100%-24px)] rounded-3xl bg-[#140F24]/95 border border-white/10 text-white overflow-hidden shadow-2xl">
+          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <LivePulseBadge label={t.liveStudioRoomBadge} />
                 {activeTemplate && (
                   <span
-                    className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-white/10"
+                    className="text-xs font-semibold truncate"
                     style={{ color: activeTemplate.accentColor }}
                   >
                     {activeTemplate.name}
                   </span>
                 )}
               </div>
-              <div className="text-xs text-white/65 mt-1 truncate max-w-[260px]">
+              <div className="text-xs text-white/70 mt-1 truncate max-w-[260px]">
                 {session.title}
               </div>
             </div>
             <BackendHealthBadge onClick={() => onNavigate({ name: 'BackendCenter' })} />
           </div>
 
+          {/* Real-Time PK Battle Scoreboard inside Desktop Deck */}
+          {hasPk && (
+            <PkDesktopScoreboardCard
+              session={session}
+              onGiftSide={(side) => setGiftTargetSide(side)}
+            />
+          )}
+
+          {/* Gift Goal Progress inside Desktop Deck */}
+          <div className="px-5 py-3 border-b border-white/10 bg-black/25 space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-white/75 font-semibold">{t.liveGoal}</span>
+              <span className="font-mono-num font-bold text-[#FFD166]">
+                {session.giftGoalCurrent.toLocaleString()} / {session.giftGoalTarget.toLocaleString()} ({goalPct}%)
+              </span>
+            </div>
+            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#FFD166] via-[#FF7B54] to-[#F23868] transition-all duration-300"
+                style={{ width: `${goalPct}%` }}
+              />
+            </div>
+          </div>
+
           {/* Quick Studio Controls Bar */}
           {isHost && (
-            <div className="px-4 py-3 border-b border-white/10 bg-black/30 space-y-2">
+            <div className="px-4 py-3 border-b border-white/10 bg-black/30 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveDrawer(activeDrawer === 'pk' ? 'none' : 'pk')}
-                  className="flex-1 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Swords size={13} />{' '}
                   {hasPk ? t.livePkControlsBtn : t.liveStartPk}
@@ -2662,7 +3425,7 @@ export const LiveRoomScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => setShowStageDialog(true)}
-                  className="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/15 text-xs font-bold flex items-center gap-1.5 font-mono-num cursor-pointer"
                 >
                   <Users size={13} className="text-[#25F4EE]" /> {t.liveStageBtn} (
                   {session.participants.length})
@@ -2676,7 +3439,7 @@ export const LiveRoomScreen: React.FC<{
                       key={pad.id}
                       type="button"
                       onClick={() => triggerStudioSfx(session.id, padLabel, pad.emoji)}
-                      className="px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] whitespace-nowrap cursor-pointer"
+                      className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-medium whitespace-nowrap cursor-pointer"
                     >
                       {pad.emoji} {padLabel}
                     </button>
@@ -2786,14 +3549,14 @@ export const LiveRoomScreen: React.FC<{
 };
 
 /**
- * LIVE Creator Page (NO Camera button, built-in LIVE Templates + PK Ready + Gift Goal + Guests)
+ * LIVE Creator Page (Camera & Mic Permissions + Live Video Preview + VU Meter + Templates + PK Ready)
  */
 export const GoLivePreviewScreen: React.FC<{
   onBack: () => void;
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
   const { t } = useTikNpI18n();
-  const { preferences, startLiveBroadcast, showMessage } = useTikNp();
+  const { preferences, startLiveBroadcast, updateLiveRoomSettings, showMessage } = useTikNp();
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(LIVE_TEMPLATES[0].id);
   const [title, setTitle] = useState(LIVE_TEMPLATES[0].suggestedTitle);
   const [category, setCategory] = useState(LIVE_TEMPLATES[0].category);
@@ -2806,8 +3569,125 @@ export const GoLivePreviewScreen: React.FC<{
     'none' | 'templates' | 'enhance' | 'goal'
   >('none');
 
+  // Camera & Mic permission + hardware states
+  const [camActive, setCamActive] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
+  const [hasAudioTrack, setHasAudioTrack] = useState(false);
+  const [micMuted, setMicMuted] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [permStatus, setPermStatus] = useState<MediaPermissionsStatus>({
+    camera: 'prompt',
+    microphone: 'prompt',
+  });
+  const [permDenied, setPermDenied] = useState(false);
+  const [isRequesting, setIsRequesting] = useState(false);
+
+  const mountedRef = useRef(true);
+  const previewVideoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const micStopRef = useRef<(() => void) | null>(null);
+
   const activeTemplate: LiveTemplate =
     LIVE_TEMPLATES.find((tpl) => tpl.id === selectedTemplateId) ?? LIVE_TEMPLATES[0];
+
+  const stopPreviewMedia = () => {
+    micStopRef.current?.();
+    micStopRef.current = null;
+    stopMediaStream(streamRef.current);
+    streamRef.current = null;
+    setCamActive(false);
+    setHasAudioTrack(false);
+    setMicLevel(0);
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    queryMediaPermissions().then((res) => {
+      if (!mountedRef.current) return;
+      setPermStatus(res);
+      if (res.camera === 'denied' || res.microphone === 'denied') {
+        setPermDenied(true);
+      }
+    });
+    return () => {
+      mountedRef.current = false;
+      micStopRef.current?.();
+      stopMediaStream(streamRef.current);
+      streamRef.current = null;
+    };
+  }, []);
+
+  const enableCameraAndMic = async (overrideFacing?: 'user' | 'environment') => {
+    const targetFacing = overrideFacing ?? facingMode;
+    setIsRequesting(true);
+    micStopRef.current?.();
+    micStopRef.current = null;
+    stopMediaStream(streamRef.current);
+
+    const res = await requestDeviceStream({
+      video: true,
+      audio: true,
+      facingMode: targetFacing,
+    });
+    if (!mountedRef.current) {
+      stopMediaStream(res.stream);
+      return;
+    }
+    setIsRequesting(false);
+
+    if (!res.stream || (!res.hasVideo && !res.hasAudio)) {
+      setCamActive(false);
+      setHasAudioTrack(false);
+      if (res.errorKind === 'denied') {
+        setPermStatus({ camera: 'denied', microphone: 'denied' });
+        setPermDenied(true);
+        showMessage(t.permDeniedHint);
+      } else {
+        showMessage(t.createCamUnavailable);
+      }
+      return;
+    }
+
+    streamRef.current = res.stream;
+    setPermDenied(false);
+    setPermStatus({
+      camera: res.hasVideo ? 'granted' : permStatus.camera,
+      microphone: res.hasAudio ? 'granted' : permStatus.microphone,
+    });
+    setFacingMode(targetFacing);
+    setCamActive(res.hasVideo);
+    setHasAudioTrack(res.hasAudio);
+
+    res.stream.getAudioTracks().forEach((track) => {
+      track.enabled = !micMuted;
+    });
+
+    if (res.hasAudio) {
+      micStopRef.current = createMicLevelMonitor(res.stream, (lvl) => {
+        if (mountedRef.current) setMicLevel(lvl);
+      });
+    }
+
+    window.setTimeout(() => {
+      if (previewVideoRef.current && streamRef.current) {
+        previewVideoRef.current.srcObject = streamRef.current;
+        previewVideoRef.current.play().catch(() => {});
+      }
+    }, 50);
+  };
+
+  const toggleMic = async () => {
+    if (!streamRef.current || !hasAudioTrack) {
+      await enableCameraAndMic();
+      return;
+    }
+    const next = !micMuted;
+    streamRef.current.getAudioTracks().forEach((track) => {
+      track.enabled = !next;
+    });
+    setMicMuted(next);
+    showMessage(next ? t.permMicMuted : t.permMicOn);
+  };
 
   const applyLiveTemplate = (tpl: LiveTemplate) => {
     setSelectedTemplateId(tpl.id);
@@ -2823,6 +3703,7 @@ export const GoLivePreviewScreen: React.FC<{
   };
 
   const handleGoLive = () => {
+    stopPreviewMedia();
     const created = startLiveBroadcast({
       title,
       category,
@@ -2834,32 +3715,48 @@ export const GoLivePreviewScreen: React.FC<{
       pinnedNotice: activeTemplate.bannerText,
       startWithPk,
     });
+    if (micMuted) {
+      updateLiveRoomSettings(created.id, { hostMicMuted: true });
+    }
     onNavigate({ name: 'LiveRoom', sessionId: created.id });
   };
 
   return (
     <div className="h-full w-full bg-black flex flex-col items-center justify-center overflow-hidden">
       <div className="w-full h-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center lg:gap-8 lg:px-6">
-        {/* Full-Bleed Vertical LIVE Studio Preview (NO Camera button) */}
+        {/* Full-Bleed Vertical LIVE Studio Preview */}
         <div className="relative w-full max-w-[440px] h-full lg:h-[calc(100%-24px)] bg-[#0A0A0F] lg:rounded-3xl lg:border lg:border-white/15 overflow-hidden shadow-2xl">
-          <img
-            src={getGenreCoverUrl(activeTemplate.genreKey || category.toLowerCase())}
-            alt="LIVE Studio Stage"
-            referrerPolicy="no-referrer"
-            className={`w-full h-full object-cover opacity-80 ${getFilterCssClass(filterPreset)}`}
-          />
+          {camActive ? (
+            <video
+              ref={previewVideoRef}
+              muted
+              playsInline
+              autoPlay
+              className={`w-full h-full object-cover ${facingMode === 'user' ? '-scale-x-100' : ''} ${getFilterCssClass(filterPreset)}`}
+            />
+          ) : (
+            <img
+              src={getGenreCoverUrl(activeTemplate.genreKey || category.toLowerCase())}
+              alt="LIVE Studio Stage"
+              referrerPolicy="no-referrer"
+              className={`w-full h-full object-cover opacity-80 ${getFilterCssClass(filterPreset)}`}
+            />
+          )}
 
           <LiveTemplateOverlay templateId={activeTemplate.id} hideBadge />
 
-          <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/70 via-transparent to-black/85" />
+          <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/75 via-transparent to-black/85" />
 
           {/* Top Bar */}
-          <div className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 pt-4">
+          <div className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 pt-[max(14px,env(safe-area-inset-top))]">
             <button
               type="button"
-              onClick={onBack}
+              onClick={() => {
+                stopPreviewMedia();
+                onBack();
+              }}
               aria-label={t.close}
-              className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/70 cursor-pointer"
+              className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/75 cursor-pointer"
             >
               <X size={20} />
             </button>
@@ -2871,66 +3768,170 @@ export const GoLivePreviewScreen: React.FC<{
             <BackendHealthBadge onClick={() => onNavigate({ name: 'BackendCenter' })} />
           </div>
 
-          {/* Floating Setup Card: Title + Category Chips + Active Template Badge */}
-          <div className="absolute top-16 left-4 right-16 z-30 rounded-2xl bg-black/55 backdrop-blur-md border border-white/15 p-3.5 text-white space-y-2.5">
-            <div className="flex items-center gap-2.5">
-              <CreatorAvatar displayName={preferences.myDisplayName} size={36} />
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder={t.goLiveStreamTitle}
-                className="flex-1 min-w-0 bg-transparent text-sm font-bold text-white placeholder:text-white/55 focus:outline-none"
-              />
-            </div>
+          {/* Floating Setup Card + Camera/Mic Permission Controls */}
+          <div className="absolute top-[66px] left-3 right-[68px] z-30 space-y-2.5">
+            <div className="rounded-2xl bg-[#100C1E]/78 backdrop-blur-xl border border-white/15 p-3.5 text-white space-y-2.5 shadow-2xl">
+              <div className="flex items-center gap-2.5">
+                <CreatorAvatar displayName={preferences.myDisplayName} size={36} />
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={t.goLiveStreamTitle}
+                  className="flex-1 min-w-0 bg-transparent text-sm font-bold text-white placeholder:text-white/55 focus:outline-none"
+                />
+              </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-              {LIVE_CATEGORIES.filter((c) => c !== 'For You').map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer ${
-                    category === cat
-                      ? 'bg-[#F23868] text-white'
-                      : 'bg-white/10 text-white/75 hover:text-white'
-                  }`}
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {LIVE_CATEGORIES.filter((c) => c !== 'For You').map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategory(cat)}
+                    className={`min-h-[32px] px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      category === cat
+                        ? 'bg-[#F23868] text-white shadow'
+                        : 'bg-white/10 text-white/75 hover:text-white'
+                    }`}
+                  >
+                    {translateLiveCategory(cat, t)}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-white/80 pt-1.5 border-t border-white/10 gap-2">
+                <span className="font-mono-num text-[#FFD166] font-bold shrink-0">
+                  {t.liveGoal}: {giftGoal.toLocaleString()}
+                </span>
+                <span
+                  className="text-[11px] font-bold truncate"
+                  style={{ color: activeTemplate.accentColor }}
                 >
-                  {translateLiveCategory(cat, t)}
-                </button>
-              ))}
+                  {activeTemplate.name}
+                </span>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between text-[11px] text-white/80 pt-0.5 gap-2">
-              <span className="font-mono-num text-[#FFD166] font-bold shrink-0">
-                {t.liveGoal}: {giftGoal.toLocaleString()}
-              </span>
-              <span
-                className="px-2 py-0.5 rounded-full text-[10px] font-extrabold truncate"
-                style={{
-                  backgroundColor: `${activeTemplate.accentColor}25`,
-                  color: activeTemplate.accentColor,
-                }}
-              >
-                {activeTemplate.name}
-              </span>
-            </div>
+            {!camActive ? (
+              <div className="rounded-2xl bg-[#100C1E]/82 backdrop-blur-xl border border-white/15 p-3 text-white flex items-center justify-between gap-2.5 shadow-xl">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold flex items-center gap-1.5">
+                    {permDenied ? (
+                      <AlertCircle size={14} className="text-[#FFD166] shrink-0" />
+                    ) : (
+                      <Camera size={14} className="text-[#25F4EE] shrink-0" />
+                    )}
+                    <span className="truncate">{t.permCamMicTitle}</span>
+                  </div>
+                  <p className="text-[11px] text-white/70 line-clamp-1 mt-0.5">
+                    {permDenied ? t.permDeniedHint : t.liveEnableCamMic}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isRequesting}
+                  onClick={() => enableCameraAndMic()}
+                  className="shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#0EA5E9] text-[#090612] text-[11px] font-extrabold active:scale-95 transition-transform cursor-pointer disabled:opacity-60"
+                >
+                  {t.permGrantBtn}
+                </button>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-3 px-3.5 py-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[11px] text-white shadow-lg">
+                <span className="inline-flex items-center gap-1.5 text-[#22C55E] font-bold">
+                  <span className="w-2 h-2 rounded-full bg-[#22C55E]" />
+                  {t.liveCamOn}
+                </span>
+                {hasAudioTrack && (
+                  <span className="inline-flex items-center gap-1.5">
+                    {micMuted ? (
+                      <MicOff size={12} className="text-[#EF4444]" />
+                    ) : (
+                      <Mic size={12} className="text-[#25F4EE]" />
+                    )}
+                    <span className="w-12 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                      <span
+                        className="block h-full bg-[#25F4EE] transition-all duration-75"
+                        style={{ width: `${micMuted ? 0 : Math.max(8, micLevel)}%` }}
+                      />
+                    </span>
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Right Vertical Creator Tool Rail (Templates, Enhance, Goal, Guests, PK Ready — NO Camera button) */}
-          <div className="absolute right-3 top-24 z-30 flex flex-col items-center gap-3.5 text-white">
+          {/* Right Vertical Creator Tool Rail */}
+          <div className="absolute right-2.5 top-[106px] z-30 flex flex-col items-center gap-2.5 text-white max-h-[calc(100%-240px)] overflow-y-auto no-scrollbar py-1">
+            <button
+              type="button"
+              onClick={() => (camActive ? stopPreviewMedia() : enableCameraAndMic())}
+              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+            >
+              <span
+                className={`w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg ${
+                  camActive
+                    ? 'bg-[#22C55E]/25 border-[#22C55E]/70 text-[#22C55E]'
+                    : 'bg-black/50 border-white/15 text-white'
+                }`}
+              >
+                {camActive ? <Video size={18} /> : <VideoOff size={18} />}
+              </span>
+              <span className="text-[10px] font-bold drop-shadow">
+                {camActive ? t.liveCamOn : t.liveCamOff}
+              </span>
+            </button>
+
+            {camActive && (
+              <button
+                type="button"
+                onClick={() =>
+                  enableCameraAndMic(facingMode === 'user' ? 'environment' : 'user')
+                }
+                className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+              >
+                <span className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center shadow-lg">
+                  <SwitchCamera size={18} className="text-[#25F4EE]" />
+                </span>
+                <span className="text-[10px] font-bold drop-shadow">{t.permFlipCam}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={toggleMic}
+              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+            >
+              <span
+                className={`w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg ${
+                  micMuted
+                    ? 'bg-[#EF4444]/20 border-[#EF4444]/50'
+                    : 'bg-black/50 border-white/15'
+                }`}
+              >
+                {micMuted || !hasAudioTrack ? (
+                  <MicOff size={18} className={micMuted ? 'text-[#EF4444]' : 'text-white/80'} />
+                ) : (
+                  <Mic size={18} className="text-[#25F4EE]" />
+                )}
+              </span>
+              <span className="text-[10px] font-bold drop-shadow">
+                {micMuted ? t.permMicMuted : t.permMicOn}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
                 setLiveModeTab('live');
                 setActiveToolDrawer(activeToolDrawer === 'templates' ? 'none' : 'templates');
               }}
-              className="flex flex-col items-center gap-0.5 cursor-pointer"
+              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
             >
-              <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center">
+              <span className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center shadow-lg">
                 <LayoutTemplate size={18} className="text-[#25F4EE]" />
               </span>
-              <span className="text-[10px] font-semibold">
+              <span className="text-[10px] font-bold drop-shadow">
                 {t.liveBtnTemplates}
               </span>
             </button>
@@ -2940,23 +3941,23 @@ export const GoLivePreviewScreen: React.FC<{
               onClick={() =>
                 setActiveToolDrawer(activeToolDrawer === 'enhance' ? 'none' : 'enhance')
               }
-              className="flex flex-col items-center gap-0.5 cursor-pointer"
+              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
             >
-              <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center">
+              <span className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center shadow-lg">
                 <Wand2 size={18} className={filterPreset !== 'Original' ? 'text-[#FFD166]' : ''} />
               </span>
-              <span className="text-[10px] font-semibold">{t.liveBtnEnhance}</span>
+              <span className="text-[10px] font-bold drop-shadow">{t.liveBtnEnhance}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveToolDrawer(activeToolDrawer === 'goal' ? 'none' : 'goal')}
-              className="flex flex-col items-center gap-0.5 cursor-pointer"
+              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
             >
-              <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center">
+              <span className="w-11 h-11 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center shadow-lg">
                 <Target size={18} className="text-[#FFD166]" />
               </span>
-              <span className="text-[10px] font-semibold">{t.liveGoal}</span>
+              <span className="text-[10px] font-bold drop-shadow">{t.liveGoal}</span>
             </button>
 
             <button
@@ -2969,12 +3970,18 @@ export const GoLivePreviewScreen: React.FC<{
                     : t.goLiveSoloEnabled
                 );
               }}
-              className="flex flex-col items-center gap-0.5 cursor-pointer"
+              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
             >
-              <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md border border-white/15 flex items-center justify-center">
+              <span
+                className={`w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg ${
+                  multiGuestEnabled
+                    ? 'bg-[#25F4EE]/15 border-[#25F4EE]/45'
+                    : 'bg-black/50 border-white/15'
+                }`}
+              >
                 <Users size={18} className={multiGuestEnabled ? 'text-[#25F4EE]' : ''} />
               </span>
-              <span className="text-[10px] font-semibold">{t.goLiveGuests}</span>
+              <span className="text-[10px] font-bold drop-shadow">{t.goLiveGuests}</span>
             </button>
 
             <button
@@ -2987,18 +3994,18 @@ export const GoLivePreviewScreen: React.FC<{
                 }
                 showMessage(nextPk ? t.goLivePkArmed : t.goLiveStandardMode);
               }}
-              className="flex flex-col items-center gap-0.5 cursor-pointer"
+              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
             >
               <span
-                className={`w-10 h-10 rounded-full backdrop-blur-md border flex items-center justify-center ${
+                className={`w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg ${
                   startWithPk
                     ? 'bg-[#F23868]/85 border-white/40 text-white'
-                    : 'bg-black/45 border-white/15 text-white'
+                    : 'bg-black/50 border-white/15 text-white'
                 }`}
               >
                 <Swords size={18} />
               </span>
-              <span className="text-[10px] font-semibold">
+              <span className="text-[10px] font-bold drop-shadow">
                 {t.goLivePkMatch}
               </span>
             </button>
@@ -3020,7 +4027,7 @@ export const GoLivePreviewScreen: React.FC<{
                     setLiveModeTab('live');
                     setActiveToolDrawer('none');
                   }}
-                  className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"
                 >
                   <X size={14} />
                 </button>
@@ -3077,7 +4084,7 @@ export const GoLivePreviewScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => setActiveToolDrawer('none')}
-                  className="text-white/70 hover:text-white cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/80 hover:text-white cursor-pointer"
                 >
                   <X size={15} />
                 </button>
@@ -3089,7 +4096,7 @@ export const GoLivePreviewScreen: React.FC<{
                       key={preset}
                       type="button"
                       onClick={() => setFilterPreset(preset)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                      className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
                         filterPreset === preset
                           ? 'bg-[#F23868] text-white'
                           : 'bg-white/10 text-white/80'
@@ -3123,12 +4130,12 @@ export const GoLivePreviewScreen: React.FC<{
             </div>
           )}
 
-          {/* Bottom Go LIVE Button + Template | LIVE Tabs (NO Camera button) */}
-          <div className="absolute bottom-0 inset-x-0 z-30 pb-5 pt-4 px-5 flex flex-col items-center gap-4 text-white">
+          {/* Bottom Go LIVE Button + Template | LIVE Tabs */}
+          <div className="absolute bottom-0 inset-x-0 z-30 pb-[max(18px,env(safe-area-inset-bottom))] pt-4 px-5 flex flex-col items-center gap-3.5 text-white">
             <button
               type="button"
               onClick={handleGoLive}
-              className="w-full py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-extrabold text-sm shadow-xl hover:opacity-95 cursor-pointer flex items-center justify-center gap-2"
+              className="w-full min-h-[48px] py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-extrabold text-sm shadow-xl hover:opacity-95 active:scale-[0.99] transition-transform cursor-pointer flex items-center justify-center gap-2"
             >
               <Radio size={16} />
               <span>{startWithPk ? t.goLiveLaunchPk : t.goLiveLaunch}</span>
@@ -3141,7 +4148,7 @@ export const GoLivePreviewScreen: React.FC<{
                   setLiveModeTab('template');
                   setActiveToolDrawer('none');
                 }}
-                className={`pb-1 border-b-2 transition-colors cursor-pointer ${
+                className={`min-h-[32px] pb-1 border-b-2 transition-colors cursor-pointer ${
                   liveModeTab === 'template'
                     ? 'border-[#25F4EE] text-white'
                     : 'border-transparent text-white/60 hover:text-white'
@@ -3155,7 +4162,7 @@ export const GoLivePreviewScreen: React.FC<{
                   setLiveModeTab('live');
                   setActiveToolDrawer('none');
                 }}
-                className={`pb-1 border-b-2 inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                className={`min-h-[32px] pb-1 border-b-2 inline-flex items-center gap-1 transition-colors cursor-pointer ${
                   liveModeTab === 'live'
                     ? 'border-[#F23868] text-white'
                     : 'border-transparent text-white/60 hover:text-white'
@@ -3203,6 +4210,14 @@ export const GoLivePreviewScreen: React.FC<{
               </span>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => (camActive ? stopPreviewMedia() : enableCameraAndMic())}
+            className="w-full py-2.5 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Camera size={14} />{' '}
+            {camActive ? t.liveCamOn : t.liveEnableCamMic}
+          </button>
           <button
             type="button"
             onClick={() => {

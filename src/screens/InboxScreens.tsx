@@ -41,19 +41,19 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
   }, [state.conversations, filter]);
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-5 pb-24 md:pb-8 space-y-5">
-      <div className="flex items-center justify-between gap-3">
+    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">{t.inbox}</h1>
           <p className="text-xs text-[var(--text-secondary)]">
             {t.inboxTitle}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigate({ name: 'Notifications' })}
-            className="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+            className="relative inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
           >
             <Bell size={14} className="text-[#F23868]" />
             <span>{t.alerts}</span>
@@ -66,7 +66,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
           <button
             type="button"
             onClick={() => setShowNewChat(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
           >
             <MessageSquarePlus size={14} /> {t.inboxNewChat}
           </button>
@@ -264,7 +264,7 @@ export const ChatThreadScreen: React.FC<{
   };
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-4 pb-20 md:pb-6 flex flex-col h-[calc(100vh-20px)]">
+    <div className="max-w-4xl mx-auto px-2 sm:px-6 py-2 sm:py-4 pb-[calc(16px+env(safe-area-inset-bottom))] md:pb-6 flex flex-col h-[calc(100dvh-16px)]">
       <div className="p-3.5 rounded-t-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <button
@@ -365,24 +365,24 @@ export const NotificationsScreen: React.FC<{
   }, [state.notifications, category]);
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-5 pb-24 space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer shrink-0"
           >
             <ArrowLeft size={16} />
           </button>
-          <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
+          <h1 className="font-display text-xl font-bold text-[var(--text-primary)] truncate">
             {t.notificationsTitle}
           </h1>
         </div>
         <button
           type="button"
           onClick={markAllNotificationsRead}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
         >
           <CheckCheck size={14} className="text-[#22C55E]" /> {t.notificationsMarkAllRead}
         </button>

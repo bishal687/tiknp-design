@@ -11,10 +11,12 @@
   },
   "dependencies": {
     "@types/d3": "^7.4.3",
+    "@types/three": "^0.187.0",
     "d3": "^7.9.2",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "three": "^0.187.0",
     "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {

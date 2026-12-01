@@ -11,6 +11,7 @@ import {
   Gift,
   Heart,
   Minus,
+  Play,
   Plus,
   Radio,
   Reply,
@@ -45,9 +46,10 @@ import {
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
-import { playGiftCelebrationSfx, triggerHaptic } from '../services/tiknpEffects';
+import { giftAnimationEngine } from '../engine/GiftAnimationEngine';
+import { triggerHaptic } from '../services/tiknpEffects';
 import { formatT, translateCategory, useTikNpI18n } from '../i18n/translations';
-import { getStageProfile, GiftAnimationStage } from './GiftAnimationStage';
+import { GiftAnimationStage } from './GiftAnimationStage';
 import {
   BackendHealthBadge,
   Coin3DBadge,
@@ -74,7 +76,7 @@ const SheetOverlay: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] glass-3d gift-pop-3d border border-[var(--border-color)] overflow-hidden"
+        className="w-full sm:max-w-lg md:max-w-xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] glass-3d gift-pop-3d border border-[var(--border-color)] overflow-hidden"
       >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--border-color)] shrink-0">
           <div className="min-w-0">
@@ -490,7 +492,35 @@ export const SendCoinsBottomSheet: React.FC<{
               </div>
             </div>
 
-            <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('tap', preferences.hapticsEnabled);
+                  giftAnimationEngine.enqueue({
+                    id: Date.now(),
+                    giftId: selectedGift.id,
+                    category: selectedGift.category,
+                    rarity: selectedGift.rarity,
+                    senderUsername: preferences.myUsername,
+                    recipientName: targetName,
+                    recipientUsername: targetUsername,
+                    giftName: selectedGift.name,
+                    giftEmoji: selectedGift.emoji,
+                    quantity,
+                    totalCoins: totalCost,
+                    isPremium: selectedGift.tier === 'live_premium',
+                    isPreview: true,
+                  });
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[var(--bg-primary)] border border-[#25F4EE]/45 text-[#25F4EE] text-[10px] font-extrabold hover:bg-[#25F4EE]/15 cursor-pointer"
+                title={t.preview3d}
+              >
+                <Play size={10} fill="currentColor" />
+                <span>3D</span>
+              </button>
+
+              <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)]">
               <button
                 type="button"
                 onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -510,6 +540,7 @@ export const SendCoinsBottomSheet: React.FC<{
               >
                 <Plus size={13} />
               </button>
+              </div>
             </div>
           </div>
 
@@ -863,7 +894,7 @@ export const SendCoinsBottomSheet: React.FC<{
                 {t.sendGiftEmptyCat}
               </div>
             ) : (
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-2 min-[380px]:grid-cols-3 gap-2 sm:gap-2.5">
                 {visibleGifts.map((gift) => {
                   const selected = selectedGift.id === gift.id;
                   const rarityColor = getRarityColor(gift.rarity);
@@ -921,96 +952,128 @@ export const GiftCelebrationOverlay: React.FC<{
   celebration: GiftCelebrationEvent | null;
   onDismiss: () => void;
 }> = ({ celebration, onDismiss }) => {
-  const { preferences, pendingGiftQueueCount } = useTikNp();
+  const { preferences, pendingGiftQueueCount, sendGift } = useTikNp();
   const { t } = useTikNpI18n();
-
-  useEffect(() => {
-    if (!celebration) return;
-    playGiftCelebrationSfx(
-      celebration.giftId,
-      celebration.rarity,
-      preferences.soundEffectsEnabled
-    );
-  }, [celebration, preferences.soundEffectsEnabled]);
 
   if (!celebration || typeof document === 'undefined') return null;
   const fallbackSplit = computeGiftCoinSplit(celebration.totalCoins);
   const senderDebited = celebration.totalCoins ?? fallbackSplit.senderDebitCoins;
   const receiverCredited = celebration.receiverCreditedCoins ?? fallbackSplit.receiverCreditCoins;
   const hasPkSurge = (celebration.pkMultiplierApplied ?? 1) > 1;
-  const profile = getStageProfile(celebration.giftId);
+  const comboCount = celebration.comboCount ?? 1;
+  const matchedCatalogGift =
+    !celebration.isPreview && !celebration.isPackage && celebration.giftId
+      ? GIFT_CATALOG.find((g) => g.id === celebration.giftId)
+      : undefined;
+  const canSendCombo =
+    Boolean(matchedCatalogGift) &&
+    preferences.coinBalance >= (matchedCatalogGift?.coinCost ?? Infinity);
 
-  const badgeText = celebration.isPackage
-    ? t.giftBadgePackage
-    : celebration.isPremium
-      ? t.giftBadgeLive
-      : t.giftBadgeShort;
+  const badgeText = celebration.isPreview
+    ? t.giftPreviewBadge
+    : celebration.isPackage
+      ? t.giftBadgePackage
+      : celebration.isPremium
+        ? t.giftBadgeLive
+        : t.giftBadgeShort;
 
   return createPortal(
     <div
       onClick={onDismiss}
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/72 backdrop-blur-md p-5 cursor-pointer"
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/25 p-3 sm:p-6 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`relative w-full max-w-sm rounded-3xl bg-gradient-to-b ${profile.gradient} border p-5 text-center text-white gift-pop-3d space-y-3`}
-        style={{
-          borderColor: profile.borderGlow,
-          boxShadow: `0 0 58px ${profile.borderGlow}`,
-        }}
+        className="relative w-full max-w-xs sm:max-w-md lg:max-w-lg max-h-[94dvh] overflow-y-auto no-scrollbar p-2 sm:p-4 text-center text-white gift-pop-3d space-y-2.5 bg-transparent"
       >
         <div className="relative z-10 flex items-center justify-center gap-1.5 flex-wrap">
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFD166]/20 border border-[#FFD166]/45 text-[#FFD166] text-[10px] font-extrabold uppercase tracking-wider">
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/55 border border-[#FFD166]/55 text-[#FFD166] text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap">
             <Sparkles size={11} />
             {badgeText}
           </span>
+          {comboCount >= 2 && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F23868]/90 border border-[#FFD166] text-white text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap shadow-[0_0_16px_rgba(242,56,104,0.65)]">
+              🔥{' '}
+              {formatT(comboCount >= 4 ? t.giftComboSuper : t.giftComboBadge, {
+                count: comboCount,
+              })}
+            </span>
+          )}
           {hasPkSurge && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#25F4EE]/20 border border-[#25F4EE]/50 text-[#25F4EE] text-[10px] font-extrabold uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/55 border border-[#25F4EE]/55 text-[#25F4EE] text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap">
               {formatT(t.giftPkSurge, { mult: celebration.pkMultiplierApplied ?? 1 })}
             </span>
           )}
           {pendingGiftQueueCount > 0 && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/15 border border-white/30 text-white text-[10px] font-extrabold font-mono-num">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/55 border border-white/30 text-white text-[10px] font-extrabold font-mono-num whitespace-nowrap">
               {formatT(t.giftQueuedCount, { count: pendingGiftQueueCount })}
             </span>
           )}
         </div>
 
-        {/* Bespoke Gift Choreography Stage */}
+        {/* Transparent Bespoke Three.js 3D Gift Choreography Stage (One gift animation design at once) */}
         <GiftAnimationStage celebration={celebration} />
 
-        <div className="relative z-10 space-y-1">
-          <div className="font-display font-extrabold text-base">
-            {formatT(t.giftSentLine, {
-              sender: celebration.senderUsername,
-              gift: `${celebration.giftName}${
-                celebration.quantity > 1 ? ` ×${celebration.quantity}` : ''
-              }`,
-            })}
+        <div className="relative z-10 space-y-1 px-2">
+          <div className="font-display font-extrabold text-sm sm:text-base drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+            {celebration.isPreview
+              ? `${celebration.giftEmoji} ${celebration.giftName}`
+              : formatT(t.giftSentLine, {
+                  sender: celebration.senderUsername,
+                  gift: `${celebration.giftName}${
+                    celebration.quantity > 1 ? ` ×${celebration.quantity}` : ''
+                  }`,
+                })}
           </div>
-          <div className="text-xs text-white/75">
-            {formatT(t.giftToRecipient, { recipient: celebration.recipientName })}
-          </div>
+          {!celebration.isPreview && (
+            <div className="text-xs font-semibold text-white/90 drop-shadow-[0_2px_8px_rgba(0,0,0,0.95)]">
+              {formatT(t.giftToRecipient, { recipient: celebration.recipientName })}
+            </div>
+          )}
         </div>
 
-        {/* Double-entry Coin Settlement Banner */}
-        <div className="relative z-10 rounded-2xl bg-black/45 border border-white/10 px-3 py-2.5 space-y-1">
-          <div className="flex items-center justify-center gap-2 font-mono-num font-extrabold text-xs">
-            <span className="text-[#FF7AA2]">-{senderDebited.toLocaleString()}</span>
-            <Coin3DBadge size={18} spin />
-            <span className="text-white/60">→</span>
-            <span className="text-[#22C55E]">+{receiverCredited.toLocaleString()}</span>
-          </div>
-          <div className="text-[10px] text-white/65">{t.giftSettlementNote}</div>
+        {/* Double-entry Coin Settlement Banner or Preview Note */}
+        <div className="relative z-10 inline-flex flex-col items-center rounded-2xl bg-black/60 border border-white/15 px-3.5 sm:px-4 py-2 space-y-0.5">
+          {celebration.isPreview ? (
+            <div className="text-xs font-semibold text-[#25F4EE]">{t.giftPreviewNote}</div>
+          ) : (
+            <>
+              <div className="flex items-center justify-center gap-2 font-mono-num font-extrabold text-xs">
+                <span className="text-[#FF7AA2]">-{senderDebited.toLocaleString()}</span>
+                <Coin3DBadge size={18} spin />
+                <span className="text-white/60">→</span>
+                <span className="text-[#22C55E]">+{receiverCredited.toLocaleString()}</span>
+              </div>
+              <div className="text-[10px] text-white/75">{t.giftSettlementNote}</div>
+            </>
+          )}
         </div>
 
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="relative z-10 w-full min-h-[42px] py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-bold text-xs btn-3d cursor-pointer"
-        >
-          {t.giftAwesome}
-        </button>
+        <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          {matchedCatalogGift && canSendCombo && (
+            <button
+              type="button"
+              onClick={() => {
+                sendGift({
+                  gift: matchedCatalogGift,
+                  recipientName: celebration.recipientName,
+                  recipientUsername: celebration.recipientUsername ?? celebration.recipientName,
+                  quantity: 1,
+                });
+              }}
+              className="flex-1 min-h-[44px] py-2.5 px-4 rounded-full bg-black/70 border border-[#FFD166]/70 text-[#FFD166] font-display font-extrabold text-xs hover:bg-black/85 shadow-[0_6px_22px_rgba(0,0,0,0.55)] cursor-pointer whitespace-nowrap"
+            >
+              🔥 {formatT(t.giftComboAgain, { cost: matchedCatalogGift.coinCost.toLocaleString() })}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="flex-1 min-h-[44px] py-2.5 px-4 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-bold text-xs shadow-[0_6px_22px_rgba(0,0,0,0.55)] btn-3d cursor-pointer whitespace-nowrap"
+          >
+            {t.giftAwesome}
+          </button>
+        </div>
       </div>
     </div>,
     document.body

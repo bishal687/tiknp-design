@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GiftCelebrationEvent } from '../types/tiknp';
 import { getRarityColor } from '../data/seedData';
 import { resolveGiftAnimationSpec } from '../engine/GiftAnimationEngine';
-import { translateRarity, useTikNpI18n } from '../i18n/translations';
+import { buildGift3DScene } from '../engine/Gift3DModels';
+import { formatT, translateRarity, useTikNpI18n } from '../i18n/translations';
 
 interface StageVisualProfile {
   gradient: string;
@@ -115,6 +118,21 @@ export function getStageProfile(giftId?: string): StageVisualProfile {
   );
 }
 
+function detectSoftwareWebGL(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2');
+    if (!gl) return true;
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+    const gpu = String(gl.getParameter(param));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  } catch {
+    return true;
+  }
+}
+
 export const GiftAnimationStage: React.FC<{
   celebration: GiftCelebrationEvent;
 }> = ({ celebration }) => {
@@ -130,252 +148,415 @@ export const GiftAnimationStage: React.FC<{
     ? getRarityColor(celebration.rarity)
     : profile.accentHex;
 
-  // Package parade choreography driven dynamically by GiftAnimationEngine spec
-  if (celebration.isPackage && celebration.packageEmojis && celebration.packageEmojis.length > 0) {
-    return (
-      <div
-        key={celebration.id}
-        data-gift-anim={spec.id}
-        className="relative h-40 w-full flex items-center justify-center overflow-hidden rounded-2xl bg-black/35 border border-white/10"
-      >
-        <svg viewBox="0 0 220 140" className="absolute inset-0 w-full h-full opacity-55" aria-hidden="true">
-          <ellipse
-            cx="110"
-            cy="72"
-            rx="84"
-            ry="34"
-            fill="none"
-            stroke="#FFD166"
-            strokeWidth="1.5"
-            strokeDasharray="6 6"
-          />
-          <circle cx="110" cy="72" r="46" fill="none" stroke="#F23868" strokeWidth="1" strokeOpacity="0.45" />
-        </svg>
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const pointerTiltRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const comboCount = celebration.comboCount ?? 1;
+  const comboCountRef = useRef<number>(comboCount);
+  const comboBurstElapsedRef = useRef<number>(-99);
+  const totalElapsedRef = useRef<number>(0);
+  const [webglFailed, setWebglFailed] = useState(false);
 
-        <div
-          className="absolute w-28 h-28 rounded-full blur-2xl opacity-55"
-          style={{ background: 'radial-gradient(circle, #FFD166 0%, #F23868 65%, transparent 100%)' }}
-        />
+  useEffect(() => {
+    comboCountRef.current = comboCount;
+    if (comboCount >= 2) {
+      comboBurstElapsedRef.current = totalElapsedRef.current;
+    }
+  }, [comboCount]);
 
-        <span className={`${spec.secondaryClass} absolute top-3 left-4 text-xl`}>🎆</span>
-        <span className={`${spec.secondaryClass} absolute bottom-3 right-5 text-xl`} style={{ animationDelay: '360ms' }}>
-          🎇
-        </span>
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
 
-        <div className="relative z-10 flex items-center justify-center gap-3 px-4">
-          {celebration.packageEmojis.map((emoji, idx) => (
-            <div
-              key={`${emoji}-${idx}`}
-              className={`${spec.primaryClass} flex items-center justify-center w-16 h-16 rounded-2xl bg-white/10 border border-[#FFD166]/45 shadow-xl text-4xl`}
-              style={{ animationDelay: `${idx * 160}ms` }}
-            >
-              {emoji}
-            </div>
-          ))}
-        </div>
+    let disposed = false;
+    let frameId = 0;
+    let isTimeoutFrame = false;
 
-        <span
-          className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border"
-          style={{
-            backgroundColor: `${rarityColor}25`,
-            borderColor: `${rarityColor}70`,
-            color: rarityColor,
-          }}
-        >
-          {rarityLabel}
-        </span>
-      </div>
+    const isSoftwareGl = detectSoftwareWebGL();
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglFailed(true);
+      return;
+    }
+
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.display = 'block';
+
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const handleContextLost = (ev: Event) => {
+      ev.preventDefault();
+      setWebglFailed(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', handleContextLost);
+
+    const width = Math.max(220, container.clientWidth);
+    const height = Math.max(180, container.clientHeight);
+    renderer.setSize(width, height, false);
+
+    const scene = new THREE.Scene();
+    const giftInstance = buildGift3DScene(celebration.giftId, {
+      accentHex: profile.accentHex,
+      isPackage: celebration.isPackage,
+    });
+    scene.add(giftInstance.root);
+
+    // 3D Combo Surge FX Group (Energy Halo + Expanding Shockwave + Spiral Vortex Shards)
+    const comboGroup = new THREE.Group();
+    scene.add(comboGroup);
+
+    const haloGeo = new THREE.TorusGeometry(1.42, 0.032, 12, 56);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0xffd166,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const haloMesh = new THREE.Mesh(haloGeo, haloMat);
+    haloMesh.rotation.x = Math.PI / 2.35;
+    comboGroup.add(haloMesh);
+
+    const shockGeo = new THREE.RingGeometry(0.65, 0.88, 48);
+    const shockMat = new THREE.MeshBasicMaterial({
+      color: 0x25f4ee,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const shockMesh = new THREE.Mesh(shockGeo, shockMat);
+    shockMesh.rotation.x = -Math.PI / 2;
+    shockMesh.position.y = -0.68;
+    comboGroup.add(shockMesh);
+
+    const vortexMaxCount = 64;
+    const shardGeo = new THREE.OctahedronGeometry(0.055, 0);
+    const shardMat = new THREE.MeshBasicMaterial({
+      color: 0xffd166,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const vortexInst = new THREE.InstancedMesh(shardGeo, shardMat, vortexMaxCount);
+    vortexInst.frustumCulled = false;
+    vortexInst.visible = false;
+    comboGroup.add(vortexInst);
+    const comboDummy = new THREE.Object3D();
+
+    // Studio Environment Map (RoomEnvironment)
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envTarget = pmremGenerator.fromScene(roomEnv, 0.04);
+    scene.environment = envTarget.texture;
+    roomEnv.dispose();
+    pmremGenerator.dispose();
+
+    // 3-Point Warm/Cool Studio Lighting Rig
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1c1024, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(
+      giftInstance.keyLightColor,
+      giftInstance.keyLightIntensity
     );
-  }
+    keyLight.position.set(3.5, 5.5, 4.2);
+    if (!isSoftwareGl) {
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.left = -2.5;
+      keyLight.shadow.camera.right = 2.5;
+      keyLight.shadow.camera.top = 2.5;
+      keyLight.shadow.camera.bottom = -2.5;
+      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.normalBias = 0.02;
+    }
+    scene.add(keyLight);
 
-  const gid = celebration.giftId;
+    const rimLight = new THREE.DirectionalLight(giftInstance.rimLightColor, 1.85);
+    rimLight.position.set(-3.5, 2.2, -3.5);
+    scene.add(rimLight);
+
+    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 50);
+    camera.position.copy(giftInstance.cameraPos);
+    camera.lookAt(giftInstance.cameraTarget);
+
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const w = Math.max(200, Math.round(entry.contentRect.width));
+        const h = Math.max(160, Math.round(entry.contentRect.height));
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h, false);
+      }
+    });
+    resizeObserver.observe(container);
+
+    const clock = new THREE.Clock();
+    let tiltX = 0;
+    let tiltY = 0;
+    let simElapsed = 0;
+    totalElapsedRef.current = 0;
+    if (comboCountRef.current >= 2) {
+      comboBurstElapsedRef.current = 0;
+    }
+
+    function afterDraw(cb: () => void) {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (!gl || typeof gl.fenceSync !== 'function') {
+        isTimeoutFrame = true;
+        frameId = window.setTimeout(cb, 80);
+        return;
+      }
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        if (disposed) {
+          if (sync) gl.deleteSync(sync);
+          return;
+        }
+        const status = sync ? gl.getSyncParameter(sync, gl.SYNC_STATUS) : gl.SIGNALED;
+        if (status === gl.UNSIGNALED) {
+          isTimeoutFrame = true;
+          frameId = window.setTimeout(poll, 5);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          isTimeoutFrame = true;
+          frameId = window.setTimeout(cb, 80);
+        }
+      };
+      isTimeoutFrame = true;
+      frameId = window.setTimeout(poll, 5);
+    }
+
+    const tick = () => {
+      if (disposed) return;
+      const delta = Math.min(0.1, clock.getDelta());
+      const elapsed = clock.getElapsedTime();
+      totalElapsedRef.current = elapsed;
+
+      const activeCombo = comboCountRef.current;
+      const isCombo = activeCombo >= 2;
+      const intensityTier = isCombo ? Math.min(4, activeCombo) : 1;
+      const speedMult = isCombo ? Math.min(2.1, 1 + (intensityTier - 1) * 0.28) : 1;
+      simElapsed += delta * speedMult;
+
+      giftInstance.update(simElapsed, delta * speedMult);
+
+      // Update 3D Combo Vortex, Halo Ring & Lighting Surge
+      const timeSinceBurst = elapsed - comboBurstElapsedRef.current;
+      const burstPulse =
+        isCombo && timeSinceBurst >= 0 && timeSinceBurst < 0.75
+          ? Math.sin((timeSinceBurst / 0.75) * Math.PI)
+          : 0;
+
+      if (isCombo) {
+        const comboHex =
+          intensityTier >= 4 ? 0xf23868 : intensityTier === 3 ? 0x25f4ee : 0xffd166;
+        haloMat.color.setHex(comboHex);
+        haloMat.opacity = 0.42 + Math.sin(elapsed * 7) * 0.18 + burstPulse * 0.3;
+        haloMesh.rotation.z = elapsed * (1.8 + intensityTier * 0.55);
+        haloMesh.rotation.y = Math.sin(elapsed * 2.2) * 0.35;
+        haloMesh.scale.setScalar(0.95 + intensityTier * 0.08 + burstPulse * 0.18);
+
+        if (timeSinceBurst >= 0 && timeSinceBurst < 0.9) {
+          const ringProgress = timeSinceBurst / 0.9;
+          shockMat.color.setHex(comboHex);
+          shockMat.opacity = (1 - ringProgress) * 0.88;
+          shockMesh.scale.setScalar(0.55 + ringProgress * (2.4 + intensityTier * 0.4));
+        } else {
+          shockMat.opacity = 0;
+        }
+
+        vortexInst.visible = true;
+        shardMat.color.setHex(comboHex);
+        const activeShards = Math.min(vortexMaxCount, 18 + intensityTier * 11);
+        for (let i = 0; i < vortexMaxCount; i += 1) {
+          if (i >= activeShards) {
+            comboDummy.scale.setScalar(0);
+            comboDummy.updateMatrix();
+            vortexInst.setMatrixAt(i, comboDummy.matrix);
+            continue;
+          }
+          const orbitSpeed = 2.2 + intensityTier * 0.65;
+          const angle = elapsed * orbitSpeed + i * ((Math.PI * 2) / activeShards) * 2;
+          const cyc = (elapsed * (0.7 + (i % 5) * 0.12) + i / activeShards) % 1;
+          const radius = 0.95 + Math.sin(cyc * Math.PI) * (0.55 + intensityTier * 0.12);
+          comboDummy.position.set(
+            Math.cos(angle) * radius,
+            -0.85 + cyc * 2.35,
+            Math.sin(angle) * radius
+          );
+          comboDummy.rotation.set(elapsed * 3.5 + i, elapsed * 2.8, 0);
+          comboDummy.scale.setScalar((0.65 + (i % 3) * 0.35) * (1 + burstPulse * 0.45));
+          comboDummy.updateMatrix();
+          vortexInst.setMatrixAt(i, comboDummy.matrix);
+        }
+        vortexInst.instanceMatrix.needsUpdate = true;
+
+        rimLight.intensity = 1.85 + intensityTier * 0.65 + burstPulse * 1.1;
+        keyLight.intensity = giftInstance.keyLightIntensity * (1 + intensityTier * 0.12);
+      } else {
+        haloMat.opacity = 0;
+        shockMat.opacity = 0;
+        vortexInst.visible = false;
+        rimLight.intensity = 1.85;
+        keyLight.intensity = giftInstance.keyLightIntensity;
+      }
+
+      // Dynamic Camera Combo FOV Punch + Gentle Damped Parallax Tilt
+      const targetFov = 40 + burstPulse * (2.8 + intensityTier * 1.1);
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 10, delta);
+        camera.updateProjectionMatrix();
+      }
+      const shakeX = burstPulse * Math.sin(elapsed * 42) * 0.06;
+      const shakeY = burstPulse * Math.cos(elapsed * 38) * 0.045;
+      tiltX = THREE.MathUtils.damp(tiltX, pointerTiltRef.current.x, 6, delta);
+      tiltY = THREE.MathUtils.damp(tiltY, pointerTiltRef.current.y, 6, delta);
+      camera.position.set(
+        giftInstance.cameraPos.x + tiltX * 0.9 + shakeX,
+        giftInstance.cameraPos.y + tiltY * 0.55 + shakeY,
+        giftInstance.cameraPos.z
+      );
+      camera.lookAt(giftInstance.cameraTarget);
+
+      renderer.render(scene, camera);
+      if (isSoftwareGl) {
+        afterDraw(tick);
+      } else {
+        isTimeoutFrame = false;
+        frameId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    tick();
+
+    return () => {
+      disposed = true;
+      if (isTimeoutFrame) window.clearTimeout(frameId);
+      else window.cancelAnimationFrame(frameId);
+      resizeObserver.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
+      haloGeo.dispose();
+      haloMat.dispose();
+      shockGeo.dispose();
+      shockMat.dispose();
+      shardGeo.dispose();
+      shardMat.dispose();
+      giftInstance.dispose();
+      envTarget.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, [celebration.id, celebration.giftId, celebration.isPackage, profile.accentHex]);
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+    pointerTiltRef.current = { x: nx * 0.85, y: -ny * 0.65 };
+  };
+
+  const handlePointerLeave = () => {
+    pointerTiltRef.current = { x: 0, y: 0 };
+  };
 
   return (
     <div
       key={celebration.id}
       data-gift-anim={spec.id}
-      className="relative h-40 w-full flex items-center justify-center overflow-hidden rounded-2xl bg-black/35 border border-white/10"
+      onPointerMove={handlePointerMove}
+      onPointerLeave={handlePointerLeave}
+      className="relative h-[36dvh] min-h-[205px] max-h-[340px] sm:h-72 md:h-80 w-full overflow-hidden rounded-2xl bg-transparent select-none"
     >
-      {/* Ambient Stage Aura */}
-      <div
-        className="absolute w-32 h-32 rounded-full blur-2xl opacity-55"
-        style={{
-          background: `radial-gradient(circle, ${profile.accentHex} 0%, transparent 72%)`,
-        }}
-      />
+      {/* Dedicated Transparent WebGL Canvas Container (no backdrop-filter over canvas) */}
+      <div ref={mountRef} className="absolute inset-0 w-full h-full" />
 
-      {/* Rarity Corner Chip */}
+      {/* Fallback if WebGL unavailable */}
+      {webglFailed && (
+        <div className="absolute inset-0 flex items-center justify-center bg-black/20">
+          <div
+            className={`${spec.primaryClass} text-6xl sm:text-7xl`}
+            style={{ filter: `drop-shadow(0 12px 24px ${profile.borderGlow})` }}
+          >
+            {celebration.giftEmoji}
+          </div>
+        </div>
+      )}
+
+      {/* Top-left Quantity & Live Combo HUD */}
+      <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 flex-wrap max-w-[65%]">
+        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-black/45 border border-white/15 text-white whitespace-nowrap">
+          {celebration.giftEmoji} {celebration.quantity > 1 ? `×${celebration.quantity}` : '3D'}
+        </span>
+        {comboCount >= 2 && (
+          <span
+            key={comboCount}
+            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border whitespace-nowrap gift-pop-3d ${
+              comboCount >= 4
+                ? 'bg-[#F23868]/85 border-[#FFD166] text-white'
+                : 'bg-[#FFD166]/90 border-white/50 text-[#090612]'
+            }`}
+          >
+            🔥{' '}
+            {formatT(comboCount >= 4 ? t.giftComboSuper : t.giftComboBadge, {
+              count: comboCount,
+            })}
+          </span>
+        )}
+      </div>
+
+      {/* Top-right Rarity Pill */}
       <span
-        className="absolute top-2 right-2 z-20 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border"
+        className="pointer-events-none absolute top-2.5 right-2.5 z-10 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border whitespace-nowrap"
         style={{
-          backgroundColor: `${rarityColor}25`,
-          borderColor: `${rarityColor}70`,
+          backgroundColor: 'rgba(0, 0, 0, 0.45)',
+          borderColor: `${rarityColor}88`,
           color: rarityColor,
         }}
       >
         {rarityLabel}
       </span>
 
-      {/* Optional Expanding Shockwave Ring from engine spec */}
-      {spec.ringClass && gid !== 'g_sarangi' && (
-        <div
-          className={`${spec.ringClass} absolute w-24 h-24 rounded-full border-2`}
-          style={{ borderColor: `${profile.accentHex}B8` }}
-        />
-      )}
+      {/* Bottom-left Choreography Effect Label */}
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-10 flex items-center justify-between gap-2">
+        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/45 border border-white/15 text-white/95 truncate">
+          {spec.stageEffectLabel}
+        </span>
 
-      {/* Bespoke Ambient Scenery & Secondary Particles by Gift Type */}
-      {gid === 'g_selroti' && (
-        <svg viewBox="0 0 160 160" className="animate-spin-slow absolute w-36 h-36 opacity-45" aria-hidden="true">
-          <circle cx="80" cy="80" r="64" fill="none" stroke="#FFD166" strokeWidth="2" strokeDasharray="10 8" />
-          <circle cx="80" cy="80" r="46" fill="none" stroke="#FF7B54" strokeWidth="1.5" strokeDasharray="5 6" />
-        </svg>
-      )}
-
-      {gid === 'g_sarangi' && (
-        <>
-          <div className={`${spec.secondaryClass} absolute w-20 h-20 rounded-full border-2 border-[#A78BFA]/75`} />
-          <div
-            className={`${spec.secondaryClass} absolute w-20 h-20 rounded-full border-2 border-[#FFD166]/65`}
-            style={{ animationDelay: '600ms' }}
-          />
-          <span className={`${spec.accentClass ?? spec.secondaryClass} absolute left-[26%] bottom-8 text-xl`}>
-            🎶
-          </span>
-          <span
-            className={`${spec.accentClass ?? spec.secondaryClass} absolute right-[24%] bottom-10 text-xl`}
-            style={{ animationDelay: '500ms' }}
-          >
-            🎵
-          </span>
-        </>
-      )}
-
-      {gid === 'g_yacht' && (
-        <svg
-          viewBox="0 0 240 60"
-          className="absolute bottom-0 inset-x-0 w-full h-14 opacity-75"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M0 32 Q30 16 60 32 T120 32 T180 32 T240 32 L240 60 L0 60 Z"
-            fill="#25F4EE"
-            fillOpacity="0.28"
-          />
-          <path
-            d="M0 40 Q30 26 60 40 T120 40 T180 40 T240 40 L240 60 L0 60 Z"
-            fill="#38BDF8"
-            fillOpacity="0.35"
-          />
-        </svg>
-      )}
-
-      {gid === 'g_supercar' && (
-        <>
-          <div
-            className={`${spec.secondaryClass} absolute top-1/3 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-[#25F4EE] to-transparent`}
-          />
-          <div
-            className={`${spec.secondaryClass} absolute top-2/3 inset-x-0 h-0.5 bg-gradient-to-r from-transparent via-[#F23868] to-transparent`}
-            style={{ animationDelay: '350ms' }}
-          />
-          <span className={`${spec.accentClass ?? 'gift-steam-rise'} absolute left-[20%] bottom-6 text-xl`}>💨</span>
-          <span
-            className={`${spec.accentClass ?? 'gift-steam-rise'} absolute right-[20%] top-8 text-lg`}
-            style={{ animationDelay: '220ms' }}
-          >
-            ⚡
-          </span>
-        </>
-      )}
-
-      {gid === 'g_khukuri' && (
-        <>
-          <span className={`${spec.secondaryClass} absolute z-20 text-5xl opacity-90`}>🗡️</span>
-          <span className={`${spec.accentClass ?? 'gift-steam-rise'} absolute bottom-3 right-[24%] text-lg`}>⚡</span>
-        </>
-      )}
-
-      {gid === 'g_lantern' && (
-        <>
-          <span
-            className={`${spec.primaryClass} absolute left-[18%] bottom-4 text-3xl opacity-85`}
-            style={{ animationDelay: '200ms' }}
-          >
-            🏮
-          </span>
-          <span
-            className={`${spec.primaryClass} absolute right-[18%] bottom-6 text-3xl opacity-85`}
-            style={{ animationDelay: '550ms' }}
-          >
-            🏮
-          </span>
-          <span className={`${spec.secondaryClass} absolute left-[48%] top-8 text-base`}>🕯️</span>
-        </>
-      )}
-
-      {gid === 'g_galaxy' && (
-        <>
-          <div className={`${spec.secondaryClass} absolute w-32 h-32 flex items-center justify-between pointer-events-none`}>
-            <span className="text-xl">🪐</span>
-            <span className="text-xl">🌠</span>
+        {celebration.isPackage && celebration.packageEmojis && celebration.packageEmojis.length > 0 && (
+          <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/45 border border-[#FFD166]/35 shrink-0">
+            {celebration.packageEmojis.map((em, idx) => (
+              <span key={`${em}-${idx}`} className="text-xs">
+                {em}
+              </span>
+            ))}
           </div>
-          <svg viewBox="0 0 180 140" className={`${spec.secondaryClass} absolute w-36 h-36 opacity-55`} aria-hidden="true">
-            <circle cx="90" cy="70" r="56" fill="none" stroke="#A855F7" strokeWidth="1.5" strokeDasharray="8 6" />
-            <circle cx="90" cy="70" r="38" fill="none" stroke="#25F4EE" strokeWidth="1.2" strokeDasharray="4 6" />
-          </svg>
-        </>
-      )}
-
-      {/* Dynamic Secondary Particle Stream driven by GiftAnimationEngine spec */}
-      {gid !== 'g_sarangi' &&
-        gid !== 'g_supercar' &&
-        gid !== 'g_khukuri' &&
-        gid !== 'g_lantern' &&
-        gid !== 'g_galaxy' &&
-        profile.particleEmojis.map((particle, idx) => (
-          <span
-            key={`${spec.id}-p-${idx}`}
-            className={`${spec.secondaryClass} absolute text-lg`}
-            style={{
-              left: `${16 + idx * 21}%`,
-              top: gid === 'g_rose' || gid === 'g_marigold' || gid === 'g_everest' ? '8%' : idx % 2 === 0 ? '26%' : '18%',
-              animationDelay: `${idx * 280}ms`,
-            }}
-          >
-            {particle}
-          </span>
-        ))}
-
-      {/* Primary Hero Gift Subject with Injected CSS Animation Class */}
-      {gid === 'g_marigold' ? (
-        <div
-          className={`${spec.primaryClass} relative z-10 flex items-center gap-1 text-5xl`}
-          style={{ filter: `drop-shadow(0 12px 24px ${profile.borderGlow})` }}
-        >
-          <span>🌼</span>
-          <span className="text-6xl">🌼</span>
-          <span>🌼</span>
-        </div>
-      ) : gid === 'g_everest' ? (
-        <div className="relative z-10 flex flex-col items-center">
-          <span className={`${spec.accentClass ?? 'gift-crown-drop'} text-2xl -mb-2`}>👑</span>
-          <span
-            className={`${spec.primaryClass} text-6xl`}
-            style={{ filter: `drop-shadow(0 14px 30px ${profile.borderGlow})` }}
-          >
-            🏔️
-          </span>
-        </div>
-      ) : (
-        <div
-          className={`${spec.primaryClass} relative z-10 text-6xl`}
-          style={{ filter: `drop-shadow(0 12px 24px ${profile.borderGlow})` }}
-        >
-          {celebration.giftEmoji}
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

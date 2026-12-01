@@ -295,8 +295,11 @@ export const TikNpVideoPlayer: React.FC<{
   isMuted: boolean;
   onToggleMute: () => void;
   onDoubleTapLike?: () => void;
+  onProgress?: (pct: number) => void;
+  playbackRate?: number;
   filterPreset?: string;
   textOverlay?: string;
+  unmuteHint?: string;
   className?: string;
   muteClassName?: string;
 }> = ({
@@ -306,8 +309,11 @@ export const TikNpVideoPlayer: React.FC<{
   isMuted,
   onToggleMute,
   onDoubleTapLike,
+  onProgress,
+  playbackRate = 1,
   filterPreset,
   textOverlay,
+  unmuteHint,
   className = '',
   muteClassName = 'top-16 right-3',
 }) => {
@@ -322,10 +328,20 @@ export const TikNpVideoPlayer: React.FC<{
   const posterUrl = getGenreCoverUrl(genreKey);
 
   useEffect(() => {
+    setVideoFailed(false);
+  }, [resolvedSrc]);
+
+  useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
     vid.muted = isMuted;
   }, [isMuted]);
+
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    vid.playbackRate = playbackRate;
+  }, [playbackRate, resolvedSrc]);
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -337,7 +353,7 @@ export const TikNpVideoPlayer: React.FC<{
     } else {
       vid.pause();
     }
-  }, [isActive, isPaused]);
+  }, [isActive, isPaused, resolvedSrc]);
 
   const handleSurfaceClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const now = Date.now();
@@ -377,14 +393,32 @@ export const TikNpVideoPlayer: React.FC<{
 
       {!videoFailed && (
         <video
+          key={resolvedSrc}
           ref={videoRef}
           src={resolvedSrc}
           poster={posterUrl}
           playsInline
           loop
           muted={isMuted}
-          preload="metadata"
-          onError={() => setVideoFailed(true)}
+          preload="auto"
+          onTimeUpdate={(e) => {
+            const el = e.currentTarget;
+            if (el.duration > 0 && onProgress) {
+              onProgress(Math.min(100, (el.currentTime / el.duration) * 100));
+            }
+          }}
+          onError={() => {
+            if (resolvedSrc !== DEMO_VIDEO_URL) {
+              const vid = videoRef.current;
+              if (vid) {
+                vid.src = DEMO_VIDEO_URL;
+                vid.load();
+                vid.play().catch(() => {});
+                return;
+              }
+            }
+            setVideoFailed(true);
+          }}
           className={`relative z-10 w-full h-full object-cover ${getFilterCssClass(filterPreset)}`}
         />
       )}
@@ -399,12 +433,12 @@ export const TikNpVideoPlayer: React.FC<{
       )}
 
       {/* Subtle top and bottom scrims for legible controls */}
-      <div className="absolute inset-0 z-15 pointer-events-none bg-gradient-to-b from-black/45 via-transparent to-black/80" />
+      <div className="absolute inset-0 z-15 pointer-events-none bg-gradient-to-b from-black/55 via-transparent to-black/85" />
 
       {/* Center play indicator when paused */}
       {isPaused && (
         <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
-          <div className="w-16 h-16 rounded-full bg-black/55 backdrop-blur-md flex items-center justify-center border border-white/25 text-white shadow-xl">
+          <div className="w-16 h-16 rounded-full bg-black/55 backdrop-blur-md flex items-center justify-center border border-white/25 text-white shadow-2xl">
             <Play size={30} fill="currentColor" className="ml-0.5" />
           </div>
         </div>
@@ -421,7 +455,7 @@ export const TikNpVideoPlayer: React.FC<{
         </div>
       ))}
 
-      {/* Mute / Unmute toggle pill */}
+      {/* Mute / Unmute toggle */}
       <button
         type="button"
         onClick={(e) => {
@@ -429,9 +463,18 @@ export const TikNpVideoPlayer: React.FC<{
           onToggleMute();
         }}
         aria-label={isMuted ? t.unmuteVideo : t.muteVideo}
-        className={`absolute ${muteClassName} z-30 w-8 h-8 rounded-full bg-black/50 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-black/75 transition-colors cursor-pointer`}
+        className={`absolute ${muteClassName} z-30 inline-flex items-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-full bg-black/50 backdrop-blur-md border border-white/15 justify-center text-white shadow-lg hover:bg-black/75 active:scale-95 transition-all cursor-pointer`}
       >
-        {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+        {isMuted ? (
+          <VolumeX size={15} className="text-white/90" />
+        ) : (
+          <Volume2 size={15} className="text-[#25F4EE]" />
+        )}
+        {isMuted && unmuteHint && (
+          <span className="text-[11px] font-semibold pr-0.5 whitespace-nowrap tracking-tight">
+            {unmuteHint}
+          </span>
+        )}
       </button>
 
       {!isPaused && isActive && (

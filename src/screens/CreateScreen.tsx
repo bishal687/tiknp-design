@@ -1,30 +1,48 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertCircle,
   Camera,
   Check,
   Clock,
+  Film,
   FlipHorizontal2,
   Gauge,
   Globe,
   Grid,
+  Mic,
+  MicOff,
   Music,
+  Pause,
   Play,
   Radio,
   Scissors,
   Sliders,
   Sparkles,
+  SwitchCamera,
   Timer,
   Type,
   Upload,
+  Volume2,
+  VolumeX,
   Wand2,
   X,
 } from 'lucide-react';
-import { AppRoute } from '../types/tiknp';
+import { AppRoute, VideoPost } from '../types/tiknp';
 import { DEMO_VIDEO_URL, getGenreCoverUrl, MUSIC_TRACKS } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import { getFilterCssClass } from '../components/CommonComponents';
 import { triggerHaptic } from '../services/tiknpEffects';
+import {
+  createMicLevelMonitor,
+  MediaPermissionsStatus,
+  pickSupportedVideoMimeType,
+  queryMediaPermissions,
+  requestDeviceStream,
+  startSoundtrackPreview,
+  stopMediaStream,
+  stopSoundtrackPreview,
+} from '../services/mediaPermissions';
 import {
   formatT,
   translateFilterPreset,
@@ -46,22 +64,43 @@ const CREATOR_TEMPLATES = [
 
 export const CreateScreen: React.FC<{
   initialSoundId?: string;
+  editPostId?: string;
   onNavigate: (route: AppRoute) => void;
-}> = ({ initialSoundId, onNavigate }) => {
-  const { preferences, publishOrSavePost, showMessage } = useTikNp();
+}> = ({ initialSoundId, editPostId, onNavigate }) => {
+  const {
+    state,
+    myPublishedPosts,
+    draftPosts,
+    preferences,
+    publishOrSavePost,
+    showMessage,
+  } = useTikNp();
   const { t } = useTikNpI18n();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [captureTab, setCaptureTab] = useState<'camera' | 'template'>('camera');
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [selectedVideoUrl, setSelectedVideoUrl] = useState<string>(DEMO_VIDEO_URL);
   const [cameraActive, setCameraActive] = useState(false);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
   const [mirrored, setMirrored] = useState(true);
+  const [micMuted, setMicMuted] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
+  const [hasAudioTrack, setHasAudioTrack] = useState(false);
+  const [permStatus, setPermStatus] = useState<MediaPermissionsStatus>({
+    camera: 'prompt',
+    microphone: 'prompt',
+  });
+  const [permBannerDenied, setPermBannerDenied] = useState(false);
+  const [isRequestingMedia, setIsRequestingMedia] = useState(false);
+
   const [isRecording, setIsRecording] = useState(false);
+  const [recordElapsedSec, setRecordElapsedSec] = useState(0);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [timerSec, setTimerSec] = useState<0 | 3 | 10>(0);
   const [durationLimit, setDurationLimit] = useState<15 | 30 | 60>(15);
   const [showGrid, setShowGrid] = useState(false);
-  const [activeDrawer, setActiveDrawer] = useState<'none' | 'sound' | 'filters' | 'text'>('none');
+  const [activeDrawer, setActiveDrawer] = useState<'none' | 'sound' | 'filters' | 'text' | 'myVideos'>('none');
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
 
   const [speed, setSpeed] = useState<0.5 | 1 | 1.5 | 2>(1);
@@ -71,6 +110,12 @@ export const CreateScreen: React.FC<{
   const [trimEnd, setTrimEnd] = useState(15);
   const [soundMix, setSoundMix] = useState(75);
   const [selectedSoundId, setSelectedSoundId] = useState<string>(initialSoundId ?? MUSIC_TRACKS[0].id);
+  const [isSoundPreviewing, setIsSoundPreviewing] = useState(false);
+
+  // Step 2 video preview playback states
+  const [previewPlaying, setPreviewPlaying] = useState(true);
+  const [previewMuted, setPreviewMuted] = useState(false);
+  const [previewProgressPct, setPreviewProgressPct] = useState(0);
 
   const [caption, setCaption] = useState('');
   const [hashtagsText, setHashtagsText] = useState('#Kathmandu #TikNP');
@@ -80,79 +125,292 @@ export const CreateScreen: React.FC<{
   const [allowComments, setAllowComments] = useState(preferences.allowComments);
   const [allowDuets, setAllowDuets] = useState(preferences.allowDuets);
 
+  const mountedRef = useRef(true);
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const micMonitorStopRef = useRef<(() => void) | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const selectedTrack = MUSIC_TRACKS.find((tr) => tr.id === selectedSoundId) ?? MUSIC_TRACKS[0];
 
+  const myEditableVideos = useMemo(
+    () => [...draftPosts, ...myPublishedPosts],
+    [draftPosts, myPublishedPosts]
+  );
+
+  const stopCamera = useCallback(() => {
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+      try {
+        recorderRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+    }
+    micMonitorStopRef.current?.();
+    micMonitorStopRef.current = null;
+    stopMediaStream(streamRef.current);
+    streamRef.current = null;
+    setCameraActive(false);
+    setHasAudioTrack(false);
+    setMicLevel(0);
+    setIsRecording(false);
+    setRecordElapsedSec(0);
+  }, []);
+
+  const loadPostIntoEditor = useCallback(
+    (post: VideoPost, announce = true) => {
+      stopCamera();
+      const matchedTrack =
+        MUSIC_TRACKS.find(
+          (tr) => tr.title.toLowerCase() === post.soundTitle.toLowerCase()
+        ) ?? MUSIC_TRACKS[0];
+      const clampedDuration = Math.min(60, Math.max(5, post.durationSec || 15));
+      const nextLimit: 15 | 30 | 60 =
+        clampedDuration <= 15 ? 15 : clampedDuration <= 30 ? 30 : 60;
+
+      setEditingPostId(post.id);
+      setCaption(post.caption || '');
+      setHashtagsText(post.hashtags.join(' ') || '#TikNP #Nepal');
+      setGenreKey(post.genreKey || 'lifestyle');
+      setVisibility(
+        post.visibility === 'Friends' || post.visibility === 'Private'
+          ? post.visibility
+          : 'Public'
+      );
+      setFilterPreset(post.filterPreset || 'Original');
+      setTextOverlay(post.textOverlay || '');
+      setSelectedSoundId(matchedTrack.id);
+      setSelectedVideoUrl(post.videoUri || DEMO_VIDEO_URL);
+      setDurationLimit(nextLimit);
+      setTrimStart(0);
+      setTrimEnd(clampedDuration);
+      setIsTemporary(Boolean(post.isTemporary));
+      setPreviewPlaying(true);
+      setPreviewMuted(false);
+      setActiveDrawer('none');
+      setStep(2);
+      if (announce) {
+        showMessage(
+          formatT(t.createLoadedEditPost, {
+            title: post.caption.slice(0, 26) || 'Short Video',
+          })
+        );
+      }
+    },
+    [showMessage, stopCamera, t.createLoadedEditPost]
+  );
+
+  // Hydrate when opened via an Edit button (Profile / Feed / VideoDetail)
   useEffect(() => {
+    if (!editPostId) return;
+    const found = state.posts.find((p) => p.id === editPostId);
+    if (found) {
+      loadPostIntoEditor(found, false);
+    }
+  }, [editPostId, state.posts, loadPostIntoEditor]);
+
+  // Query initial permission status on mount & clean up hardware + audio on unmount
+  useEffect(() => {
+    mountedRef.current = true;
+    queryMediaPermissions().then((res) => {
+      if (!mountedRef.current) return;
+      setPermStatus(res);
+      if (res.camera === 'denied' || res.microphone === 'denied') {
+        setPermBannerDenied(true);
+      }
+    });
     return () => {
-      streamRef.current?.getTracks().forEach((trk) => trk.stop());
+      mountedRef.current = false;
+      stopSoundtrackPreview();
+      micMonitorStopRef.current?.();
+      stopMediaStream(streamRef.current);
+      streamRef.current = null;
     };
   }, []);
 
+  // Keep Step 2 video preview synced with selectedVideoUrl, playback speed, and play/mute state
   useEffect(() => {
-    if (previewVideoRef.current) {
-      previewVideoRef.current.playbackRate = speed;
+    if (step !== 2) return;
+    const video = previewVideoRef.current;
+    if (!video) return;
+    video.playbackRate = speed;
+    video.muted = previewMuted;
+    if (previewPlaying) {
+      video.play().catch(() => {
+        // Mobile browsers may require muted autoplay first
+        video.muted = true;
+        setPreviewMuted(true);
+        video.play().catch(() => {});
+      });
+    } else {
+      video.pause();
     }
-  }, [speed, step]);
+  }, [step, speed, previewMuted, previewPlaying, selectedVideoUrl]);
 
-  const startCamera = async () => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      showMessage(t.createCamUnavailable);
+  // Stop soundtrack preview when leaving Step 1/2 or unmounting
+  useEffect(() => {
+    if (!isSoundPreviewing) {
+      stopSoundtrackPreview();
       return;
     }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-      streamRef.current = stream;
-      setCameraActive(true);
-      window.setTimeout(() => {
-        if (liveVideoRef.current) {
-          liveVideoRef.current.srcObject = stream;
-          liveVideoRef.current.play().catch(() => {});
+    startSoundtrackPreview(selectedSoundId, soundMix);
+    return () => stopSoundtrackPreview();
+  }, [isSoundPreviewing, selectedSoundId, soundMix]);
+
+  // Recording elapsed timer + auto-stop at durationLimit
+  useEffect(() => {
+    if (!isRecording) return;
+    const interval = window.setInterval(() => {
+      setRecordElapsedSec((prev) => {
+        const next = prev + 1;
+        if (next >= durationLimit) {
+          recorderRef.current?.stop();
         }
-      }, 60);
-    } catch {
-      showMessage(t.createCamDenied);
+        return next;
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [isRecording, durationLimit]);
+
+  const startCamera = async (overrideFacing?: 'user' | 'environment') => {
+    const targetFacing = overrideFacing ?? facingMode;
+    setIsRequestingMedia(true);
+    micMonitorStopRef.current?.();
+    micMonitorStopRef.current = null;
+    stopMediaStream(streamRef.current);
+
+    const res = await requestDeviceStream({
+      video: true,
+      audio: true,
+      facingMode: targetFacing,
+    });
+    if (!mountedRef.current) {
+      stopMediaStream(res.stream);
+      return;
+    }
+    setIsRequestingMedia(false);
+
+    if (!res.stream || (!res.hasVideo && !res.hasAudio)) {
       setCameraActive(false);
+      setHasAudioTrack(false);
+      if (res.errorKind === 'denied') {
+        setPermStatus({ camera: 'denied', microphone: 'denied' });
+        setPermBannerDenied(true);
+        showMessage(t.createCamDenied);
+      } else {
+        showMessage(t.createCamUnavailable);
+      }
+      return;
+    }
+
+    streamRef.current = res.stream;
+    setPermBannerDenied(false);
+    setPermStatus({
+      camera: res.hasVideo ? 'granted' : permStatus.camera,
+      microphone: res.hasAudio ? 'granted' : permStatus.microphone,
+    });
+    setHasAudioTrack(res.hasAudio);
+    setCameraActive(res.hasVideo);
+    setFacingMode(targetFacing);
+    setMirrored(targetFacing === 'user');
+
+    // Sync mic muted state on new stream
+    res.stream.getAudioTracks().forEach((track) => {
+      track.enabled = !micMuted;
+    });
+
+    if (res.hasAudio) {
+      micMonitorStopRef.current = createMicLevelMonitor(res.stream, (lvl) => {
+        if (mountedRef.current) setMicLevel(lvl);
+      });
+    }
+
+    window.setTimeout(() => {
+      if (liveVideoRef.current && streamRef.current) {
+        liveVideoRef.current.srcObject = streamRef.current;
+        liveVideoRef.current.play().catch(() => {});
+      }
+    }, 50);
+  };
+
+  const toggleMicMute = async () => {
+    if (!streamRef.current || !hasAudioTrack) {
+      await startCamera();
+      return;
+    }
+    const nextMuted = !micMuted;
+    streamRef.current.getAudioTracks().forEach((track) => {
+      track.enabled = !nextMuted;
+    });
+    setMicMuted(nextMuted);
+    showMessage(nextMuted ? t.permMicMuted : t.permMicOn);
+  };
+
+  const flipCamera = () => {
+    const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+    if (cameraActive) {
+      startCamera(nextFacing);
+    } else {
+      setFacingMode(nextFacing);
+      setMirrored(nextFacing === 'user');
     }
   };
 
-  const stopCamera = () => {
-    streamRef.current?.getTracks().forEach((trk) => trk.stop());
-    streamRef.current = null;
-    setCameraActive(false);
-    setIsRecording(false);
+  const persistSmallVideoDataUrl = (blobOrFile: Blob, fallbackUrl: string) => {
+    if (blobOrFile.size > 0 && blobOrFile.size <= 3.5 * 1024 * 1024) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (mountedRef.current && typeof reader.result === 'string') {
+          setSelectedVideoUrl(reader.result);
+        }
+      };
+      reader.readAsDataURL(blobOrFile);
+    } else {
+      setSelectedVideoUrl(fallbackUrl);
+    }
   };
 
   const beginRecording = () => {
     if (!streamRef.current) {
       setSelectedVideoUrl(DEMO_VIDEO_URL);
+      setPreviewPlaying(true);
       setStep(2);
       return;
     }
     const chunks: BlobPart[] = [];
     try {
-      const recorder = new MediaRecorder(streamRef.current);
+      const mimeType = pickSupportedVideoMimeType();
+      const recorder = mimeType
+        ? new MediaRecorder(streamRef.current, { mimeType })
+        : new MediaRecorder(streamRef.current);
       recorderRef.current = recorder;
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
+        if (e.data && e.data.size > 0) chunks.push(e.data);
       };
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'video/webm' });
+        const finalMime = recorder.mimeType || mimeType || 'video/webm';
+        const blob = new Blob(chunks, { type: finalMime });
         if (blob.size > 0) {
-          setSelectedVideoUrl(URL.createObjectURL(blob));
+          const objUrl = URL.createObjectURL(blob);
+          setSelectedVideoUrl(objUrl);
+          persistSmallVideoDataUrl(blob, objUrl);
+        } else {
+          setSelectedVideoUrl(DEMO_VIDEO_URL);
         }
         setIsRecording(false);
+        setRecordElapsedSec(0);
         stopCamera();
+        setPreviewPlaying(true);
         setStep(2);
       };
-      recorder.start();
+      recorder.start(250);
+      setRecordElapsedSec(0);
       setIsRecording(true);
     } catch {
+      stopCamera();
+      setSelectedVideoUrl(DEMO_VIDEO_URL);
       setStep(2);
     }
   };
@@ -164,6 +422,7 @@ export const CreateScreen: React.FC<{
     }
     if (!cameraActive) {
       setSelectedVideoUrl(DEMO_VIDEO_URL);
+      setPreviewPlaying(true);
       setStep(2);
       return;
     }
@@ -190,9 +449,12 @@ export const CreateScreen: React.FC<{
     if (!file) return;
     const objectUrl = URL.createObjectURL(file);
     setSelectedVideoUrl(objectUrl);
+    persistSmallVideoDataUrl(file, objectUrl);
     stopCamera();
+    setPreviewPlaying(true);
     setStep(2);
     showMessage(formatT(t.createFileLoaded, { name: file.name }));
+    e.target.value = '';
   };
 
   const cycleSpeed = () => {
@@ -217,12 +479,17 @@ export const CreateScreen: React.FC<{
     setSelectedSoundId(tpl.soundId);
     setTextOverlay(tpl.text);
     setSelectedVideoUrl(DEMO_VIDEO_URL);
+    setPreviewPlaying(true);
     setStep(2);
     showMessage(formatT(t.createTemplateApplied, { title: t[tpl.titleKey] }));
   };
 
   const handlePublish = (asDraft: boolean) => {
     triggerHaptic('button3d', preferences.hapticsEnabled);
+    setIsSoundPreviewing(false);
+    stopSoundtrackPreview();
+    stopCamera();
+
     const parsedTags = hashtagsText
       .split(/[\s,]+/)
       .map((tagItem) => tagItem.trim())
@@ -237,11 +504,12 @@ export const CreateScreen: React.FC<{
       genreKey,
       visibility,
       durationSec: Math.max(5, trimEnd - trimStart),
-      videoUri: selectedVideoUrl,
+      videoUri: selectedVideoUrl || DEMO_VIDEO_URL,
       filterPreset,
       textOverlay: textOverlay.trim() || undefined,
       isDraft: asDraft,
       isTemporary: !asDraft && isTemporary,
+      existingPostId: editingPostId ?? undefined,
     });
     onNavigate({ name: asDraft ? 'Profile' : 'Home' });
   };
@@ -252,6 +520,8 @@ export const CreateScreen: React.FC<{
       setShowDiscardConfirm(true);
       return;
     }
+    setIsSoundPreviewing(false);
+    stopSoundtrackPreview();
     stopCamera();
     onNavigate({ name: 'Home' });
   };
@@ -269,13 +539,14 @@ export const CreateScreen: React.FC<{
       {/* STEP 1: TIKTOK CREATE SHORT CAMERA STUDIO */}
       {step === 1 && (
         <div className="w-full h-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center lg:gap-8 lg:px-6">
-          {/* Full-Bleed Vertical Viewfinder (matches TikTok Create Short Mockup) */}
+          {/* Full-Bleed Vertical Viewfinder */}
           <div className="relative w-full max-w-[440px] h-full lg:h-[calc(100%-24px)] bg-[#0A0A0F] lg:rounded-3xl lg:border lg:border-white/15 overflow-hidden shadow-2xl">
             {cameraActive ? (
               <video
                 ref={liveVideoRef}
                 muted
                 playsInline
+                autoPlay
                 className={`w-full h-full object-cover ${mirrored ? '-scale-x-100' : ''} ${getFilterCssClass(filterPreset)}`}
               />
             ) : (
@@ -288,7 +559,7 @@ export const CreateScreen: React.FC<{
             )}
 
             {/* Scrims */}
-            <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/55 via-transparent to-black/85" />
+            <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/60 via-transparent to-black/85" />
 
             {/* Composition Grid */}
             {showGrid && (
@@ -317,16 +588,18 @@ export const CreateScreen: React.FC<{
               </div>
             )}
 
-            {/* Top Bar: [X] --- [♪ Add sound] --- [Cam] */}
-            <div className="absolute top-0 inset-x-0 z-30 flex items-center justify-between px-4 pt-4">
+            {/* Top Bar */}
+            <div className="absolute top-0 inset-x-0 z-30 flex items-center justify-between gap-2 px-4 pt-[max(14px,env(safe-area-inset-top))]">
               <button
                 type="button"
                 onClick={() => {
+                  setIsSoundPreviewing(false);
+                  stopSoundtrackPreview();
                   stopCamera();
                   onNavigate({ name: 'Home' });
                 }}
                 aria-label={t.createCloseCamAria}
-                className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/70 cursor-pointer"
+                className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/75 cursor-pointer shrink-0"
               >
                 <X size={20} />
               </button>
@@ -334,33 +607,128 @@ export const CreateScreen: React.FC<{
               <button
                 type="button"
                 onClick={() => setActiveDrawer(activeDrawer === 'sound' ? 'none' : 'sound')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-xs font-bold hover:border-[#25F4EE] transition-colors cursor-pointer max-w-[200px]"
+                className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-xs font-bold hover:border-[#25F4EE] transition-colors cursor-pointer max-w-[185px]"
               >
-                <Music size={14} className="text-[#25F4EE] shrink-0" />
+                <Music
+                  size={14}
+                  className={`text-[#25F4EE] shrink-0 ${isSoundPreviewing ? 'animate-spin-slow' : ''}`}
+                />
                 <span className="truncate">{selectedTrack.title}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => setStep(2)}
-                className="px-3 py-1.5 rounded-full bg-[#F23868] text-white text-xs font-bold hover:opacity-90 cursor-pointer whitespace-nowrap"
+                onClick={() => {
+                  stopCamera();
+                  setPreviewPlaying(true);
+                  setStep(2);
+                }}
+                className="min-h-[40px] px-3.5 py-2 rounded-full bg-[#F23868] text-white text-xs font-bold hover:opacity-90 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {t.createNextStep}
               </button>
             </div>
 
-            {/* Right Floating Tool Rail (Flip, Speed, Filters, Timer, Grid, Text) */}
-            <div className="absolute right-3 top-20 z-30 flex flex-col items-center gap-3.5 text-white">
+            {/* Camera & Mic Permission Banner / Recording Timer */}
+            <div className="absolute top-[64px] inset-x-4 z-25 flex flex-col gap-2 pointer-events-none">
+              {isRecording ? (
+                <div className="self-center inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EF4444]/90 text-white text-xs font-mono-num font-bold shadow-lg">
+                  <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                  <span>
+                    REC {recordElapsedSec}s / {durationLimit}s
+                  </span>
+                </div>
+              ) : !cameraActive ? (
+                <div className="pointer-events-auto rounded-2xl bg-black/65 backdrop-blur-md border border-white/15 p-3 text-white flex items-center justify-between gap-3 mr-12">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold flex items-center gap-1.5">
+                      {permBannerDenied ? (
+                        <AlertCircle size={13} className="text-[#FFD166] shrink-0" />
+                      ) : (
+                        <Camera size={13} className="text-[#25F4EE] shrink-0" />
+                      )}
+                      <span className="truncate">{t.permCamMicTitle}</span>
+                    </div>
+                    <p className="text-[11px] text-white/70 line-clamp-2 mt-0.5">
+                      {permBannerDenied ? t.permDeniedHint : t.createStudioDesc}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isRequestingMedia}
+                    onClick={() => startCamera()}
+                    className="shrink-0 min-h-[40px] px-3 py-2 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#0EA5E9] text-[#090612] text-[11px] font-extrabold cursor-pointer disabled:opacity-60"
+                  >
+                    {t.permGrantBtn}
+                  </button>
+                </div>
+              ) : (
+                <div className="self-start inline-flex items-center gap-2.5 px-3 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-[11px] text-white">
+                  <span className="inline-flex items-center gap-1 text-[#22C55E] font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+                    {t.permCamGranted}
+                  </span>
+                  {hasAudioTrack && (
+                    <span className="inline-flex items-center gap-1.5 text-white/90">
+                      {micMuted ? (
+                        <MicOff size={11} className="text-[#EF4444]" />
+                      ) : (
+                        <Mic size={11} className="text-[#25F4EE]" />
+                      )}
+                      <span className="w-10 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                        <span
+                          className="block h-full bg-[#25F4EE] transition-all duration-75"
+                          style={{ width: `${micMuted ? 0 : Math.max(8, micLevel)}%` }}
+                        />
+                      </span>
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Right Floating Tool Rail (Cam/Flip, Mic, Speed, Filters, Timer, Grid, Text, My Videos) */}
+            <div className="absolute right-3 top-20 z-30 flex flex-col items-center gap-2.5 text-white max-h-[calc(100%-265px)] overflow-y-auto no-scrollbar py-1">
               <button
                 type="button"
-                onClick={() => (cameraActive ? setMirrored((m) => !m) : startCamera())}
+                onClick={() => (cameraActive ? flipCamera() : startCamera())}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center group-hover:bg-black/70">
-                  {cameraActive ? <FlipHorizontal2 size={18} /> : <Camera size={18} />}
+                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                  {cameraActive ? <SwitchCamera size={18} className="text-[#25F4EE]" /> : <Camera size={18} />}
                 </span>
                 <span className="text-[10px] font-semibold drop-shadow">
-                  {cameraActive ? t.createToolFlip : t.createToolCam}
+                  {cameraActive ? t.permFlipCam : t.createToolCam}
+                </span>
+              </button>
+
+              {cameraActive && (
+                <button
+                  type="button"
+                  onClick={() => setMirrored((m) => !m)}
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group"
+                >
+                  <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                    <FlipHorizontal2 size={17} className={mirrored ? 'text-[#25F4EE]' : ''} />
+                  </span>
+                  <span className="text-[10px] font-semibold drop-shadow">{t.createToolFlip}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={toggleMicMute}
+                className="flex flex-col items-center gap-0.5 cursor-pointer group"
+              >
+                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                  {micMuted || !hasAudioTrack ? (
+                    <MicOff size={17} className={micMuted ? 'text-[#EF4444]' : 'text-white/80'} />
+                  ) : (
+                    <Mic size={17} className="text-[#25F4EE]" />
+                  )}
+                </span>
+                <span className="text-[10px] font-semibold drop-shadow">
+                  {micMuted ? t.permMicMuted : t.permMicOn}
                 </span>
               </button>
 
@@ -369,8 +737,8 @@ export const CreateScreen: React.FC<{
                 onClick={cycleSpeed}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center group-hover:bg-black/70">
-                  <Gauge size={18} className={speed !== 1 ? 'text-[#25F4EE]' : ''} />
+                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                  <Gauge size={17} className={speed !== 1 ? 'text-[#25F4EE]' : ''} />
                 </span>
                 <span className="text-[10px] font-semibold font-mono-num drop-shadow">{speed}x</span>
               </button>
@@ -380,8 +748,8 @@ export const CreateScreen: React.FC<{
                 onClick={() => setActiveDrawer(activeDrawer === 'filters' ? 'none' : 'filters')}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center group-hover:bg-black/70">
-                  <Wand2 size={18} className={filterPreset !== 'Original' ? 'text-[#FFD166]' : ''} />
+                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                  <Wand2 size={17} className={filterPreset !== 'Original' ? 'text-[#FFD166]' : ''} />
                 </span>
                 <span className="text-[10px] font-semibold drop-shadow">
                   {t.createToolFilters}
@@ -393,8 +761,8 @@ export const CreateScreen: React.FC<{
                 onClick={cycleTimer}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center group-hover:bg-black/70">
-                  <Timer size={18} className={timerSec > 0 ? 'text-[#F23868]' : ''} />
+                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                  <Timer size={17} className={timerSec > 0 ? 'text-[#F23868]' : ''} />
                 </span>
                 <span className="text-[10px] font-semibold font-mono-num drop-shadow">
                   {timerSec === 0 ? t.createToolTimer : `${timerSec}s`}
@@ -406,8 +774,8 @@ export const CreateScreen: React.FC<{
                 onClick={() => setShowGrid((g) => !g)}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center group-hover:bg-black/70">
-                  <Grid size={18} className={showGrid ? 'text-[#25F4EE]' : ''} />
+                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                  <Grid size={17} className={showGrid ? 'text-[#25F4EE]' : ''} />
                 </span>
                 <span className="text-[10px] font-semibold drop-shadow">
                   {t.createToolGrid}
@@ -419,18 +787,33 @@ export const CreateScreen: React.FC<{
                 onClick={() => setActiveDrawer(activeDrawer === 'text' ? 'none' : 'text')}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center group-hover:bg-black/70">
-                  <Type size={18} className={textOverlay ? 'text-[#FFD166]' : ''} />
+                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                  <Type size={17} className={textOverlay ? 'text-[#FFD166]' : ''} />
                 </span>
                 <span className="text-[10px] font-semibold drop-shadow">
                   {t.createToolText}
                 </span>
               </button>
+
+              {myEditableVideos.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveDrawer(activeDrawer === 'myVideos' ? 'none' : 'myVideos')}
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group"
+                >
+                  <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-[#25F4EE]/40 flex items-center justify-center group-hover:bg-black/75">
+                    <Film size={17} className="text-[#25F4EE]" />
+                  </span>
+                  <span className="text-[10px] font-semibold drop-shadow">
+                    {t.editVideoBtn}
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Template Overlay Grid when Template tab selected */}
             {captureTab === 'template' && (
-              <div className="absolute inset-x-4 top-20 bottom-44 z-20 rounded-2xl bg-black/75 backdrop-blur-md border border-white/15 p-4 flex flex-col justify-between overflow-y-auto">
+              <div className="absolute inset-x-4 top-20 bottom-44 z-20 rounded-2xl bg-black/80 backdrop-blur-md border border-white/15 p-4 flex flex-col justify-between overflow-y-auto">
                 <div>
                   <h3 className="font-display font-bold text-sm text-white">
                     {t.createQuickTemplatesTitle}
@@ -469,22 +852,36 @@ export const CreateScreen: React.FC<{
               </div>
             )}
 
-            {/* Quick Inline Drawers (Sound / Filters / Text) */}
+            {/* Quick Inline Drawers (Sound / Filters / Text / My Videos) */}
             {activeDrawer !== 'none' && (
               <div className="absolute inset-x-3 bottom-44 z-40 rounded-2xl bg-[#14141C]/95 backdrop-blur-md border border-white/15 p-3.5 text-white space-y-2.5 shadow-2xl">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold">
                     {activeDrawer === 'sound' && t.createSelectSound}
                     {activeDrawer === 'filters' && t.createFilterLabel}
                     {activeDrawer === 'text' && t.createOverlayLabel}
+                    {activeDrawer === 'myVideos' &&
+                      formatT(t.createEditMyVideos, { count: myEditableVideos.length })}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveDrawer('none')}
-                    className="text-white/70 hover:text-white cursor-pointer"
-                  >
-                    <X size={15} />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {activeDrawer === 'sound' && (
+                      <button
+                        type="button"
+                        onClick={() => setIsSoundPreviewing((v) => !v)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-[11px] font-bold cursor-pointer"
+                      >
+                        {isSoundPreviewing ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                        <span>{isSoundPreviewing ? t.permStopSound : t.permSoundPreview}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveDrawer('none')}
+                      className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white/80 hover:text-white cursor-pointer"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
                 </div>
 
                 {activeDrawer === 'sound' && (
@@ -495,9 +892,9 @@ export const CreateScreen: React.FC<{
                         type="button"
                         onClick={() => {
                           setSelectedSoundId(track.id);
-                          setActiveDrawer('none');
+                          setIsSoundPreviewing(true);
                         }}
-                        className={`w-full px-3 py-2 rounded-xl flex items-center justify-between text-left text-xs cursor-pointer ${
+                        className={`w-full px-3 py-2.5 rounded-xl flex items-center justify-between text-left text-xs cursor-pointer ${
                           track.id === selectedSoundId
                             ? 'bg-[#25F4EE]/20 text-[#25F4EE] font-bold'
                             : 'bg-white/5 text-white hover:bg-white/10'
@@ -506,7 +903,7 @@ export const CreateScreen: React.FC<{
                         <span className="truncate">
                           {track.title} — {track.artist}
                         </span>
-                        <span className="font-mono-num text-[10px] opacity-80">
+                        <span className="font-mono-num text-[10px] opacity-80 shrink-0">
                           {track.durationSec}s
                         </span>
                       </button>
@@ -521,7 +918,7 @@ export const CreateScreen: React.FC<{
                         key={preset}
                         type="button"
                         onClick={() => setFilterPreset(preset)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
+                        className={`min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer ${
                           filterPreset === preset
                             ? 'bg-[#F23868] text-white'
                             : 'bg-white/10 text-white/80'
@@ -539,16 +936,47 @@ export const CreateScreen: React.FC<{
                     value={textOverlay}
                     onChange={(e) => setTextOverlay(e.target.value)}
                     placeholder={t.createOverlayPlaceholder}
-                    className="w-full px-3 py-2 rounded-xl bg-black/60 border border-white/20 text-xs text-white focus:outline-none focus:border-[#25F4EE]"
+                    className="w-full px-3 py-2.5 rounded-xl bg-black/60 border border-white/20 text-xs text-white focus:outline-none focus:border-[#25F4EE]"
                   />
+                )}
+
+                {activeDrawer === 'myVideos' && (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                    {myEditableVideos.map((post) => (
+                      <button
+                        key={post.id}
+                        type="button"
+                        onClick={() => loadPostIntoEditor(post)}
+                        className="w-full p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2.5 text-left cursor-pointer"
+                      >
+                        <img
+                          src={getGenreCoverUrl(post.genreKey)}
+                          alt={post.caption}
+                          referrerPolicy="no-referrer"
+                          className="w-10 h-12 rounded-lg object-cover shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs font-bold text-white truncate">
+                            {post.caption}
+                          </div>
+                          <div className="text-[10px] text-white/65">
+                            {post.isDraft ? t.profileDraftsTab : t.profilePublished} · {post.durationSec}s
+                          </div>
+                        </div>
+                        <span className="px-2.5 py-1 rounded-full bg-[#25F4EE]/20 text-[#25F4EE] text-[10px] font-bold shrink-0">
+                          {t.editVideoBtn}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
 
-            {/* Bottom Capture Deck (Durations + Effects/Shutter/Upload + Camera/Template/LIVE) */}
-            <div className="absolute bottom-0 inset-x-0 z-30 pb-5 pt-4 px-5 flex flex-col items-center gap-3.5 text-white">
+            {/* Bottom Capture Deck */}
+            <div className="absolute bottom-0 inset-x-0 z-30 pb-[max(18px,env(safe-area-inset-bottom))] pt-4 px-5 flex flex-col items-center gap-3 text-white">
               {/* Duration Selector */}
-              <div className="flex items-center gap-4 text-xs font-bold">
+              <div className="flex items-center gap-3 text-xs font-bold">
                 {([60, 30, 15] as const).map((d) => (
                   <button
                     key={d}
@@ -557,10 +985,10 @@ export const CreateScreen: React.FC<{
                       setDurationLimit(d);
                       setTrimEnd(d);
                     }}
-                    className={`px-2.5 py-1 rounded-full font-mono-num transition-colors cursor-pointer ${
+                    className={`min-h-[32px] px-3 py-1 rounded-full font-mono-num transition-colors cursor-pointer ${
                       durationLimit === d
-                        ? 'bg-white/20 text-white'
-                        : 'text-white/55 hover:text-white'
+                        ? 'bg-white/25 text-white'
+                        : 'text-white/60 hover:text-white'
                     }`}
                   >
                     {d}s
@@ -568,12 +996,14 @@ export const CreateScreen: React.FC<{
                 ))}
               </div>
 
-              {/* Capture Row: Effects/Sample — Red Shutter — Upload */}
+              {/* Capture Row: Sample — Red Shutter — Upload */}
               <div className="w-full flex items-center justify-around">
                 <button
                   type="button"
                   onClick={() => {
+                    stopCamera();
                     setSelectedVideoUrl(DEMO_VIDEO_URL);
+                    setPreviewPlaying(true);
                     setStep(2);
                   }}
                   className="flex flex-col items-center gap-1 cursor-pointer"
@@ -616,10 +1046,10 @@ export const CreateScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => setCaptureTab('camera')}
-                  className={`pb-1 border-b-2 transition-colors cursor-pointer ${
+                  className={`min-h-[32px] pb-1 border-b-2 transition-colors cursor-pointer ${
                     captureTab === 'camera'
                       ? 'border-white text-white'
-                      : 'border-transparent text-white/55 hover:text-white'
+                      : 'border-transparent text-white/60 hover:text-white'
                   }`}
                 >
                   {t.createCameraBtn}
@@ -627,10 +1057,10 @@ export const CreateScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => setCaptureTab('template')}
-                  className={`pb-1 border-b-2 transition-colors cursor-pointer ${
+                  className={`min-h-[32px] pb-1 border-b-2 transition-colors cursor-pointer ${
                     captureTab === 'template'
                       ? 'border-white text-white'
-                      : 'border-transparent text-white/55 hover:text-white'
+                      : 'border-transparent text-white/60 hover:text-white'
                   }`}
                 >
                   {t.createTemplateBtn}
@@ -638,10 +1068,12 @@ export const CreateScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => {
+                    setIsSoundPreviewing(false);
+                    stopSoundtrackPreview();
                     stopCamera();
                     onNavigate({ name: 'GoLivePreview' });
                   }}
-                  className="pb-1 border-b-2 border-transparent text-white/75 hover:text-[#F23868] inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[32px] pb-1 border-b-2 border-transparent text-white/80 hover:text-[#F23868] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Radio size={12} className="text-[#F23868]" /> {t.live}
                 </button>
@@ -649,7 +1081,7 @@ export const CreateScreen: React.FC<{
             </div>
           </div>
 
-          {/* Desktop Companion Panel so 1440px screen has helpful studio info without crowding the viewfinder */}
+          {/* Desktop Companion Panel */}
           <div className="hidden lg:flex flex-col w-80 rounded-3xl bg-[#14141C] border border-white/10 p-5 text-white space-y-4">
             <div>
               <h2 className="font-display text-lg font-bold">{t.createStudioLabel}</h2>
@@ -671,16 +1103,28 @@ export const CreateScreen: React.FC<{
             </div>
             <button
               type="button"
-              onClick={cameraActive ? stopCamera : startCamera}
+              onClick={() => (cameraActive ? stopCamera() : startCamera())}
               className="w-full py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
               <Camera size={14} />{' '}
               {cameraActive ? t.createDisableCam : t.createEnableCam}
             </button>
+            {myEditableVideos.length > 0 && (
+              <button
+                type="button"
+                onClick={() => loadPostIntoEditor(myEditableVideos[0])}
+                className="w-full py-2.5 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/35 text-[#25F4EE] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Film size={14} />{' '}
+                {formatT(t.createEditMyVideos, { count: myEditableVideos.length })}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
+                stopCamera();
                 setSelectedVideoUrl(DEMO_VIDEO_URL);
+                setPreviewPlaying(true);
                 setStep(2);
               }}
               className="w-full py-2.5 rounded-full bg-[#F23868] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
@@ -691,16 +1135,19 @@ export const CreateScreen: React.FC<{
         </div>
       )}
 
-      {/* STEP 2: EDIT SHORT (3D GLASS-MORPHISM WORKSPACE) */}
+      {/* STEP 2: EDIT SHORT (3D GLASS-MORPHISM WORKSPACE + RELIABLE VIDEO PLAYBACK) */}
       {step === 2 && (
-        <div className="w-full h-full overflow-y-auto px-4 py-6 pb-24 bg-gradient-to-b from-[#090612] via-[#10091D] to-[#090612]">
-          <div className="max-w-5xl mx-auto space-y-5">
-            <div className="flex items-center justify-between text-white">
+        <div className="w-full h-full overflow-y-auto px-3 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-24 bg-gradient-to-b from-[#090612] via-[#10091D] to-[#090612]">
+          <div className="max-w-5xl mx-auto space-y-4">
+            <div className="flex items-center justify-between gap-2 text-white">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setStep(1)}
-                  className="px-4 py-2 rounded-full glass-3d bg-white/10 border border-white/15 text-xs font-bold cursor-pointer btn-3d"
+                  onClick={() => {
+                    setIsSoundPreviewing(false);
+                    setStep(1);
+                  }}
+                  className="min-h-[40px] px-4 py-2 rounded-full glass-3d bg-white/10 border border-white/15 text-xs font-bold cursor-pointer btn-3d"
                 >
                   ← {t.createCameraBtn}
                 </button>
@@ -708,14 +1155,16 @@ export const CreateScreen: React.FC<{
                   type="button"
                   onClick={requestExitStudio}
                   aria-label={t.createDiscardAria}
-                  className="w-9 h-9 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer"
+                  className="w-10 h-10 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer"
                 >
-                  <X size={15} />
+                  <X size={16} />
                 </button>
               </div>
-              <div className="text-center">
-                <span className="font-display font-extrabold text-base">{t.createStep2}</span>
-                <div className="text-[10px] text-[#25F4EE] font-mono-num">
+              <div className="text-center min-w-0">
+                <span className="font-display font-extrabold text-sm sm:text-base truncate block">
+                  {t.createStep2}
+                </span>
+                <div className="text-[11px] text-[#25F4EE] font-mono-num">
                   {t.createStep2Of3} · {trimEnd - trimStart}s @ {speed}x
                 </div>
               </div>
@@ -723,26 +1172,102 @@ export const CreateScreen: React.FC<{
                 type="button"
                 onClick={() => {
                   triggerHaptic('button3d', preferences.hapticsEnabled);
+                  setIsSoundPreviewing(false);
                   setStep(3);
                 }}
-                className="px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold cursor-pointer btn-3d shadow-lg"
+                className="min-h-[40px] px-4 sm:px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold cursor-pointer btn-3d shadow-lg shrink-0"
               >
                 {t.createNextStep} →
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-[360px_1fr] gap-6 items-start">
-              <div className="relative aspect-[9/16] max-h-[560px] w-full mx-auto rounded-3xl overflow-hidden bg-black border border-white/20 shadow-[0_24px_60px_rgba(242,56,104,0.22)] card-3d">
+            {/* Created Videos / Drafts Switcher inside Edit Short */}
+            {myEditableVideos.length > 0 && (
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                <span className="text-[11px] font-bold text-white/70 shrink-0">
+                  {formatT(t.createEditMyVideos, { count: myEditableVideos.length })}:
+                </span>
+                {myEditableVideos.slice(0, 6).map((post) => {
+                  const isEditingThis = editingPostId === post.id;
+                  return (
+                    <button
+                      key={post.id}
+                      type="button"
+                      onClick={() => loadPostIntoEditor(post)}
+                      className={`shrink-0 min-h-[36px] px-3 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 border cursor-pointer transition-colors ${
+                        isEditingThis
+                          ? 'bg-[#25F4EE]/20 border-[#25F4EE] text-[#25F4EE]'
+                          : 'bg-white/5 border-white/15 text-white/80 hover:bg-white/10'
+                      }`}
+                    >
+                      <Film size={12} />
+                      <span className="max-w-[140px] truncate">{post.caption}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-[360px_1fr] gap-5 items-start">
+              {/* Reliable Video Preview Canvas */}
+              <div className="relative aspect-[9/16] max-h-[540px] w-full mx-auto rounded-3xl overflow-hidden bg-black border border-white/20 shadow-[0_24px_60px_rgba(242,56,104,0.22)] card-3d">
                 <video
+                  key={selectedVideoUrl}
                   ref={previewVideoRef}
                   src={selectedVideoUrl}
+                  poster={getGenreCoverUrl(genreKey)}
                   autoPlay
                   loop
-                  muted
+                  muted={previewMuted}
                   playsInline
-                  className={`w-full h-full object-cover ${getFilterCssClass(filterPreset)}`}
+                  preload="auto"
+                  onClick={() => setPreviewPlaying((p) => !p)}
+                  onLoadedData={(e) => {
+                    const vid = e.currentTarget;
+                    vid.playbackRate = speed;
+                    if (trimStart > 0 && Number.isFinite(vid.duration) && vid.duration > trimStart) {
+                      vid.currentTime = trimStart;
+                    }
+                    if (previewPlaying) {
+                      vid.play().catch(() => {});
+                    }
+                  }}
+                  onTimeUpdate={(e) => {
+                    const vid = e.currentTarget;
+                    const clipDur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : trimEnd;
+                    const effectiveEnd = Math.min(trimEnd, clipDur);
+                    if (vid.currentTime < trimStart) {
+                      vid.currentTime = trimStart;
+                    } else if (effectiveEnd > trimStart + 1 && vid.currentTime >= effectiveEnd) {
+                      vid.currentTime = trimStart;
+                    }
+                    const span = Math.max(1, effectiveEnd - trimStart);
+                    setPreviewProgressPct(
+                      Math.min(100, Math.max(0, Math.round(((vid.currentTime - trimStart) / span) * 100)))
+                    );
+                  }}
+                  onError={() => {
+                    if (selectedVideoUrl !== DEMO_VIDEO_URL) {
+                      setSelectedVideoUrl(DEMO_VIDEO_URL);
+                      showMessage(t.createVideoFallbackNotice);
+                    }
+                  }}
+                  className={`w-full h-full object-cover cursor-pointer ${getFilterCssClass(filterPreset)}`}
                 />
-                <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/60 via-transparent to-black/30" />
+
+                <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/65 via-transparent to-black/35" />
+
+                {!previewPlaying && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewPlaying(true)}
+                    aria-label="Play preview"
+                    className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/60 backdrop-blur-md border border-white/30 text-white flex items-center justify-center cursor-pointer"
+                  >
+                    <Play size={24} className="ml-0.5" fill="currentColor" />
+                  </button>
+                )}
+
                 {textOverlay && (
                   <div className="absolute inset-x-4 top-1/3 flex justify-center pointer-events-none">
                     <span className="px-4 py-2 rounded-2xl glass-3d bg-black/65 text-white font-display font-bold text-lg text-center border border-white/25 shadow-xl">
@@ -750,21 +1275,51 @@ export const CreateScreen: React.FC<{
                     </span>
                   </div>
                 )}
-                <div className="absolute top-3 left-3 right-3 flex items-center justify-between text-[11px] text-white">
-                  <span className="px-2.5 py-1 rounded-full glass-3d bg-black/60 border border-white/15 font-bold">
-                    🎵 {selectedTrack.title}
+
+                <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 text-[11px] text-white">
+                  <button
+                    type="button"
+                    onClick={() => setIsSoundPreviewing((s) => !s)}
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full glass-3d bg-black/65 border border-white/15 font-bold cursor-pointer max-w-[68%]"
+                  >
+                    <Music size={12} className={`text-[#25F4EE] shrink-0 ${isSoundPreviewing ? 'animate-spin-slow' : ''}`} />
+                    <span className="truncate">{selectedTrack.title}</span>
+                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPlaying((p) => !p)}
+                      aria-label={previewPlaying ? 'Pause' : 'Play'}
+                      className="w-9 h-9 rounded-full glass-3d bg-black/65 border border-white/15 flex items-center justify-center cursor-pointer"
+                    >
+                      {previewPlaying ? <Pause size={14} /> : <Play size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMuted((m) => !m)}
+                      aria-label={previewMuted ? 'Unmute' : 'Mute'}
+                      className="w-9 h-9 rounded-full glass-3d bg-black/65 border border-white/15 flex items-center justify-center cursor-pointer"
+                    >
+                      {previewMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="absolute bottom-3.5 inset-x-3 flex items-center justify-between text-xs text-white pointer-events-none">
+                  <span className="font-semibold drop-shadow">
+                    {translateFilterPreset(filterPreset, t)}
                   </span>
-                  <span className="px-2.5 py-1 rounded-full glass-3d bg-[#25F4EE]/20 border border-[#25F4EE]/40 text-[#25F4EE] font-mono-num font-bold">
-                    {trimEnd - trimStart}s
+                  <span className="font-mono-num font-bold text-[#25F4EE] drop-shadow">
+                    {trimEnd - trimStart}s · {speed}x
                   </span>
                 </div>
-                <div className="absolute bottom-3 inset-x-3 flex items-center justify-between text-xs text-white">
-                  <span className="px-2.5 py-1 rounded-full glass-3d bg-black/65 border border-white/15">
-                    ✨ {translateFilterPreset(filterPreset, t)}
-                  </span>
-                  <span className="px-2.5 py-1 rounded-full glass-3d bg-black/65 border border-white/15 font-mono-num">
-                    {speed}x
-                  </span>
+
+                {/* Playback Progress Strip */}
+                <div className="absolute bottom-0 inset-x-0 h-1 bg-white/15">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] transition-all duration-150"
+                    style={{ width: `${previewProgressPct}%` }}
+                  />
                 </div>
               </div>
 
@@ -824,7 +1379,7 @@ export const CreateScreen: React.FC<{
                             triggerHaptic('tap', preferences.hapticsEnabled);
                             setSpeed(sp);
                           }}
-                          className={`py-2 rounded-xl text-xs font-bold font-mono-num border cursor-pointer btn-3d ${
+                          className={`min-h-[40px] py-2 rounded-xl text-xs font-bold font-mono-num border cursor-pointer btn-3d ${
                             speed === sp
                               ? 'border-[#F23868] bg-[#F23868]/25 text-white'
                               : 'border-white/15 bg-black/40 text-white/75'
@@ -845,7 +1400,7 @@ export const CreateScreen: React.FC<{
                       value={textOverlay}
                       onChange={(e) => setTextOverlay(e.target.value)}
                       placeholder={t.createOverlayExample}
-                      className="w-full px-3.5 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-[#F23868]"
+                      className="w-full min-h-[40px] px-3.5 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white focus:outline-none focus:border-[#F23868]"
                     />
                   </div>
                 </div>
@@ -899,13 +1454,23 @@ export const CreateScreen: React.FC<{
                   </div>
                 </div>
 
-                {/* Soundtrack Picker */}
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-xs">
+                {/* Soundtrack Picker + Real Audio Preview */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between text-xs gap-2">
                     <span className="font-bold text-white/80 flex items-center gap-1.5">
                       <Music size={14} className="text-[#25F4EE]" /> {t.createSoundLabel}
                     </span>
-                    <span className="font-mono-num text-[#25F4EE]">{soundMix}%</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsSoundPreviewing((v) => !v)}
+                        className="inline-flex items-center gap-1 min-h-[32px] px-3 py-1 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-[11px] font-bold cursor-pointer"
+                      >
+                        {isSoundPreviewing ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                        <span>{isSoundPreviewing ? t.permStopSound : t.permSoundPreview}</span>
+                      </button>
+                      <span className="font-mono-num text-[#25F4EE] font-bold">{soundMix}%</span>
+                    </div>
                   </div>
                   <input
                     type="range"
@@ -925,6 +1490,7 @@ export const CreateScreen: React.FC<{
                           onClick={() => {
                             triggerHaptic('tap', preferences.hapticsEnabled);
                             setSelectedSoundId(track.id);
+                            setIsSoundPreviewing(true);
                           }}
                           className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer card-3d ${
                             active
@@ -948,16 +1514,16 @@ export const CreateScreen: React.FC<{
         </div>
       )}
 
-      {/* STEP 3: PUBLISH PAGE (3D GLASS-MORPHISM + PERMANENT VS 24H TEMPORARY) */}
+      {/* STEP 3: PUBLISH PAGE */}
       {step === 3 && (
-        <div className="w-full h-full overflow-y-auto px-4 py-6 pb-24 bg-gradient-to-b from-[#090612] via-[#10091D] to-[#090612]">
-          <div className="max-w-3xl mx-auto rounded-3xl glass-3d bg-[#140F24]/95 border border-white/15 p-6 space-y-5 text-white shadow-2xl">
-            <div className="flex items-center justify-between">
+        <div className="w-full h-full overflow-y-auto px-3 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-24 bg-gradient-to-b from-[#090612] via-[#10091D] to-[#090612]">
+          <div className="max-w-3xl mx-auto rounded-3xl glass-3d bg-[#140F24]/95 border border-white/15 p-5 sm:p-6 space-y-5 text-white shadow-2xl">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="px-4 py-2 rounded-full glass-3d bg-white/10 border border-white/15 text-xs font-bold cursor-pointer btn-3d"
+                  className="min-h-[40px] px-4 py-2 rounded-full glass-3d bg-white/10 border border-white/15 text-xs font-bold cursor-pointer btn-3d"
                 >
                   ← {t.createStep2}
                 </button>
@@ -965,23 +1531,26 @@ export const CreateScreen: React.FC<{
                   type="button"
                   onClick={requestExitStudio}
                   aria-label={t.createClosePublishAria}
-                  className="w-9 h-9 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer"
+                  className="w-10 h-10 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer"
                 >
-                  <X size={15} />
+                  <X size={16} />
                 </button>
               </div>
-              <h2 className="font-display text-lg font-extrabold">{t.createStep3}</h2>
-              <span className="px-2.5 py-1 rounded-full bg-[#25F4EE]/15 text-xs text-[#25F4EE] font-mono-num font-bold">
+              <h2 className="font-display text-base sm:text-lg font-extrabold">{t.createStep3}</h2>
+              <span className="text-xs text-[#25F4EE] font-mono-num font-bold">
                 {trimEnd - trimStart}s
               </span>
             </div>
 
             <div className="flex items-center gap-4 p-4 rounded-2xl bg-black/40 border border-white/10">
               <div className="relative shrink-0">
-                <img
-                  src={getGenreCoverUrl(genreKey)}
-                  alt="Cover preview"
-                  referrerPolicy="no-referrer"
+                <video
+                  key={selectedVideoUrl}
+                  src={selectedVideoUrl}
+                  poster={getGenreCoverUrl(genreKey)}
+                  muted
+                  playsInline
+                  preload="metadata"
                   className={`w-20 h-28 rounded-2xl object-cover border border-white/20 ${getFilterCssClass(filterPreset)}`}
                 />
                 {isTemporary && (
@@ -990,7 +1559,7 @@ export const CreateScreen: React.FC<{
                   </span>
                 )}
               </div>
-              <div className="flex-1 space-y-2">
+              <div className="flex-1 space-y-2 min-w-0">
                 <div className="text-xs font-semibold text-[#25F4EE] flex items-center gap-2 flex-wrap">
                   <span>🎵 {selectedTrack.title}</span>
                   <span>•</span>
@@ -1077,7 +1646,7 @@ export const CreateScreen: React.FC<{
                     onClick={() =>
                       setHashtagsText((prev) => (prev.includes(tag) ? prev : `${prev} ${tag}`.trim()))
                     }
-                    className="px-2.5 py-1 rounded-full bg-black/50 border border-white/15 text-xs text-[#25F4EE] font-semibold cursor-pointer"
+                    className="min-h-[32px] px-2.5 py-1 rounded-full bg-black/50 border border-white/15 text-xs text-[#25F4EE] font-semibold cursor-pointer"
                   >
                     + {tag}
                   </button>
@@ -1093,7 +1662,7 @@ export const CreateScreen: React.FC<{
                 <select
                   value={genreKey}
                   onChange={(e) => setGenreKey(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
+                  className="w-full min-h-[42px] px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white"
                 >
                   {GENRE_OPTIONS.map((g) => (
                     <option key={g} value={g}>
@@ -1112,7 +1681,7 @@ export const CreateScreen: React.FC<{
                       key={v}
                       type="button"
                       onClick={() => setVisibility(v)}
-                      className={`py-2.5 rounded-xl text-xs font-bold border cursor-pointer btn-3d ${
+                      className={`min-h-[42px] py-2.5 rounded-xl text-xs font-bold border cursor-pointer btn-3d ${
                         visibility === v
                           ? 'border-[#F23868] bg-[#F23868]/25 text-white'
                           : 'border-white/15 bg-black/40 text-white/70'
@@ -1150,16 +1719,20 @@ export const CreateScreen: React.FC<{
               <button
                 type="button"
                 onClick={() => handlePublish(true)}
-                className="px-5 py-2.5 rounded-full glass-3d border border-white/20 bg-white/10 text-xs font-bold text-white cursor-pointer btn-3d"
+                className="min-h-[44px] px-5 py-2.5 rounded-full glass-3d border border-white/20 bg-white/10 text-xs font-bold text-white cursor-pointer btn-3d"
               >
                 {t.createSaveDraft}
               </button>
               <button
                 type="button"
                 onClick={() => handlePublish(false)}
-                className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white text-xs font-extrabold shadow-lg cursor-pointer btn-3d"
+                className="min-h-[44px] px-6 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white text-xs font-extrabold shadow-lg cursor-pointer btn-3d"
               >
-                {isTemporary ? `${t.createPublishStory} ⚡` : t.createPublishNow}
+                {editingPostId
+                  ? t.createUpdatePost
+                  : isTemporary
+                    ? `${t.createPublishStory} ⚡`
+                    : t.createPublishNow}
               </button>
             </div>
           </div>
@@ -1186,7 +1759,7 @@ export const CreateScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => setShowDiscardConfirm(false)}
-                  className="py-2 rounded-full bg-white/10 text-xs font-bold cursor-pointer"
+                  className="min-h-[40px] py-2 rounded-full bg-white/10 text-xs font-bold cursor-pointer"
                 >
                   {t.createStay}
                 </button>
@@ -1196,7 +1769,7 @@ export const CreateScreen: React.FC<{
                     setShowDiscardConfirm(false);
                     handlePublish(true);
                   }}
-                  className="py-2 rounded-full bg-[#25F4EE] text-[#090612] text-xs font-extrabold cursor-pointer"
+                  className="min-h-[40px] py-2 rounded-full bg-[#25F4EE] text-[#090612] text-xs font-extrabold cursor-pointer"
                 >
                   {t.createSaveDraft}
                 </button>
@@ -1204,10 +1777,12 @@ export const CreateScreen: React.FC<{
                   type="button"
                   onClick={() => {
                     setShowDiscardConfirm(false);
+                    setIsSoundPreviewing(false);
+                    stopSoundtrackPreview();
                     stopCamera();
                     onNavigate({ name: 'Home' });
                   }}
-                  className="py-2 rounded-full bg-[#EF4444] text-white text-xs font-bold cursor-pointer"
+                  className="min-h-[40px] py-2 rounded-full bg-[#EF4444] text-white text-xs font-bold cursor-pointer"
                 >
                   {t.createDiscard}
                 </button>

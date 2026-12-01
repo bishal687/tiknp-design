@@ -301,6 +301,9 @@ export interface GiftCelebrationEvent {
   platformFeeCoins?: number;
   pkMultiplierApplied?: number;
   isPremium: boolean;
+  isPreview?: boolean;
+  comboCount?: number;
+  comboIntensity?: number;
 }
 
 export interface CreatorCoinAccount {
@@ -470,7 +473,7 @@ export type AppRoute =
   | { name: 'Auth' }
   | { name: 'Home' }
   | { name: 'Discover' }
-  | { name: 'Create'; initialSoundId?: string }
+  | { name: 'Create'; initialSoundId?: string; editPostId?: string }
   | { name: 'Inbox' }
   | { name: 'Profile' }
   | { name: 'LiveDiscovery' }

@@ -185,7 +185,29 @@ export function playGiftCelebrationSfx(
       osc.stop(now + delay + dur + 0.02);
     };
 
-    if (giftId === 'g_supercar') {
+    if (giftId === 'g_chiya') {
+      playNote(587.33, 659.25, 0, 0.16, 'sine', 0.06);
+      playNote(880, 1046.5, 0.12, 0.22, 'sine', 0.055);
+    } else if (giftId === 'g_momo') {
+      playNote(329.63, 493.88, 0, 0.12, 'triangle', 0.075);
+      playNote(523.25, 659.25, 0.12, 0.2, 'triangle', 0.075);
+    } else if (giftId === 'g_rose' || giftId === 'g_marigold') {
+      playNote(523.25, 659.25, 0, 0.18, 'sine', 0.065);
+      playNote(659.25, 783.99, 0.12, 0.24, 'sine', 0.065);
+      playNote(783.99, 1046.5, 0.24, 0.28, 'sine', 0.06);
+    } else if (giftId === 'g_selroti') {
+      playNote(440, 659.25, 0, 0.14, 'triangle', 0.07);
+      playNote(659.25, 880, 0.11, 0.2, 'sine', 0.07);
+    } else if (giftId === 'g_laphing') {
+      playNote(220, 440, 0, 0.14, 'sawtooth', 0.06);
+      playNote(440, 622.25, 0.1, 0.18, 'triangle', 0.07);
+    } else if (giftId === 'g_dhaka' || giftId === 'g_lantern') {
+      playNote(493.88, 587.33, 0, 0.16, 'triangle', 0.07);
+      playNote(739.99, 987.77, 0.14, 0.28, 'sine', 0.075);
+    } else if (giftId === 'g_yacht') {
+      playNote(349.23, 523.25, 0, 0.22, 'sine', 0.07);
+      playNote(523.25, 783.99, 0.16, 0.3, 'triangle', 0.075);
+    } else if (giftId === 'g_supercar') {
       playNote(130, 520, 0, 0.28, 'sawtooth', 0.075);
       playNote(260, 740, 0.14, 0.22, 'triangle', 0.06);
     } else if (giftId === 'g_sarangi') {
@@ -195,7 +217,7 @@ export function playGiftCelebrationSfx(
     } else if (giftId === 'g_khukuri') {
       playNote(920, 260, 0, 0.16, 'sawtooth', 0.07);
       playNote(1180, 440, 0.1, 0.18, 'triangle', 0.07);
-    } else if (giftId === 'g_galaxy' || rarity === 'Exclusive') {
+    } else if (giftId === 'g_everest' || giftId === 'g_galaxy' || rarity === 'Exclusive') {
       playNote(261.63, 523.25, 0, 0.3, 'sine', 0.08);
       playNote(392, 783.99, 0.12, 0.35, 'triangle', 0.075);
       playNote(523.25, 1046.5, 0.24, 0.42, 'sine', 0.085);
@@ -210,6 +232,328 @@ export function playGiftCelebrationSfx(
       playNote(587.33, 880, 0, 0.18, 'sine', 0.07);
     } else {
       playNote(659.25, 880, 0, 0.14, 'sine', 0.065);
+    }
+  } catch {
+    // Audio playback safely ignored if blocked
+  }
+}
+
+export type GiftTriggerCue =
+  | 'chiya_clink'
+  | 'chiya_steam'
+  | 'chiya_chime'
+  | 'momo_thud'
+  | 'momo_steam'
+  | 'momo_shockwave'
+  | 'rose_bloom_1'
+  | 'rose_bloom_2'
+  | 'rose_bloom_3'
+  | 'selroti_spin'
+  | 'selroti_sparkle'
+  | 'laphing_quake'
+  | 'laphing_embers'
+  | 'marigold_drop'
+  | 'marigold_sway'
+  | 'khukuri_whoosh'
+  | 'khukuri_clash'
+  | 'dhaka_drop'
+  | 'dhaka_crown'
+  | 'lantern_ignite'
+  | 'lantern_chime'
+  | 'sarangi_bow_1'
+  | 'sarangi_bow_2'
+  | 'yacht_wave'
+  | 'yacht_horn'
+  | 'supercar_rev'
+  | 'supercar_drift'
+  | 'supercar_laser'
+  | 'palace_rise'
+  | 'palace_firework'
+  | 'everest_wind'
+  | 'everest_crown'
+  | 'galaxy_swell'
+  | 'galaxy_chime'
+  | 'pack_bounce'
+  | 'pack_open'
+  | 'pack_coins'
+  | 'combo_surge'
+  | 'default_chime';
+
+let cachedNoiseBuffer: AudioBuffer | null = null;
+
+function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (cachedNoiseBuffer && cachedNoiseBuffer.sampleRate === ctx.sampleRate) {
+    return cachedNoiseBuffer;
+  }
+  const length = Math.floor(ctx.sampleRate * 1.2);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i += 1) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  cachedNoiseBuffer = buffer;
+  return buffer;
+}
+
+export function playGiftTriggerCue(
+  cue: GiftTriggerCue,
+  enabled = true,
+  comboLevel = 1
+): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const pitchBoost = 1 + Math.min(4, Math.max(0, comboLevel - 1)) * 0.065;
+
+    const tone = (
+      freqStart: number,
+      freqEnd: number,
+      delay: number,
+      dur: number,
+      type: OscillatorType = 'sine',
+      vol = 0.065
+    ) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(Math.max(30, freqStart * pitchBoost), now + delay);
+      osc.frequency.exponentialRampToValueAtTime(
+        Math.max(30, freqEnd * pitchBoost),
+        now + delay + dur
+      );
+      gain.gain.setValueAtTime(0.0008, now + delay);
+      gain.gain.linearRampToValueAtTime(vol, now + delay + Math.min(0.025, dur * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    };
+
+    const noise = (
+      delay: number,
+      dur: number,
+      filterType: BiquadFilterType,
+      freqStart: number,
+      freqEnd: number,
+      q = 1.6,
+      vol = 0.045
+    ) => {
+      const src = ctx.createBufferSource();
+      src.buffer = getNoiseBuffer(ctx);
+      const filter = ctx.createBiquadFilter();
+      filter.type = filterType;
+      filter.Q.value = q;
+      filter.frequency.setValueAtTime(freqStart, now + delay);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(80, freqEnd), now + delay + dur);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0008, now + delay);
+      gain.gain.linearRampToValueAtTime(vol, now + delay + Math.min(0.04, dur * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(now + delay);
+      src.stop(now + delay + dur + 0.02);
+    };
+
+    switch (cue) {
+      // Himalayan Chiya: porcelain clink -> masala steam hiss -> warm cardamom chime
+      case 'chiya_clink':
+        tone(1840, 1780, 0, 0.14, 'sine', 0.055);
+        tone(2760, 2690, 0.015, 0.12, 'triangle', 0.035);
+        break;
+      case 'chiya_steam':
+        noise(0, 0.62, 'bandpass', 1900, 3800, 2.2, 0.038);
+        tone(587.33, 659.25, 0.08, 0.22, 'sine', 0.045);
+        break;
+      case 'chiya_chime':
+        tone(783.99, 783.99, 0, 0.16, 'sine', 0.05);
+        tone(1046.5, 1174.66, 0.1, 0.26, 'sine', 0.055);
+        break;
+
+      // Chicken Momo: steamer bounce thud -> sizzling bamboo steam -> jhol shockwave
+      case 'momo_thud':
+        tone(165, 56, 0, 0.14, 'triangle', 0.09);
+        tone(220, 95, 0.02, 0.1, 'sine', 0.06);
+        break;
+      case 'momo_steam':
+        noise(0, 0.55, 'highpass', 2400, 4800, 1.4, 0.042);
+        tone(392, 523.25, 0.04, 0.18, 'triangle', 0.05);
+        break;
+      case 'momo_shockwave':
+        tone(329.63, 659.25, 0, 0.24, 'triangle', 0.065);
+        tone(659.25, 880, 0.09, 0.24, 'sine', 0.055);
+        break;
+
+      // Laligurans Rose: 3 petal ring blooms
+      case 'rose_bloom_1':
+        tone(523.25, 659.25, 0, 0.22, 'sine', 0.055);
+        break;
+      case 'rose_bloom_2':
+        tone(659.25, 783.99, 0, 0.24, 'sine', 0.06);
+        tone(987.77, 1046.5, 0.08, 0.22, 'triangle', 0.04);
+        break;
+      case 'rose_bloom_3':
+        noise(0, 0.45, 'bandpass', 1400, 2600, 1.8, 0.025);
+        tone(783.99, 1046.5, 0.02, 0.34, 'sine', 0.065);
+        break;
+
+      // Sel Roti & Achar
+      case 'selroti_spin':
+        tone(440, 659.25, 0, 0.18, 'triangle', 0.065);
+        noise(0.05, 0.3, 'bandpass', 2800, 4200, 2.0, 0.028);
+        break;
+      case 'selroti_sparkle':
+        tone(880, 1174.66, 0, 0.22, 'sine', 0.055);
+        tone(1318.5, 1567.98, 0.1, 0.26, 'sine', 0.045);
+        break;
+
+      // Boudha Laphing
+      case 'laphing_quake':
+        tone(120, 48, 0, 0.28, 'sawtooth', 0.065);
+        noise(0, 0.4, 'bandpass', 1800, 3600, 1.2, 0.045);
+        break;
+      case 'laphing_embers':
+        tone(349.23, 622.25, 0, 0.22, 'triangle', 0.06);
+        noise(0.04, 0.32, 'highpass', 3200, 5600, 1.8, 0.032);
+        break;
+
+      // Marigold Garland
+      case 'marigold_drop':
+        tone(587.33, 587.33, 0, 0.18, 'sine', 0.06);
+        tone(880, 1174.66, 0.08, 0.26, 'triangle', 0.05);
+        break;
+      case 'marigold_sway':
+        tone(783.99, 987.77, 0, 0.24, 'sine', 0.05);
+        tone(1046.5, 1318.5, 0.12, 0.28, 'sine', 0.045);
+        break;
+
+      // Khukuri Charm
+      case 'khukuri_whoosh':
+        noise(0, 0.3, 'bandpass', 700, 3200, 1.5, 0.065);
+        tone(340, 160, 0.04, 0.2, 'sawtooth', 0.04);
+        break;
+      case 'khukuri_clash':
+        tone(1420, 880, 0, 0.34, 'triangle', 0.08);
+        tone(2240, 1680, 0, 0.26, 'sine', 0.065);
+        noise(0, 0.22, 'highpass', 3600, 6200, 2.2, 0.055);
+        break;
+
+      // Dhaka Topi Crown
+      case 'dhaka_drop':
+        tone(392, 587.33, 0, 0.24, 'triangle', 0.065);
+        break;
+      case 'dhaka_crown':
+        tone(587.33, 587.33, 0, 0.16, 'triangle', 0.065);
+        tone(739.99, 739.99, 0.09, 0.18, 'triangle', 0.065);
+        tone(880, 1174.66, 0.18, 0.34, 'sine', 0.075);
+        break;
+
+      // Swayambhu Lanterns
+      case 'lantern_ignite':
+        noise(0, 0.38, 'lowpass', 900, 360, 1.0, 0.05);
+        tone(440, 587.33, 0.06, 0.24, 'sine', 0.055);
+        break;
+      case 'lantern_chime':
+        tone(659.25, 659.25, 0, 0.28, 'sine', 0.06);
+        tone(987.77, 1318.51, 0.12, 0.34, 'sine', 0.05);
+        break;
+
+      // Sarangi Encore
+      case 'sarangi_bow_1':
+        tone(293.66, 329.63, 0, 0.32, 'sawtooth', 0.04);
+        tone(329.63, 392, 0.22, 0.36, 'triangle', 0.065);
+        break;
+      case 'sarangi_bow_2':
+        tone(392, 440, 0, 0.28, 'triangle', 0.065);
+        tone(440, 587.33, 0.18, 0.38, 'sine', 0.07);
+        break;
+
+      // Phewa Yacht
+      case 'yacht_wave':
+        noise(0, 0.72, 'bandpass', 450, 1200, 0.9, 0.05);
+        tone(349.23, 523.25, 0.08, 0.26, 'sine', 0.055);
+        break;
+      case 'yacht_horn':
+        tone(261.63, 258, 0, 0.36, 'sawtooth', 0.048);
+        tone(329.63, 326, 0, 0.36, 'triangle', 0.055);
+        break;
+
+      // Thamel Supercar
+      case 'supercar_rev':
+        tone(68, 220, 0, 0.38, 'sawtooth', 0.075);
+        tone(136, 360, 0.06, 0.3, 'triangle', 0.05);
+        break;
+      case 'supercar_drift':
+        noise(0, 0.45, 'bandpass', 1500, 2900, 4.2, 0.05);
+        tone(240, 140, 0.02, 0.26, 'sawtooth', 0.045);
+        break;
+      case 'supercar_laser':
+        tone(1480, 280, 0, 0.22, 'sawtooth', 0.065);
+        tone(987.77, 1318.51, 0.08, 0.24, 'sine', 0.06);
+        break;
+
+      // Patan Royal Palace
+      case 'palace_rise':
+        tone(196, 293.66, 0, 0.38, 'triangle', 0.075);
+        tone(392, 587.33, 0.14, 0.34, 'sine', 0.065);
+        break;
+      case 'palace_firework':
+        tone(420, 1180, 0, 0.16, 'sine', 0.04);
+        noise(0.14, 0.42, 'bandpass', 2200, 900, 1.1, 0.065);
+        tone(783.99, 1046.5, 0.16, 0.24, 'triangle', 0.055);
+        break;
+
+      // Sagarmatha Summit
+      case 'everest_wind':
+        noise(0, 0.85, 'bandpass', 600, 1900, 2.5, 0.048);
+        tone(261.63, 392, 0.1, 0.38, 'sine', 0.065);
+        break;
+      case 'everest_crown':
+        tone(523.25, 523.25, 0, 0.22, 'triangle', 0.075);
+        tone(659.25, 783.99, 0.1, 0.26, 'triangle', 0.075);
+        tone(1046.5, 1318.51, 0.22, 0.42, 'sine', 0.08);
+        break;
+
+      // Annapurna Galaxy
+      case 'galaxy_swell':
+        tone(220, 440, 0, 0.52, 'sine', 0.07);
+        tone(329.63, 659.25, 0.1, 0.48, 'triangle', 0.055);
+        break;
+      case 'galaxy_chime':
+        tone(523.25, 783.99, 0, 0.26, 'sine', 0.06);
+        tone(783.99, 1046.5, 0.12, 0.3, 'sine', 0.065);
+        tone(1046.5, 1567.98, 0.24, 0.4, 'sine', 0.065);
+        break;
+
+      // Gift Bundle Package
+      case 'pack_bounce':
+        tone(180, 62, 0, 0.16, 'triangle', 0.085);
+        break;
+      case 'pack_open':
+        tone(440, 880, 0, 0.2, 'triangle', 0.065);
+        noise(0.02, 0.18, 'highpass', 2400, 4200, 1.5, 0.03);
+        break;
+      case 'pack_coins':
+        tone(1174.66, 1174.66, 0, 0.12, 'sine', 0.06);
+        tone(1567.98, 1567.98, 0.09, 0.14, 'sine', 0.06);
+        tone(2093, 2093, 0.18, 0.22, 'sine', 0.065);
+        break;
+
+      case 'default_chime':
+      case 'combo_surge':
+        tone(523.25, 659.25, 0, 0.14, 'triangle', 0.075);
+        tone(659.25, 880, 0.055, 0.16, 'triangle', 0.075);
+        tone(880, 1318.5, 0.11, 0.24, 'sine', 0.08);
+        noise(0, 0.22, 'bandpass', 2200, 4800, 1.5, 0.032);
+        break;
+      default:
+        tone(659.25, 880, 0, 0.18, 'sine', 0.06);
+        break;
     }
   } catch {
     // Audio playback safely ignored if blocked
