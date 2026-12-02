@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
 @font-face {
@@ -61,6 +62,23 @@
   color-scheme: light;
 }
 
+/* Traditional Nepali Dhaka pattern palette: deep maroon, mustard yellow & forest green */
+[data-theme="nepali-festive"] {
+  --bg-primary: #1b070e;
+  --bg-secondary: #270c15;
+  --bg-tertiary: #36131f;
+  --text-primary: #fef6e4;
+  --text-secondary: #dec3a8;
+  --border-color: #5c2234;
+  --accent: #188c48;
+  --secondary-accent: #eab308;
+  --overlay-bg: rgba(24, 6, 12, 0.84);
+  --dhaka-maroon: #5e1328;
+  --dhaka-mustard: #eab308;
+  --dhaka-green: #188c48;
+  color-scheme: dark;
+}
+
 :root {
   --neon-pink: #f23868;
   --neon-cyan: #25f4ee;
@@ -77,6 +95,24 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+/* Primary font-stack for Nepali-localized UI (Devanagari clarity via Mukta + Poppins) */
+:root[data-nepali-ui="true"],
+:root:is(
+  [lang="ne"],
+  [lang="mai"],
+  [lang="bho"],
+  [lang="thl"],
+  [lang="tam"],
+  [data-locale="ne"],
+  [data-locale="mai"],
+  [data-locale="bho"],
+  [data-locale="thl"],
+  [data-locale="tam"]
+) {
+  --font-display: "Poppins", "Mukta", "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Mukta", "Poppins", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
 html,
 body,
 #root {
@@ -87,6 +123,10 @@ body,
   color: var(--text-primary);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
+}
+
+html[data-nepali-ui="true"] body {
+  line-height: 1.55;
 }
 
 .font-display {
@@ -131,11 +171,38 @@ body,
   --surface-5: #fffaf3;
 }
 
+[data-theme="nepali-festive"] {
+  --surface-0: #1b070e;
+  --surface-1: #240a13;
+  --surface-2: #2f101a;
+  --surface-3: #3c1623;
+  --surface-4: rgba(39, 12, 21, 0.88);
+  --surface-5: #481a2a;
+}
+
 .tiknp-surface-0 { background-color: var(--surface-0); }
 .tiknp-surface-1 { background-color: var(--surface-1); border: 1px solid var(--border-color); }
 .tiknp-surface-2 { background-color: var(--surface-2); border: 1px solid var(--border-color); }
-.tiknp-surface-3 { background-color: var(--surface-3); border: 1px solid var(--border-color); }
-.tiknp-surface-4 { background-color: var(--surface-4); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--border-color); }
+.tiknp-surface-3 {
+  background-color: var(--surface-3);
+  background-image: var(
+    --tiknp-dhaka-pattern-3,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='44' viewBox='0 0 44 44'%3E%3Cpath d='M0 22L22 0L44 22L22 44Z' stroke='%23eab308' stroke-opacity='0.08' stroke-width='1.1' fill='none'/%3E%3Cpath d='M22 7L37 22L22 37L7 22Z' fill='%239e1b32' fill-opacity='0.05' stroke='%2322c55e' stroke-opacity='0.07' stroke-width='1'/%3E%3C/svg%3E")
+  );
+  background-repeat: repeat;
+  border: 1px solid var(--border-color);
+}
+.tiknp-surface-4 {
+  background-color: var(--surface-4);
+  background-image: var(
+    --tiknp-dhaka-pattern-4,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='52' viewBox='0 0 52 52'%3E%3Cpath d='M0 26L26 0L52 26L26 52Z' stroke='%23eab308' stroke-opacity='0.07' stroke-width='1.1' fill='none'/%3E%3Cpath d='M26 8L44 26L26 44L8 26Z' fill='%239e1b32' fill-opacity='0.04' stroke='%2322c55e' stroke-opacity='0.06' stroke-width='1'/%3E%3C/svg%3E")
+  );
+  background-repeat: repeat;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border-color);
+}
 .tiknp-surface-5 { background-color: var(--surface-5); border: 1px solid var(--border-color); box-shadow: 0 22px 48px -14px rgba(0,0,0,0.55); }
 
 .tiknp-page-container {
@@ -318,6 +385,41 @@ textarea:focus-visible {
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
+[data-theme="nepali-festive"] .glass-3d {
+  background: linear-gradient(
+    145deg,
+    rgba(234, 179, 8, 0.08) 0%,
+    rgba(94, 19, 40, 0.38) 52%,
+    rgba(21, 128, 61, 0.14) 100%
+  );
+  box-shadow:
+    0 18px 42px -12px rgba(15, 3, 7, 0.72),
+    inset 0 1px 0 rgba(234, 179, 8, 0.24),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.32);
+}
+
+[data-theme="nepali-festive"] .card-3d:hover {
+  border-color: rgba(234, 179, 8, 0.45);
+  box-shadow:
+    0 20px 36px -12px rgba(234, 179, 8, 0.22),
+    0 8px 20px -8px rgba(24, 140, 72, 0.24),
+    inset 0 1px 0 rgba(234, 179, 8, 0.22);
+}
+
+[data-theme="nepali-festive"] .btn-3d {
+  box-shadow:
+    0 6px 0 -2px rgba(18, 4, 9, 0.68),
+    0 10px 20px -6px rgba(24, 140, 72, 0.38),
+    inset 0 1px 0 rgba(234, 179, 8, 0.3);
+}
+
+[data-theme="nepali-festive"] .btn-3d:hover:not(:disabled) {
+  box-shadow:
+    0 8px 0 -2px rgba(18, 4, 9, 0.68),
+    0 16px 28px -6px rgba(234, 179, 8, 0.36),
+    inset 0 1px 0 rgba(254, 246, 228, 0.4);
+}
+
 @keyframes float-3d {
   0%, 100% {
     transform: translateY(0px) rotateX(0deg) rotateY(0deg);
@@ -493,6 +595,25 @@ textarea:focus-visible {
     0 12px 32px -16px rgba(155, 93, 229, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.16),
     inset 0 -3px 0 rgba(0, 0, 0, 0.28);
+}
+
+[data-theme="nepali-festive"] .creator-card-3d:hover {
+  border-color: rgba(234, 179, 8, 0.52);
+  box-shadow:
+    0 6px 12px -4px rgba(18, 4, 9, 0.45),
+    0 22px 38px -12px rgba(234, 179, 8, 0.24),
+    0 10px 24px -10px rgba(24, 140, 72, 0.26),
+    inset 0 1px 0 rgba(234, 179, 8, 0.26),
+    inset 0 -2px 0 rgba(18, 4, 9, 0.35);
+}
+
+[data-theme="nepali-festive"] .creator-card-3d-hero {
+  box-shadow:
+    0 4px 10px rgba(18, 4, 9, 0.45),
+    0 22px 46px -14px rgba(18, 4, 9, 0.72),
+    0 12px 32px -16px rgba(234, 179, 8, 0.24),
+    inset 0 1px 0 rgba(234, 179, 8, 0.22),
+    inset 0 -3px 0 rgba(18, 4, 9, 0.36);
 }
 
 .creator-plinth-3d {

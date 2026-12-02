@@ -29,9 +29,16 @@ import {
   useTikNpI18n,
 } from '../i18n/translations';
 import { CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
-import { TikNpStatusBanner } from '../components/DesignSystem';
+import {
+  TikNpButton,
+  TikNpIconButton,
+  TikNpPageHeader,
+  TikNpStatusBanner,
+  TikNpTabs,
+} from '../components/DesignSystem';
 import { ReportBottomSheet } from '../components/ModalsAndSheets';
 import { CURATED_PHOTO_PRESETS } from '../data/previewFixtures';
+import { formatBikramSambatDate } from '../utils/nepaliCalendar';
 
 export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
   onNavigate,
@@ -45,7 +52,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
     showMessage,
   } = useTikNp();
   const { messageRequests, acceptMessageRequest, declineMessageRequest } = useFrontendGaps();
-  const { t } = useTikNpI18n();
+  const { t, locale } = useTikNpI18n();
 
   const [sectionTab, setSectionTab] = useState<'messages' | 'requests'>('messages');
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
@@ -57,65 +64,44 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
   }, [state.conversations, filter]);
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">{t.inbox}</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            {t.inboxTitle}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'Notifications' })}
-            className="relative inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <Bell size={14} className="text-[#F23868]" />
-            <span>{t.alerts}</span>
-            {unreadNotificationsCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[#F23868] text-white text-[10px]">
-                {unreadNotificationsCount}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowNewChat(true)}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
-          >
-            <MessageSquarePlus size={14} /> {t.inboxNewChat}
-          </button>
-        </div>
-      </div>
+    <div className="tiknp-page-container space-y-5">
+      <TikNpPageHeader
+        title={t.inbox}
+        subtitle={t.inboxTitle}
+        metaText={formatBikramSambatDate(locale)}
+        actions={
+          <>
+            <TikNpButton
+              size="sm"
+              variant="secondary"
+              onClick={() => onNavigate({ name: 'Notifications' })}
+            >
+              <Bell size={14} className="text-[#F23868]" />
+              <span>{t.alerts}</span>
+              {unreadNotificationsCount > 0 && (
+                <span className="font-mono-num text-[#F23868] font-extrabold">
+                  ({unreadNotificationsCount})
+                </span>
+              )}
+            </TikNpButton>
+            <TikNpButton size="sm" onClick={() => setShowNewChat(true)}>
+              <MessageSquarePlus size={14} /> {t.inboxNewChat}
+            </TikNpButton>
+          </>
+        }
+      />
 
       <TikNpStatusBanner tone="preview" message={t.inboxLocalNotice} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1.5 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
-          <button
-            type="button"
-            onClick={() => setSectionTab('messages')}
-            className={`px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-              sectionTab === 'messages'
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            {t.inboxTabMessages} ({state.conversations.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setSectionTab('requests')}
-            className={`px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
-              sectionTab === 'requests'
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--text-secondary)]'
-            }`}
-          >
-            {t.inboxTabRequests} ({messageRequests.length})
-          </button>
-        </div>
+        <TikNpTabs
+          activeId={sectionTab}
+          onChange={setSectionTab}
+          tabs={[
+            { id: 'messages', label: t.inboxTabMessages, count: state.conversations.length },
+            { id: 'requests', label: t.inboxTabRequests, count: messageRequests.length },
+          ]}
+        />
 
         {sectionTab === 'messages' && (
           <div className="flex gap-2">
@@ -124,7 +110,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                 key={tab}
                 type="button"
                 onClick={() => setFilter(tab)}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all cursor-pointer ${
+                className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   filter === tab
                     ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow-[0_0_12px_rgba(242,56,104,0.45)]'
                     : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
@@ -261,23 +247,26 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                 </div>
               </button>
 
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
+              <div className="flex items-center gap-1.5 shrink-0">
+                <TikNpIconButton
+                  size="sm"
+                  variant="surface"
                   onClick={() => toggleMuteConversation(conv.id)}
                   title={conv.isMuted ? t.inboxUnmute : t.inboxMute}
-                  className="w-8 h-8 rounded-full bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
+                  aria-label={conv.isMuted ? t.inboxUnmute : t.inboxMute}
                 >
-                  {conv.isMuted ? <BellOff size={14} /> : <Volume2 size={14} />}
-                </button>
-                <button
-                  type="button"
+                  {conv.isMuted ? <BellOff size={15} /> : <Volume2 size={15} />}
+                </TikNpIconButton>
+                <TikNpIconButton
+                  size="sm"
+                  variant="surface"
                   onClick={() => deleteConversation(conv.id)}
                   title={t.inboxDeleteConv}
-                  className="w-8 h-8 rounded-full bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                  aria-label={t.inboxDeleteConv}
+                  className="hover:!text-[#EF4444]"
                 >
-                  <Trash2 size={14} />
-                </button>
+                  <Trash2 size={15} />
+                </TikNpIconButton>
               </div>
             </div>
           ))}
@@ -299,14 +288,14 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                 <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
                   {t.inboxMsgCreator}
                 </h3>
-                <button
-                  type="button"
+                <TikNpIconButton
+                  size="sm"
+                  variant="ghost"
                   onClick={() => setShowNewChat(false)}
                   aria-label={t.modalCloseAria}
-                  className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
                 >
                   <X size={15} />
-                </button>
+                </TikNpIconButton>
               </div>
               <div className="p-4 space-y-2 overflow-y-auto">
                 {state.creators
@@ -414,13 +403,9 @@ export const ChatThreadScreen: React.FC<{
     <div className="max-w-4xl mx-auto px-2 sm:px-6 py-2 sm:py-4 pb-[calc(16px+env(safe-area-inset-bottom))] md:pb-6 flex flex-col h-[calc(100dvh-16px)]">
       <div className="p-3.5 rounded-t-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            className="w-9 h-9 rounded-full bg-[var(--bg-primary)] flex items-center justify-center cursor-pointer shrink-0"
-          >
+          <TikNpIconButton size="sm" variant="surface" onClick={onBack} aria-label={t.back}>
             <ArrowLeft size={16} />
-          </button>
+          </TikNpIconButton>
           <button
             type="button"
             onClick={() => onNavigate({ name: 'UserProfile', creatorId: conv.peerId })}
@@ -432,32 +417,36 @@ export const ChatThreadScreen: React.FC<{
                 {conv.peerName}
               </div>
               <div className="text-[11px] text-[var(--text-secondary)]">
-                @{conv.peerUsername} {conv.isOnline ? `• ${t.online}` : ''}
+                @{conv.peerUsername} {conv.isOnline ? `· ${t.online}` : ''}
               </div>
             </div>
           </button>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
+          <TikNpIconButton
+            size="sm"
+            variant="surface"
             onClick={() => setShowReport(true)}
             title={t.profileReport}
-            className="w-8 h-8 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[#F59E0B] cursor-pointer"
+            aria-label={t.profileReport}
+            className="hover:!text-[#F59E0B]"
           >
-            <ShieldAlert size={14} />
-          </button>
-          <button
-            type="button"
+            <ShieldAlert size={15} />
+          </TikNpIconButton>
+          <TikNpIconButton
+            size="sm"
+            variant="surface"
             onClick={() => {
               blockCreator(conv.peerId);
               showMessage(`${t.profileBlock}: @${conv.peerUsername}`);
             }}
             title={t.profileBlock}
-            className="w-8 h-8 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center text-[#EF4444] cursor-pointer"
+            aria-label={t.profileBlock}
+            className="!text-[#EF4444]"
           >
-            <ShieldBan size={14} />
-          </button>
+            <ShieldBan size={15} />
+          </TikNpIconButton>
         </div>
       </div>
 
@@ -662,38 +651,31 @@ export const NotificationsScreen: React.FC<{
   }, [state.notifications, filterMode]);
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <ArrowLeft size={16} />
-          </button>
-          <h1 className="font-display text-xl font-bold text-[var(--text-primary)] truncate">
-            {t.notificationsTitle}
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={markAllNotificationsRead}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <CheckCheck size={14} className="text-[#22C55E]" /> {t.notificationsMarkAllRead}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'Settings' })}
-            aria-label={t.settings}
-            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
-          >
-            <Settings size={15} />
-          </button>
-        </div>
-      </div>
+    <div className="tiknp-page-container space-y-5">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.notificationsTitle}
+        actions={
+          <>
+            <TikNpButton
+              size="sm"
+              variant="secondary"
+              onClick={markAllNotificationsRead}
+            >
+              <CheckCheck size={14} className="text-[#22C55E]" /> {t.notificationsMarkAllRead}
+            </TikNpButton>
+            <TikNpIconButton
+              size="sm"
+              variant="surface"
+              onClick={() => onNavigate({ name: 'Settings' })}
+              aria-label={t.settings}
+              title={t.settings}
+            >
+              <Settings size={15} />
+            </TikNpIconButton>
+          </>
+        }
+      />
 
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
         {categories.map((cat) => (

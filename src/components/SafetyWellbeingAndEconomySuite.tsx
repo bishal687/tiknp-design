@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowLeft,
   Award,
   Briefcase,
   CheckCircle2,
@@ -31,9 +30,14 @@ import {
 } from '../data/previewFixtures';
 import { AppRoute, VideoPost } from '../types/tiknp';
 import { formatT, useTikNpI18n } from '../i18n/translations';
+import {
+  ENGLISH_LANGUAGE_OPTION,
+  NEPAL_LOCAL_LANGUAGES,
+  formatSpeakerCount,
+} from '../i18n/nepalLanguages';
 import { CreatorAvatar } from './CommonComponents';
 import { CreatorCard } from './creator/CreatorCard';
-import { TikNpButton, TikNpCard, TikNpMetricTile, TikNpStatusBanner } from './DesignSystem';
+import { TikNpButton, TikNpCard, TikNpMetricTile, TikNpPageHeader, TikNpStatusBanner } from './DesignSystem';
 
 const ALL_TOPICS = ['travel', 'food', 'music', 'comedy', 'technology', 'gaming', 'sports', 'fashion', 'lifestyle'];
 
@@ -255,19 +259,11 @@ export const DigitalWellbeingScreen: React.FC<{ onBack: () => void }> = ({ onBac
 
   return (
     <div className="tiknp-page-container space-y-5">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <div>
-          <h1 className="font-display text-lg font-extrabold">{t.wellbeingTitle}</h1>
-          <p className="text-xs text-[var(--text-secondary)]">{t.settingsScreenTimeSub}</p>
-        </div>
-      </div>
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.wellbeingTitle}
+        subtitle={t.settingsScreenTimeSub}
+      />
 
       <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
 
@@ -370,21 +366,11 @@ export const CreatorSafetyCenterScreen: React.FC<{ onBack: () => void }> = ({ on
 
   return (
     <div className="tiknp-page-container space-y-5">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <div>
-          <h1 className="font-display text-lg font-extrabold">{t.creatorCareTitle}</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Comment filtering, keyword guardrails, muted viewers & LIVE channel moderators
-          </p>
-        </div>
-      </div>
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.creatorCareTitle}
+        subtitle="Comment filtering, keyword guardrails, muted viewers & LIVE channel moderators"
+      />
 
       <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
 
@@ -566,21 +552,11 @@ export const ContentAppealsScreen: React.FC<{ onBack: () => void }> = ({ onBack 
 
   return (
     <div className="tiknp-page-container space-y-5">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <div>
-          <h1 className="font-display text-lg font-extrabold">{t.appealsTitle}</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Content warnings, community guidelines & moderation appeal tracker
-          </p>
-        </div>
-      </div>
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.appealsTitle}
+        subtitle="Content warnings, community guidelines & moderation appeal tracker"
+      />
 
       <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
 
@@ -690,19 +666,11 @@ export const CreatorMembershipsScreen: React.FC<{ onBack: () => void }> = ({ onB
 
   return (
     <div className="tiknp-page-container space-y-5">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <div>
-          <h1 className="font-display text-lg font-extrabold">{t.membershipsTitle}</h1>
-          <p className="text-xs text-[var(--text-secondary)]">{t.membershipsSub}</p>
-        </div>
-      </div>
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.membershipsTitle}
+        subtitle={t.membershipsSub}
+      />
 
       <TikNpStatusBanner tone="preview" message={t.membershipsSub} />
 
@@ -768,19 +736,11 @@ export const CreatorMarketplaceScreen: React.FC<{ onBack: () => void }> = ({ onB
 
   return (
     <div className="tiknp-page-container space-y-5">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <div>
-          <h1 className="font-display text-lg font-extrabold">{t.marketplaceTitle}</h1>
-          <p className="text-xs text-[var(--text-secondary)]">{t.marketplaceSub}</p>
-        </div>
-      </div>
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.marketplaceTitle}
+        subtitle={t.marketplaceSub}
+      />
 
       <TikNpStatusBanner tone="preview" message={t.marketplaceSub} />
 
@@ -848,7 +808,7 @@ export const OnboardingWizardScreen: React.FC<{
   onDone: (route: AppRoute) => void;
 }> = ({ onDone }) => {
   const { state, toggleFollow, showMessage } = useTikNp();
-  const { locale, setLocale, t } = useTikNpI18n();
+  const { languageCode, setLanguageCode, t } = useTikNpI18n();
   const {
     feedPersonalization,
     toggleTopicInterest,
@@ -905,26 +865,64 @@ export const OnboardingWizardScreen: React.FC<{
           <div className="space-y-3">
             <h2 className="font-display text-base font-extrabold">{t.onboardingStepLang}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {(
-                [
-                  { id: 'en', title: 'English (Nepal)', sub: 'Default bilingual UI with Nepali tags' },
-                  { id: 'ne', title: 'नेपाली (Nepali)', sub: 'सम्पूर्ण मेनु र शीर्षक नेपाली भाषामा' },
-                ] as const
-              ).map((opt) => (
+              {[ENGLISH_LANGUAGE_OPTION, ...NEPAL_LOCAL_LANGUAGES.slice(0, 5)].map((opt) => (
                 <button
-                  key={opt.id}
+                  key={opt.code}
                   type="button"
-                  onClick={() => setLocale(opt.id)}
-                  className={`p-4 rounded-2xl border text-left cursor-pointer ${
-                    locale === opt.id
+                  onClick={() => setLanguageCode(opt.code)}
+                  className={`p-3.5 rounded-2xl border text-left cursor-pointer transition-colors ${
+                    languageCode === opt.code
                       ? 'border-[#25F4EE] bg-[#25F4EE]/12'
-                      : 'border-[var(--border-color)] bg-[var(--bg-primary)]'
+                      : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--secondary-accent)]/60'
                   }`}
                 >
-                  <div className="text-sm font-extrabold">{opt.title}</div>
-                  <div className="text-xs text-[var(--text-secondary)] mt-1">{opt.sub}</div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-extrabold">
+                      {opt.code === 'en' ? opt.nativeName : `${opt.nativeName} (${opt.name})`}
+                    </span>
+                    {opt.censusRank && (
+                      <span className="font-mono-num text-[11px] font-bold text-[#FFD166]">
+                        #{opt.censusRank}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)] mt-1">
+                    {opt.code === 'en'
+                      ? 'Default bilingual UI with Nepali tags'
+                      : `${opt.greeting} · ${formatT(t.settingsLanguageSpeakersLabel, {
+                          count: formatSpeakerCount(opt.speakers2021),
+                          pct: opt.sharePct,
+                        })}`}
+                  </div>
                 </button>
               ))}
+            </div>
+
+            <div className="pt-1 space-y-1.5">
+              <label
+                htmlFor="onboarding-language-select"
+                className="block text-xs font-semibold text-[var(--text-secondary)]"
+              >
+                {t.settingsLanguageCensusNote}
+              </label>
+              <select
+                id="onboarding-language-select"
+                value={languageCode}
+                onChange={(e) => setLanguageCode(e.target.value)}
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+              >
+                <option value={ENGLISH_LANGUAGE_OPTION.code}>
+                  🇬🇧 {t.settingsLanguageEnglish}
+                </option>
+                <optgroup label={t.settingsLanguageNepalOptGroup}>
+                  {NEPAL_LOCAL_LANGUAGES.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      #{lang.censusRank} {lang.nativeName} — {lang.name} ({lang.sharePct} ·{' '}
+                      {formatSpeakerCount(lang.speakers2021)})
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
             </div>
           </div>
         )}

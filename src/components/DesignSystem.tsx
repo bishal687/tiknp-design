@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Info, RefreshCw, Sparkles, WifiOff, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Info, RefreshCw, Sparkles, WifiOff, X } from 'lucide-react';
 import { useTikNpI18n } from '../i18n/translations';
 
 export const TikNpCard: React.FC<{
@@ -26,15 +26,44 @@ export const TikNpCard: React.FC<{
   );
 };
 
+export const TikNpIconButton: React.FC<
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: 'surface' | 'ghost' | 'accent';
+    size?: 'sm' | 'md';
+  }
+> = ({ variant = 'surface', size = 'md', className = '', children, ...rest }) => {
+  const sizeCls =
+    size === 'sm'
+      ? 'min-h-[40px] min-w-[40px]'
+      : 'min-h-[44px] min-w-[44px] sm:min-h-[40px] sm:min-w-[40px]';
+
+  const variantCls =
+    variant === 'accent'
+      ? 'bg-gradient-to-r from-[#F23868] to-[#FF3158] text-white btn-3d border border-transparent'
+      : variant === 'ghost'
+        ? 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]'
+        : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent)]/60';
+
+  return (
+    <button
+      type="button"
+      className={`inline-flex items-center justify-center rounded-full transition-all active:scale-95 cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${sizeCls} ${variantCls} ${className}`}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+};
+
 export const TikNpButton: React.FC<
   React.ButtonHTMLAttributes<HTMLButtonElement> & {
-    variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'cyan';
+    variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'cyan' | 'gold';
     size?: 'sm' | 'md' | 'lg';
   }
 > = ({ variant = 'primary', size = 'md', className = '', children, ...rest }) => {
   const sizeCls =
     size === 'sm'
-      ? 'min-h-[36px] px-3 py-1.5 text-xs'
+      ? 'min-h-[40px] px-3.5 py-2 text-xs'
       : size === 'lg'
         ? 'min-h-[48px] px-6 py-3 text-sm'
         : 'min-h-[44px] px-4 py-2 text-xs';
@@ -44,16 +73,18 @@ export const TikNpButton: React.FC<
       ? 'bg-gradient-to-r from-[#F23868] to-[#FF3158] text-white btn-3d font-bold'
       : variant === 'cyan'
         ? 'bg-[#25F4EE] text-[#0B0C10] font-extrabold hover:opacity-90'
-        : variant === 'danger'
-          ? 'bg-[#EF4444] text-white font-bold hover:opacity-90'
-          : variant === 'ghost'
-            ? 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] font-semibold'
-            : 'bg-[var(--bg-tertiary)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent)]/60 font-semibold';
+        : variant === 'gold'
+          ? 'bg-[#FFD166]/15 border border-[#FFD166]/40 text-[#FFD166] font-bold hover:bg-[#FFD166]/25'
+          : variant === 'danger'
+            ? 'bg-[#EF4444] text-white font-bold hover:opacity-90'
+            : variant === 'ghost'
+              ? 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] font-semibold'
+              : 'bg-[var(--bg-tertiary)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent)]/60 font-semibold';
 
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-2 rounded-full transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${sizeCls} ${variantCls} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-full transition-all active:scale-[0.98] cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-45 disabled:cursor-not-allowed ${sizeCls} ${variantCls} ${className}`}
       {...rest}
     >
       {children}
@@ -61,64 +92,108 @@ export const TikNpButton: React.FC<
   );
 };
 
-export const TikNpTabs: React.FC<{
-  tabs: { id: string; label: string; badge?: string | number; icon?: React.ReactNode }[];
-  activeId: string;
-  onChange: (id: string) => void;
+export const TikNpPageHeader: React.FC<{
+  title: string;
+  subtitle?: string;
+  metaText?: string;
+  onBack?: () => void;
+  backLabel?: string;
+  actions?: React.ReactNode;
   className?: string;
-}> = ({ tabs, activeId, onChange, className = '' }) => (
-  <div
-    className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] ${className}`}
-    role="tablist"
-  >
-    {tabs.map((tab) => {
-      const active = tab.id === activeId;
-      return (
-        <button
-          key={tab.id}
-          type="button"
-          role="tab"
-          aria-selected={active}
-          onClick={() => onChange(tab.id)}
-          className={`inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-            active
-              ? 'bg-gradient-to-r from-[#F23868] to-[#B388FF] text-white shadow-sm'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]'
-          }`}
-        >
-          {tab.icon}
-          <span>{tab.label}</span>
-          {tab.badge !== undefined && (
-            <span
-              className={`px-1.5 py-0.5 rounded-full font-mono-num text-[10px] font-bold ${
-                active ? 'bg-black/25 text-white' : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)]'
-              }`}
-            >
-              {tab.badge}
-            </span>
+}> = ({ title, subtitle, metaText, onBack, backLabel, actions, className = '' }) => {
+  const { t } = useTikNpI18n();
+  return (
+    <header className={`flex flex-wrap items-center justify-between gap-3 ${className}`}>
+      <div className="flex items-center gap-3 min-w-0">
+        {onBack && (
+          <TikNpIconButton onClick={onBack} aria-label={backLabel ?? t.back}>
+            <ArrowLeft size={17} />
+          </TikNpIconButton>
+        )}
+        <div className="min-w-0">
+          <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight truncate">
+            {title}
+          </h1>
+          {(subtitle || metaText) && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)] mt-0.5">
+              {subtitle && <span className="truncate">{subtitle}</span>}
+              {subtitle && metaText && <span aria-hidden="true">·</span>}
+              {metaText && (
+                <span className="font-medium text-[#25F4EE] whitespace-nowrap">{metaText}</span>
+              )}
+            </div>
           )}
-        </button>
-      );
-    })}
-  </div>
-);
+        </div>
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+    </header>
+  );
+};
+
+export function TikNpTabs<T extends string = string>({
+  tabs,
+  activeId,
+  onChange,
+  className = '',
+}: {
+  tabs: { id: T; label: string; badge?: string | number; count?: string | number; icon?: React.ReactNode }[];
+  activeId: T;
+  onChange: (id: T) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] ${className}`}
+      role="tablist"
+    >
+      {tabs.map((tab) => {
+        const active = tab.id === activeId;
+        const badgeValue = tab.badge ?? tab.count;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(tab.id)}
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+              active
+                ? 'bg-gradient-to-r from-[#F23868] to-[#B388FF] text-white shadow-sm'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]'
+            }`}
+          >
+            {tab.icon}
+            <span>{tab.label}</span>
+            {badgeValue !== undefined && (
+              <span
+                className={`font-mono-num text-[11px] font-bold ${
+                  active ? 'text-white/90' : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                ({badgeValue})
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export const TikNpSectionHeader: React.FC<{
   title: string;
   subtitle?: string;
-  badge?: string;
+  metaText?: string;
   action?: React.ReactNode;
-}> = ({ title, subtitle, badge, action }) => (
+}> = ({ title, subtitle, metaText, action }) => (
   <div className="flex items-start justify-between gap-3 flex-wrap">
     <div className="min-w-0">
       <div className="flex items-center gap-2 flex-wrap">
         <h2 className="font-display text-base sm:text-lg font-extrabold text-[var(--text-primary)]">
           {title}
         </h2>
-        {badge && (
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#25F4EE]/15 text-[#25F4EE] border border-[#25F4EE]/35">
-            {badge}
-          </span>
+        {metaText && (
+          <span className="text-xs font-semibold text-[#25F4EE]">· {metaText}</span>
         )}
       </div>
       {subtitle && (

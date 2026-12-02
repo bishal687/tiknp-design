@@ -78,7 +78,8 @@ import {
   TikNpVideoPlayer,
   VerifiedBadge,
 } from '../components/CommonComponents';
-import { TikNpStatusBanner } from '../components/DesignSystem';
+import { TikNpButton, TikNpPageHeader, TikNpStatusBanner } from '../components/DesignSystem';
+import { formatBikramSambatDate, getNepaliTimeContext } from '../utils/nepaliCalendar';
 import {
   ReportBottomSheet,
   SendCoinsBottomSheet,
@@ -111,6 +112,7 @@ import {
 import {
   playPkSpatialSfx,
   triggerHaptic,
+  triggerNepaliFolkHaptic,
   useFpsPerformance,
   usePowerEfficiency,
 } from '../services/tiknpEffects';
@@ -1573,7 +1575,7 @@ export const LiveFeedScreen: React.FC<{
                               <button
                                 type="button"
                                 onClick={() => {
-                                  triggerHaptic('gift', preferences.hapticsEnabled);
+                                  triggerNepaliFolkHaptic('gift_quick', preferences.hapticsEnabled);
                                   sendGift({
                                     gift: GIFT_CATALOG[0],
                                     recipientName: session.hostName,
@@ -1804,7 +1806,7 @@ export const LiveFeedScreen: React.FC<{
                         <button
                           type="button"
                           onClick={() => {
-                            triggerHaptic('gift', preferences.hapticsEnabled);
+                            triggerNepaliFolkHaptic('gift_quick', preferences.hapticsEnabled);
                             sendGift({
                               gift: GIFT_CATALOG[0],
                               recipientName: session.hostName,
@@ -1822,7 +1824,7 @@ export const LiveFeedScreen: React.FC<{
                         <button
                           type="button"
                           onClick={() => {
-                            triggerHaptic('gift', preferences.hapticsEnabled);
+                            triggerNepaliFolkHaptic('gift_send', preferences.hapticsEnabled);
                             sendGift({
                               gift: GIFT_CATALOG[2],
                               recipientName: session.hostName,
@@ -2006,7 +2008,7 @@ export const LiveFeedScreen: React.FC<{
 export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
   onNavigate,
 }) => {
-  const { t } = useTikNpI18n();
+  const { t, locale } = useTikNpI18n();
   const { state, preferences, rankedLiveSessions, showMessage } = useTikNp();
   const { scheduledEvents, addScheduledEvent, toggleScheduledEventReminder } = useFrontendGaps();
   const [selectedCategory, setSelectedCategory] = useState('For You');
@@ -2038,42 +2040,37 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
   );
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-24 md:pb-10 space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-            {t.liveDiscoveryTitle}
-          </h1>
-          <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            {t.liveHubSub}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'LiveFeed' })}
-            className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] card-3d whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Eye size={15} className="text-[#25F4EE]" />{' '}
-            {t.liveWatchAll}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowScheduleModal(true)}
-            className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#FFD166] card-3d whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Calendar size={15} className="text-[#FFD166]" />{' '}
-            {t.liveScheduleLaterBtn}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'GoLivePreview' })}
-            className="inline-flex items-center gap-2 min-h-[42px] px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-bold btn-3d whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Radio size={15} /> {t.liveGoLive}
-          </button>
-        </div>
-      </div>
+    <div className="tiknp-page-container space-y-8">
+      <TikNpPageHeader
+        title={t.liveDiscoveryTitle}
+        subtitle={t.liveHubSub}
+        metaText={`${formatBikramSambatDate(locale)} · ${getNepaliTimeContext(locale).greeting}`}
+        actions={
+          <>
+            <TikNpButton
+              size="sm"
+              variant="secondary"
+              onClick={() => onNavigate({ name: 'LiveFeed' })}
+            >
+              <Eye size={15} className="text-[#25F4EE]" /> {t.liveWatchAll}
+            </TikNpButton>
+            <TikNpButton
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowScheduleModal(true)}
+            >
+              <Calendar size={15} className="text-[#FFD166]" /> {t.liveScheduleLaterBtn}
+            </TikNpButton>
+            <TikNpButton
+              size="sm"
+              variant="primary"
+              onClick={() => onNavigate({ name: 'GoLivePreview' })}
+            >
+              <Radio size={15} /> {t.liveGoLive}
+            </TikNpButton>
+          </>
+        }
+      />
 
       {/* Hero Portal Card */}
       <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#090612] min-h-[210px] flex items-end p-6 sm:p-8 card-3d">
@@ -4099,7 +4096,7 @@ export const LiveRoomScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => {
-                    triggerHaptic('gift', preferences.hapticsEnabled);
+                    triggerNepaliFolkHaptic('gift_send', preferences.hapticsEnabled);
                     playPkSpatialSfx('gift_host', preferences.soundEffectsEnabled);
                     sendGift({
                       gift: GIFT_CATALOG[2],
@@ -4117,7 +4114,10 @@ export const LiveRoomScreen: React.FC<{
 
                 <button
                   type="button"
-                  onClick={() => setGiftTargetSide('host')}
+                  onClick={() => {
+                    triggerNepaliFolkHaptic('gift_send', preferences.hapticsEnabled);
+                    setGiftTargetSide('host');
+                  }}
                   aria-label={t.feedSendGift}
                   className="w-11 h-11 rounded-full bg-gradient-to-br from-[#F23868] to-[#9B5DE5] border border-[#FFD166]/65 text-white flex items-center justify-center shrink-0 shadow-lg active:scale-90 transition-transform cursor-pointer"
                 >

@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   ArrowDownLeft,
-  ArrowLeft,
   ArrowUpRight,
   BarChart3,
   Calendar,
@@ -43,10 +42,11 @@ import {
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import { Coin3DBadge, CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
-import { TikNpStatusBanner } from '../components/DesignSystem';
+import { TikNpButton, TikNpIconButton, TikNpPageHeader, TikNpStatusBanner, TikNpTabs } from '../components/DesignSystem';
 import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
 import { giftAnimationEngine } from '../engine/GiftAnimationEngine';
 import { formatT, translateCategory, translateRarity, useTikNpI18n } from '../i18n/translations';
+import { formatBikramSambatDate } from '../utils/nepaliCalendar';
 
 const CreatorPackagePickerModal: React.FC<{
   open: boolean;
@@ -222,7 +222,7 @@ export const WalletScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
   const { state, preferences, toggleHideBalance, sendGiftPackage } = useTikNp();
-  const { t } = useTikNpI18n();
+  const { t, locale } = useTikNpI18n();
   const [walletTab, setWalletTab] = useState<'overview' | 'gift_history'>('overview');
   const [giftDirFilter, setGiftDirFilter] = useState<'all' | 'sent' | 'received'>('all');
   const [txFilter, setTxFilter] = useState<'all' | 'credit' | 'debit'>('all');
@@ -484,73 +484,39 @@ export const WalletScreen: React.FC<{
   );
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={t.back}
-            className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+    <div className="tiknp-page-container space-y-6">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.walletTitle}
+        subtitle={t.walletSubtitle}
+        metaText={formatBikramSambatDate(locale)}
+        actions={
+          <TikNpButton
+            size="sm"
+            variant="secondary"
+            onClick={toggleHideBalance}
+            aria-label={t.walletToggleBalanceAria}
           >
-            <ArrowLeft size={16} />
-          </button>
-          <div>
-            <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
-              {t.walletTitle}
-            </h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {t.walletSubtitle}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={toggleHideBalance}
-          aria-label={t.walletToggleBalanceAria}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-        >
-          {preferences.hideBalance ? <Eye size={14} /> : <EyeOff size={14} />}
-          <span>{preferences.hideBalance ? t.walletShowBalance : t.walletHideShort}</span>
-        </button>
-      </div>
+            {preferences.hideBalance ? <Eye size={14} /> : <EyeOff size={14} />}
+            <span>{preferences.hideBalance ? t.walletShowBalance : t.walletHideShort}</span>
+          </TikNpButton>
+        }
+      />
 
       {/* Wallet Section Tabs: Overview | Gift History */}
-      <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
-        <button
-          type="button"
-          onClick={() => setWalletTab('overview')}
-          className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            walletTab === 'overview'
-              ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Wallet size={14} />
-          <span>{t.walletTabOverview}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setWalletTab('gift_history')}
-          className={`inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            walletTab === 'gift_history'
-              ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow'
-              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          <Gift size={14} />
-          <span>{t.walletTabGiftHistory}</span>
-          <span
-            className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono-num ${
-              walletTab === 'gift_history'
-                ? 'bg-white/20 text-white'
-                : 'bg-[var(--bg-primary)] text-[var(--text-secondary)]'
-            }`}
-          >
-            {state.giftHistory.length}
-          </span>
-        </button>
-      </div>
+      <TikNpTabs
+        activeId={walletTab}
+        onChange={setWalletTab}
+        tabs={[
+          { id: 'overview', label: t.walletTabOverview, icon: <Wallet size={14} /> },
+          {
+            id: 'gift_history',
+            label: t.walletTabGiftHistory,
+            icon: <Gift size={14} />,
+            count: state.giftHistory.length,
+          },
+        ]}
+      />
 
       {walletTab === 'gift_history' ? (
         <section className="space-y-4">
@@ -671,23 +637,21 @@ export const WalletScreen: React.FC<{
                       </div>
 
                       <div className="min-w-0 space-y-1">
-                        {/* Gift Item Name & Direction Badge */}
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        {/* Gift Item Name & Unboxed Direction / Category Metadata */}
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-extrabold text-[var(--text-primary)]">
                             {gh.giftName}
                           </span>
                           <span
-                            className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              isSent
-                                ? 'bg-[#F23868]/15 text-[#F23868]'
-                                : 'bg-[#22C55E]/15 text-[#22C55E]'
+                            className={`inline-flex items-center gap-0.5 text-[11px] font-bold ${
+                              isSent ? 'text-[#F23868]' : 'text-[#22C55E]'
                             }`}
                           >
-                            {isSent ? <ArrowUpRight size={10} /> : <ArrowDownLeft size={10} />}
+                            {isSent ? <ArrowUpRight size={11} /> : <ArrowDownLeft size={11} />}
                             {isSent ? t.walletDirectionSent : t.walletDirectionReceived}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-[10px] font-semibold text-[var(--text-secondary)]">
-                            {translateCategory(cat, t)}
+                          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                            · {translateCategory(cat, t)}
                           </span>
                         </div>
 
@@ -1555,7 +1519,7 @@ export const WalletScreen: React.FC<{
 
 export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { preferences, isProcessingPayment, purchaseCoins } = useTikNp();
-  const { t } = useTikNpI18n();
+  const { t, locale } = useTikNpI18n();
   const [selectedPkg, setSelectedPkg] = useState<CoinPackage>(COIN_PACKAGES[1]);
   const [provider, setProvider] = useState<PaymentProvider>(PaymentProvider.KHALTI);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -1568,29 +1532,13 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-          >
-            <ArrowLeft size={16} />
-          </button>
-          <div>
-            <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-              {t.rechargeTitle}
-            </h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {t.walletBalancePrefix}{' '}
-              <span className="font-mono-num font-bold text-[#FFD166]">
-                {preferences.coinBalance.toLocaleString()} {t.coins}
-              </span>
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="tiknp-page-container space-y-5">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.rechargeTitle}
+        subtitle={`${t.walletBalancePrefix} ${preferences.coinBalance.toLocaleString()} ${t.coins}`}
+        metaText={formatBikramSambatDate(locale)}
+      />
 
       {/* Top Gradient Promo Banner matching Reference Recharge Coins */}
       <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#9333EA] p-5 text-white flex items-center justify-between gap-4 shadow-xl card-3d scene-3d">
@@ -1801,51 +1749,29 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
   }, [state.giftHistory, historyFilter]);
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-          >
-            <ArrowLeft size={16} />
-          </button>
-          <div>
-            <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-              {tab === 'catalog'
-                ? t.catalogTitle
-                : tab === 'packages'
-                  ? t.catalogTabPackages
-                  : t.catalogTabHistory}
-            </h1>
-            <p className="text-[11px] text-[var(--text-secondary)]">
-              {t.walletBalancePrefix}{' '}
-              <span className="font-mono-num font-bold text-[#FFD166]">
-                {preferences.coinBalance.toLocaleString()} {t.coins}
-              </span>
-            </p>
-          </div>
-        </div>
-        <div className="flex p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
-          {[
-            { id: 'catalog' as const, label: t.catalogTabGifts },
-            { id: 'packages' as const, label: t.catalogTabPackages },
-            { id: 'history' as const, label: t.catalogTabHistory },
-          ].map((tabItem) => (
-            <button
-              key={tabItem.id}
-              type="button"
-              onClick={() => setTab(tabItem.id)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                tab === tabItem.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {tabItem.label}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="tiknp-page-container space-y-5">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={
+          tab === 'catalog'
+            ? t.catalogTitle
+            : tab === 'packages'
+              ? t.catalogTabPackages
+              : t.catalogTabHistory
+        }
+        subtitle={`${t.walletBalancePrefix} ${preferences.coinBalance.toLocaleString()} ${t.coins}`}
+        actions={
+          <TikNpTabs
+            activeId={tab}
+            onChange={setTab}
+            tabs={[
+              { id: 'catalog', label: t.catalogTabGifts },
+              { id: 'packages', label: t.catalogTabPackages },
+              { id: 'history', label: t.catalogTabHistory },
+            ]}
+          />
+        }
+      />
 
       {tab === 'catalog' ? (
         <>
@@ -2186,15 +2112,13 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="text-2xl shrink-0">{gh.giftEmoji}</span>
                       <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-bold text-[var(--text-primary)]">
                             {gh.giftName}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                              gender === 'female'
-                                ? 'bg-[#F23868]/15 text-[#FF7AA2]'
-                                : 'bg-[#25F4EE]/15 text-[#25F4EE]'
+                            className={`text-[11px] font-bold ${
+                              gender === 'female' ? 'text-[#FF7AA2]' : 'text-[#25F4EE]'
                             }`}
                           >
                             {gender === 'female'
@@ -2203,12 +2127,12 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                                 ? t.catalogMale
                                 : t.catalogDuo}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-[9px] font-semibold text-[var(--text-secondary)]">
-                            {translateCategory(cat, t)}
+                          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                            · {translateCategory(cat, t)}
                           </span>
                         </div>
                         <div className="text-xs text-[var(--text-secondary)] truncate">
-                          @{senderHandle} → @{receiverHandle} • {formattedDate} ({gh.createdAtLabel})
+                          @{senderHandle} → @{receiverHandle} · {formattedDate} ({gh.createdAtLabel})
                         </div>
                       </div>
                     </div>
@@ -2320,14 +2244,14 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         </div>
                       </div>
                     </div>
-                    <button
-                      type="button"
+                    <TikNpIconButton
+                      size="sm"
+                      variant="ghost"
                       onClick={() => setDetailGift(null)}
                       aria-label={t.close}
-                      className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
                     >
                       <X size={15} />
-                    </button>
+                    </TikNpIconButton>
                   </div>
 
                   <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
@@ -2403,7 +2327,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
 
 export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { preferences, showMessage } = useTikNp();
-  const { t } = useTikNpI18n();
+  const { t, locale } = useTikNpI18n();
   const [payoutMethod, setPayoutMethod] = useState<'esewa' | 'khalti' | 'bank'>('esewa');
   const threshold = 2000;
   const pct = Math.min(100, Math.round((preferences.creatorEarnedCoins / threshold) * 100));
@@ -2411,19 +2335,12 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   const sampleMicro1 = computeGiftCoinSplit(1);
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-          {t.earningsTitle}
-        </h1>
-      </div>
+    <div className="tiknp-page-container space-y-5">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.earningsTitle}
+        metaText={formatBikramSambatDate(locale)}
+      />
 
       <TikNpStatusBanner tone="warning" message={t.walletWithdrawPreviewNote} />
 

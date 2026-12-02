@@ -1,8 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Activity,
-  ArrowLeft,
   Award,
   BarChart3,
   BatteryCharging,
@@ -30,6 +29,7 @@ import {
   Radio,
   Repeat2,
   RotateCcw,
+  Search,
   Send,
   Settings,
   Share2,
@@ -79,9 +79,19 @@ import { CreatorInsightsD3 } from '../components/CreatorInsightsD3';
 import { PWAInstallButton } from '../components/PWAComponents';
 import { PlaylistsGridSection } from '../components/PlaylistSuite';
 import { FeedPersonalizationModal } from '../components/SafetyWellbeingAndEconomySuite';
-import { TikNpStatusBanner } from '../components/DesignSystem';
+import { TikNpButton, TikNpIconButton, TikNpPageHeader, TikNpStatusBanner } from '../components/DesignSystem';
 import { triggerHaptic, usePowerEfficiency } from '../services/tiknpEffects';
 import { formatT, translateCategory, useTikNpI18n } from '../i18n/translations';
+import { formatBikramSambatDate, getNepaliTimeContext } from '../utils/nepaliCalendar';
+import { useI18n } from '../i18n/I18nContext';
+import {
+  ENGLISH_LANGUAGE_OPTION,
+  NEPAL_LOCAL_LANGUAGES,
+  REGISTERED_I18N_LOCALES,
+  findLanguageByCode,
+  formatLanguageLabel,
+  formatSpeakerCount,
+} from '../i18n/nepalLanguages';
 
 function ensureSafeHttpUrl(url?: string): string | null {
   const clean = url?.trim();
@@ -105,7 +115,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
     publishOrSavePost,
   } = useTikNp();
   const { repostedPostIds, playlists, stories, openStoryViewer } = useFrontendGaps();
-  const { t } = useTikNpI18n();
+  const { t, locale } = useTikNpI18n();
 
   const [tab, setTab] = useState<
     'videos' | 'drafts' | 'saved' | 'liked' | 'reposts' | 'playlists' | 'live_history' | 'badges'
@@ -167,43 +177,46 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8 space-y-6">
+    <div className="tiknp-page-container space-y-6">
       {/* Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
-          <h1 className="font-display text-xl font-extrabold text-[var(--text-primary)] truncate">
-            @{preferences.myUsername}
-          </h1>
-          {preferences.privateAccount && <Lock size={14} className="text-[var(--text-secondary)] shrink-0" />}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'Studio' })}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <Clapperboard size={14} className="text-[#25F4EE]" /> {t.profileStudio}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'Wallet' })}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-3 py-2 rounded-full bg-[#FFD166]/15 border border-[#FFD166]/35 text-xs font-bold text-[#FFD166] cursor-pointer"
-          >
-            <Wallet size={14} />
-            <span className="font-mono-num">
-              {preferences.hideBalance ? '••••' : preferences.coinBalance.toLocaleString()}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'Settings' })}
-            aria-label={t.settings}
-            className="w-11 h-11 sm:w-9 sm:h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
-          >
-            <Settings size={16} />
-          </button>
-        </div>
-      </div>
+      <TikNpPageHeader
+        title={`@${preferences.myUsername}`}
+        subtitle={`${preferences.myDisplayName} · ${preferences.myLocation}`}
+        metaText={formatBikramSambatDate(locale)}
+        actions={
+          <>
+            {preferences.privateAccount && (
+              <Lock size={15} className="text-[var(--text-secondary)] shrink-0 mr-1" />
+            )}
+            <TikNpButton
+              size="sm"
+              variant="secondary"
+              onClick={() => onNavigate({ name: 'Studio' })}
+            >
+              <Clapperboard size={14} className="text-[#25F4EE]" /> {t.profileStudio}
+            </TikNpButton>
+            <TikNpButton
+              size="sm"
+              variant="gold"
+              onClick={() => onNavigate({ name: 'Wallet' })}
+            >
+              <Wallet size={14} />
+              <span className="font-mono-num">
+                {preferences.hideBalance ? '••••' : preferences.coinBalance.toLocaleString()}
+              </span>
+            </TikNpButton>
+            <TikNpIconButton
+              size="sm"
+              variant="surface"
+              onClick={() => onNavigate({ name: 'Settings' })}
+              aria-label={t.settings}
+              title={t.settings}
+            >
+              <Settings size={16} />
+            </TikNpIconButton>
+          </>
+        }
+      />
 
       {/* Identity Card — 3D Elevation System */}
       <div className="scene-3d">
@@ -882,35 +895,34 @@ export const UserProfileScreen: React.FC<{
   );
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowReport(true)}
-            className="px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-secondary)] cursor-pointer"
-          >
-            {t.profileReport}
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              creator.isBlocked ? unblockCreator(creator.id) : blockCreator(creator.id)
-            }
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#EF4444]/15 text-[#EF4444] text-xs font-bold cursor-pointer"
-          >
-            <ShieldBan size={13} />{' '}
-            {creator.isBlocked ? t.profileUnblock : t.profileBlock}
-          </button>
-        </div>
-      </div>
+    <div className="tiknp-page-container space-y-6">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={creator.displayName}
+        subtitle={`@${creator.username}`}
+        metaText={creator.location}
+        actions={
+          <>
+            <TikNpButton
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowReport(true)}
+            >
+              {t.profileReport}
+            </TikNpButton>
+            <TikNpButton
+              size="sm"
+              variant="danger"
+              onClick={() =>
+                creator.isBlocked ? unblockCreator(creator.id) : blockCreator(creator.id)
+              }
+            >
+              <ShieldBan size={13} />{' '}
+              {creator.isBlocked ? t.profileUnblock : t.profileBlock}
+            </TikNpButton>
+          </>
+        }
+      />
 
       <CreatorCard
         creator={creator}
@@ -973,7 +985,7 @@ export const UserProfileScreen: React.FC<{
               }}
               className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[var(--surface-2)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] whitespace-nowrap cursor-pointer transition-colors"
             >
-              <Share2 size={13} className="text-[#25F4EE]" /> {t.feedShare}
+              <Send size={13} className="text-[#25F4EE]" /> {t.shareSendFriend}
             </button>
             <button
               type="button"
@@ -1150,7 +1162,7 @@ export const CreatorStudioScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
   const { myPublishedPosts, draftPosts, preferences, showMessage } = useTikNp();
-  const { t } = useTikNpI18n();
+  const { t, locale } = useTikNpI18n();
   const [range, setRange] = useState<'7d' | '30d' | '90d'>('7d');
 
   const multiplier = range === '7d' ? 1 : range === '30d' ? 3.8 : 9.6;
@@ -1213,61 +1225,52 @@ export const CreatorStudioScreen: React.FC<{
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-          >
-            <ArrowLeft size={16} />
-          </button>
-          <div>
-            <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-              {t.analyticsTitle} · {t.studioTitle}
-            </h1>
-            <p className="text-xs text-[var(--text-secondary)]">@{preferences.myUsername}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
-            {(['7d', '30d', '90d'] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                onClick={() => setRange(r)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase cursor-pointer ${
-                  range === r ? 'bg-[#25F4EE] text-[#0B0C10]' : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={() => handleExport('csv')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <Download size={13} /> {t.analyticsExportCsv}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleExport('json')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <Download size={13} /> {t.analyticsExportJson}
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'Create' })}
-            className="px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer btn-3d"
-          >
-            + {t.createShortTitle}
-          </button>
-        </div>
-      </div>
+    <div className="tiknp-page-container space-y-6">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={`${t.analyticsTitle} · ${t.studioTitle}`}
+        subtitle={`@${preferences.myUsername}`}
+        metaText={formatBikramSambatDate(locale)}
+        actions={
+          <>
+            <div className="flex p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+              {(['7d', '30d', '90d'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => setRange(r)}
+                  className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold uppercase cursor-pointer ${
+                    range === r ? 'bg-[#25F4EE] text-[#0B0C10]' : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
+            <TikNpButton
+              size="sm"
+              variant="secondary"
+              onClick={() => handleExport('csv')}
+            >
+              <Download size={13} /> {t.analyticsExportCsv}
+            </TikNpButton>
+            <TikNpButton
+              size="sm"
+              variant="secondary"
+              onClick={() => handleExport('json')}
+            >
+              <Download size={13} /> {t.analyticsExportJson}
+            </TikNpButton>
+            <TikNpButton
+              size="sm"
+              variant="primary"
+              onClick={() => onNavigate({ name: 'Create' })}
+            >
+              + {t.createShortTitle}
+            </TikNpButton>
+          </>
+        }
+      />
 
       <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
 
@@ -1465,11 +1468,56 @@ export const SettingsScreen: React.FC<{
     resetDemoData,
     deactivateAccountTemporarily,
     permanentlyDeleteAccount,
+    showMessage,
   } = useTikNp();
-  const { t, isNe } = useTikNpI18n();
+  const { t, locale, languageCode, activeLanguageOption, setLanguageCode } = useI18n();
   const [showHelp, setShowHelp] = useState(false);
   const [showPersonalization, setShowPersonalization] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [clearingMediaCache, setClearingMediaCache] = useState(false);
+  const [mediaCacheCount, setMediaCacheCount] = useState<number | null>(null);
+  const [showLanguageDirectory, setShowLanguageDirectory] = useState(false);
+  const [languageSearch, setLanguageSearch] = useState('');
+
+  const registeredLanguageOptions = useMemo(
+    () => REGISTERED_I18N_LOCALES.map((code) => findLanguageByCode(code)),
+    []
+  );
+
+  const filteredNepalLanguages = useMemo(() => {
+    const q = languageSearch.trim().toLowerCase();
+    if (!q) return NEPAL_LOCAL_LANGUAGES;
+    return NEPAL_LOCAL_LANGUAGES.filter(
+      (lang) =>
+        lang.name.toLowerCase().includes(q) ||
+        lang.nativeName.toLowerCase().includes(q) ||
+        lang.code.toLowerCase().includes(q) ||
+        lang.family.toLowerCase().includes(q)
+    );
+  }, [languageSearch]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const inspectMediaCache = async () => {
+      if (typeof caches === 'undefined') return;
+      try {
+        const exists = await caches.has('tiknp-media-cache');
+        if (!exists) {
+          if (!cancelled) setMediaCacheCount(0);
+          return;
+        }
+        const cache = await caches.open('tiknp-media-cache');
+        const keys = await cache.keys();
+        if (!cancelled) setMediaCacheCount(keys.length);
+      } catch {
+        // Ignore storage inspection error
+      }
+    };
+    void inspectMediaCache();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const { isPowerSaving, lowBatteryTriggered, batteryPct, batterySupported } = usePowerEfficiency(
     preferences.powerEfficiencyAuto,
@@ -1487,25 +1535,47 @@ export const SettingsScreen: React.FC<{
     { key: 'pushLive', label: t.settingsPushLive, desc: t.settingsPushLiveDesc },
   ];
 
-  const handleLanguageToggle = (targetLang: 'English (Nepal)' | 'नेपाली (Nepali)') => {
+  const handleLanguageCodeChange = (nextCode: string) => {
     triggerHaptic('button3d', preferences.hapticsEnabled);
-    updatePrivacyAndPrefs({ language: targetLang });
+    setLanguageCode(nextCode);
+    const chosen = findLanguageByCode(nextCode);
+    showMessage(`${formatLanguageLabel(chosen)} · ${chosen.greeting}`);
+  };
+
+  const handleClearCachedMedia = async () => {
+    if (clearingMediaCache) return;
+    triggerHaptic('button3d', preferences.hapticsEnabled);
+    if (typeof caches === 'undefined') {
+      showMessage(t.settingsMediaCacheUnsupported);
+      return;
+    }
+    setClearingMediaCache(true);
+    try {
+      const existed = await caches.has('tiknp-media-cache');
+      const deleted = await caches.delete('tiknp-media-cache');
+      setMediaCacheCount(0);
+      showMessage(
+        existed && deleted ? t.settingsMediaCacheCleared : t.settingsMediaCacheEmpty
+      );
+    } catch {
+      showMessage(t.settingsMediaCacheError);
+    } finally {
+      setClearingMediaCache(false);
+    }
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-          {t.settingsTitle}
-        </h1>
-      </div>
+    <div className="tiknp-page-container space-y-6">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.settingsTitle}
+        subtitle={
+          activeLanguageOption.code === 'en'
+            ? t.settingsLanguageActiveEn
+            : `${activeLanguageOption.nativeName} · ${activeLanguageOption.greeting}`
+        }
+        metaText={`${formatBikramSambatDate(locale)} · ${getNepaliTimeContext(locale).greeting}`}
+      />
 
       {/* Theme Appearance */}
       <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
@@ -1515,7 +1585,207 @@ export const SettingsScreen: React.FC<{
         <ThemeSelectorRow />
       </div>
 
-      {/* 3D Animated Language Switcher & Account Status */}
+      {/* Visually Prominent Language & Localization Card */}
+      <div className="p-5 rounded-3xl glass-3d bg-gradient-to-br from-[var(--surface-2)] via-[var(--bg-secondary)] to-[var(--surface-1)] border-2 border-[#25F4EE]/35 space-y-4 card-3d">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] flex items-center justify-center shrink-0">
+              <Languages size={20} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">
+                  {t.settingsLanguageSection}
+                </h2>
+                <span className="font-mono-num text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#FFD166]/15 border border-[#FFD166]/40 text-[#FFD166]">
+                  {locale.toUpperCase()}
+                </span>
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                {t.settingsLanguageHint}
+              </p>
+            </div>
+          </div>
+
+          <div className="text-xs font-bold text-[#25F4EE] sm:text-right shrink-0">
+            {activeLanguageOption.code === 'en'
+              ? t.settingsLanguageActiveEn
+              : `${activeLanguageOption.nativeName} (${activeLanguageOption.name}) · ${activeLanguageOption.greeting}`}
+          </div>
+        </div>
+
+        {/* Prominent Select Dropdown */}
+        <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <label
+            htmlFor="settings-language-select"
+            className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-primary)] shrink-0"
+          >
+            {t.languageLabel}
+          </label>
+
+          <select
+            id="settings-language-select"
+            aria-label={t.languageLabel}
+            value={languageCode}
+            onChange={(e) => handleLanguageCodeChange(e.target.value)}
+            className="w-full sm:w-auto sm:min-w-[320px] min-h-[48px] px-4 py-2.5 rounded-2xl bg-[var(--surface-2)] border-2 border-[#25F4EE]/45 text-sm font-bold text-[var(--text-primary)] hover:border-[#25F4EE] focus:border-[#25F4EE] cursor-pointer shadow-md"
+          >
+            <optgroup label={t.settingsLanguageNepalOptGroup}>
+              {NEPAL_LOCAL_LANGUAGES.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  #{lang.censusRank} {lang.nativeName} — {lang.name} ({lang.sharePct} ·{' '}
+                  {formatSpeakerCount(lang.speakers2021)})
+                </option>
+              ))}
+            </optgroup>
+            <option value={ENGLISH_LANGUAGE_OPTION.code}>
+              🇬🇧 {t.settingsLanguageEnglish}
+            </option>
+          </select>
+        </div>
+
+        {/* Primary Registered Locales Ordered by Prevalence */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {registeredLanguageOptions.map((opt) => {
+            const active = languageCode === opt.code;
+            return (
+              <button
+                key={opt.code}
+                type="button"
+                onClick={() => handleLanguageCodeChange(opt.code)}
+                className={`min-h-[48px] px-3 py-2 rounded-2xl border text-left cursor-pointer transition-all ${
+                  active
+                    ? 'border-[#25F4EE] bg-[#25F4EE]/15 text-[var(--text-primary)] shadow-[0_0_16px_rgba(37,244,238,0.18)]'
+                    : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--secondary-accent)]/60 text-[var(--text-primary)]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="text-xs font-extrabold truncate">
+                    {opt.code === 'en' ? 'English' : opt.nativeName}
+                  </span>
+                  <span className="font-mono-num text-[10px] font-bold uppercase text-[#FFD166] shrink-0">
+                    {opt.code}
+                  </span>
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                  {opt.code === 'en'
+                    ? 'English (Nepal)'
+                    : `${opt.name} · ${opt.sharePct}`}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between gap-2 px-1">
+          <span className="text-[11px] text-[var(--text-secondary)]">
+            {t.settingsLanguageCensusNote}
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowLanguageDirectory((prev) => !prev)}
+            className="text-[11px] font-bold text-[#25F4EE] hover:underline whitespace-nowrap cursor-pointer min-h-[32px] px-1"
+          >
+            {showLanguageDirectory
+              ? t.settingsLanguageDirectoryClose
+              : formatT(t.settingsLanguageDirectoryToggle, {
+                  count: NEPAL_LOCAL_LANGUAGES.length + 1,
+                })}
+          </button>
+        </div>
+
+        {showLanguageDirectory && (
+          <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
+            <div className="relative">
+              <Search
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none"
+              />
+              <input
+                type="text"
+                value={languageSearch}
+                onChange={(e) => setLanguageSearch(e.target.value)}
+                placeholder={t.settingsLanguageSearchPlaceholder}
+                aria-label={t.settingsLanguageSearchPlaceholder}
+                className="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70"
+              />
+            </div>
+
+            <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+              {!languageSearch.trim() && (
+                <button
+                  type="button"
+                  onClick={() => handleLanguageCodeChange(ENGLISH_LANGUAGE_OPTION.code)}
+                  className={`w-full min-h-[44px] flex items-center justify-between gap-3 px-3 py-2 rounded-xl border text-left cursor-pointer transition-colors ${
+                    languageCode === ENGLISH_LANGUAGE_OPTION.code
+                      ? 'border-[#25F4EE] bg-[#25F4EE]/12 text-[var(--text-primary)]'
+                      : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--secondary-accent)]/60 text-[var(--text-primary)]'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold truncate">
+                      🇬🇧 {ENGLISH_LANGUAGE_OPTION.nativeName}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                      {ENGLISH_LANGUAGE_OPTION.family} · {ENGLISH_LANGUAGE_OPTION.greeting}
+                    </div>
+                  </div>
+                  <span className="text-[11px] font-mono-num text-[var(--secondary-accent)] shrink-0">
+                    {ENGLISH_LANGUAGE_OPTION.sharePct}
+                  </span>
+                </button>
+              )}
+
+              {filteredNepalLanguages.length === 0 ? (
+                <div className="py-4 text-center text-xs text-[var(--text-secondary)]">
+                  {t.settingsLanguageNoResults}
+                </div>
+              ) : (
+                filteredNepalLanguages.map((lang) => {
+                  const active = languageCode === lang.code;
+                  return (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => handleLanguageCodeChange(lang.code)}
+                      className={`w-full min-h-[44px] flex items-center justify-between gap-3 px-3 py-2 rounded-xl border text-left cursor-pointer transition-colors ${
+                        active
+                          ? 'border-[#25F4EE] bg-[#25F4EE]/12 text-[var(--text-primary)]'
+                          : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--secondary-accent)]/60 text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="font-mono-num text-[11px] font-bold text-[#FFD166] w-7 shrink-0">
+                          {formatT(t.settingsLanguageRankLabel, { rank: lang.censusRank ?? 0 })}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold truncate">
+                            {lang.nativeName}{' '}
+                            <span className="font-normal text-[var(--text-secondary)]">
+                              · {lang.name}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                            {lang.family} · {lang.greeting}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="font-mono-num text-[11px] text-[var(--secondary-accent)] whitespace-nowrap shrink-0">
+                        {formatT(t.settingsLanguageSpeakersLabel, {
+                          count: formatSpeakerCount(lang.speakers2021),
+                          pct: lang.sharePct,
+                        })}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Account Status */}
       <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
         <div className="flex items-center justify-between">
           <div>
@@ -1532,49 +1802,10 @@ export const SettingsScreen: React.FC<{
           </div>
           <UserCheck size={18} className="text-[#25F4EE]" />
         </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-              <Languages size={14} className="text-[#25F4EE]" /> {t.languageLabel}
-            </span>
-            <span className="text-[11px] font-semibold text-[#FFD166]">
-              {isNe ? t.settingsLanguageActiveNe : t.settingsLanguageActiveEn}
-            </span>
-          </div>
-          <p className="text-[11px] text-[var(--text-secondary)]">{t.settingsLanguageHint}</p>
-
-          {/* 3D Animated Switcher Pill */}
-          <div className="relative grid grid-cols-2 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] shadow-inner">
-            <div
-              className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-xl bg-gradient-to-r from-[#F23868] to-[#9B5DE5] shadow-[0_6px_16px_rgba(242,56,104,0.4)] transition-transform duration-300 ease-out ${
-                isNe ? 'translate-x-full' : 'translate-x-0'
-              }`}
-            />
-            <button
-              type="button"
-              onClick={() => handleLanguageToggle('English (Nepal)')}
-              className={`relative z-10 py-2.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
-                !isNe ? 'text-white' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              🇬🇧 {t.settingsLanguageEnglish}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleLanguageToggle('नेपाली (Nepali)')}
-              className={`relative z-10 py-2.5 rounded-xl text-xs font-extrabold transition-colors cursor-pointer ${
-                isNe ? 'text-white' : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              🇳🇵 {t.settingsLanguageNepali}
-            </button>
-          </div>
-        </div>
       </div>
 
-      {/* App & Offline PWA Install */}
-      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
+      {/* App & Offline PWA Install + Cached Media Control */}
+      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
@@ -1585,7 +1816,31 @@ export const SettingsScreen: React.FC<{
             </p>
           </div>
         </div>
-        <PWAInstallButton />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <PWAInstallButton />
+          <button
+            type="button"
+            onClick={handleClearCachedMedia}
+            disabled={clearingMediaCache}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#F23868]/60 text-xs font-bold text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+          >
+            <Trash2 size={14} className="text-[#F23868] shrink-0" />
+            <span>
+              {clearingMediaCache ? t.settingsClearingMediaCache : t.settingsClearMediaCache}
+            </span>
+          </button>
+        </div>
+        <div className="text-[11px] text-[var(--text-secondary)] flex items-center gap-2 flex-wrap">
+          <span>{t.settingsClearMediaCacheDesc}</span>
+          {mediaCacheCount !== null && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-num text-[var(--text-primary)] font-semibold">
+                {formatT(t.settingsMediaCacheCount, { count: mediaCacheCount })}
+              </span>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Power-Efficiency Mode, Haptics & Spatial Audio */}

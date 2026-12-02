@@ -3,7 +3,7 @@ import { Check, Heart, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 import { TikNpThemeMode } from '../types/tiknp';
 import { DEMO_VIDEO_URL, getGenreCoverUrl } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
-import { useTikNpI18n } from '../i18n/translations';
+import { formatT, useTikNpI18n } from '../i18n/translations';
 
 export const TikNpPlayLogo: React.FC<{ size?: number; className?: string }> = ({
   size = 44,
@@ -241,32 +241,60 @@ export const TikNpEmptyState: React.FC<{
 export const ThemeSelectorRow: React.FC = () => {
   const { preferences, setThemeMode } = useTikNp();
   const { t } = useTikNpI18n();
-  const options: { mode: TikNpThemeMode; label: string; dot: string }[] = [
+  const options: {
+    mode: TikNpThemeMode;
+    label: string;
+    dot: string;
+    swatchAccent?: string;
+    swatchThird?: string;
+  }[] = [
     { mode: TikNpThemeMode.DARK, label: t.themeDark, dot: '#0A0A0F' },
     { mode: TikNpThemeMode.LIGHT, label: t.themeLight, dot: '#FFF8FA' },
     { mode: TikNpThemeMode.PINK, label: t.themePink, dot: '#C08A5E' },
+    {
+      mode: TikNpThemeMode.NEPALI_FESTIVE,
+      label: t.themeNepaliFestive,
+      dot: '#5E1328',
+      swatchAccent: '#EAB308',
+      swatchThird: '#188C48',
+    },
   ];
 
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
       {options.map((opt) => {
         const active = preferences.themeKey === opt.mode;
+        const isFestive = opt.mode === TikNpThemeMode.NEPALI_FESTIVE;
         return (
           <button
             key={opt.mode}
             type="button"
+            aria-pressed={active}
             onClick={() => setThemeMode(opt.mode)}
-            className={`flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
               active
-                ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text-primary)]'
-                : 'border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? isFestive
+                  ? 'border-[#EAB308] bg-[#5E1328]/45 text-[var(--text-primary)] shadow-[0_6px_18px_-6px_rgba(234,179,8,0.45)]'
+                  : 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text-primary)]'
+                : 'border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)]/60'
             }`}
           >
-            <span
-              className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
-              style={{ backgroundColor: opt.dot }}
-            />
-            <span>{opt.label}</span>
+            {isFestive ? (
+              <span
+                aria-hidden="true"
+                className="w-4 h-4 rounded-full border border-[#EAB308]/70 shrink-0 shadow-inner"
+                style={{
+                  background: `conic-gradient(${opt.dot} 0deg 140deg, ${opt.swatchAccent} 140deg 250deg, ${opt.swatchThird} 250deg 360deg)`,
+                }}
+              />
+            ) : (
+              <span
+                aria-hidden="true"
+                className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
+                style={{ backgroundColor: opt.dot }}
+              />
+            )}
+            <span className="truncate">{opt.label}</span>
           </button>
         );
       })}
@@ -297,7 +325,10 @@ export const TikNpVideoPlayer: React.FC<{
   onToggleMute: () => void;
   onDoubleTapLike?: () => void;
   onProgress?: (pct: number) => void;
+  autoAdvance?: boolean;
+  onEnded?: () => void;
   playbackRate?: number;
+  onCycleSpeed?: () => void;
   filterPreset?: string;
   textOverlay?: string;
   unmuteHint?: string;
@@ -311,7 +342,10 @@ export const TikNpVideoPlayer: React.FC<{
   onToggleMute,
   onDoubleTapLike,
   onProgress,
+  autoAdvance = false,
+  onEnded,
   playbackRate = 1,
+  onCycleSpeed,
   filterPreset,
   textOverlay,
   unmuteHint,
@@ -330,6 +364,7 @@ export const TikNpVideoPlayer: React.FC<{
 
   useEffect(() => {
     setVideoFailed(false);
+    setIsPaused(false);
   }, [resolvedSrc]);
 
   useEffect(() => {
@@ -399,9 +434,14 @@ export const TikNpVideoPlayer: React.FC<{
           src={resolvedSrc}
           poster={posterUrl}
           playsInline
-          loop
+          loop={!autoAdvance}
           muted={isMuted}
           preload="auto"
+          onEnded={() => {
+            if (autoAdvance) {
+              onEnded?.();
+            }
+          }}
           onTimeUpdate={(e) => {
             const el = e.currentTarget;
             if (el.duration > 0 && onProgress) {
@@ -456,27 +496,47 @@ export const TikNpVideoPlayer: React.FC<{
         </div>
       ))}
 
-      {/* Mute / Unmute toggle */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleMute();
-        }}
-        aria-label={isMuted ? t.unmuteVideo : t.muteVideo}
-        className={`absolute ${muteClassName} z-30 inline-flex items-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-full bg-black/50 backdrop-blur-md border border-white/15 justify-center text-white shadow-lg hover:bg-black/75 active:scale-95 transition-all cursor-pointer`}
-      >
-        {isMuted ? (
-          <VolumeX size={15} className="text-white/90" />
-        ) : (
-          <Volume2 size={15} className="text-[#25F4EE]" />
+      {/* Mute / Unmute + Optional Speed Controls */}
+      <div className={`absolute ${muteClassName} z-30 flex items-center gap-1.5`}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleMute();
+          }}
+          aria-label={isMuted ? t.unmuteVideo : t.muteVideo}
+          className="inline-flex items-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-full bg-black/50 backdrop-blur-md border border-white/15 justify-center text-white shadow-lg hover:bg-black/75 active:scale-95 transition-all cursor-pointer"
+        >
+          {isMuted ? (
+            <VolumeX size={15} className="text-white/90" />
+          ) : (
+            <Volume2 size={15} className="text-[#25F4EE]" />
+          )}
+          {isMuted && unmuteHint && (
+            <span className="text-[11px] font-semibold pr-0.5 whitespace-nowrap tracking-tight">
+              {unmuteHint}
+            </span>
+          )}
+        </button>
+
+        {onCycleSpeed && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCycleSpeed();
+            }}
+            aria-label={formatT(t.feedSpeedLabel, { speed: playbackRate })}
+            className={`inline-flex items-center justify-center min-h-[40px] min-w-[40px] px-2.5 rounded-full backdrop-blur-md border text-[11px] font-mono-num font-bold shadow-lg active:scale-95 transition-all cursor-pointer ${
+              playbackRate !== 1
+                ? 'bg-[#25F4EE] border-[#25F4EE] text-[#090612]'
+                : 'bg-black/50 border-white/15 text-white hover:bg-black/75'
+            }`}
+          >
+            {playbackRate}x
+          </button>
         )}
-        {isMuted && unmuteHint && (
-          <span className="text-[11px] font-semibold pr-0.5 whitespace-nowrap tracking-tight">
-            {unmuteHint}
-          </span>
-        )}
-      </button>
+      </div>
 
       {!isPaused && isActive && (
         <span className="sr-only">

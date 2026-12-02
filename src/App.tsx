@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   Bell,
+  CheckCircle2,
   Compass,
   Gift,
   Home,
@@ -133,6 +134,17 @@ const AppShell: React.FC = () => {
     },
     [preferences.hapticsEnabled, preferences.accountStatus, showMessage, tCopy.reactivateWarn]
   );
+
+  useEffect(() => {
+    const handleCustomNavigate = (event: Event) => {
+      const customEvent = event as CustomEvent<AppRoute>;
+      if (customEvent.detail?.name) {
+        navigate(customEvent.detail);
+      }
+    };
+    window.addEventListener('tiknp:navigate', handleCustomNavigate);
+    return () => window.removeEventListener('tiknp:navigate', handleCustomNavigate);
+  }, [navigate]);
 
   const replaceTop = useCallback((route: AppRoute) => {
     setHistory((prev) => [...prev.slice(0, -1), route]);
@@ -488,10 +500,13 @@ const AppShell: React.FC = () => {
       {/* Global Toast Notification */}
       {toast && (
         <div
+          role="status"
+          aria-live="polite"
           onClick={clearToast}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-24px)] truncate px-4 py-2.5 rounded-full glass-3d gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[110] max-w-[calc(100vw-24px)] inline-flex items-center gap-2 px-4 py-2.5 rounded-full glass-3d gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
         >
-          {toast.text}
+          <CheckCircle2 size={15} className="text-[#25F4EE] shrink-0" />
+          <span className="truncate">{toast.text}</span>
         </div>
       )}
 

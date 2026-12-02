@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   Check,
   Edit3,
@@ -19,7 +18,7 @@ import { useFrontendGaps } from '../context/FrontendGapsContext';
 import { AppRoute, VideoPost } from '../types/tiknp';
 import { formatCompactCount, getGenreCoverUrl } from '../data/seedData';
 import { formatT, useTikNpI18n } from '../i18n/translations';
-import { TikNpButton, TikNpCard, TikNpStatusBanner } from './DesignSystem';
+import { TikNpButton, TikNpCard, TikNpIconButton, TikNpPageHeader, TikNpStatusBanner } from './DesignSystem';
 
 export const AddToPlaylistModal: React.FC<{
   post: VideoPost | null;
@@ -63,14 +62,14 @@ export const AddToPlaylistModal: React.FC<{
             </h3>
             <p className="text-xs text-[var(--text-secondary)] truncate">{post.caption}</p>
           </div>
-          <button
-            type="button"
+          <TikNpIconButton
+            size="sm"
+            variant="ghost"
             onClick={onClose}
             aria-label={t.modalCloseAria}
-            className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)] flex items-center justify-center cursor-pointer"
           >
             <X size={16} />
-          </button>
+          </TikNpIconButton>
         </div>
 
         <div className="overflow-y-auto p-5 space-y-4">
@@ -160,13 +159,7 @@ export const PlaylistDetailScreen: React.FC<{
   if (!playlist) {
     return (
       <div className="tiknp-page-container space-y-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-2 text-xs font-bold text-[var(--text-secondary)] cursor-pointer"
-        >
-          <ArrowLeft size={16} /> {t.back}
-        </button>
+        <TikNpPageHeader onBack={onBack} title={t.playlistsTitle} />
         <TikNpCard className="p-8 text-center text-sm text-[var(--text-secondary)]">
           {t.playlistsEmpty}
         </TikNpCard>
@@ -181,28 +174,26 @@ export const PlaylistDetailScreen: React.FC<{
 
   return (
     <div className="tiknp-page-container space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
-        >
-          <ArrowLeft size={15} /> {t.back}
-        </button>
-        {isOwner && (
-          <TikNpButton
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              setTitleInput(playlist.title);
-              setVisInput(playlist.visibility);
-              setEditing((e) => !e);
-            }}
-          >
-            <Edit3 size={13} /> {t.editVideoBtn}
-          </TikNpButton>
-        )}
-      </div>
+      <TikNpPageHeader
+        onBack={onBack}
+        title={playlist.title}
+        subtitle={`@${playlist.creatorUsername} · ${playlist.visibility}`}
+        actions={
+          isOwner ? (
+            <TikNpButton
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setTitleInput(playlist.title);
+                setVisInput(playlist.visibility);
+                setEditing((e) => !e);
+              }}
+            >
+              <Edit3 size={13} /> {t.editVideoBtn}
+            </TikNpButton>
+          ) : undefined
+        }
+      />
 
       <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
 
@@ -317,36 +308,40 @@ export const PlaylistDetailScreen: React.FC<{
               </button>
 
               {isOwner && (
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <TikNpIconButton
+                    size="sm"
+                    variant="ghost"
                     disabled={idx === 0}
                     onClick={() => reorderPlaylistPost(playlist.id, ep.id, 'up')}
                     title={t.playlistsReorderUp}
-                    className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                    aria-label={t.playlistsReorderUp}
                   >
-                    <ArrowUp size={13} />
-                  </button>
-                  <button
-                    type="button"
+                    <ArrowUp size={14} />
+                  </TikNpIconButton>
+                  <TikNpIconButton
+                    size="sm"
+                    variant="ghost"
                     disabled={idx === episodes.length - 1}
                     onClick={() => reorderPlaylistPost(playlist.id, ep.id, 'down')}
                     title={t.playlistsReorderDown}
-                    className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-primary)] flex items-center justify-center disabled:opacity-35 cursor-pointer"
+                    aria-label={t.playlistsReorderDown}
                   >
-                    <ArrowDown size={13} />
-                  </button>
-                  <button
-                    type="button"
+                    <ArrowDown size={14} />
+                  </TikNpIconButton>
+                  <TikNpIconButton
+                    size="sm"
+                    variant="ghost"
                     onClick={() => {
                       togglePostInPlaylist(playlist.id, ep.id);
                       showMessage(t.playlistsRemoveVideo);
                     }}
                     title={t.playlistsRemoveVideo}
-                    className="w-8 h-8 rounded-full bg-[#EF4444]/15 text-[#EF4444] flex items-center justify-center cursor-pointer"
+                    aria-label={t.playlistsRemoveVideo}
+                    className="!text-[#EF4444] hover:!border-[#EF4444]/40"
                   >
-                    <Trash2 size={13} />
-                  </button>
+                    <Trash2 size={14} />
+                  </TikNpIconButton>
                 </div>
               )}
             </TikNpCard>

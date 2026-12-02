@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   Bookmark,
   Calendar,
   Check,
@@ -45,7 +44,7 @@ import {
   getLiveHighlightBookmarks,
 } from '../services/aiStudioClient';
 import { CreatorAvatar, getFilterCssClass, LivePulseBadge } from '../components/CommonComponents';
-import { TikNpStatusBanner } from '../components/DesignSystem';
+import { TikNpButton, TikNpPageHeader, TikNpStatusBanner, TikNpTabs } from '../components/DesignSystem';
 import { triggerHaptic } from '../services/tiknpEffects';
 import {
   formatT,
@@ -53,6 +52,7 @@ import {
   translateGenre,
   useTikNpI18n,
 } from '../i18n/translations';
+import { formatBikramSambatDate } from '../utils/nepaliCalendar';
 
 const DESIGN_STYLE_FOCUS_OPTIONS = [
   'Auto Match',
@@ -106,7 +106,7 @@ export const AiStudioScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ initialTab = 'auto-edit', prefillSessionId, prefillPostId, onBack, onNavigate }) => {
   const { state, preferences, getLiveChat, showMessage } = useTikNp();
-  const { t } = useTikNpI18n();
+  const { t, locale } = useTikNpI18n();
 
   const [activeTab, setActiveTab] = useState<AiStudioTabKey>(initialTab);
 
@@ -465,7 +465,7 @@ export const AiStudioScreen: React.FC<{
   }, [assistantGenre, ideaShuffleOffset]);
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 pb-24 md:pb-10 space-y-6">
+    <div className="tiknp-page-container space-y-6">
       <input
         ref={fileInputRef}
         type="file"
@@ -475,71 +475,38 @@ export const AiStudioScreen: React.FC<{
       />
 
       {/* Studio Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={t.back}
-            className="w-10 h-10 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.aiStudioTitle}
+        subtitle={t.aiStudioSubtitle}
+        metaText={formatBikramSambatDate(locale)}
+        actions={
+          <TikNpButton
+            size="sm"
+            variant="secondary"
+            onClick={() => onNavigate({ name: 'Create' })}
           >
-            <ArrowLeft size={18} />
-          </button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <Sparkles size={16} className="text-[#25F4EE] shrink-0" />
-              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] truncate">
-                {t.aiStudioTitle}
-              </h1>
-            </div>
-            <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
-              {t.aiStudioSubtitle}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => onNavigate({ name: 'Create' })}
-          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#F23868] cursor-pointer shrink-0"
-        >
-          <Video size={14} className="text-[#F23868]" />
-          <span>{t.aiStudioOpenCreatorBtn}</span>
-        </button>
-      </div>
+            <Video size={14} className="text-[#F23868]" />
+            <span>{t.aiStudioOpenCreatorBtn}</span>
+          </TikNpButton>
+        }
+      />
 
       {/* Primary Feature Tabs (5-tab scrollable row) */}
-      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-x-auto no-scrollbar">
-        {(
-          [
-            { id: 'auto-edit', label: t.aiStudioTabAutoEdit, icon: <Wand2 size={14} /> },
-            { id: 'designs', label: t.aiStudioTabDesigns, icon: <Palette size={14} /> },
-            { id: 'captions', label: t.aiTabCaptions, icon: <Subtitles size={14} /> },
-            { id: 'assistant', label: t.aiTabAssistant, icon: <Lightbulb size={14} /> },
-            { id: 'live-to-short', label: t.aiStudioTabLiveToShort, icon: <Radio size={14} /> },
-          ] as const
-        ).map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                triggerHaptic('tap', preferences.hapticsEnabled);
-                setActiveTab(tab.id);
-              }}
-              className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                active
-                  ? 'bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] shadow-md'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {tab.icon}
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <TikNpTabs
+        activeId={activeTab}
+        onChange={(nextId) => {
+          triggerHaptic('tap', preferences.hapticsEnabled);
+          setActiveTab(nextId);
+        }}
+        tabs={[
+          { id: 'auto-edit', label: t.aiStudioTabAutoEdit, icon: <Wand2 size={14} /> },
+          { id: 'designs', label: t.aiStudioTabDesigns, icon: <Palette size={14} /> },
+          { id: 'captions', label: t.aiTabCaptions, icon: <Subtitles size={14} /> },
+          { id: 'assistant', label: t.aiTabAssistant, icon: <Lightbulb size={14} /> },
+          { id: 'live-to-short', label: t.aiStudioTabLiveToShort, icon: <Radio size={14} /> },
+        ]}
+      />
 
       {/* Shared Video Source Picker for Auto Edit, Design Generator & Captions */}
       {(activeTab === 'auto-edit' || activeTab === 'designs' || activeTab === 'captions') && (

@@ -1,26 +1,22 @@
 import { GiftRarity } from '../types/tiknp';
 import {
-  enDict,
+  DICTIONARIES,
   formatTemplate,
   I18nDict,
-  neDict,
   resolveLocaleFromLanguage,
   useI18n,
 } from './I18nContext';
 
 export function isNepaliLanguage(language?: string): boolean {
-  return resolveLocaleFromLanguage(language) === 'ne';
+  return resolveLocaleFromLanguage(language) !== 'en';
 }
 
-export const TRANSLATIONS = {
-  en: enDict,
-  ne: neDict as I18nDict,
-} as const;
+export const TRANSLATIONS = DICTIONARIES;
 
 export type Translations = I18nDict;
 
 export function getTranslations(language?: string): Translations {
-  return isNepaliLanguage(language) ? TRANSLATIONS.ne : TRANSLATIONS.en;
+  return TRANSLATIONS[resolveLocaleFromLanguage(language)];
 }
 
 export function formatT(template: string, vars: Record<string, string | number>): string {
@@ -150,6 +146,31 @@ export function translateVisibility(vis: string, t: Translations): string {
 }
 
 export function useTikNpI18n() {
-  const { t, tf, isNe, locale, language, setLocale, setLanguage } = useI18n();
-  return { t, tf, isNe, locale, language, setLocale, setLanguage };
+  const {
+    t,
+    tf,
+    isNe,
+    locale,
+    language,
+    languageCode,
+    activeLanguageOption,
+    languages,
+    setLocale,
+    setLanguage,
+    setLanguageCode,
+  } = useI18n();
+  return {
+    t,
+    tf,
+    isNe,
+    locale,
+    language,
+    languageCode,
+    activeLanguageOption,
+    languages,
+    setLocale,
+    setLanguage,
+    setLanguageCode,
+  };
 }
+

@@ -2,18 +2,188 @@ import { useEffect, useState } from 'react';
 import { VideoPost } from '../types/tiknp';
 
 // ============================================================================
-// 1. Haptic Feedback Service
+// 1. Haptic Feedback Service & Nepali Folk Music Rhythm Generator
 // ============================================================================
 export type HapticPattern = 'tap' | 'button3d' | 'gift' | 'surge' | 'victory';
 
-export function triggerHaptic(pattern: HapticPattern, enabled = true): void {
+export type NepaliFolkBeatId =
+  | 'madal_jhyaure'
+  | 'madal_khyali'
+  | 'dhime_newari'
+  | 'damphu_tamang'
+  | 'panche_baja';
+
+export type NepaliFolkHapticContext =
+  | 'creator_follow'
+  | 'creator_message'
+  | 'creator_share'
+  | 'creator_report'
+  | 'gift_send'
+  | 'gift_quick'
+  | 'gift_package'
+  | 'festive_celebrate';
+
+export interface NepaliFolkBeatSpec {
+  id: NepaliFolkBeatId;
+  nameEn: string;
+  nameNe: string;
+  instrumentEn: string;
+  instrumentNe: string;
+  meter: string;
+  /** Alternating [vibrateMs, pauseMs, vibrateMs, ...] rhythmic phrase */
+  pulses: readonly number[];
+  /** Indices in `pulses` (even indices = vibrate) that represent accented downbeats (Sam) */
+  downbeatIndices: readonly number[];
+}
+
+export const NEPALI_FOLK_BEATS: Record<NepaliFolkBeatId, NepaliFolkBeatSpec> = {
+  // 6/8 Jhyaure folk swing: Dhi-na-ta | Dhi-na-ta
+  madal_jhyaure: {
+    id: 'madal_jhyaure',
+    nameEn: 'Jhyaure Taal',
+    nameNe: 'झ्याउरे ताल',
+    instrumentEn: 'Madal',
+    instrumentNe: 'मादल',
+    meter: '6/8',
+    pulses: [26, 28, 12, 24, 34, 44, 24, 28, 14],
+    downbeatIndices: [0, 4],
+  },
+  // 8-beat Khyali celebratory pulse: Dhin-ta-ki-ta | Dha-ge-tin-na
+  madal_khyali: {
+    id: 'madal_khyali',
+    nameEn: 'Khyali Taal',
+    nameNe: 'ख्याली ताल',
+    instrumentEn: 'Madal',
+    instrumentNe: 'मादल',
+    meter: '4/4',
+    pulses: [28, 24, 14, 22, 18, 22, 34, 38, 20],
+    downbeatIndices: [0, 6],
+  },
+  // Newari Dhime ceremonial resonance for Gifts & Jatra celebrations
+  dhime_newari: {
+    id: 'dhime_newari',
+    nameEn: 'Dhime Baja',
+    nameNe: 'धिमे बाजा',
+    instrumentEn: 'Dhime & Bhusyah',
+    instrumentNe: 'धिमे र भुस्याः',
+    meter: '4/4',
+    pulses: [34, 24, 16, 20, 42, 30, 24, 22, 52],
+    downbeatIndices: [0, 4, 8],
+  },
+  // Tamang Selo Damphu bounce for CreatorCard interactions
+  damphu_tamang: {
+    id: 'damphu_tamang',
+    nameEn: 'Tamang Selo',
+    nameNe: 'तामाङ सेलो',
+    instrumentEn: 'Damphu',
+    instrumentNe: 'डम्फु',
+    meter: '2/4',
+    pulses: [20, 22, 14, 20, 28, 32, 18],
+    downbeatIndices: [0, 4],
+  },
+  // Panche Baja (Damaha + Tyamko + Jhyali) Dashain/Tihar celebratory fanfare
+  panche_baja: {
+    id: 'panche_baja',
+    nameEn: 'Panche Baja',
+    nameNe: 'पञ्चै बाजा',
+    instrumentEn: 'Damaha & Tyamko',
+    instrumentNe: 'दमाहा र ट्याम्को',
+    meter: '6/8',
+    pulses: [32, 20, 14, 18, 40, 24, 18, 36, 56],
+    downbeatIndices: [0, 4, 8],
+  },
+};
+
+const FOLK_CONTEXT_MAP: Record<
+  NepaliFolkHapticContext,
+  { beat: NepaliFolkBeatId; intensity: number; accentMultiplier: number; repeats: number }
+> = {
+  creator_follow: { beat: 'damphu_tamang', intensity: 1.0, accentMultiplier: 1.2, repeats: 1 },
+  creator_message: { beat: 'madal_jhyaure', intensity: 0.9, accentMultiplier: 1.1, repeats: 1 },
+  creator_share: { beat: 'madal_khyali', intensity: 0.95, accentMultiplier: 1.15, repeats: 1 },
+  creator_report: { beat: 'madal_jhyaure', intensity: 0.72, accentMultiplier: 1.0, repeats: 1 },
+  gift_send: { beat: 'dhime_newari', intensity: 1.05, accentMultiplier: 1.25, repeats: 1 },
+  gift_quick: { beat: 'madal_jhyaure', intensity: 1.0, accentMultiplier: 1.2, repeats: 1 },
+  gift_package: { beat: 'panche_baja', intensity: 1.12, accentMultiplier: 1.25, repeats: 2 },
+  festive_celebrate: { beat: 'panche_baja', intensity: 1.1, accentMultiplier: 1.25, repeats: 1 },
+};
+
+export function generateNepaliFolkHapticPattern(
+  beat: NepaliFolkBeatId,
+  options?: {
+    intensity?: number;
+    accentMultiplier?: number;
+    repeats?: number;
+  }
+): number[] {
+  const spec = NEPALI_FOLK_BEATS[beat] ?? NEPALI_FOLK_BEATS.madal_jhyaure;
+  const intensity = Math.max(0.55, Math.min(1.45, options?.intensity ?? 1));
+  const accentMultiplier = Math.max(1, Math.min(1.5, options?.accentMultiplier ?? 1.18));
+  const repeats = Math.max(1, Math.min(3, Math.round(options?.repeats ?? 1)));
+
+  const singleCycle = spec.pulses.map((rawMs, idx) => {
+    const isPulse = idx % 2 === 0;
+    const isDownbeat = isPulse && spec.downbeatIndices.includes(idx);
+    const scale = isPulse ? intensity * (isDownbeat ? accentMultiplier : 1) : 1 / Math.max(0.85, Math.min(1.15, intensity));
+    return Math.max(8, Math.min(120, Math.round(rawMs * scale)));
+  });
+
+  if (repeats === 1) return singleCycle;
+
+  const full: number[] = [];
+  for (let r = 0; r < repeats; r += 1) {
+    if (r > 0) full.push(56);
+    full.push(...singleCycle);
+  }
+  return full;
+}
+
+function canVibrateNow(enabled: boolean): boolean {
   if (!enabled || typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
-    return;
+    return false;
   }
   if (
     typeof window !== 'undefined' &&
     window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   ) {
+    return false;
+  }
+  return true;
+}
+
+export function triggerNepaliFolkHaptic(
+  contextOrBeat: NepaliFolkHapticContext | NepaliFolkBeatId,
+  enabled = true,
+  intensityOverride?: number
+): number[] {
+  const mapped =
+    contextOrBeat in FOLK_CONTEXT_MAP
+      ? FOLK_CONTEXT_MAP[contextOrBeat as NepaliFolkHapticContext]
+      : {
+          beat: contextOrBeat as NepaliFolkBeatId,
+          intensity: 1,
+          accentMultiplier: 1.2,
+          repeats: 1,
+        };
+
+  const pattern = generateNepaliFolkHapticPattern(mapped.beat, {
+    intensity: intensityOverride ?? mapped.intensity,
+    accentMultiplier: mapped.accentMultiplier,
+    repeats: mapped.repeats,
+  });
+
+  if (!canVibrateNow(enabled)) return pattern;
+
+  try {
+    navigator.vibrate(pattern);
+  } catch {
+    // Ignore vibration errors on restricted devices
+  }
+  return pattern;
+}
+
+export function triggerHaptic(pattern: HapticPattern, enabled = true): void {
+  if (!canVibrateNow(enabled)) {
     return;
   }
   try {
@@ -25,13 +195,13 @@ export function triggerHaptic(pattern: HapticPattern, enabled = true): void {
         navigator.vibrate([12, 18, 16]);
         break;
       case 'gift':
-        navigator.vibrate([18, 25, 24, 20, 35]);
+        navigator.vibrate(generateNepaliFolkHapticPattern('dhime_newari'));
         break;
       case 'surge':
         navigator.vibrate([30, 30, 45]);
         break;
       case 'victory':
-        navigator.vibrate([40, 30, 50, 30, 90]);
+        navigator.vibrate(generateNepaliFolkHapticPattern('panche_baja'));
         break;
     }
   } catch {

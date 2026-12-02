@@ -2,6 +2,7 @@ export enum TikNpThemeMode {
   DARK = 'dark',
   LIGHT = 'light',
   PINK = 'pink',
+  NEPALI_FESTIVE = 'nepali-festive',
 }
 
 export enum GiftRarity {
@@ -53,6 +54,7 @@ export interface CreatorProfile {
   facebookUrl?: string;
   youtubeUrl?: string;
   websiteUrl?: string;
+  joinedAt?: string;
 }
 
 export interface VideoPost {
@@ -348,6 +350,83 @@ export interface GiftHistoryRecord {
   timestamp: number;
 }
 
+export type AutonomousGiftTriggerMode =
+  | 'gregorian_date'
+  | 'bs_festival'
+  | 'creator_anniversary'
+  | 'recurring_day';
+
+export type AutonomousGiftRecurrence =
+  | 'once'
+  | 'monthly'
+  | 'yearly'
+  | 'festival_yearly';
+
+export type AutonomousGiftRuleStatus =
+  | 'active'
+  | 'paused'
+  | 'completed'
+  | 'insufficient_balance';
+
+export interface AutonomousGiftGuardrails {
+  minReserveCoins: number;
+  maxDailySpendCoins: number;
+  pauseOnInsufficientCoins: boolean;
+  skipIfBlocked: boolean;
+}
+
+export interface AutonomousGiftRule {
+  id: string;
+  title: string;
+  recipientCreatorId: string;
+  recipientName: string;
+  recipientUsername: string;
+  recipientGender: CreatorGender;
+  giftId: string;
+  giftName: string;
+  giftEmoji: string;
+  giftCategory: GiftCategory;
+  unitCoinCost: number;
+  quantity: number;
+  triggerMode: AutonomousGiftTriggerMode;
+  recurrence: AutonomousGiftRecurrence;
+  targetDateIso: string; // YYYY-MM-DD
+  bsMonthIndex?: number;
+  bsDay?: number;
+  festivalId?: string;
+  sendTimeLocal: string; // HH:mm
+  timezone: string; // 'Asia/Kathmandu'
+  note: string;
+  guardrails: AutonomousGiftGuardrails;
+  status: AutonomousGiftRuleStatus;
+  nextTriggerDateIso: string;
+  lastExecutedDateKey?: string | null;
+  lastExecutedAt?: number | null;
+  executionCount: number;
+  totalCoinsSpent: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface AutonomousGiftExecutionLog {
+  id: string;
+  ruleId: string;
+  ruleTitle: string;
+  idempotencyKey: string;
+  scheduledDateKey: string;
+  executedAt: number;
+  status: 'executed' | 'skipped_guardrail' | 'failed';
+  reason: string;
+  recipientUsername: string;
+  giftEmoji: string;
+  giftName: string;
+  quantity: number;
+  coinsDebited: number;
+  creatorCreditedCoins: number;
+  platformFeeCoins: number;
+  txId?: string;
+}
+
 export interface Conversation {
   id: string;
   peerId: string;
@@ -497,6 +576,12 @@ export type AppRoute =
   | { name: 'Wallet' }
   | { name: 'CoinRecharge' }
   | { name: 'GiftCatalog' }
+  | {
+      name: 'AutonomousGifts';
+      prefillCreatorId?: string;
+      prefillGiftId?: string;
+      prefillFestivalId?: string;
+    }
   | { name: 'Earnings' }
   | { name: 'Studio' }
   | { name: 'Settings' }

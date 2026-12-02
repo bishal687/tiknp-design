@@ -46,7 +46,7 @@ import {
 import { useTikNp } from '../context/TikNpContext';
 import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
 import { giftAnimationEngine } from '../engine/GiftAnimationEngine';
-import { triggerHaptic } from '../services/tiknpEffects';
+import { triggerHaptic, triggerNepaliFolkHaptic } from '../services/tiknpEffects';
 import { formatT, translateCategory, useTikNpI18n } from '../i18n/translations';
 import { GiftAnimationStage } from './GiftAnimationStage';
 import {
@@ -390,7 +390,10 @@ export const SendCoinsBottomSheet: React.FC<{
   const canAffordSelected = preferences.coinBalance >= totalCost;
 
   const handleSend = () => {
-    triggerHaptic('button3d', preferences.hapticsEnabled);
+    triggerNepaliFolkHaptic(
+      isPackageMode ? 'gift_package' : 'gift_send',
+      preferences.hapticsEnabled
+    );
     if (isPackageMode) {
       const ok = sendGiftPackage({
         pkg: selectedPackage,
@@ -417,7 +420,7 @@ export const SendCoinsBottomSheet: React.FC<{
   };
 
   const handleSendPackage = (pkg: ExpenseGiftPackage) => {
-    triggerHaptic('button3d', preferences.hapticsEnabled);
+    triggerNepaliFolkHaptic('gift_package', preferences.hapticsEnabled);
     const ok = sendGiftPackage({
       pkg,
       recipientName: targetName,
@@ -1399,7 +1402,7 @@ export const ConnectionsBottomSheet: React.FC<{
   onClose: () => void;
   onOpenCreator: (creator: CreatorProfile) => void;
 }> = ({ open, initialTab = 'following', onClose, onOpenCreator }) => {
-  const { state, toggleFollow } = useTikNp();
+  const { state, toggleFollow, openOrCreateConversation } = useTikNp();
   const { t } = useTikNpI18n();
   const [tab, setTab] = useState<'followers' | 'following'>(initialTab);
 
@@ -1449,6 +1452,15 @@ export const ConnectionsBottomSheet: React.FC<{
                   onOpenCreator(c);
                 }}
                 onToggleFollow={toggleFollow}
+                onMessage={() => {
+                  onClose();
+                  const conv = openOrCreateConversation(c);
+                  window.dispatchEvent(
+                    new CustomEvent('tiknp:navigate', {
+                      detail: { name: 'ChatThread', conversationId: conv.id },
+                    })
+                  );
+                }}
               />
             ))
           )}

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Activity, ArrowLeft, CheckCircle2, RefreshCw, Server, WifiOff } from 'lucide-react';
+import { Activity, CheckCircle2, RefreshCw, Server, WifiOff } from 'lucide-react';
 import { useTikNp } from '../context/TikNpContext';
 import { useTikNpI18n } from '../i18n/translations';
+import { TikNpButton, TikNpPageHeader } from '../components/DesignSystem';
 
 export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const {
@@ -37,33 +38,22 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onBack}
-            className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
+    <div className="tiknp-page-container space-y-6">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.backendTitle}
+        subtitle={t.backendSubtitle}
+        actions={
+          <TikNpButton
+            size="sm"
+            onClick={probeBackendHealth}
+            disabled={isProbingBackend}
           >
-            <ArrowLeft size={16} />
-          </button>
-          <div>
-            <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-              {t.backendTitle}
-            </h1>
-            <p className="text-xs text-[var(--text-secondary)]">{t.backendSubtitle}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={probeBackendHealth}
-          disabled={isProbingBackend}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
-        >
-          <RefreshCw size={14} className={isProbingBackend ? 'animate-spin' : ''} />
-          {isProbingBackend ? t.checking : t.backendProbeBtn}
-        </button>
-      </div>
+            <RefreshCw size={14} className={isProbingBackend ? 'animate-spin' : ''} />
+            {isProbingBackend ? t.checking : t.backendProbeBtn}
+          </TikNpButton>
+        }
+      />
 
       {/* Summary Banner */}
       <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-start gap-3">

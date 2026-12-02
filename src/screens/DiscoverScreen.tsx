@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowLeft,
   Bookmark,
   Clock,
   Edit3,
@@ -60,6 +59,8 @@ import { ChallengeDetailModal, TrendingRadarPanel } from '../components/Trending
 import { PREVIEW_CHALLENGES } from '../data/previewFixtures';
 import { ChallengeCampaign } from '../types/frontendGaps';
 import { useFrontendGaps } from '../context/FrontendGapsContext';
+import { TikNpButton, TikNpPageHeader, TikNpTabs } from '../components/DesignSystem';
+import { formatBikramSambatDate, getNepaliTimeContext } from '../utils/nepaliCalendar';
 
 const GENRE_CHIPS = ['All', 'Travel', 'Food', 'Music', 'Comedy', 'Gaming', 'Technology', 'Sports', 'Fashion'];
 
@@ -81,7 +82,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
 }) => {
   const { state, preferences, publishedPosts, toggleFollow } = useTikNp();
   const isOnline = useOnlineStatus();
-  const { t } = useTikNpI18n();
+  const { t, locale } = useTikNpI18n();
 
   const [query, setQuery] = useState('');
   const [searchHistory, setSearchHistory] = useState<string[]>(() => loadSearchHistory());
@@ -156,7 +157,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
     activeTab === 'top' || activeTab === section;
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8 space-y-6">
+    <div className="tiknp-page-container space-y-6">
       {/* Offline Indicator Banner */}
       {!isOnline && (
         <div className="p-3 rounded-2xl bg-[#F59E0B]/15 border border-[#F59E0B]/45 flex items-center justify-between gap-2 text-xs font-bold text-[#FFD166]">
@@ -171,23 +172,29 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
 
       {/* Header & Search */}
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-extrabold text-[var(--text-primary)]">
-              {t.discoverHeaderTitle}
-            </h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {t.discoverHeaderSubtitle}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'LiveDiscovery' })}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F23868]/15 border border-[#F23868]/45 text-[#F23868] text-xs font-bold hover:bg-[#F23868]/25 btn-3d whitespace-nowrap cursor-pointer"
-          >
-            <Radio size={14} /> {t.liveHub}
-          </button>
-        </div>
+        <TikNpPageHeader
+          title={t.discoverHeaderTitle}
+          subtitle={t.discoverHeaderSubtitle}
+          metaText={`${formatBikramSambatDate(locale)} · ${getNepaliTimeContext(locale).greeting}`}
+          actions={
+            <>
+              <TikNpButton
+                size="sm"
+                variant="primary"
+                onClick={() => onNavigate({ name: 'Home' })}
+              >
+                <Play size={13} fill="currentColor" /> {t.discoverBingeBtn}
+              </TikNpButton>
+              <TikNpButton
+                size="sm"
+                variant="secondary"
+                onClick={() => onNavigate({ name: 'LiveDiscovery' })}
+              >
+                <Radio size={14} className="text-[#F23868]" /> {t.liveHub}
+              </TikNpButton>
+            </>
+          }
+        />
 
         <form
           onSubmit={(e) => {
@@ -237,11 +244,11 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                 <Trash2 size={11} /> {t.discoverClearHistory}
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {searchHistory.map((term) => (
                 <div
                   key={term}
-                  className="inline-flex items-center gap-1 pl-3 pr-1.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] card-3d"
+                  className="inline-flex items-center gap-1 pl-3.5 pr-1.5 min-h-[36px] rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] card-3d"
                 >
                   <button
                     type="button"
@@ -249,7 +256,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                       triggerHaptic('tap', preferences.hapticsEnabled);
                       setQuery(term);
                     }}
-                    className="hover:text-[#25F4EE] cursor-pointer"
+                    className="hover:text-[#25F4EE] cursor-pointer py-1"
                   >
                     {term}
                   </button>
@@ -257,9 +264,9 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                     type="button"
                     onClick={() => setSearchHistory(removeSearchHistoryTerm(term))}
                     aria-label={formatT(t.discoverRemoveTermAria, { term })}
-                    className="w-4 h-4 rounded-full hover:bg-white/10 flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                    className="w-7 h-7 rounded-full hover:bg-white/10 flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
                   >
-                    <X size={10} />
+                    <X size={12} />
                   </button>
                 </div>
               ))}
@@ -311,8 +318,10 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
         )}
 
         {/* TikTok-style Search Entity Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {SEARCH_TABS.map((tabItem) => {
+        <TikNpTabs
+          activeId={activeTab}
+          onChange={setActiveTab}
+          tabs={SEARCH_TABS.map((tabItem) => {
             const count =
               tabItem.id === 'top'
                 ? totalHits
@@ -329,7 +338,6 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                           : tabItem.id === 'challenges'
                             ? matchingChallenges.length
                             : searchResults.live.length;
-            const active = activeTab === tabItem.id;
             const tabLabel =
               tabItem.id === 'top'
                 ? t.discoverTabAll
@@ -346,22 +354,13 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                           : tabItem.id === 'challenges'
                             ? t.challengesTitle
                             : t.discoverTabLive;
-            return (
-              <button
-                key={tabItem.id}
-                type="button"
-                onClick={() => setActiveTab(tabItem.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                  active
-                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white btn-3d'
-                    : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {tabLabel} <span className="font-mono-num opacity-75">({count})</span>
-              </button>
-            );
+            return {
+              id: tabItem.id,
+              label: tabLabel,
+              count,
+            };
           })}
-        </div>
+        />
 
         {/* Genre + Gender + Sort Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -373,7 +372,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                   key={g}
                   type="button"
                   onClick={() => setSelectedGenre(g)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     active
                       ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow-[0_0_12px_rgba(242,56,104,0.45)]'
                       : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -396,7 +395,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                   key={g.id}
                   type="button"
                   onClick={() => setGenderFilter(g.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 ${
                     genderFilter === g.id
                       ? 'bg-[var(--accent)] text-white'
                       : 'text-[var(--text-secondary)]'
@@ -413,7 +412,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                   key={s}
                   type="button"
                   onClick={() => setSortBy(s)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold capitalize cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold capitalize cursor-pointer whitespace-nowrap shrink-0 ${
                     sortBy === s
                       ? 'bg-[var(--bg-tertiary)] text-[var(--text-primary)]'
                       : 'text-[var(--text-secondary)]'
@@ -732,17 +731,17 @@ export const HashtagDetailScreen: React.FC<{
   );
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">{normalized}</h1>
-      </div>
+    <div className="tiknp-page-container space-y-5">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={normalized}
+        subtitle={`${formatCompactCount(summary?.viewsCount ?? matchingPosts.length * 140000)} ${t.discoverViews} · ${formatCompactCount(summary?.postsCount ?? matchingPosts.length)} ${t.discoverTabVideos}`}
+        actions={
+          <TikNpButton size="sm" onClick={() => onNavigate({ name: 'Create' })}>
+            {formatT(t.hashtagCreateWith, { tag: normalized })}
+          </TikNpButton>
+        }
+      />
 
       <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -754,18 +753,14 @@ export const HashtagDetailScreen: React.FC<{
               {normalized}
             </div>
             <div className="text-xs font-mono-num text-[var(--text-secondary)] mt-1">
-              {formatCompactCount(summary?.viewsCount ?? matchingPosts.length * 140000)} {t.discoverViews} •{' '}
+              {formatCompactCount(summary?.viewsCount ?? matchingPosts.length * 140000)} {t.discoverViews} ·{' '}
               {formatCompactCount(summary?.postsCount ?? matchingPosts.length)} {t.discoverTabVideos}
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate({ name: 'Create' })}
-          className="px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
-        >
+        <TikNpButton size="sm" onClick={() => onNavigate({ name: 'Create' })}>
           {formatT(t.hashtagCreateWith, { tag: normalized })}
-        </button>
+        </TikNpButton>
       </div>
 
       {matchingPosts.length === 0 ? (
@@ -816,17 +811,20 @@ export const SoundDetailScreen: React.FC<{
   );
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-5">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-9 h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">{t.soundTitle}</h1>
-      </div>
+    <div className="tiknp-page-container space-y-5">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={t.soundTitle}
+        subtitle={`${track.title} · ${track.artist}`}
+        actions={
+          <TikNpButton
+            size="sm"
+            onClick={() => onNavigate({ name: 'Create', initialSoundId: track.id })}
+          >
+            <Video size={14} /> {t.soundUseTrack}
+          </TikNpButton>
+        }
+      />
 
       <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -841,20 +839,19 @@ export const SoundDetailScreen: React.FC<{
               {track.title}
             </div>
             <div className="text-xs text-[var(--text-secondary)]">
-              {track.artist} • {track.durationSec}s
+              {track.artist} · {track.durationSec}s
             </div>
             <div className="text-xs font-mono-num text-[#25F4EE] mt-1">
               {formatT(t.soundUsingCount, { count: formatCompactCount(track.usesCount) })}
             </div>
           </div>
         </div>
-        <button
-          type="button"
+        <TikNpButton
+          size="sm"
           onClick={() => onNavigate({ name: 'Create', initialSoundId: track.id })}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold whitespace-nowrap cursor-pointer"
         >
           <Video size={14} /> {t.soundUseTrack}
-        </button>
+        </TikNpButton>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -912,19 +909,13 @@ export const VideoDetailScreen: React.FC<{
   }
 
   return (
-    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24">
-      <div className="flex items-center gap-3 mb-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] cursor-pointer shrink-0"
-        >
-          <ArrowLeft size={16} />
-        </button>
-        <h1 className="font-display text-lg font-bold text-[var(--text-primary)] truncate">
-          {formatT(t.videoDetailOwner, { username: post.creatorUsername })}
-        </h1>
-      </div>
+    <div className="tiknp-page-container space-y-5">
+      <TikNpPageHeader
+        onBack={onBack}
+        title={formatT(t.videoDetailOwner, { username: post.creatorUsername })}
+        subtitle={post.soundTitle}
+        metaText={`${post.createdAtLabel} · ${post.visibility}`}
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-[minmax(280px,380px)_1fr] gap-6 items-start">
         <div className="relative aspect-[9/16] max-h-[640px] w-full rounded-3xl overflow-hidden border border-[var(--border-color)] bg-black shadow-2xl">

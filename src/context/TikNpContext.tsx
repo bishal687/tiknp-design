@@ -69,6 +69,7 @@ import {
   rankLiveSessions,
 } from '../engine/tiknpAlgorithms';
 import { giftAnimationEngine, useGiftAnimationQueue } from '../engine/GiftAnimationEngine';
+import { applyDhakaSurfacePatterns } from '../utils/nepaliPatterns';
 
 const STORAGE_KEY = 'tiknp_web_state_v1';
 
@@ -479,9 +480,21 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [state]);
 
-  // Apply theme attribute to document root
+  // Apply theme attribute, Dhaka surface pattern overlay & browser theme-color to document root
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', state.preferences.themeKey);
+    const themeKey = state.preferences.themeKey;
+    document.documentElement.setAttribute('data-theme', themeKey);
+    applyDhakaSurfacePatterns(themeKey);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      const colorMap: Record<TikNpThemeMode, string> = {
+        [TikNpThemeMode.DARK]: '#090612',
+        [TikNpThemeMode.LIGHT]: '#fff8fa',
+        [TikNpThemeMode.PINK]: '#fdf8f1',
+        [TikNpThemeMode.NEPALI_FESTIVE]: '#1b070e',
+      };
+      metaTheme.setAttribute('content', colorMap[themeKey] ?? '#090612');
+    }
   }, [state.preferences.themeKey]);
 
   // 1-second PK Battle live countdown & light ambient battle momentum

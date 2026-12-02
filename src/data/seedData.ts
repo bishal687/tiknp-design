@@ -143,6 +143,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     facebookUrl: 'https://facebook.com/sitapokhara',
     youtubeUrl: 'https://youtube.com/@sita_pokhara',
     websiteUrl: 'https://pokharatrails.np',
+    joinedAt: 'Mar 2023',
   },
   {
     id: 'c2',
@@ -159,6 +160,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     genreKey: 'food',
     gender: 'male',
     isLiveNow: false,
+    joinedAt: 'May 2023',
   },
   {
     id: 'c3',
@@ -175,6 +177,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     genreKey: 'music',
     gender: 'male',
     isLiveNow: true,
+    joinedAt: 'Jan 2023',
   },
   {
     id: 'c4',
@@ -191,6 +194,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     genreKey: 'travel',
     gender: 'male',
     isLiveNow: false,
+    joinedAt: 'Sep 2023',
   },
   {
     id: 'c5',
@@ -207,6 +211,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     genreKey: 'comedy',
     gender: 'duo',
     isLiveNow: false,
+    joinedAt: 'Feb 2023',
   },
   {
     id: 'c6',
@@ -223,6 +228,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     genreKey: 'technology',
     gender: 'male',
     isLiveNow: true,
+    joinedAt: 'Nov 2023',
   },
   {
     id: 'c7',
@@ -239,6 +245,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     genreKey: 'sports',
     gender: 'male',
     isLiveNow: false,
+    joinedAt: 'Apr 2023',
   },
   {
     id: 'c8',
@@ -255,6 +262,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     genreKey: 'fashion',
     gender: 'female',
     isLiveNow: false,
+    joinedAt: 'Aug 2023',
   },
   {
     id: 'c9',
@@ -271,6 +279,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     genreKey: 'gaming',
     gender: 'male',
     isLiveNow: true,
+    joinedAt: 'Jun 2023',
   },
   {
     id: 'c10',
@@ -287,6 +296,7 @@ export const SEED_CREATORS: CreatorProfile[] = [
     genreKey: 'music',
     gender: 'female',
     isLiveNow: false,
+    joinedAt: 'Dec 2023',
   },
 ];
 
