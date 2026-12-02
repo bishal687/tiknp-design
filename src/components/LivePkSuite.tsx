@@ -489,15 +489,15 @@ export const PkBattleChatOverlay: React.FC<{ messages: LiveChatMessage[] }> = ({
   );
 };
 
-const REACTION_EMOJIS = ['🔥', '⚡', '👑', '❤️', '🥁', '🏔️'];
+const REACTION_EMOJIS = ['❤️', '👏', '🔥', '⚡', '👑', '🥁'];
 
 export const PkReactionPanel: React.FC<{
   onSendReaction: (emoji: string) => void;
 }> = ({ onSendReaction }) => {
   const { t } = useTikNpI18n();
   return (
-    <div className="flex items-center gap-1 px-2 py-1 rounded-full glass-3d border border-white/20 bg-black/60 w-fit">
-      <span className="text-[9px] font-extrabold uppercase tracking-wider text-white/65 px-1">
+    <div className="flex items-center gap-1 px-2 py-1 rounded-full glass-3d border border-white/20 bg-black/60 w-fit max-w-full overflow-x-auto no-scrollbar">
+      <span className="text-[9px] font-extrabold uppercase tracking-wider text-white/65 px-1 shrink-0">
         {t.pkReactLabel}
       </span>
       {REACTION_EMOJIS.map((emoji) => (
@@ -505,7 +505,7 @@ export const PkReactionPanel: React.FC<{
           key={emoji}
           type="button"
           onClick={() => onSendReaction(emoji)}
-          className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/25 hover:scale-125 active:scale-95 transition-transform flex items-center justify-center text-sm cursor-pointer"
+          className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/25 hover:scale-125 active:scale-95 transition-transform flex items-center justify-center text-sm cursor-pointer shrink-0"
           aria-label={formatT(t.pkSendReactionAria, { emoji })}
         >
           {emoji}
@@ -516,11 +516,11 @@ export const PkReactionPanel: React.FC<{
 };
 
 export const FloatingPkReactions: React.FC<{ items: FloatingReactionItem[] }> = ({ items }) => (
-  <div className="absolute inset-x-0 bottom-28 h-56 pointer-events-none z-30 overflow-hidden">
+  <div className="absolute inset-x-0 bottom-28 h-60 pointer-events-none z-30 overflow-hidden">
     {items.map((r) => (
       <div
         key={r.id}
-        className="absolute bottom-0 text-3xl pk-float-reaction drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]"
+        className="absolute bottom-0 text-3xl pk-float-reaction drop-shadow-[0_6px_14px_rgba(0,0,0,0.65)]"
         style={{
           left: `${r.leftPct}%`,
           transform: `rotate(${r.tiltDeg}deg)`,

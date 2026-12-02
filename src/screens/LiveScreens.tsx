@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   ArrowLeft,
+  Bookmark,
+  Bot,
   Calendar,
   Camera,
   Check,
@@ -10,23 +12,28 @@ import {
   ChevronUp,
   Crown,
   Eye,
+  Film,
   Flag,
   Flame,
   Gift,
   Heart,
   LayoutGrid,
   LayoutTemplate,
+  Loader2,
   Lock,
   Mic,
   MicOff,
   PhoneOff,
   Pin,
   Radio,
+  RefreshCw,
   Send,
   Share2,
+  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
+  Sun,
   SwitchCamera,
   Swords,
   Target,
@@ -41,6 +48,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AppRoute, CreatorProfile, LiveSession, LiveTemplate } from '../types/tiknp';
+import type { AiLiveAssistantInsight, LiveHighlightBookmark } from '../types/aiStudio';
 import {
   DEMO_VIDEO_URL,
   formatCompactCount,
@@ -103,10 +111,17 @@ import {
 import {
   createMicLevelMonitor,
   MediaPermissionsStatus,
+  pickSupportedVideoMimeType,
   queryMediaPermissions,
   requestDeviceStream,
   stopMediaStream,
 } from '../services/mediaPermissions';
+import {
+  captureLiveVideoFrame,
+  fetchLiveAssistantInsight,
+  getLiveHighlightBookmarks,
+  saveLiveHighlightBookmark,
+} from '../services/aiStudioClient';
 
 function translateLiveCategory(cat: string, t: Translations): string {
   switch (cat) {
@@ -548,44 +563,105 @@ const LivePkSplitStage: React.FC<{
           </div>
         )}
 
-        {/* Result Banner when Match Ends */}
-        {pk.status === 'ended' && (
-          <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 z-30 rounded-2xl bg-[#111119]/95 glass-3d gift-pop-3d border border-[#FFD166]/60 p-4 text-center text-white space-y-2.5 shadow-2xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFD166]/20 text-[#FFD166] text-xs font-extrabold">
-              <Trophy size={14} />
-              {pk.winnerSide === 'draw'
-                ? t.livePkDrawBanner
-                : pk.winnerSide === 'host'
-                  ? formatT(t.livePkWinnerBanner, { username: session.hostUsername })
-                  : formatT(t.livePkWinnerBanner, { username: pk.opponentUsername })}
-            </div>
-            <div className="text-xs text-white/80 font-mono-num">
-              {pk.hostScore.toLocaleString()} vs {pk.opponentScore.toLocaleString()} {t.coins}
-            </div>
-            {isHost && (
-              <div className="flex items-center justify-center gap-2 pt-1">
-                {onRematch && (
-                  <button
-                    type="button"
-                    onClick={onRematch}
-                    className="px-3.5 py-1.5 rounded-full bg-[#F23868] text-white text-xs font-bold cursor-pointer"
-                  >
-                    {t.liveRematch} ⚡
-                  </button>
-                )}
-                {onEndPk && (
-                  <button
-                    type="button"
-                    onClick={onEndPk}
-                    className="px-3.5 py-1.5 rounded-full bg-white/15 text-white text-xs font-bold cursor-pointer"
-                  >
-                    {t.liveClosePk}
-                  </button>
+        {/* 3D Winner Avatar Victory Celebration Sequence when Match Ends */}
+        {pk.status === 'ended' && (() => {
+          const isDraw = pk.winnerSide === 'draw';
+          const isHostWin = pk.winnerSide === 'host';
+          const winnerName = isHostWin ? session.hostName : pk.opponentName;
+          const winnerUsername = isHostWin ? session.hostUsername : pk.opponentUsername;
+          const teamGlow = isDraw
+            ? 'rgba(255,209,102,0.42)'
+            : isHostWin
+              ? 'rgba(242,56,104,0.48)'
+              : 'rgba(37,244,238,0.42)';
+
+          return (
+            <div className="absolute inset-x-4 top-[44%] -translate-y-1/2 z-30 scene-3d pointer-events-auto">
+              <div
+                className="relative mx-auto max-w-[330px] rounded-3xl bg-[#100B1D]/92 glass-3d gift-pop-3d border border-[#FFD166]/70 p-4 text-center text-white space-y-3 shadow-[0_24px_60px_rgba(0,0,0,0.85)] overflow-hidden"
+                style={{
+                  boxShadow: `0 22px 60px ${teamGlow}, inset 0 1px 0 rgba(255,255,255,0.22)`,
+                }}
+              >
+                <div
+                  aria-hidden="true"
+                  className="absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-40 rounded-full blur-2xl pointer-events-none"
+                  style={{ background: teamGlow }}
+                />
+
+                {/* 3D Avatar Pedestal with Crown & Winner Badge */}
+                <div className="relative flex flex-col items-center pt-1">
+                  <div className="mb-1 float-3d">
+                    <Crown
+                      size={26}
+                      className="text-[#FFD166] drop-shadow-[0_4px_14px_rgba(255,209,102,0.85)]"
+                      fill="currentColor"
+                    />
+                  </div>
+                  {isDraw ? (
+                    <div className="flex items-center justify-center -space-x-3">
+                      <div className="p-1 rounded-full bg-gradient-to-br from-[#F23868] to-[#FFD166] shadow-xl">
+                        <CreatorAvatar displayName={session.hostName} size={58} isLive />
+                      </div>
+                      <div className="p-1 rounded-full bg-gradient-to-br from-[#25F4EE] to-[#FFD166] shadow-xl">
+                        <CreatorAvatar displayName={pk.opponentName} size={58} isLive />
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={`p-1 rounded-full shadow-2xl float-3d ${
+                        isHostWin
+                          ? 'bg-gradient-to-br from-[#FFD166] via-[#F23868] to-[#FF7B54]'
+                          : 'bg-gradient-to-br from-[#FFD166] via-[#25F4EE] to-[#38BDF8]'
+                      }`}
+                    >
+                      <CreatorAvatar displayName={winnerName} size={74} isLive />
+                    </div>
+                  )}
+                  <span className="-mt-2.5 z-10 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#090612] text-[11px] font-black uppercase tracking-wider shadow-lg tilt-badge-3d">
+                    <Trophy size={11} />
+                    <span>{isDraw ? t.pkDrawBadge : t.pkWinnerBadge}</span>
+                  </span>
+                </div>
+
+                <div className="space-y-1 relative z-10">
+                  <div className="font-display text-base font-extrabold tracking-tight text-white">
+                    {isDraw ? t.livePkDrawBanner : `@${winnerUsername}`}
+                  </div>
+                  <div className="text-xs text-white/80 font-mono-num">
+                    <span className="text-[#FF8FB1] font-bold">{pk.hostScore.toLocaleString()}</span>
+                    <span className="mx-1.5 text-white/45">vs</span>
+                    <span className="text-[#25F4EE] font-bold">{pk.opponentScore.toLocaleString()}</span>{' '}
+                    <span className="text-[#FFD166]">{t.coins}</span>
+                  </div>
+                </div>
+
+                {isHost && (
+                  <div className="flex items-center justify-center gap-2 pt-0.5 relative z-10">
+                    {onRematch && (
+                      <button
+                        type="button"
+                        onClick={onRematch}
+                        className="min-h-[38px] px-4 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold cursor-pointer btn-3d"
+                      >
+                        {t.liveRematch} ⚡
+                      </button>
+                    )}
+                    {onEndPk && (
+                      <button
+                        type="button"
+                        onClick={onEndPk}
+                        className="min-h-[38px] px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
+                      >
+                        {t.liveClosePk}
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-        )}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
@@ -1052,6 +1128,7 @@ export const LiveFeedScreen: React.FC<{
   const [chatDrafts, setChatDrafts] = useState<Record<string, string>>({});
   const [extraLikes, setExtraLikes] = useState<Record<string, number>>({});
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; rightOffset: number }[]>([]);
+  const [floatingReactions, setFloatingReactions] = useState<FloatingReactionItem[]>([]);
   const [giftTarget, setGiftTarget] = useState<{
     session: LiveSession;
     pkSide?: 'host' | 'opponent';
@@ -1089,6 +1166,7 @@ export const LiveFeedScreen: React.FC<{
   }, [initialSessionId, liveStreams]);
 
   const [activeIndex, setActiveIndex] = useState(initialIdx);
+  const prevFeedPkStatusRef = useRef<'active' | 'ended' | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -1130,10 +1208,39 @@ export const LiveFeedScreen: React.FC<{
     }, 820);
   };
 
+  const handleSendPkReaction = (emoji: string) => {
+    triggerHaptic('tap', preferences.hapticsEnabled);
+    playPkSpatialSfx('reaction', preferences.soundEffectsEnabled, Math.random() * 1.4 - 0.7);
+    const id = Date.now() + Math.random();
+    const leftPct = 14 + Math.round(Math.random() * 72);
+    const tiltDeg = Math.round(Math.random() * 24 - 12);
+    setFloatingReactions((prev) => [...prev.slice(-14), { id, emoji, leftPct, tiltDeg }]);
+    window.setTimeout(() => {
+      setFloatingReactions((prev) => prev.filter((r) => r.id !== id));
+    }, 2150);
+  };
+
   const activeStageSession =
     liveStreams.find((s) => s.id === stageSessionId) ?? null;
 
   const activeLiveSession = liveStreams[activeIndex] ?? null;
+
+  useEffect(() => {
+    const status = activeLiveSession?.pkBattle?.isActive
+      ? activeLiveSession.pkBattle.status
+      : null;
+    if (status === 'ended' && prevFeedPkStatusRef.current === 'active') {
+      playPkSpatialSfx('victory', preferences.soundEffectsEnabled);
+      triggerHaptic('victory', preferences.hapticsEnabled);
+    }
+    prevFeedPkStatusRef.current = status;
+  }, [
+    activeLiveSession?.id,
+    activeLiveSession?.pkBattle?.isActive,
+    activeLiveSession?.pkBattle?.status,
+    preferences.soundEffectsEnabled,
+    preferences.hapticsEnabled,
+  ]);
   const activeSessionChat = activeLiveSession ? getLiveChat(activeLiveSession.id) : [];
   const activeGoalPct = activeLiveSession
     ? Math.min(
@@ -1536,6 +1643,15 @@ export const LiveFeedScreen: React.FC<{
                       </button>
                     </div>
 
+                    {/* PK Confetti Shower & Floating Split-Screen Reactions */}
+                    {hasPk && session.pkBattle?.status === 'ended' && (
+                      <PkConfettiCanvas
+                        winnerSide={session.pkBattle.winnerSide ?? 'draw'}
+                        particleCount={44}
+                      />
+                    )}
+                    {idx === activeIndex && <FloatingPkReactions items={floatingReactions} />}
+
                     {/* Floating Hearts Burst */}
                     {idx === activeIndex &&
                       floatingHearts.map((heart) => (
@@ -1551,8 +1667,11 @@ export const LiveFeedScreen: React.FC<{
                     {/* Bottom Scrim */}
                     <div className="absolute inset-x-0 bottom-0 h-56 pointer-events-none bg-gradient-to-t from-black/90 via-black/45 to-transparent z-20" />
 
-                    {/* Bottom Viewer Overlay: Floating LIVE Chat + Clean Composer Dock */}
+                    {/* Bottom Viewer Overlay: Quick Reactions + Floating LIVE Chat + Clean Composer Dock */}
                     <div className="absolute bottom-[max(14px,env(safe-area-inset-bottom))] inset-x-3 z-30 space-y-2.5">
+                      {hasPk && (
+                        <PkReactionPanel onSendReaction={handleSendPkReaction} />
+                      )}
                       <div className="max-w-[78%] lg:hidden space-y-1.5 pointer-events-none [mask-image:linear-gradient(to_bottom,transparent,black_24%)]">
                         {chatMessages.map((msg) => (
                           <div
@@ -2117,9 +2236,22 @@ export const LiveRoomScreen: React.FC<{
   const [floatingHearts, setFloatingHearts] = useState<{ id: number; rightOffset: number }[]>([]);
   const [floatingReactions, setFloatingReactions] = useState<FloatingReactionItem[]>([]);
   const [activeDrawer, setActiveDrawer] = useState<
-    'none' | 'pk' | 'templates' | 'filters' | 'studio'
+    'none' | 'pk' | 'templates' | 'filters' | 'studio' | 'ai'
   >('none');
   const [pkDrawerTab, setPkDrawerTab] = useState<'opponents' | 'history'>('opponents');
+
+  // Discreet AI LIVE Copilot & Highlight Bookmark states (non-blocking)
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiInsight, setAiInsight] = useState<AiLiveAssistantInsight | null>(null);
+  const [aiOverlayBanner, setAiOverlayBanner] = useState<string | null>(null);
+  const [liveHighlights, setLiveHighlights] = useState<LiveHighlightBookmark[]>(() =>
+    getLiveHighlightBookmarks(sessionId)
+  );
+  const [isClipRecording, setIsClipRecording] = useState(false);
+  const [lastRecordedClipUrl, setLastRecordedClipUrl] = useState<string | null>(null);
+  const streamStartedAtRef = useRef<number>(Date.now());
+  const clipRecorderRef = useRef<MediaRecorder | null>(null);
 
   const [giftTargetSide, setGiftTargetSide] = useState<'host' | 'opponent' | null>(null);
   const [showSupporters, setShowSupporters] = useState(false);
@@ -2366,7 +2498,111 @@ export const LiveRoomScreen: React.FC<{
     setFloatingReactions((prev) => [...prev.slice(-14), { id, emoji, leftPct, tiltDeg }]);
     window.setTimeout(() => {
       setFloatingReactions((prev) => prev.filter((r) => r.id !== id));
-    }, 1500);
+    }, 2150);
+  };
+
+  const handleBookmarkHighlight = (
+    label: string,
+    source: LiveHighlightBookmark['source'] = 'manual'
+  ) => {
+    const elapsed = Math.max(1, Math.round((Date.now() - streamStartedAtRef.current) / 1000));
+    const bookmark: LiveHighlightBookmark = {
+      id: `hl_${Date.now()}`,
+      sessionId: session.id,
+      timestampSec: elapsed,
+      label,
+      source,
+      recordedClipUrl: lastRecordedClipUrl,
+      createdAt: Date.now(),
+    };
+    saveLiveHighlightBookmark(bookmark);
+    setLiveHighlights(getLiveHighlightBookmarks(session.id));
+    showMessage(formatT(t.aiLiveHighlightSaved, { sec: elapsed }));
+  };
+
+  const handleToggleHighlightClipRecord = () => {
+    if (isClipRecording && clipRecorderRef.current) {
+      try {
+        clipRecorderRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+      setIsClipRecording(false);
+      return;
+    }
+    if (!hostStreamRef.current) {
+      showMessage(t.liveEnableCamMic);
+      return;
+    }
+    try {
+      const mimeType = pickSupportedVideoMimeType();
+      const recorder = mimeType
+        ? new MediaRecorder(hostStreamRef.current, { mimeType })
+        : new MediaRecorder(hostStreamRef.current);
+      const chunks: BlobPart[] = [];
+      clipRecorderRef.current = recorder;
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' });
+        if (blob.size > 0) {
+          const url = URL.createObjectURL(blob);
+          setLastRecordedClipUrl(url);
+          const elapsed = Math.max(1, Math.round((Date.now() - streamStartedAtRef.current) / 1000));
+          const bm: LiveHighlightBookmark = {
+            id: `hl_rec_${Date.now()}`,
+            sessionId: session.id,
+            timestampSec: elapsed,
+            label: `${session.title.slice(0, 28)} (${elapsed}s clip)`,
+            source: 'manual',
+            recordedClipUrl: url,
+            createdAt: Date.now(),
+          };
+          saveLiveHighlightBookmark(bm);
+          setLiveHighlights(getLiveHighlightBookmarks(session.id));
+          showMessage(t.aiLiveClipCaptured);
+        }
+        setIsClipRecording(false);
+      };
+      recorder.start(250);
+      setIsClipRecording(true);
+    } catch {
+      setIsClipRecording(false);
+    }
+  };
+
+  const runLiveAiAnalysis = async () => {
+    if (aiLoading) return;
+    setAiLoading(true);
+    setAiError(null);
+    try {
+      const frame = hostCamActive ? captureLiveVideoFrame(hostVideoRef.current) : null;
+      const elapsedSec = Math.max(1, Math.round((Date.now() - streamStartedAtRef.current) / 1000));
+      const insight = await fetchLiveAssistantInsight({
+        frames: frame ? [frame] : [],
+        sessionTitle: session.title,
+        category: session.category,
+        filterPreset: activeFilter,
+        isPkActive: hasPk,
+        hostScore: session.pkBattle?.hostScore ?? 0,
+        opponentScore: session.pkBattle?.opponentScore ?? 0,
+        viewerCount: session.viewerCount,
+        elapsedSec,
+        recentChat: chatMessages.slice(-12).map((m) => ({
+          senderName: m.senderName,
+          message: m.message,
+          isGift: m.isGift,
+        })),
+      });
+      if (!hostMountedRef.current) return;
+      setAiInsight(insight);
+    } catch (err) {
+      if (!hostMountedRef.current) return;
+      setAiError(err instanceof Error ? err.message : t.aiStudioGenericError);
+    } finally {
+      if (hostMountedRef.current) setAiLoading(false);
+    }
   };
 
   const handleChatSubmit = (e: React.FormEvent) => {
@@ -2444,6 +2680,24 @@ export const LiveRoomScreen: React.FC<{
 
           {/* Scrims */}
           <div className="absolute inset-0 pointer-events-none bg-gradient-to-b from-black/70 via-transparent to-black/85" />
+
+          {/* Optional AI Accepted On-Screen Overlay Banner (Dismissible, Non-Blocking) */}
+          {aiOverlayBanner && (
+            <div className="absolute top-[112px] left-3 z-20 max-w-[74%] pointer-events-auto">
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full glass-3d bg-[#100B1D]/80 border border-[#25F4EE]/50 text-white text-[11px] font-bold shadow-lg">
+                <Sparkles size={12} className="text-[#FFD166] shrink-0" />
+                <span className="truncate">{aiOverlayBanner}</span>
+                <button
+                  type="button"
+                  onClick={() => setAiOverlayBanner(null)}
+                  aria-label={t.close}
+                  className="w-4 h-4 rounded-full bg-white/15 flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <X size={10} />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Top Studio Header */}
           <div className="absolute top-0 inset-x-0 z-30 px-3 pt-[max(12px,env(safe-area-inset-top))] space-y-2">
@@ -2784,6 +3038,31 @@ export const LiveRoomScreen: React.FC<{
 
                 <button
                   type="button"
+                  onClick={() => {
+                    const opening = activeDrawer !== 'ai';
+                    setActiveDrawer(opening ? 'ai' : 'none');
+                    if (opening && !aiInsight && !aiLoading) {
+                      runLiveAiAnalysis();
+                    }
+                  }}
+                  className="flex flex-col items-center gap-0.5 cursor-pointer group active:scale-90 transition-transform"
+                >
+                  <span
+                    className={`w-11 h-11 rounded-full backdrop-blur-md flex items-center justify-center border shadow-lg transition-colors ${
+                      activeDrawer === 'ai'
+                        ? 'bg-gradient-to-br from-[#25F4EE]/35 to-[#9B5DE5]/45 border-[#25F4EE] text-[#25F4EE]'
+                        : 'bg-black/50 border-[#25F4EE]/40 text-[#25F4EE] group-hover:bg-black/75'
+                    }`}
+                  >
+                    <Sparkles size={18} />
+                  </span>
+                  <span className="text-[10px] font-bold drop-shadow">
+                    {t.aiLiveCopilotBtn}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() =>
                     setActiveDrawer(activeDrawer === 'studio' ? 'none' : 'studio')
                   }
@@ -2833,15 +3112,20 @@ export const LiveRoomScreen: React.FC<{
             )}
           </div>
 
-          {/* Inline Studio Drawers (PK Battle, Templates, Filters, Studio Console) */}
+          {/* Inline Studio Drawers (PK Battle, Templates, Filters, Studio Console, AI LIVE Copilot) */}
           {activeDrawer !== 'none' && (
-            <div className="absolute inset-x-3 bottom-24 z-40 rounded-2xl bg-[#12121A]/95 backdrop-blur-md border border-white/15 p-4 text-white space-y-3 shadow-2xl max-h-[58%] overflow-y-auto">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-[#25F4EE]">
+            <div className="absolute inset-x-3 bottom-24 z-40 rounded-2xl bg-[#12121A]/95 backdrop-blur-md border border-white/15 p-4 text-white space-y-3 shadow-2xl max-h-[60%] overflow-y-auto">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-[#25F4EE] flex items-center gap-1.5">
                   {activeDrawer === 'pk' && t.liveRoomPkDrawerTitle}
                   {activeDrawer === 'templates' && t.liveRoomTemplatesDrawerTitle}
                   {activeDrawer === 'filters' && t.liveRoomFiltersDrawerTitle}
                   {activeDrawer === 'studio' && t.liveRoomStudioDrawerTitle}
+                  {activeDrawer === 'ai' && (
+                    <>
+                      <Bot size={14} className="text-[#25F4EE]" /> {t.aiLiveCopilotTitle}
+                    </>
+                  )}
                 </span>
                 <button
                   type="button"
@@ -3196,6 +3480,220 @@ export const LiveRoomScreen: React.FC<{
                   </div>
                 </div>
               )}
+
+              {activeDrawer === 'ai' && (
+                <div className="space-y-3 text-xs">
+                  {/* Action Row: Analyze Stream + Bookmark Highlight + Clip Recorder */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={aiLoading}
+                      onClick={runLiveAiAnalysis}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] font-extrabold cursor-pointer disabled:opacity-60"
+                    >
+                      {aiLoading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
+                      <span>{aiLoading ? t.aiAnalyzingLiveBtn : t.aiAnalyzeStreamBtn}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleBookmarkHighlight(
+                          aiInsight?.highlightDetected.label || `${session.category} Moment`,
+                          'manual'
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 font-bold cursor-pointer"
+                    >
+                      <Bookmark size={12} className="text-[#FFD166]" />
+                      <span>{t.aiMarkHighlightBtn}</span>
+                    </button>
+
+                    {hostCamActive && (
+                      <button
+                        type="button"
+                        onClick={handleToggleHighlightClipRecord}
+                        className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full border font-bold cursor-pointer ${
+                          isClipRecording
+                            ? 'bg-[#EF4444]/30 border-[#EF4444] text-[#FF8FB1]'
+                            : 'bg-white/10 border-white/15 text-white'
+                        }`}
+                      >
+                        <Film size={12} />
+                        <span>{isClipRecording ? t.aiStopClipBtn : t.aiRecordClipBtn}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {aiError && (
+                    <div className="p-3 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#FF9AA2] flex items-center justify-between gap-2">
+                      <span>{aiError}</span>
+                      <button
+                        type="button"
+                        onClick={runLiveAiAnalysis}
+                        className="px-2.5 py-1 rounded-full bg-white/15 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                      >
+                        {t.aiRetryBtn}
+                      </button>
+                    </div>
+                  )}
+
+                  {aiInsight && (
+                    <div className="space-y-2.5">
+                      {/* Scene Summary + Framing/Lighting Tip */}
+                      <div className="p-2.5 rounded-xl bg-black/50 border border-white/10 space-y-1.5">
+                        <div className="text-[11px] font-bold text-[#25F4EE]">{t.aiLiveSceneTitle}</div>
+                        <p className="text-[11px] text-white/85 leading-relaxed">{aiInsight.sceneSummary}</p>
+                        {aiInsight.framingLightingTip && (
+                          <div className="flex items-start gap-1.5 pt-1 border-t border-white/10 text-[11px] text-[#FFD166]">
+                            <Sun size={12} className="shrink-0 mt-0.5" />
+                            <span>{aiInsight.framingLightingTip}</span>
+                          </div>
+                        )}
+                        {aiInsight.liveCaptionCue && (
+                          <div className="text-[10px] text-white/65 italic">
+                            CC: &ldquo;{aiInsight.liveCaptionCue}&rdquo;
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Suggested Titles + Overlay + Filter */}
+                      <div className="p-2.5 rounded-xl bg-black/50 border border-white/10 space-y-2">
+                        <div className="text-[11px] font-bold text-white/75">{t.aiSuggestedActions}</div>
+                        {aiInsight.suggestedTitles.slice(0, 2).map((titleOpt) => (
+                          <div key={titleOpt} className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="truncate text-white/90">&ldquo;{titleOpt}&rdquo;</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                updateLiveRoomSettings(session.id, { title: titleOpt });
+                                setTitleDraft(titleOpt);
+                                showMessage(t.liveRoomStudioUpdated);
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-[#25F4EE] text-[#090612] font-extrabold text-[10px] shrink-0 cursor-pointer"
+                            >
+                              {t.aiApplyBtn}
+                            </button>
+                          </div>
+                        ))}
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {aiInsight.suggestedOverlay && (
+                            <button
+                              type="button"
+                              onClick={() => setAiOverlayBanner(aiInsight.suggestedOverlay)}
+                              className="px-2.5 py-1 rounded-full bg-[#9B5DE5]/30 border border-[#9B5DE5]/60 text-[10px] font-bold cursor-pointer"
+                            >
+                              + {t.createToolText}: {aiInsight.suggestedOverlay}
+                            </button>
+                          )}
+                          {aiInsight.suggestedPinnedNotice && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                updateLiveRoomSettings(session.id, { pinnedNotice: aiInsight.suggestedPinnedNotice });
+                                setPinDraft(aiInsight.suggestedPinnedNotice);
+                                showMessage(t.liveRoomStudioUpdated);
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-[#FFD166]/20 border border-[#FFD166]/50 text-[#FFD166] text-[10px] font-bold cursor-pointer"
+                            >
+                              📌 {aiInsight.suggestedPinnedNotice}
+                            </button>
+                          )}
+                          {aiInsight.recommendedFilter && aiInsight.recommendedFilter !== activeFilter && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateLiveRoomSettings(session.id, {
+                                  filterPreset: aiInsight.recommendedFilter,
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-full bg-[#F23868]/25 border border-[#F23868]/50 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              ✨ {translateFilterPreset(aiInsight.recommendedFilter, t)}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Engagement Prompts */}
+                      {aiInsight.audiencePrompts.length > 0 && (
+                        <div className="p-2.5 rounded-xl bg-black/50 border border-white/10 space-y-1.5">
+                          <div className="text-[11px] font-bold text-[#25F4EE]">
+                            {t.aiEngagementPromptsTitle}
+                          </div>
+                          {aiInsight.audiencePrompts.map((promptItem) => (
+                            <div key={promptItem} className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-white/85 truncate">{promptItem}</span>
+                              <button
+                                type="button"
+                                onClick={() => sendLiveChat(session.id, promptItem)}
+                                className="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-bold shrink-0 cursor-pointer"
+                              >
+                                {t.aiAskChatBtn}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Highlight Detector + Moderation Alerts */}
+                      {aiInsight.highlightDetected.detected && (
+                        <div className="p-2.5 rounded-xl bg-[#FFD166]/15 border border-[#FFD166]/45 flex items-center justify-between gap-2 text-[11px]">
+                          <div className="min-w-0">
+                            <div className="font-bold text-[#FFD166] truncate">
+                              🔥 {aiInsight.highlightDetected.label}
+                            </div>
+                            <div className="text-white/75 truncate">{aiInsight.highlightDetected.reason}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleBookmarkHighlight(aiInsight.highlightDetected.label, 'ai')}
+                            className="px-2.5 py-1 rounded-full bg-[#FFD166] text-[#090612] font-extrabold text-[10px] shrink-0 cursor-pointer"
+                          >
+                            {t.save}
+                          </button>
+                        </div>
+                      )}
+
+                      {aiInsight.moderationAlerts.length > 0 && (
+                        <div className="p-2.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/40 space-y-1.5">
+                          <div className="text-[11px] font-bold text-[#FF8FB1] flex items-center gap-1">
+                            <ShieldAlert size={12} /> {t.aiModerationTitle}
+                          </div>
+                          {aiInsight.moderationAlerts.map((alertItem, idx) => (
+                            <div key={idx} className="text-[11px] text-white/85">
+                              <strong>@{alertItem.senderName}:</strong> {alertItem.message}{' '}
+                              <span className="text-[#FF8FB1]">({alertItem.reason})</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Highlight Bookmarks + LIVE-to-Short CTA */}
+                  <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-white/70 font-mono-num">
+                      {formatT(t.aiHighlightsMarkedCount, { count: liveHighlights.length })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveDrawer('none');
+                        onNavigate({
+                          name: 'AiStudio',
+                          initialTab: 'live-to-short',
+                          prefillSessionId: session.id,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white text-[11px] font-extrabold cursor-pointer"
+                    >
+                      <Sparkles size={12} />
+                      <span>{t.aiLiveToShortCta}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -3429,6 +3927,19 @@ export const LiveRoomScreen: React.FC<{
                 >
                   <Users size={13} className="text-[#25F4EE]" /> {t.liveStageBtn} (
                   {session.participants.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const opening = activeDrawer !== 'ai';
+                    setActiveDrawer(opening ? 'ai' : 'none');
+                    if (opening && !aiInsight && !aiLoading) {
+                      runLiveAiAnalysis();
+                    }
+                  }}
+                  className="px-3.5 py-2.5 rounded-full bg-[#25F4EE]/15 hover:bg-[#25F4EE]/25 border border-[#25F4EE]/45 text-[#25F4EE] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <Sparkles size={13} /> {t.aiLiveCopilotBtn}
                 </button>
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">

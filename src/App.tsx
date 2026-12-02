@@ -9,6 +9,7 @@ import {
   Plus,
   Radio,
   Settings,
+  Sparkles,
   User,
   Wallet,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ import {
   UserProfileScreen,
 } from './screens/ProfileAndSettingsScreens';
 import { BackendCenterScreen } from './screens/BackendCenterScreen';
+import { AiStudioScreen } from './screens/AiStudioScreen';
 
 const TOP_LEVEL_ROUTES = new Set<AppRoute['name']>([
   'Home',
@@ -159,6 +161,17 @@ const AppShell: React.FC = () => {
           <CreateScreen
             initialSoundId={currentRoute.initialSoundId}
             editPostId={currentRoute.editPostId}
+            aiDraft={currentRoute.aiDraft}
+            onNavigate={navigate}
+          />
+        );
+      case 'AiStudio':
+        return (
+          <AiStudioScreen
+            initialTab={currentRoute.initialTab}
+            prefillSessionId={currentRoute.prefillSessionId}
+            prefillPostId={currentRoute.prefillPostId}
+            onBack={goBack}
             onNavigate={navigate}
           />
         );
@@ -254,6 +267,7 @@ const AppShell: React.FC = () => {
 
   const secondaryNav: { route: AppRoute; label: string; icon: React.ReactNode; badge?: number }[] = [
     { route: { name: 'LiveDiscovery' }, label: tCopy.liveHub, icon: <Radio size={17} className="text-[#F23868]" /> },
+    { route: { name: 'AiStudio' }, label: tCopy.aiStudioNavLabel, icon: <Sparkles size={17} className="text-[#25F4EE]" /> },
     { route: { name: 'Notifications' }, label: tCopy.alerts, icon: <Bell size={17} />, badge: unreadNotificationsCount },
     { route: { name: 'Wallet' }, label: tCopy.wallet, icon: <Wallet size={17} className="text-[#FFD166]" /> },
     { route: { name: 'GiftCatalog' }, label: tCopy.gifts, icon: <Gift size={17} className="text-[#9B5DE5]" /> },

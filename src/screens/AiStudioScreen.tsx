@@ -1,0 +1,1023 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Bookmark,
+  Check,
+  Film,
+  Flame,
+  Loader2,
+  Music,
+  Palette,
+  Radio,
+  RefreshCw,
+  Scissors,
+  Sparkles,
+  Upload,
+  Video,
+  Wand2,
+} from 'lucide-react';
+import { AppRoute, LiveSession, VideoPost } from '../types/tiknp';
+import {
+  AiDesignSuggestion,
+  AiLiveToShortCandidate,
+  AiShortEditorDraft,
+  AiVideoAnalysisResult,
+  LiveHighlightBookmark,
+} from '../types/aiStudio';
+import { DEMO_VIDEO_URL, formatCompactCount, getGenreCoverUrl, MUSIC_TRACKS } from '../data/seedData';
+import { useTikNp } from '../context/TikNpContext';
+import {
+  analyzeVideoWithAi,
+  captureVideoFrames,
+  generateAiDesigns,
+  generateLiveToShortWithAi,
+  getLiveHighlightBookmarks,
+} from '../services/aiStudioClient';
+import { CreatorAvatar, getFilterCssClass, LivePulseBadge } from '../components/CommonComponents';
+import { triggerHaptic } from '../services/tiknpEffects';
+import {
+  formatT,
+  translateFilterPreset,
+  translateGenre,
+  useTikNpI18n,
+} from '../i18n/translations';
+
+const DESIGN_STYLE_FOCUS_OPTIONS = [
+  'Auto Match',
+  'Cinematic Neon',
+  'Travel Film',
+  'Music Beat',
+  'Creator Vlog',
+  'Gaming Highlights',
+  'Fashion & Beauty',
+  'Nepali Cultural',
+] as const;
+
+export const AiStudioScreen: React.FC<{
+  initialTab?: 'auto-edit' | 'designs' | 'live-to-short';
+  prefillSessionId?: string;
+  prefillPostId?: string;
+  onBack: () => void;
+  onNavigate: (route: AppRoute) => void;
+}> = ({ initialTab = 'auto-edit', prefillSessionId, prefillPostId, onBack, onNavigate }) => {
+  const { state, preferences, getLiveChat, showMessage } = useTikNp();
+  const { t } = useTikNpI18n();
+
+  const [activeTab, setActiveTab] = useState<'auto-edit' | 'designs' | 'live-to-short'>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  // Video source state (for Auto Edit & Design Generator)
+  const selectablePosts = useMemo(() => state.posts.slice(0, 12), [state.posts]);
+  const initialPost: VideoPost | undefined = useMemo(
+    () =>
+      (prefillPostId ? selectablePosts.find((p) => p.id === prefillPostId) : undefined) ??
+      selectablePosts[0],
+    [prefillPostId, selectablePosts]
+  );
+
+  const [selectedSourceId, setSelectedSourceId] = useState<string>(initialPost?.id ?? 'sample');
+  const [videoUrl, setVideoUrl] = useState<string>(initialPost?.videoUri || DEMO_VIDEO_URL);
+  const [sourceLabel, setSourceLabel] = useState<string>(
+    initialPost?.caption || t.aiStudioSampleLabel
+  );
+  const [sourceGenre, setSourceGenre] = useState<string>(initialPost?.genreKey || 'travel');
+  const [sourceDuration, setSourceDuration] = useState<number>(initialPost?.durationSec || 15);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // Auto Edit state
+  const [analyzingVideo, setAnalyzingVideo] = useState(false);
+  const [autoEditError, setAutoEditError] = useState<string | null>(null);
+  const [analysisResult, setAnalysisResult] = useState<AiVideoAnalysisResult | null>(null);
+  const [keptScenesMap, setKeptScenesMap] = useState<Record<string, boolean>>({});
+
+  // Design Generator state
+  const [styleFocus, setStyleFocus] = useState<string>('Auto Match');
+  const [generatingDesigns, setGeneratingDesigns] = useState(false);
+  const [designError, setDesignError] = useState<string | null>(null);
+  const [generatedDesigns, setGeneratedDesigns] = useState<AiDesignSuggestion[]>([]);
+
+  // LIVE-to-Short state
+  const liveCandidates = useMemo(
+    () => state.liveSessions.filter((s) => !s.isScheduled || s.id === prefillSessionId),
+    [state.liveSessions, prefillSessionId]
+  );
+  const [selectedSessionId, setSelectedSessionId] = useState<string>(
+    prefillSessionId || liveCandidates[0]?.id || state.liveSessions[0]?.id || ''
+  );
+
+  useEffect(() => {
+    if (prefillSessionId) {
+      setSelectedSessionId(prefillSessionId);
+    }
+  }, [prefillSessionId]);
+
+  const selectedLiveSession: LiveSession | undefined = useMemo(
+    () =>
+      state.liveSessions.find((s) => s.id === selectedSessionId) ??
+      liveCandidates[0] ??
+      state.liveSessions[0],
+    [state.liveSessions, selectedSessionId, liveCandidates]
+  );
+
+  const sessionHighlights: LiveHighlightBookmark[] = useMemo(
+    () => (selectedLiveSession ? getLiveHighlightBookmarks(selectedLiveSession.id) : []),
+    [selectedLiveSession]
+  );
+
+  const recordedClipUrl = useMemo(
+    () => sessionHighlights.find((h) => Boolean(h.recordedClipUrl))?.recordedClipUrl ?? null,
+    [sessionHighlights]
+  );
+
+  const [generatingLiveShorts, setGeneratingLiveShorts] = useState(false);
+  const [liveShortError, setLiveShortError] = useState<string | null>(null);
+  const [liveShortSummary, setLiveShortSummary] = useState<string>('');
+  const [liveShortResults, setLiveShortResults] = useState<AiLiveToShortCandidate[]>([]);
+
+  const handleSelectPostSource = (post: VideoPost) => {
+    triggerHaptic('tap', preferences.hapticsEnabled);
+    setSelectedSourceId(post.id);
+    setVideoUrl(post.videoUri || DEMO_VIDEO_URL);
+    setSourceLabel(post.caption || `@${post.creatorUsername}`);
+    setSourceGenre(post.genreKey || 'lifestyle');
+    setSourceDuration(post.durationSec || 15);
+    setAnalysisResult(null);
+    setAutoEditError(null);
+  };
+
+  const handleSelectSampleSource = () => {
+    triggerHaptic('tap', preferences.hapticsEnabled);
+    setSelectedSourceId('sample');
+    setVideoUrl(DEMO_VIDEO_URL);
+    setSourceLabel(t.aiStudioSampleLabel);
+    setSourceGenre('travel');
+    setSourceDuration(15);
+    setAnalysisResult(null);
+    setAutoEditError(null);
+  };
+
+  const handleLocalUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const objUrl = URL.createObjectURL(file);
+    setSelectedSourceId('local');
+    setVideoUrl(objUrl);
+    setSourceLabel(file.name);
+    setSourceGenre('lifestyle');
+    setSourceDuration(20);
+    setAnalysisResult(null);
+    setAutoEditError(null);
+    showMessage(formatT(t.createFileLoaded, { name: file.name }));
+    e.target.value = '';
+  };
+
+  const runVideoAutoEdit = async () => {
+    if (analyzingVideo) return;
+    triggerHaptic('button3d', preferences.hapticsEnabled);
+    setAnalyzingVideo(true);
+    setAutoEditError(null);
+    try {
+      const { frames, durationSec } = await captureVideoFrames(videoUrl || DEMO_VIDEO_URL, 5);
+      const res = await analyzeVideoWithAi({
+        frames,
+        durationSec: Math.max(sourceDuration, durationSec),
+        sourceLabel,
+        existingCaption: selectedSourceId === 'sample' || selectedSourceId === 'local' ? '' : sourceLabel,
+        existingGenre: sourceGenre,
+      });
+      if (!mountedRef.current) return;
+
+      setAnalysisResult(res);
+      const initialKept: Record<string, boolean> = {};
+      for (const sc of res.scenes) {
+        initialKept[sc.id] = sc.keep;
+      }
+      setKeptScenesMap(initialKept);
+      if (res.designs.length > 0) {
+        setGeneratedDesigns(res.designs);
+      }
+      showMessage(t.aiAutoEditReadyToast);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setAutoEditError(err instanceof Error ? err.message : t.aiStudioGenericError);
+    } finally {
+      if (mountedRef.current) setAnalyzingVideo(false);
+    }
+  };
+
+  const runDesignGenerator = async () => {
+    if (generatingDesigns) return;
+    triggerHaptic('button3d', preferences.hapticsEnabled);
+    setGeneratingDesigns(true);
+    setDesignError(null);
+    try {
+      const { frames } = await captureVideoFrames(videoUrl || DEMO_VIDEO_URL, 4);
+      const res = await generateAiDesigns({
+        frames,
+        goalStyleHint: styleFocus === 'Auto Match' ? undefined : styleFocus,
+        currentCaption: sourceLabel,
+        genreKey: sourceGenre,
+      });
+      if (!mountedRef.current) return;
+      setGeneratedDesigns(res.designs);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setDesignError(err instanceof Error ? err.message : t.aiStudioGenericError);
+    } finally {
+      if (mountedRef.current) setGeneratingDesigns(false);
+    }
+  };
+
+  const runLiveToShort = async () => {
+    if (!selectedLiveSession || generatingLiveShorts) return;
+    triggerHaptic('button3d', preferences.hapticsEnabled);
+    setGeneratingLiveShorts(true);
+    setLiveShortError(null);
+
+    try {
+      const clipToSample = recordedClipUrl || DEMO_VIDEO_URL;
+      const { frames, durationSec } = await captureVideoFrames(clipToSample, 4);
+      const chatItems = getLiveChat(selectedLiveSession.id).slice(-10);
+
+      const res = await generateLiveToShortWithAi({
+        sessionTitle: selectedLiveSession.title,
+        category: selectedLiveSession.category,
+        hostName: selectedLiveSession.hostName,
+        hostUsername: selectedLiveSession.hostUsername,
+        durationSec: Math.max(20, durationSec),
+        viewers: selectedLiveSession.viewerCount,
+        giftCoins: selectedLiveSession.giftGoalCurrent,
+        pinnedNotice: selectedLiveSession.pinnedNotice,
+        highlights: sessionHighlights.map((h) => ({
+          timestampSec: h.timestampSec,
+          label: h.label,
+          source: h.source,
+        })),
+        chatHighlights: chatItems.map((c) => ({
+          senderName: c.senderName,
+          message: c.message,
+          isGift: c.isGift,
+        })),
+        frames,
+      });
+
+      if (!mountedRef.current) return;
+      setLiveShortSummary(res.summary);
+      setLiveShortResults(res.shorts);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setLiveShortError(err instanceof Error ? err.message : t.aiStudioGenericError);
+    } finally {
+      if (mountedRef.current) setGeneratingLiveShorts(false);
+    }
+  };
+
+  const openDraftInEditor = (draft: AiShortEditorDraft) => {
+    triggerHaptic('button3d', preferences.hapticsEnabled);
+    onNavigate({ name: 'Create', aiDraft: draft });
+  };
+
+  const handleOpenAutoEditTimeline = () => {
+    if (!analysisResult) return;
+    const activeScenes = analysisResult.scenes.filter((s) => keptScenesMap[s.id] ?? s.keep);
+    const computedStart =
+      activeScenes.length > 0
+        ? Math.min(...activeScenes.map((s) => s.startSec))
+        : analysisResult.recommendedTrimStart;
+    const computedEnd =
+      activeScenes.length > 0
+        ? Math.max(...activeScenes.map((s) => s.endSec))
+        : analysisResult.recommendedTrimEnd;
+
+    openDraftInEditor({
+      videoUrl: videoUrl || DEMO_VIDEO_URL,
+      filterPreset: analysisResult.recommendedFilter,
+      speed: analysisResult.recommendedSpeed,
+      textOverlay: analysisResult.recommendedTextOverlay,
+      soundId: analysisResult.recommendedSoundId,
+      trimStart: computedStart,
+      trimEnd: Math.max(computedStart + 4, computedEnd),
+      caption: analysisResult.caption,
+      hashtagsText: analysisResult.hashtags.join(' '),
+      genreKey: analysisResult.genreKey,
+      appliedDesignName: t.aiStudioTabAutoEdit,
+      sourceLabel,
+    });
+  };
+
+  const handleOpenDesignDraft = (design: AiDesignSuggestion) => {
+    openDraftInEditor({
+      videoUrl: videoUrl || DEMO_VIDEO_URL,
+      filterPreset: design.filterPreset,
+      speed: design.speed,
+      textOverlay: design.textOverlay,
+      soundId: design.soundId,
+      trimStart: analysisResult?.recommendedTrimStart ?? 0,
+      trimEnd: analysisResult?.recommendedTrimEnd ?? Math.min(30, Math.max(12, sourceDuration)),
+      caption: analysisResult?.caption || `${design.styleName} — ${sourceLabel}`,
+      hashtagsText: analysisResult?.hashtags.join(' ') || `#TikNP #${design.genreKey}`,
+      genreKey: design.genreKey,
+      appliedDesignName: design.styleName,
+      sourceLabel,
+    });
+  };
+
+  const handleOpenLiveShortDraft = (short: AiLiveToShortCandidate) => {
+    openDraftInEditor({
+      videoUrl: recordedClipUrl || DEMO_VIDEO_URL,
+      filterPreset: short.filterPreset,
+      speed: short.speed,
+      textOverlay: short.hookOverlay,
+      soundId: short.soundId,
+      trimStart: short.startSec,
+      trimEnd: Math.max(short.startSec + 4, short.endSec),
+      caption: short.caption,
+      hashtagsText: short.hashtags.join(' '),
+      genreKey: short.genreKey,
+      appliedDesignName: short.title,
+      sourceLabel: selectedLiveSession?.title,
+    });
+  };
+
+  const getTrackTitle = (soundId: string) =>
+    MUSIC_TRACKS.find((tr) => tr.id === soundId)?.title ?? MUSIC_TRACKS[0].title;
+
+  return (
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 pb-24 md:pb-10 space-y-6">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/*"
+        onChange={handleLocalUpload}
+        className="hidden"
+      />
+
+      {/* Studio Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            aria-label={t.back}
+            className="w-10 h-10 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Sparkles size={16} className="text-[#25F4EE] shrink-0" />
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] truncate">
+                {t.aiStudioTitle}
+              </h1>
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
+              {t.aiStudioSubtitle}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ name: 'Create' })}
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#F23868] cursor-pointer shrink-0"
+        >
+          <Video size={14} className="text-[#F23868]" />
+          <span>{t.aiStudioOpenCreatorBtn}</span>
+        </button>
+      </div>
+
+      {/* Primary Feature Tabs */}
+      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+        {(
+          [
+            { id: 'auto-edit', label: t.aiStudioTabAutoEdit, icon: <Wand2 size={14} /> },
+            { id: 'designs', label: t.aiStudioTabDesigns, icon: <Palette size={14} /> },
+            { id: 'live-to-short', label: t.aiStudioTabLiveToShort, icon: <Radio size={14} /> },
+          ] as const
+        ).map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
+                setActiveTab(tab.id);
+              }}
+              className={`min-h-[42px] px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                active
+                  ? 'bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] shadow-md'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {tab.icon}
+              <span className="truncate">{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Shared Video Source Picker for Auto Edit & Design Generator */}
+      {(activeTab === 'auto-edit' || activeTab === 'designs') && (
+        <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4 card-3d">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                <Film size={15} className="text-[#25F4EE]" />
+                {t.aiStudioPickSourceTitle}
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                {t.aiStudioPickSourceSub}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSelectSampleSource}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold border cursor-pointer ${
+                  selectedSourceId === 'sample'
+                    ? 'border-[#25F4EE] bg-[#25F4EE]/15 text-[#25F4EE]'
+                    : 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                }`}
+              >
+                {t.createSampleBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#F23868] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Upload size={13} />
+                <span>{t.aiStudioUploadVideoBtn}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 items-center">
+            <div className="relative aspect-[9/16] max-h-[260px] w-full max-w-[160px] mx-auto rounded-2xl overflow-hidden bg-black border border-[var(--border-color)]">
+              <video
+                key={videoUrl}
+                src={videoUrl}
+                poster={getGenreCoverUrl(sourceGenre)}
+                muted
+                playsInline
+                controls
+                className={`w-full h-full object-cover ${
+                  analysisResult
+                    ? getFilterCssClass(analysisResult.recommendedFilter)
+                    : ''
+                }`}
+              />
+            </div>
+
+            <div className="space-y-3 min-w-0">
+              <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#25F4EE]">
+                    {translateGenre(sourceGenre, t)} · {sourceDuration}s
+                  </div>
+                  <div className="text-sm font-bold text-[var(--text-primary)] truncate mt-0.5">
+                    {sourceLabel}
+                  </div>
+                </div>
+                {activeTab === 'auto-edit' && (
+                  <button
+                    type="button"
+                    disabled={analyzingVideo}
+                    onClick={runVideoAutoEdit}
+                    className="min-h-[42px] px-4 py-2 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 btn-3d cursor-pointer disabled:opacity-60"
+                  >
+                    {analyzingVideo ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Wand2 size={14} />
+                    )}
+                    <span>
+                      {analyzingVideo ? t.aiAnalyzingVideoBtn : t.aiStudioRunAutoEditBtn}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                {selectablePosts.map((post) => {
+                  const selected = selectedSourceId === post.id;
+                  return (
+                    <button
+                      key={post.id}
+                      type="button"
+                      onClick={() => handleSelectPostSource(post)}
+                      className={`shrink-0 flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-[#F23868] bg-[#F23868]/15 text-[var(--text-primary)]'
+                          : 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <img
+                        src={getGenreCoverUrl(post.genreKey)}
+                        alt={post.caption}
+                        referrerPolicy="no-referrer"
+                        className="w-8 h-10 rounded-lg object-cover shrink-0"
+                      />
+                      <div className="min-w-0 max-w-[130px]">
+                        <div className="text-xs font-bold truncate">{post.caption}</div>
+                        <div className="text-[10px] opacity-75 font-mono-num">
+                          @{post.creatorUsername} · {post.durationSec}s
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 1: AI AUTO EDIT */}
+      {activeTab === 'auto-edit' && (
+        <div className="space-y-4">
+          {autoEditError && (
+            <div className="p-4 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs text-[#FF9AA2] flex items-center justify-between gap-3">
+              <span>{autoEditError}</span>
+              <button
+                type="button"
+                onClick={runVideoAutoEdit}
+                className="min-h-[36px] px-4 py-1.5 rounded-full bg-white/15 text-white font-bold cursor-pointer shrink-0"
+              >
+                {t.aiRetryBtn}
+              </button>
+            </div>
+          )}
+
+          {analysisResult ? (
+            <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[#25F4EE]/35 p-5 space-y-5 card-3d">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#25F4EE]/15 text-[#25F4EE] text-[10px] font-extrabold uppercase tracking-wider">
+                    <Sparkles size={11} /> {analysisResult.recommendedFormat}
+                  </span>
+                  <h3 className="font-display text-base font-extrabold text-[var(--text-primary)] mt-1.5">
+                    {t.aiDetectedContentLabel}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenAutoEditTimeline}
+                  className="min-h-[42px] px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold btn-3d cursor-pointer"
+                >
+                  {t.aiStudioOpenTimelineBtn} →
+                </button>
+              </div>
+
+              <p className="text-sm text-[var(--text-primary)] leading-relaxed">
+                {analysisResult.summary}
+              </p>
+
+              {analysisResult.detectedSubjects.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {analysisResult.detectedSubjects.map((subj) => (
+                    <span
+                      key={subj}
+                      className="px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-[11px] font-semibold text-[var(--text-secondary)]"
+                    >
+                      {subj}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD166]">
+                    {t.aiTranscriptLabel}
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {analysisResult.transcriptSummary}
+                  </p>
+                </div>
+                <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#25F4EE]">
+                    {t.aiCutNoteLabel}
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {analysisResult.pausesOrRepeatsNote}
+                  </p>
+                </div>
+              </div>
+
+              {/* Editable Scene Timeline */}
+              {analysisResult.scenes.length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-[var(--text-primary)] flex items-center gap-1.5">
+                      <Scissors size={14} className="text-[#F23868]" />
+                      {t.aiEditableScenesLabel}
+                    </span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">
+                      {t.aiTapSceneHint}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {analysisResult.scenes.map((sc) => {
+                      const kept = keptScenesMap[sc.id] ?? sc.keep;
+                      return (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() =>
+                            setKeptScenesMap((prev) => ({ ...prev, [sc.id]: !kept }))
+                          }
+                          className={`p-3 rounded-2xl border text-left space-y-1 transition-all cursor-pointer ${
+                            kept
+                              ? 'border-[#25F4EE]/55 bg-[#25F4EE]/10'
+                              : 'border-[var(--border-color)] bg-[var(--bg-primary)] opacity-55'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono-num text-[11px] font-extrabold text-[#FFD166]">
+                              {sc.startSec}s – {sc.endSec}s
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                kept
+                                  ? 'bg-[#22C55E]/20 text-[#22C55E]'
+                                  : 'bg-white/10 text-[var(--text-secondary)]'
+                              }`}
+                            >
+                              {kept ? t.aiStudioKeepCut : t.aiStudioSkipCut}
+                            </span>
+                          </div>
+                          <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                            {sc.label}
+                          </div>
+                          <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                            {sc.actionSummary}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Recommended Timeline Decision Summary */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                  <div className="text-[10px] text-[var(--text-secondary)]">{t.createTrimLabel}</div>
+                  <div className="font-mono-num text-xs font-extrabold text-[var(--text-primary)] mt-0.5">
+                    {analysisResult.recommendedTrimStart}s → {analysisResult.recommendedTrimEnd}s
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                  <div className="text-[10px] text-[var(--text-secondary)]">{t.createFilterLabel}</div>
+                  <div className="text-xs font-extrabold text-[#25F4EE] mt-0.5 truncate">
+                    {translateFilterPreset(analysisResult.recommendedFilter, t)}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                  <div className="text-[10px] text-[var(--text-secondary)]">{t.createSpeedLabel}</div>
+                  <div className="font-mono-num text-xs font-extrabold text-[var(--text-primary)] mt-0.5">
+                    {analysisResult.recommendedSpeed}x
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                  <div className="text-[10px] text-[var(--text-secondary)]">{t.createSoundLabel}</div>
+                  <div className="text-xs font-extrabold text-[#FFD166] mt-0.5 truncate">
+                    {getTrackTitle(analysisResult.recommendedSoundId)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            !analyzingVideo && (
+              <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-8 text-center space-y-3">
+                <Wand2 size={28} className="mx-auto text-[#25F4EE]" />
+                <h3 className="font-display text-base font-extrabold text-[var(--text-primary)]">
+                  {t.aiStudioAutoEmptyTitle}
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
+                  {t.aiStudioAutoEmptySub}
+                </p>
+              </div>
+            )
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: AI DESIGN GENERATOR */}
+      {activeTab === 'designs' && (
+        <div className="space-y-4">
+          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)]">
+                  {t.aiDesignSuggestionsLabel}
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  {t.aiStudioDesignSub}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={generatingDesigns}
+                onClick={runDesignGenerator}
+                className="min-h-[42px] px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold inline-flex items-center gap-1.5 btn-3d cursor-pointer disabled:opacity-60"
+              >
+                {generatingDesigns ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Palette size={14} />
+                )}
+                <span>
+                  {generatingDesigns ? t.aiAnalyzingVideoBtn : t.aiStudioGenDesignsBtn}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              {DESIGN_STYLE_FOCUS_OPTIONS.map((focus) => (
+                <button
+                  key={focus}
+                  type="button"
+                  onClick={() => setStyleFocus(focus)}
+                  className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    styleFocus === focus
+                      ? 'bg-[#25F4EE] text-[#090612]'
+                      : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {focus}
+                </button>
+              ))}
+            </div>
+
+            {designError && (
+              <div className="p-3.5 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs text-[#FF9AA2] flex items-center justify-between gap-2">
+                <span>{designError}</span>
+                <button
+                  type="button"
+                  onClick={runDesignGenerator}
+                  className="px-3 py-1 rounded-full bg-white/15 text-white font-bold cursor-pointer shrink-0"
+                >
+                  {t.aiRetryBtn}
+                </button>
+              </div>
+            )}
+
+            {generatedDesigns.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {generatedDesigns.map((design) => (
+                  <div
+                    key={design.id}
+                    className="rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] p-4 flex flex-col justify-between gap-3 card-3d"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-sm font-extrabold text-[var(--text-primary)] truncate">
+                          {design.styleName}
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {design.palette.map((hex, i) => (
+                            <span
+                              key={i}
+                              className="w-3.5 h-3.5 rounded-full border border-white/25"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-xs font-semibold text-[#25F4EE]">{design.tagline}</p>
+                      <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        {design.reason}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
+                          ✨ {translateFilterPreset(design.filterPreset, t)}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[#FFD166] font-mono-num">
+                          {design.speed}x
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]">
+                          {design.typographyStyle}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]">
+                          {design.transitionStyle}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1.5">
+                        <Music size={12} className="text-[#25F4EE] shrink-0" />
+                        <span className="truncate">{getTrackTitle(design.soundId)}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleOpenDesignDraft(design)}
+                      className="w-full min-h-[40px] py-2 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Check size={14} />
+                      <span>{t.aiStudioApplyDesignEditBtn}</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              !generatingDesigns && (
+                <div className="py-6 text-center text-xs text-[var(--text-secondary)]">
+                  {t.aiStudioDesignEmptyHint}
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: AI LIVE-TO-SHORT */}
+      {activeTab === 'live-to-short' && (
+        <div className="space-y-4">
+          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4 card-3d">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                  <Radio size={15} className="text-[#F23868]" />
+                  {t.aiStudioLiveSelectTitle}
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  {t.aiStudioLiveSelectSub}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={!selectedLiveSession || generatingLiveShorts}
+                onClick={runLiveToShort}
+                className="min-h-[42px] px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white text-xs font-extrabold inline-flex items-center gap-1.5 btn-3d cursor-pointer disabled:opacity-60"
+              >
+                {generatingLiveShorts ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <RefreshCw size={14} />
+                )}
+                <span>
+                  {generatingLiveShorts ? t.aiAnalyzingLiveBtn : t.aiStudioGenLiveShortsBtn}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              {state.liveSessions.map((sess) => {
+                const selected = selectedLiveSession?.id === sess.id;
+                return (
+                  <button
+                    key={sess.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSessionId(sess.id);
+                      setLiveShortResults([]);
+                      setLiveShortSummary('');
+                    }}
+                    className={`shrink-0 flex items-center gap-2.5 p-2.5 rounded-2xl border text-left cursor-pointer transition-colors ${
+                      selected
+                        ? 'border-[#F23868] bg-[#F23868]/15'
+                        : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#25F4EE]/50'
+                    }`}
+                  >
+                    <CreatorAvatar displayName={sess.hostName} size={36} isLive={!sess.isScheduled} />
+                    <div className="min-w-0 max-w-[180px]">
+                      <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                        {sess.title}
+                      </div>
+                      <div className="text-[10px] text-[var(--text-secondary)] truncate font-mono-num">
+                        @{sess.hostUsername} · {formatCompactCount(sess.viewerCount)}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedLiveSession && (
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <LivePulseBadge label={translateGenre(selectedLiveSession.category, t)} />
+                    <span className="text-xs font-bold text-[var(--text-primary)] truncate">
+                      {selectedLiveSession.title}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono-num font-bold text-[#FFD166]">
+                    {selectedLiveSession.giftGoalCurrent.toLocaleString()} {t.coins}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-1 text-[#25F4EE] font-semibold">
+                    <Bookmark size={12} />
+                    {formatT(t.aiHighlightsMarkedCount, { count: sessionHighlights.length })}
+                  </span>
+                  <span>•</span>
+                  <span>
+                    {recordedClipUrl
+                      ? t.aiStudioRecordedClipReady
+                      : t.aiStudioTelemetryClipNote}
+                  </span>
+                </div>
+
+                {sessionHighlights.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {sessionHighlights.map((hl) => (
+                      <span
+                        key={hl.id}
+                        className="px-2.5 py-1 rounded-full bg-[#FFD166]/15 border border-[#FFD166]/35 text-[11px] font-semibold text-[#FFD166]"
+                      >
+                        {hl.timestampSec}s · {hl.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {liveShortError && (
+              <div className="p-3.5 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs text-[#FF9AA2] flex items-center justify-between gap-2">
+                <span>{liveShortError}</span>
+                <button
+                  type="button"
+                  onClick={runLiveToShort}
+                  className="px-3 py-1 rounded-full bg-white/15 text-white font-bold cursor-pointer shrink-0"
+                >
+                  {t.aiRetryBtn}
+                </button>
+              </div>
+            )}
+
+            {liveShortResults.length > 0 && (
+              <div className="space-y-3 pt-1">
+                {liveShortSummary && (
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {liveShortSummary}
+                  </p>
+                )}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                  {liveShortResults.map((short) => (
+                    <div
+                      key={short.id}
+                      className="rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] p-4 flex flex-col justify-between gap-3 card-3d"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#F23868]/15 text-[#F23868] text-[10px] font-extrabold font-mono-num">
+                            <Flame size={11} /> {short.viralScore}/100
+                          </span>
+                          <span className="font-mono-num text-[11px] font-bold text-[#25F4EE]">
+                            {short.startSec}s–{short.endSec}s
+                          </span>
+                        </div>
+                        <h4 className="font-display text-sm font-extrabold text-[var(--text-primary)]">
+                          {short.title}
+                        </h4>
+                        <div className="px-2.5 py-1.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[11px] font-bold text-[#FFD166]">
+                          &ldquo;{short.hookOverlay}&rdquo;
+                        </div>
+                        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                          {short.rationale}
+                        </p>
+                        <div className="text-[11px] text-[var(--text-primary)] line-clamp-2">
+                          {short.caption}
+                        </div>
+                        <div className="flex flex-wrap gap-1 text-[10px] text-[#25F4EE]">
+                          {short.hashtags.map((tag) => (
+                            <span key={tag}>{tag}</span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleOpenLiveShortDraft(short)}
+                        className="w-full min-h-[40px] py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold cursor-pointer"
+                      >
+                        {t.aiStudioEditPublishShortBtn} →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

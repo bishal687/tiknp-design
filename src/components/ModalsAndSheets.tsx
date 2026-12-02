@@ -1135,6 +1135,27 @@ export const CreateMenuBottomSheet: React.FC<{
             </div>
           </div>
         </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onNavigate({ name: 'AiStudio', initialTab: 'auto-edit' });
+          }}
+          className="sm:col-span-2 flex items-center gap-3.5 p-4 rounded-2xl border border-[#25F4EE]/35 bg-gradient-to-r from-[#25F4EE]/10 via-[var(--bg-primary)] to-[#9B5DE5]/15 hover:border-[#25F4EE] text-left card-3d cursor-pointer"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#25F4EE] to-[#9B5DE5] text-[#090612] flex items-center justify-center shrink-0 tilt-badge-3d">
+            <Sparkles size={22} />
+          </div>
+          <div>
+            <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+              {t.aiStudioTitle}
+            </div>
+            <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+              {t.aiStudioMenuDesc}
+            </div>
+          </div>
+        </button>
       </div>
     </SheetOverlay>
   );
@@ -1151,6 +1172,7 @@ export const MoreMenuBottomSheet: React.FC<{
   const shortcuts: { label: string; route: AppRoute; icon: React.ReactNode; badge?: string }[] = [
     { label: t.discover, route: { name: 'Discover' }, icon: <Compass size={18} /> },
     { label: t.quickLiveRooms, route: { name: 'LiveDiscovery' }, icon: <Radio size={18} className="text-[#F23868]" /> },
+    { label: t.aiStudioNavLabel, route: { name: 'AiStudio' }, icon: <Sparkles size={18} className="text-[#25F4EE]" /> },
     { label: t.quickNotifications, route: { name: 'Notifications' }, icon: <Bell size={18} />, badge: unreadNotificationsCount > 0 ? String(unreadNotificationsCount) : undefined },
     { label: t.quickCoinWallet, route: { name: 'Wallet' }, icon: <Wallet size={18} className="text-[#FFD166]" /> },
     { label: t.quickGiftCatalog, route: { name: 'GiftCatalog' }, icon: <Gift size={18} className="text-[#9B5DE5]" /> },

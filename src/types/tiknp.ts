@@ -468,12 +468,15 @@ export interface AuthUiState {
   resetRequestedEmail: string | null;
 }
 
+import type { AiShortEditorDraft } from './aiStudio';
+
 export type AppRoute =
   | { name: 'Splash' }
   | { name: 'Auth' }
   | { name: 'Home' }
   | { name: 'Discover' }
-  | { name: 'Create'; initialSoundId?: string; editPostId?: string }
+  | { name: 'Create'; initialSoundId?: string; editPostId?: string; aiDraft?: AiShortEditorDraft }
+  | { name: 'AiStudio'; initialTab?: 'auto-edit' | 'designs' | 'live-to-short'; prefillSessionId?: string; prefillPostId?: string }
   | { name: 'Inbox' }
   | { name: 'Profile' }
   | { name: 'LiveDiscovery' }
