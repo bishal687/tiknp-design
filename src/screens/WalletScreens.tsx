@@ -43,6 +43,7 @@ import {
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import { Coin3DBadge, CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
+import { TikNpStatusBanner } from '../components/DesignSystem';
 import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
 import { giftAnimationEngine } from '../engine/GiftAnimationEngine';
 import { formatT, translateCategory, translateRarity, useTikNpI18n } from '../i18n/translations';
@@ -225,14 +226,20 @@ export const WalletScreen: React.FC<{
   const [walletTab, setWalletTab] = useState<'overview' | 'gift_history'>('overview');
   const [giftDirFilter, setGiftDirFilter] = useState<'all' | 'sent' | 'received'>('all');
   const [txFilter, setTxFilter] = useState<'all' | 'credit' | 'debit'>('all');
+  const [txStatusFilter, setTxStatusFilter] = useState<'all' | 'completed' | 'pending' | 'failed'>('all');
   const [expensePeriod, setExpensePeriod] = useState<'daily' | 'monthly'>('monthly');
   const [packageGenderTab, setPackageGenderTab] = useState<'female' | 'male'>('female');
   const [pickerPkg, setPickerPkg] = useState<ExpenseGiftPackage | null>(null);
 
   const filteredTx = useMemo(() => {
-    if (txFilter === 'all') return state.walletTransactions;
-    return state.walletTransactions.filter((txItem) => txItem.txType === txFilter);
-  }, [state.walletTransactions, txFilter]);
+    return state.walletTransactions.filter((txItem) => {
+      if (txFilter !== 'all' && txItem.txType !== txFilter) return false;
+      if (txStatusFilter === 'completed') return txItem.status === 'Completed';
+      if (txStatusFilter === 'pending') return txItem.status.toLowerCase().includes('pending');
+      if (txStatusFilter === 'failed') return txItem.status.toLowerCase().includes('failed');
+      return true;
+    });
+  }, [state.walletTransactions, txFilter, txStatusFilter]);
 
   const filteredGiftHistory = useMemo(() => {
     if (giftDirFilter === 'all') return state.giftHistory;
@@ -1398,29 +1405,53 @@ export const WalletScreen: React.FC<{
 
       {/* Transaction Ledger */}
       <section id="wallet-ledger" className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
             {t.walletLedgerTitle}
           </h2>
-          <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
-            {[
-              { id: 'all' as const, label: t.walletAll },
-              { id: 'credit' as const, label: t.walletCoinsIn },
-              { id: 'debit' as const, label: t.walletCoinsOut },
-            ].map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setTxFilter(f.id)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                  txFilter === f.id
-                    ? 'bg-[var(--accent)] text-white'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+              {[
+                { id: 'all' as const, label: t.walletAll },
+                { id: 'credit' as const, label: t.walletCoinsIn },
+                { id: 'debit' as const, label: t.walletCoinsOut },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setTxFilter(f.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    txFilter === f.id
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+              {[
+                { id: 'all' as const, label: t.walletFilterAll },
+                { id: 'completed' as const, label: t.walletFilterCompleted },
+                { id: 'pending' as const, label: t.walletFilterPending },
+                { id: 'failed' as const, label: t.walletFilterFailed },
+              ].map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setTxStatusFilter(st.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                    txStatusFilter === st.id
+                      ? 'bg-[#25F4EE] text-[#0B0C10]'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -1745,6 +1776,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
   const [historyFilter, setHistoryFilter] = useState<'received' | 'sent' | 'all'>('received');
   const [pickerGift, setPickerGift] = useState<GiftItem | null>(null);
   const [pickerPkg, setPickerPkg] = useState<ExpenseGiftPackage | null>(null);
+  const [detailGift, setDetailGift] = useState<GiftItem | null>(null);
 
   const filteredGifts = useMemo(() => {
     return GIFT_CATALOG.filter((g) => {
@@ -1930,6 +1962,14 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                           : ''}
                       </span>
                       <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setDetailGift(g)}
+                          aria-label={g.name}
+                          className="w-8 h-8 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#B388FF] text-[var(--text-secondary)] hover:text-[#B388FF] flex items-center justify-center cursor-pointer"
+                        >
+                          <Info size={13} />
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -2243,6 +2283,120 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           }
         }}
       />
+
+      {/* Gift Rarity & Coin-Split Detail Modal */}
+      {detailGift &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          (() => {
+            const rarityColor = getRarityColor(detailGift.rarity);
+            const split = computeGiftCoinSplit(detailGift.coinCost);
+            return (
+              <div
+                className="fixed inset-0 z-[88] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+                onClick={() => setDetailGift(null)}
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-3xl tiknp-surface-5 p-6 space-y-4 shadow-2xl gift-pop-3d"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-14 h-14 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center text-3xl">
+                        {detailGift.emoji}
+                      </div>
+                      <div>
+                        <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+                          {detailGift.name}
+                        </h3>
+                        <div className="flex items-center gap-2 text-xs font-bold mt-0.5">
+                          <span style={{ color: rarityColor }}>
+                            {translateRarity(detailGift.rarity, t)}
+                          </span>
+                          <span className="text-[var(--text-secondary)]">·</span>
+                          <span className="text-[var(--text-secondary)]">
+                            {translateCategory(detailGift.category, t)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setDetailGift(null)}
+                      aria-label={t.close}
+                      className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    {detailGift.description}
+                  </p>
+
+                  <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[var(--text-secondary)]">{t.coins}</span>
+                      <span className="font-mono-num font-extrabold text-[#FFD166]">
+                        🪙 {split.senderDebitCoins.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[var(--text-secondary)]">{t.earningsCreatorLabel}</span>
+                      <span className="font-mono-num font-bold text-[#22C55E]">
+                        +{split.receiverCreditCoins.toLocaleString()} ({split.creatorSharePct}%)
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[var(--text-secondary)]">{t.rechargeFeeRow}</span>
+                      <span className="font-mono-num font-bold text-[#25F4EE]">
+                        +{split.platformFeeCoins.toLocaleString()} 🪙
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        giftAnimationEngine.enqueue({
+                          id: Date.now(),
+                          giftId: detailGift.id,
+                          category: detailGift.category,
+                          rarity: detailGift.rarity,
+                          senderUsername: preferences.myUsername,
+                          recipientName: preferences.myDisplayName,
+                          recipientUsername: preferences.myUsername,
+                          giftName: detailGift.name,
+                          giftEmoji: detailGift.emoji,
+                          quantity: 1,
+                          totalCoins: detailGift.coinCost,
+                          isPremium: detailGift.tier === 'live_premium',
+                          isPreview: true,
+                        });
+                      }}
+                      className="flex-1 min-h-[44px] py-2.5 rounded-full bg-[var(--bg-primary)] border border-[#25F4EE]/45 text-[#25F4EE] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Play size={13} fill="currentColor" /> {t.preview3d}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const target = detailGift;
+                        setDetailGift(null);
+                        setPickerGift(target);
+                      }}
+                      className="flex-1 min-h-[44px] py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Send size={13} /> {t.send}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })(),
+          document.body
+        )}
     </div>
   );
 };
@@ -2250,6 +2404,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
 export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { preferences, showMessage } = useTikNp();
   const { t } = useTikNpI18n();
+  const [payoutMethod, setPayoutMethod] = useState<'esewa' | 'khalti' | 'bank'>('esewa');
   const threshold = 2000;
   const pct = Math.min(100, Math.round((preferences.creatorEarnedCoins / threshold) * 100));
   const sampleSplit100 = computeGiftCoinSplit(100);
@@ -2269,6 +2424,8 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
           {t.earningsTitle}
         </h1>
       </div>
+
+      <TikNpStatusBanner tone="warning" message={t.walletWithdrawPreviewNote} />
 
       <div className="p-6 rounded-3xl glass-3d card-3d space-y-4">
         <div className="flex items-center justify-between gap-3">
@@ -2333,6 +2490,44 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
             <div className="font-mono-num text-[11px] text-[#FFD166]">
               -{sampleMicro1.senderDebitCoins} 🪙 → +{sampleMicro1.receiverCreditCoins} 🪙 ({sampleMicro1.creatorSharePct}%)
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Payout Method Selector (Policy Locked Preview) */}
+      <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">
+            {t.walletPayoutMethodTitle}
+          </h2>
+          <span className="text-[11px] font-semibold text-[#F59E0B]">{t.previewOnlyLabel}</span>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5">
+          {[
+            { id: 'esewa' as const, label: 'eSewa Wallet', sub: 'Instant NPR' },
+            { id: 'khalti' as const, label: 'Khalti Pay', sub: 'Verified ID' },
+            { id: 'bank' as const, label: 'Nepal Bank', sub: 'ConnectIPS' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setPayoutMethod(opt.id)}
+              className={`p-3 rounded-2xl border text-left cursor-pointer ${
+                payoutMethod === opt.id
+                  ? 'border-[#F59E0B] bg-[#F59E0B]/10'
+                  : 'border-[var(--border-color)] bg-[var(--bg-primary)]'
+              }`}
+            >
+              <div className="text-xs font-extrabold text-[var(--text-primary)]">{opt.label}</div>
+              <div className="text-[10px] text-[var(--text-secondary)] mt-0.5">{opt.sub}</div>
+            </button>
+          ))}
+        </div>
+
+        <div className="pt-2 border-t border-[var(--border-color)] space-y-2 text-xs">
+          <div className="flex items-center justify-between text-[var(--text-secondary)]">
+            <span>Selected Method: <strong className="text-[var(--text-primary)] uppercase">{payoutMethod}</strong></span>
+            <span>Policy Locked</span>
           </div>
         </div>
       </div>

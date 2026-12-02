@@ -2,9 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
+  Calendar,
   Check,
+  Columns,
   Film,
   Flame,
+  Languages,
+  Lightbulb,
   Loader2,
   Music,
   Palette,
@@ -12,6 +16,7 @@ import {
   RefreshCw,
   Scissors,
   Sparkles,
+  Subtitles,
   Upload,
   Video,
   Wand2,
@@ -24,6 +29,12 @@ import {
   AiVideoAnalysisResult,
   LiveHighlightBookmark,
 } from '../types/aiStudio';
+import { AiCaptionSegment, AiStyleDesignCard } from '../types/frontendGaps';
+import {
+  AI_TEN_STYLE_DESIGNS,
+  DEFAULT_AI_CALENDAR,
+  DEFAULT_CAPTION_SEGMENTS,
+} from '../data/previewFixtures';
 import { DEMO_VIDEO_URL, formatCompactCount, getGenreCoverUrl, MUSIC_TRACKS } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import {
@@ -34,6 +45,7 @@ import {
   getLiveHighlightBookmarks,
 } from '../services/aiStudioClient';
 import { CreatorAvatar, getFilterCssClass, LivePulseBadge } from '../components/CommonComponents';
+import { TikNpStatusBanner } from '../components/DesignSystem';
 import { triggerHaptic } from '../services/tiknpEffects';
 import {
   formatT,
@@ -53,8 +65,41 @@ const DESIGN_STYLE_FOCUS_OPTIONS = [
   'Nepali Cultural',
 ] as const;
 
+const AI_CONCEPT_IDEAS = [
+  {
+    id: 'idea-1',
+    genre: 'travel',
+    hook: '“I woke up at 4:45 AM in Sarangkot so you don’t have to — wait for 0:08…”',
+    format: '9:16 Travel Reel',
+    hashtags: ['#PokharaSunrise', '#NepalTravel', '#TikNP'],
+  },
+  {
+    id: 'idea-2',
+    genre: 'food',
+    hook: '“Rating 3 hidden Patan jhol momo spots under NPR 250…”',
+    format: 'Fast Cut Review',
+    hashtags: ['#JholMomoRating', '#PatanEats', '#MomoHunt'],
+  },
+  {
+    id: 'idea-3',
+    genre: 'music',
+    hook: '“Putting a Lo-Fi beat behind a classic Nepali Sarangi melody 🎻”',
+    format: 'Duet / Audio Hook',
+    hashtags: ['#SarangiLoFiRemix', '#NepaliMusic', '#ThamelNights'],
+  },
+  {
+    id: 'idea-4',
+    genre: 'comedy',
+    hook: '“POV: Asking your Kathmandu friend if 10 minutes means 1 hour 😅”',
+    format: 'Reaction Skit',
+    hashtags: ['#KathmanduLife', '#NepalComedy', '#Relatable'],
+  },
+] as const;
+
+export type AiStudioTabKey = 'auto-edit' | 'designs' | 'captions' | 'assistant' | 'live-to-short';
+
 export const AiStudioScreen: React.FC<{
-  initialTab?: 'auto-edit' | 'designs' | 'live-to-short';
+  initialTab?: AiStudioTabKey;
   prefillSessionId?: string;
   prefillPostId?: string;
   onBack: () => void;
@@ -63,7 +108,7 @@ export const AiStudioScreen: React.FC<{
   const { state, preferences, getLiveChat, showMessage } = useTikNp();
   const { t } = useTikNpI18n();
 
-  const [activeTab, setActiveTab] = useState<'auto-edit' | 'designs' | 'live-to-short'>(initialTab);
+  const [activeTab, setActiveTab] = useState<AiStudioTabKey>(initialTab);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -106,6 +151,23 @@ export const AiStudioScreen: React.FC<{
   const [generatingDesigns, setGeneratingDesigns] = useState(false);
   const [designError, setDesignError] = useState<string | null>(null);
   const [generatedDesigns, setGeneratedDesigns] = useState<AiDesignSuggestion[]>([]);
+
+  // Aspect Ratio, Smart Reframe & Before/After Compare state
+  const [aspectRatio, setAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
+  const [smartReframeOn, setSmartReframeOn] = useState(true);
+  const [compareBeforeMode, setCompareBeforeMode] = useState(false);
+  const [selectedTenStyleId, setSelectedTenStyleId] = useState<string>(AI_TEN_STYLE_DESIGNS[0].id);
+
+  // Captions & Translate tab state
+  const [captionSegments, setCaptionSegments] = useState<AiCaptionSegment[]>(DEFAULT_CAPTION_SEGMENTS);
+  const [captionLang, setCaptionLang] = useState<'en' | 'ne' | 'roman'>('en');
+  const [captionPos, setCaptionPos] = useState<'top' | 'middle' | 'bottom'>('bottom');
+  const [captionStyle, setCaptionStyle] = useState<'pill' | 'outline' | 'clean'>('pill');
+  const [activeCaptionIdx, setActiveCaptionIdx] = useState(0);
+
+  // Creator Assistant tab state
+  const [assistantGenre, setAssistantGenre] = useState<string>('all');
+  const [ideaShuffleOffset, setIdeaShuffleOffset] = useState(0);
 
   // LIVE-to-Short state
   const liveCandidates = useMemo(
@@ -353,6 +415,55 @@ export const AiStudioScreen: React.FC<{
   const getTrackTitle = (soundId: string) =>
     MUSIC_TRACKS.find((tr) => tr.id === soundId)?.title ?? MUSIC_TRACKS[0].title;
 
+  const activeTenStyle: AiStyleDesignCard =
+    AI_TEN_STYLE_DESIGNS.find((d) => d.id === selectedTenStyleId) ?? AI_TEN_STYLE_DESIGNS[0];
+
+  const handleOpenTenStyleDraft = (card: AiStyleDesignCard) => {
+    const matchedSoundId = MUSIC_TRACKS.find((tr) => tr.id === card.soundId)?.id ?? MUSIC_TRACKS[0].id;
+    openDraftInEditor({
+      videoUrl: videoUrl || DEMO_VIDEO_URL,
+      filterPreset: card.filterPreset,
+      speed: card.speed,
+      textOverlay: card.sampleOverlay,
+      soundId: matchedSoundId,
+      trimStart: analysisResult?.recommendedTrimStart ?? 0,
+      trimEnd: analysisResult?.recommendedTrimEnd ?? Math.min(30, Math.max(12, sourceDuration)),
+      caption: `${card.name} — ${sourceLabel}`,
+      hashtagsText: `#TikNP #${card.genreKey} #${card.name.replace(/\s+/g, '')}`,
+      genreKey: card.genreKey,
+      appliedDesignName: card.name,
+      sourceLabel,
+    });
+  };
+
+  const handleUpdateCaptionSegment = (
+    id: string,
+    field: 'textEn' | 'textNe' | 'textRoman' | 'startSec' | 'endSec',
+    value: string | number
+  ) => {
+    setCaptionSegments((prev) =>
+      prev.map((seg) => (seg.id === id ? { ...seg, [field]: value } : seg))
+    );
+  };
+
+  const activeCaptionText = useMemo(() => {
+    const seg = captionSegments[activeCaptionIdx] ?? captionSegments[0];
+    if (!seg) return '';
+    if (captionLang === 'ne') return seg.textNe;
+    if (captionLang === 'roman') return seg.textRoman;
+    return seg.textEn;
+  }, [captionSegments, activeCaptionIdx, captionLang]);
+
+  const filteredIdeas = useMemo(() => {
+    const list =
+      assistantGenre === 'all'
+        ? [...AI_CONCEPT_IDEAS]
+        : AI_CONCEPT_IDEAS.filter((item) => item.genre === assistantGenre);
+    if (list.length <= 1 || ideaShuffleOffset === 0) return list;
+    const shift = ideaShuffleOffset % list.length;
+    return [...list.slice(shift), ...list.slice(0, shift)];
+  }, [assistantGenre, ideaShuffleOffset]);
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-5 pb-24 md:pb-10 space-y-6">
       <input
@@ -397,12 +508,14 @@ export const AiStudioScreen: React.FC<{
         </button>
       </div>
 
-      {/* Primary Feature Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+      {/* Primary Feature Tabs (5-tab scrollable row) */}
+      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-x-auto no-scrollbar">
         {(
           [
             { id: 'auto-edit', label: t.aiStudioTabAutoEdit, icon: <Wand2 size={14} /> },
             { id: 'designs', label: t.aiStudioTabDesigns, icon: <Palette size={14} /> },
+            { id: 'captions', label: t.aiTabCaptions, icon: <Subtitles size={14} /> },
+            { id: 'assistant', label: t.aiTabAssistant, icon: <Lightbulb size={14} /> },
             { id: 'live-to-short', label: t.aiStudioTabLiveToShort, icon: <Radio size={14} /> },
           ] as const
         ).map((tab) => {
@@ -415,21 +528,21 @@ export const AiStudioScreen: React.FC<{
                 triggerHaptic('tap', preferences.hapticsEnabled);
                 setActiveTab(tab.id);
               }}
-              className={`min-h-[42px] px-2.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+              className={`min-h-[42px] px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 active
                   ? 'bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] shadow-md'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
               {tab.icon}
-              <span className="truncate">{tab.label}</span>
+              <span>{tab.label}</span>
             </button>
           );
         })}
       </div>
 
-      {/* Shared Video Source Picker for Auto Edit & Design Generator */}
-      {(activeTab === 'auto-edit' || activeTab === 'designs') && (
+      {/* Shared Video Source Picker for Auto Edit, Design Generator & Captions */}
+      {(activeTab === 'auto-edit' || activeTab === 'designs' || activeTab === 'captions') && (
         <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4 card-3d">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -464,21 +577,102 @@ export const AiStudioScreen: React.FC<{
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4 items-center">
-            <div className="relative aspect-[9/16] max-h-[260px] w-full max-w-[160px] mx-auto rounded-2xl overflow-hidden bg-black border border-[var(--border-color)]">
-              <video
-                key={videoUrl}
-                src={videoUrl}
-                poster={getGenreCoverUrl(sourceGenre)}
-                muted
-                playsInline
-                controls
-                className={`w-full h-full object-cover ${
-                  analysisResult
-                    ? getFilterCssClass(analysisResult.recommendedFilter)
-                    : ''
+          <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-4 items-center">
+            <div className="space-y-2">
+              <div
+                className={`relative w-full mx-auto rounded-2xl overflow-hidden bg-black border border-[var(--border-color)] transition-all ${
+                  aspectRatio === '9:16'
+                    ? 'aspect-[9/16] max-h-[260px] max-w-[160px]'
+                    : aspectRatio === '1:1'
+                      ? 'aspect-square max-h-[210px] max-w-[210px]'
+                      : 'aspect-video max-h-[160px] max-w-[220px]'
                 }`}
-              />
+              >
+                <video
+                  key={videoUrl}
+                  src={videoUrl}
+                  poster={getGenreCoverUrl(sourceGenre)}
+                  muted
+                  playsInline
+                  controls
+                  className={`w-full h-full object-cover ${
+                    compareBeforeMode
+                      ? ''
+                      : activeTab === 'designs'
+                        ? getFilterCssClass(activeTenStyle.filterPreset)
+                        : analysisResult
+                          ? getFilterCssClass(analysisResult.recommendedFilter)
+                          : ''
+                  }`}
+                />
+                {smartReframeOn && !compareBeforeMode && (
+                  <div className="pointer-events-none absolute inset-3 border border-dashed border-[#25F4EE]/65 rounded-xl flex items-start justify-end p-1">
+                    <span className="px-1.5 py-0.5 rounded bg-black/75 text-[9px] font-bold text-[#25F4EE]">
+                      {t.aiReframePreview}
+                    </span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCompareBeforeMode((v) => !v)}
+                  className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/75 border border-white/20 text-[10px] font-bold text-white cursor-pointer flex items-center gap-1"
+                >
+                  <Columns size={10} className="text-[#FFD166]" />
+                  <span>{compareBeforeMode ? 'Original' : 'AI Edit'}</span>
+                </button>
+                {activeTab === 'captions' && activeCaptionText && (
+                  <div
+                    className={`pointer-events-none absolute inset-x-2 flex justify-center ${
+                      captionPos === 'top'
+                        ? 'top-9'
+                        : captionPos === 'middle'
+                          ? 'top-1/2 -translate-y-1/2'
+                          : 'bottom-10'
+                    }`}
+                  >
+                    <span
+                      className={`px-2.5 py-1 text-[10px] font-bold text-center leading-snug ${
+                        captionStyle === 'pill'
+                          ? 'rounded-full bg-[#F23868] text-white shadow'
+                          : captionStyle === 'outline'
+                            ? 'rounded-lg bg-black/75 border border-[#25F4EE] text-[#25F4EE]'
+                            : 'rounded-md bg-black/60 text-white'
+                      }`}
+                    >
+                      {activeCaptionText}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Aspect Ratio & Smart Reframe Controls */}
+              <div className="flex items-center justify-center gap-1 flex-wrap">
+                {(['9:16', '1:1', '16:9'] as const).map((ratio) => (
+                  <button
+                    key={ratio}
+                    type="button"
+                    onClick={() => setAspectRatio(ratio)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-mono-num font-bold cursor-pointer border ${
+                      aspectRatio === ratio
+                        ? 'border-[#25F4EE] bg-[#25F4EE]/15 text-[#25F4EE]'
+                        : 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {ratio}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setSmartReframeOn((v) => !v)}
+                  className={`px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer border ${
+                    smartReframeOn
+                      ? 'border-[#F23868] bg-[#F23868]/15 text-[#F23868]'
+                      : 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {t.aiReframePreview}
+                </button>
+              </div>
             </div>
 
             <div className="space-y-3 min-w-0">
@@ -699,6 +893,24 @@ export const AiStudioScreen: React.FC<{
                   </div>
                 </div>
               </div>
+              {/* Inline Subtitle Block Preview Strip */}
+              <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#B388FF]">
+                    {t.aiCaptionsTitle} ({t.previewOnlyLabel})
+                  </div>
+                  <p className="text-xs text-[var(--text-primary)] mt-0.5 truncate">
+                    “{analysisResult.recommendedTextOverlay || captionSegments[0]?.textEn}”
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('captions')}
+                  className="min-h-[34px] px-3 py-1 rounded-full bg-[#B388FF]/15 border border-[#B388FF]/40 text-[11px] font-bold text-[#B388FF] cursor-pointer"
+                >
+                  {t.aiTabCaptions} →
+                </button>
+              </div>
             </div>
           ) : (
             !analyzingVideo && (
@@ -835,11 +1047,415 @@ export const AiStudioScreen: React.FC<{
               </div>
             ) : (
               !generatingDesigns && (
-                <div className="py-6 text-center text-xs text-[var(--text-secondary)]">
+                <div className="py-4 text-center text-xs text-[var(--text-secondary)]">
                   {t.aiStudioDesignEmptyHint}
                 </div>
               )
             )}
+          </div>
+
+          {/* 10-Style AI Design Comparison Gallery */}
+          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                  <Sparkles size={15} className="text-[#FFD166]" />
+                  {t.aiTenStylesTitle}
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  {activeTenStyle.name}: {activeTenStyle.tagline}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCompareBeforeMode((v) => !v)}
+                className="min-h-[36px] px-3 py-1.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Columns size={13} className="text-[#25F4EE]" />
+                <span>{compareBeforeMode ? 'Showing Original' : 'Showing AI Style'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {AI_TEN_STYLE_DESIGNS.map((card) => {
+                const selected = selectedTenStyleId === card.id;
+                return (
+                  <div
+                    key={card.id}
+                    onClick={() => {
+                      setSelectedTenStyleId(card.id);
+                      setCompareBeforeMode(false);
+                    }}
+                    className={`rounded-2xl border p-3 flex flex-col justify-between gap-2.5 cursor-pointer transition-all ${
+                      selected
+                        ? 'border-[#F23868] bg-[#F23868]/10 shadow-md'
+                        : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#25F4EE]/50'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="relative h-24 rounded-xl overflow-hidden bg-black">
+                        <img
+                          src={getGenreCoverUrl(card.genreKey)}
+                          alt={card.name}
+                          referrerPolicy="no-referrer"
+                          className={`w-full h-full object-cover ${
+                            compareBeforeMode ? '' : getFilterCssClass(card.filterPreset)
+                          }`}
+                        />
+                        <div className="absolute inset-x-1.5 bottom-1.5 px-2 py-0.5 rounded bg-black/75 text-[9px] font-extrabold text-white truncate">
+                          {card.sampleOverlay}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-display text-xs font-extrabold text-[var(--text-primary)] truncate">
+                          {card.name}
+                        </span>
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {card.palette.map((hex, i) => (
+                            <span
+                              key={i}
+                              className="w-2.5 h-2.5 rounded-full border border-white/25"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                        {card.tagline}
+                      </p>
+                      <div className="text-[10px] font-semibold text-[#25F4EE] truncate">
+                        {card.transitionStyle} · {card.speed}x
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleOpenTenStyleDraft(card);
+                      }}
+                      className="w-full min-h-[34px] rounded-xl bg-[var(--bg-secondary)] hover:bg-[#F23868] hover:text-white border border-[var(--border-color)] text-[11px] font-bold text-[var(--text-primary)] transition-colors cursor-pointer"
+                    >
+                      {t.aiStudioApplyDesignEditBtn}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: CAPTIONS & TRANSLATE */}
+      {activeTab === 'captions' && (
+        <div className="space-y-4">
+          <TikNpStatusBanner tone="preview" message={t.aiTranslateNote} />
+
+          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                  <Languages size={15} className="text-[#25F4EE]" />
+                  {t.aiCaptionsTitle}
+                </h3>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {(
+                  [
+                    { id: 'en', label: t.aiCaptionsLangEn },
+                    { id: 'ne', label: t.aiCaptionsLangNe },
+                    { id: 'roman', label: t.aiCaptionsLangRoman },
+                  ] as const
+                ).map((langOpt) => (
+                  <button
+                    key={langOpt.id}
+                    type="button"
+                    onClick={() => setCaptionLang(langOpt.id)}
+                    className={`min-h-[36px] px-3 py-1 rounded-full text-xs font-bold cursor-pointer border ${
+                      captionLang === langOpt.id
+                        ? 'border-[#25F4EE] bg-[#25F4EE]/15 text-[#25F4EE]'
+                        : 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {langOpt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2">
+                <div className="text-[11px] font-bold text-[var(--text-secondary)]">
+                  {t.aiCaptionsPosLabel}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['top', 'middle', 'bottom'] as const).map((pos) => (
+                    <button
+                      key={pos}
+                      type="button"
+                      onClick={() => setCaptionPos(pos)}
+                      className={`min-h-[34px] rounded-xl text-xs font-bold capitalize cursor-pointer border ${
+                        captionPos === pos
+                          ? 'border-[#F23868] bg-[#F23868]/15 text-[#F23868]'
+                          : 'border-[var(--border-color)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {pos}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2">
+                <div className="text-[11px] font-bold text-[var(--text-secondary)]">
+                  {t.aiCaptionsStyleLabel}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'pill', label: 'Neon Pill' },
+                      { id: 'outline', label: 'Cyan Box' },
+                      { id: 'clean', label: 'Clean' },
+                    ] as const
+                  ).map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setCaptionStyle(st.id)}
+                      className={`min-h-[34px] rounded-xl text-xs font-bold cursor-pointer border ${
+                        captionStyle === st.id
+                          ? 'border-[#25F4EE] bg-[#25F4EE]/15 text-[#25F4EE]'
+                          : 'border-[var(--border-color)] text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Editable Timeline Rows */}
+            <div className="space-y-2.5">
+              {captionSegments.map((seg, idx) => {
+                const isSelected = activeCaptionIdx === idx;
+                const field =
+                  captionLang === 'ne'
+                    ? 'textNe'
+                    : captionLang === 'roman'
+                      ? 'textRoman'
+                      : 'textEn';
+                const val =
+                  captionLang === 'ne'
+                    ? seg.textNe
+                    : captionLang === 'roman'
+                      ? seg.textRoman
+                      : seg.textEn;
+                return (
+                  <div
+                    key={seg.id}
+                    onClick={() => setActiveCaptionIdx(idx)}
+                    className={`p-3 rounded-2xl border space-y-2 transition-colors ${
+                      isSelected
+                        ? 'border-[#25F4EE] bg-[#25F4EE]/5'
+                        : 'border-[var(--border-color)] bg-[var(--bg-primary)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <div className="flex items-center gap-1.5 font-mono-num font-bold text-[#FFD166]">
+                        <input
+                          type="number"
+                          min={0}
+                          max={60}
+                          value={seg.startSec}
+                          onChange={(e) =>
+                            handleUpdateCaptionSegment(seg.id, 'startSec', Number(e.target.value))
+                          }
+                          className="w-12 px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-color)] text-center text-[var(--text-primary)]"
+                        />
+                        <span>s →</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={seg.endSec}
+                          onChange={(e) =>
+                            handleUpdateCaptionSegment(seg.id, 'endSec', Number(e.target.value))
+                          }
+                          className="w-12 px-1.5 py-0.5 rounded bg-[var(--bg-secondary)] border border-[var(--border-color)] text-center text-[var(--text-primary)]"
+                        />
+                        <span>s</span>
+                      </div>
+                      <span className="text-[10px] text-[var(--text-secondary)]">
+                        #{idx + 1}
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      value={val}
+                      onChange={(e) => handleUpdateCaptionSegment(seg.id, field, e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[#25F4EE]"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() =>
+                  openDraftInEditor({
+                    videoUrl: videoUrl || DEMO_VIDEO_URL,
+                    filterPreset: analysisResult?.recommendedFilter ?? 'Original',
+                    speed: 1,
+                    textOverlay: activeCaptionText,
+                    soundId: MUSIC_TRACKS[0].id,
+                    trimStart: 0,
+                    trimEnd: Math.min(30, Math.max(15, sourceDuration)),
+                    caption: sourceLabel,
+                    hashtagsText: '#TikNP #BilingualCaptions #Nepal',
+                    genreKey: sourceGenre,
+                    appliedDesignName: t.aiTabCaptions,
+                    sourceLabel,
+                  })
+                }
+                className="min-h-[42px] px-5 py-2 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] text-xs font-extrabold cursor-pointer"
+              >
+                {t.aiStudioOpenTimelineBtn} →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: CREATOR ASSISTANT */}
+      {activeTab === 'assistant' && (
+        <div className="space-y-4">
+          <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
+
+          {/* Hook & Concept Generator */}
+          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                  <Lightbulb size={15} className="text-[#FFD166]" />
+                  {t.aiAssistantIdeasTitle}
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  {t.aiAssistantInsightsTitle}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIdeaShuffleOffset((n) => n + 1)}
+                className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw size={13} />
+                <span>{t.aiGenerateIdeasBtn}</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+              {(['all', 'travel', 'food', 'music', 'comedy'] as const).map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => setAssistantGenre(g)}
+                  className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-bold capitalize cursor-pointer border shrink-0 ${
+                    assistantGenre === g
+                      ? 'border-[#25F4EE] bg-[#25F4EE]/15 text-[#25F4EE]'
+                      : 'border-[var(--border-color)] bg-[var(--bg-primary)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {g === 'all' ? t.genreAll : translateGenre(g, t)}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {filteredIdeas.map((idea) => (
+                <div
+                  key={idea.id}
+                  className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-2.5"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#25F4EE]">
+                      <span>{translateGenre(idea.genre, t)}</span>
+                      <span className="text-[#FFD166]">{idea.format}</span>
+                    </div>
+                    <p className="text-xs font-bold text-[var(--text-primary)] leading-snug">
+                      {idea.hook}
+                    </p>
+                    <div className="flex flex-wrap gap-1 text-[10px] text-[var(--text-secondary)]">
+                      {idea.hashtags.map((h) => (
+                        <span key={h}>{h}</span>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openDraftInEditor({
+                        videoUrl: DEMO_VIDEO_URL,
+                        filterPreset: 'Original',
+                        speed: 1,
+                        textOverlay: idea.hook.replace(/[“”]/g, '').slice(0, 46),
+                        soundId: MUSIC_TRACKS[0].id,
+                        trimStart: 0,
+                        trimEnd: 15,
+                        caption: idea.hook,
+                        hashtagsText: idea.hashtags.join(' '),
+                        genreKey: idea.genre,
+                        appliedDesignName: idea.format,
+                      })
+                    }
+                    className="min-h-[34px] px-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#F23868] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer text-center"
+                  >
+                    {t.aiStudioEditPublishShortBtn} →
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Weekly Posting Calendar (NPT) */}
+          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-3.5">
+            <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+              <Calendar size={15} className="text-[#F23868]" />
+              {t.aiAssistantCalendarTitle}
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {DEFAULT_AI_CALENDAR.map((slot) => (
+                <div
+                  key={slot.id}
+                  className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2 flex flex-col justify-between"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="px-2 py-0.5 rounded-md bg-[#F23868]/15 text-[#F23868] text-[10px] font-extrabold">
+                        {slot.dayLabel}
+                      </span>
+                      <span className="font-mono-num text-[10px] font-bold text-[#25F4EE]">
+                        {slot.bestTimeNpt}
+                      </span>
+                    </div>
+                    <div className="text-xs font-extrabold text-[var(--text-primary)]">
+                      {slot.topic}
+                    </div>
+                    <div className="text-[10px] font-semibold text-[#FFD166]">
+                      {slot.format} · {slot.estimatedReachBand}
+                    </div>
+                    <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                      {slot.hook}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1 text-[10px] text-[#25F4EE]">
+                    {slot.hashtags.map((h) => (
+                      <span key={h}>{h}</span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

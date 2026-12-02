@@ -38,7 +38,6 @@ import {
 } from '../types/tiknp';
 import {
   EXPENSE_GIFT_PACKAGES,
-  formatCompactCount,
   getRarityColor,
   GIFT_CATALOG,
   GIFT_CATEGORIES,
@@ -55,8 +54,8 @@ import {
   Coin3DBadge,
   CreatorAvatar,
   ThemeSelectorRow,
-  VerifiedBadge,
 } from './CommonComponents';
+import { CreatorCard } from './creator/CreatorCard';
 
 const SheetOverlay: React.FC<{
   open: boolean;
@@ -1098,7 +1097,7 @@ export const CreateMenuBottomSheet: React.FC<{
           type="button"
           onClick={() => {
             onClose();
-            onNavigate({ name: 'Create' });
+            onNavigate({ name: 'Create', initialMode: 'short' });
           }}
           className="flex items-center gap-3.5 p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] text-left card-3d cursor-pointer"
         >
@@ -1132,6 +1131,48 @@ export const CreateMenuBottomSheet: React.FC<{
             </div>
             <div className="text-xs text-[var(--text-secondary)] mt-0.5">
               {t.createLiveDesc}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onNavigate({ name: 'Create', initialMode: 'duet' });
+          }}
+          className="flex items-center gap-3.5 p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#B388FF] text-left card-3d cursor-pointer"
+        >
+          <div className="w-10 h-10 rounded-xl bg-[#B388FF]/20 text-[#B388FF] flex items-center justify-center shrink-0">
+            <Users size={18} />
+          </div>
+          <div>
+            <div className="font-display font-bold text-xs text-[var(--text-primary)]">
+              {t.duetModeLabel}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+              {t.duetLayoutSplitH} · {t.duetLayoutPip}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onNavigate({ name: 'Create', initialMode: 'carousel' });
+          }}
+          className="flex items-center gap-3.5 p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#FFD166] text-left card-3d cursor-pointer"
+        >
+          <div className="w-10 h-10 rounded-xl bg-[#FFD166]/20 text-[#FFD166] flex items-center justify-center shrink-0">
+            <Clapperboard size={18} />
+          </div>
+          <div>
+            <div className="font-display font-bold text-xs text-[var(--text-primary)]">
+              {t.carouselModeLabel}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+              Multi-photo slideshow + music
             </div>
           </div>
         </button>
@@ -1178,6 +1219,9 @@ export const MoreMenuBottomSheet: React.FC<{
     { label: t.quickGiftCatalog, route: { name: 'GiftCatalog' }, icon: <Gift size={18} className="text-[#9B5DE5]" /> },
     { label: t.quickCreatorStudio, route: { name: 'Studio' }, icon: <Clapperboard size={18} className="text-[#25F4EE]" /> },
     { label: t.quickEarnings, route: { name: 'Earnings' }, icon: <TrendingUp size={18} className="text-[#22C55E]" /> },
+    { label: t.marketplaceTitle, route: { name: 'CreatorMarketplace' }, icon: <Award size={18} className="text-[#FF8FAB]" /> },
+    { label: t.wellbeingTitle, route: { name: 'DigitalWellbeing' }, icon: <ShieldCheck size={18} className="text-[#22C55E]" /> },
+    { label: t.creatorCareTitle, route: { name: 'CreatorSafety' }, icon: <Flag size={18} className="text-[#F59E0B]" /> },
     { label: t.settings, route: { name: 'Settings' }, icon: <Settings size={18} /> },
     { label: t.backend, route: { name: 'BackendCenter' }, icon: <Activity size={18} /> },
   ];
@@ -1396,43 +1440,16 @@ export const ConnectionsBottomSheet: React.FC<{
             </div>
           ) : (
             list.map((c) => (
-              <div
+              <CreatorCard
                 key={c.id}
-                className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]"
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenCreator(c);
-                  }}
-                  className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
-                >
-                  <CreatorAvatar displayName={c.displayName} size={40} isLive={c.isLiveNow} />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-sm font-semibold text-[var(--text-primary)] truncate">
-                        {c.displayName}
-                      </span>
-                      {c.verified && <VerifiedBadge size={13} />}
-                    </div>
-                    <div className="text-xs text-[var(--text-secondary)] truncate">
-                      @{c.username} • {formatCompactCount(c.followersCount)} {t.followers}
-                    </div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleFollow(c.id)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
-                    c.isFollowing
-                      ? 'bg-[var(--bg-tertiary)] text-[var(--text-primary)] border border-[var(--border-color)]'
-                      : 'bg-[var(--accent)] text-white'
-                  }`}
-                >
-                  {c.isFollowing ? t.following : t.follow}
-                </button>
-              </div>
+                creator={c}
+                variant="compact"
+                onOpenProfile={() => {
+                  onClose();
+                  onOpenCreator(c);
+                }}
+                onToggleFollow={toggleFollow}
+              />
             ))
           )}
         </div>

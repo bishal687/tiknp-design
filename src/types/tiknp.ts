@@ -473,10 +473,19 @@ import type { AiShortEditorDraft } from './aiStudio';
 export type AppRoute =
   | { name: 'Splash' }
   | { name: 'Auth' }
+  | { name: 'Onboarding' }
   | { name: 'Home' }
   | { name: 'Discover' }
-  | { name: 'Create'; initialSoundId?: string; editPostId?: string; aiDraft?: AiShortEditorDraft }
-  | { name: 'AiStudio'; initialTab?: 'auto-edit' | 'designs' | 'live-to-short'; prefillSessionId?: string; prefillPostId?: string }
+  | {
+      name: 'Create';
+      initialSoundId?: string;
+      editPostId?: string;
+      aiDraft?: AiShortEditorDraft;
+      initialMode?: 'short' | 'duet' | 'carousel';
+      duetSourcePostId?: string;
+      initialChallengeTag?: string;
+    }
+  | { name: 'AiStudio'; initialTab?: 'auto-edit' | 'designs' | 'captions' | 'assistant' | 'live-to-short'; prefillSessionId?: string; prefillPostId?: string }
   | { name: 'Inbox' }
   | { name: 'Profile' }
   | { name: 'LiveDiscovery' }
@@ -495,4 +504,11 @@ export type AppRoute =
   | { name: 'HashtagDetail'; tag: string }
   | { name: 'SoundDetail'; soundId: string }
   | { name: 'VideoDetail'; postId: string }
+  | { name: 'PlaylistDetail'; playlistId: string }
+  | { name: 'DigitalWellbeing' }
+  | { name: 'CreatorSafety' }
+  | { name: 'ContentAppeals' }
+  | { name: 'CreatorMemberships' }
+  | { name: 'CreatorMarketplace' }
   | { name: 'BackendCenter' };
+

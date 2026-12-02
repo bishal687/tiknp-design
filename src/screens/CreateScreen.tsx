@@ -5,11 +5,14 @@ import {
   Camera,
   Check,
   Clock,
+  Columns,
   Film,
   FlipHorizontal2,
   Gauge,
   Globe,
   Grid,
+  Image as ImageIcon,
+  Layers,
   Loader2,
   Mic,
   MicOff,
@@ -17,6 +20,7 @@ import {
   Palette,
   Pause,
   Play,
+  Plus,
   Radio,
   RotateCcw,
   Scissors,
@@ -24,8 +28,10 @@ import {
   Sparkles,
   SwitchCamera,
   Timer,
+  Trash2,
   Type,
   Upload,
+  Users,
   Volume2,
   VolumeX,
   Wand2,
@@ -37,8 +43,15 @@ import type {
   AiShortEditorDraft,
   AiVideoAnalysisResult,
 } from '../types/aiStudio';
-import { DEMO_VIDEO_URL, getGenreCoverUrl, MUSIC_TRACKS } from '../data/seedData';
+import type {
+  CarouselTransitionStyle,
+  DuetLayoutMode,
+  PhotoCarouselSlide,
+} from '../types/frontendGaps';
+import { CURATED_PHOTO_PRESETS } from '../data/previewFixtures';
+import { DEMO_VIDEO_URL, getGenreCoverUrl, MUSIC_TRACKS, MY_USER_ID } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
+import { useFrontendGaps } from '../context/FrontendGapsContext';
 import { getFilterCssClass } from '../components/CommonComponents';
 import { triggerHaptic } from '../services/tiknpEffects';
 import {
@@ -75,12 +88,25 @@ const CREATOR_TEMPLATES = [
   { id: 'tpl4', titleKey: 'createTpl4' as const, genre: 'travel', filter: 'Original', soundId: 'm3', text: 'Upper Mustang' },
 ];
 
+const COVER_FRAME_LOOKS = ['Natural Frame', 'Bold Title', 'Neon Frame', 'Minimal Tag'] as const;
+
 export const CreateScreen: React.FC<{
   initialSoundId?: string;
   editPostId?: string;
   aiDraft?: AiShortEditorDraft;
+  initialMode?: 'short' | 'duet' | 'carousel';
+  duetSourcePostId?: string;
+  initialChallengeTag?: string;
   onNavigate: (route: AppRoute) => void;
-}> = ({ initialSoundId, editPostId, aiDraft, onNavigate }) => {
+}> = ({
+  initialSoundId,
+  editPostId,
+  aiDraft,
+  initialMode = 'short',
+  duetSourcePostId,
+  initialChallengeTag,
+  onNavigate,
+}) => {
   const {
     state,
     myPublishedPosts,
@@ -89,9 +115,17 @@ export const CreateScreen: React.FC<{
     publishOrSavePost,
     showMessage,
   } = useTikNp();
+  const {
+    openStoryCreator,
+    registerDuetMeta,
+    registerCarouselMeta,
+    duetMetaByPostId,
+    carouselMetaByPostId,
+  } = useFrontendGaps();
   const { t } = useTikNpI18n();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [creationMode, setCreationMode] = useState<'short' | 'duet' | 'carousel'>(initialMode);
   const [captureTab, setCaptureTab] = useState<'camera' | 'template'>('camera');
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [selectedVideoUrl, setSelectedVideoUrl] = useState<string>(DEMO_VIDEO_URL);
@@ -126,10 +160,38 @@ export const CreateScreen: React.FC<{
   const [selectedSoundId, setSelectedSoundId] = useState<string>(initialSoundId ?? MUSIC_TRACKS[0].id);
   const [isSoundPreviewing, setIsSoundPreviewing] = useState(false);
 
-  // Step 2 video preview playback states
+  // Step 2 video preview playback & ratio/compare states
   const [previewPlaying, setPreviewPlaying] = useState(true);
   const [previewMuted, setPreviewMuted] = useState(false);
   const [previewProgressPct, setPreviewProgressPct] = useState(0);
+  const [aspectRatio, setAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
+  const [compareOriginal, setCompareOriginal] = useState(false);
+  const [coverFrameLook, setCoverFrameLook] = useState<string>(COVER_FRAME_LOOKS[0]);
+
+  // Duet & Remix state
+  const [duetLayout, setDuetLayout] = useState<DuetLayoutMode>('split-h');
+  const duetCandidates = useMemo(() => state.posts.filter((p) => !p.isDraft).slice(0, 12), [state.posts]);
+  const [selectedDuetPostId, setSelectedDuetPostId] = useState<string>(
+    duetSourcePostId || duetCandidates[0]?.id || ''
+  );
+
+  // Photo Carousel state
+  const [carouselSlides, setCarouselSlides] = useState<PhotoCarouselSlide[]>([
+    {
+      id: 'sl-1',
+      imageUrl: CURATED_PHOTO_PRESETS[0].imageUrl,
+      caption: 'Morning mist above Phewa Lake',
+      durationSec: 3,
+    },
+    {
+      id: 'sl-2',
+      imageUrl: CURATED_PHOTO_PRESETS[1].imageUrl,
+      caption: 'Hot jhol momo stop in Patan',
+      durationSec: 3,
+    },
+  ]);
+  const [carouselTransition, setCarouselTransition] = useState<CarouselTransitionStyle>('slide');
+  const [activeSlideIdx, setActiveSlideIdx] = useState(0);
 
   // TikNP AI Studio inline Auto Edit & Design states (reversible & editable)
   const [aiAnalyzing, setAiAnalyzing] = useState(false);
@@ -151,7 +213,9 @@ export const CreateScreen: React.FC<{
   } | null>(null);
 
   const [caption, setCaption] = useState('');
-  const [hashtagsText, setHashtagsText] = useState('#Kathmandu #TikNP');
+  const [hashtagsText, setHashtagsText] = useState(
+    initialChallengeTag ? `${initialChallengeTag} #TikNP` : '#Kathmandu #TikNP'
+  );
   const [genreKey, setGenreKey] = useState('lifestyle');
   const [visibility, setVisibility] = useState<'Public' | 'Friends' | 'Private'>('Public');
   const [isTemporary, setIsTemporary] = useState(false);
@@ -165,6 +229,7 @@ export const CreateScreen: React.FC<{
   const micMonitorStopRef = useRef<(() => void) | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   const selectedTrack = MUSIC_TRACKS.find((tr) => tr.id === selectedSoundId) ?? MUSIC_TRACKS[0];
 
@@ -223,6 +288,14 @@ export const CreateScreen: React.FC<{
       setPreviewPlaying(true);
       setPreviewMuted(false);
       setActiveDrawer('none');
+      if (duetMetaByPostId[post.id]) {
+        setCreationMode('duet');
+        setDuetLayout(duetMetaByPostId[post.id].layout);
+      } else if (carouselMetaByPostId[post.id]) {
+        setCreationMode('carousel');
+        setCarouselSlides(carouselMetaByPostId[post.id].slides);
+        setCarouselTransition(carouselMetaByPostId[post.id].transition);
+      }
       setStep(2);
       if (announce) {
         showMessage(
@@ -232,8 +305,27 @@ export const CreateScreen: React.FC<{
         );
       }
     },
-    [showMessage, stopCamera, t.createLoadedEditPost]
+    [carouselMetaByPostId, duetMetaByPostId, showMessage, stopCamera, t.createLoadedEditPost]
   );
+
+  // Sync mode/challenge/duet source props
+  useEffect(() => {
+    setCreationMode(initialMode);
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (duetSourcePostId) {
+      setSelectedDuetPostId(duetSourcePostId);
+    }
+  }, [duetSourcePostId]);
+
+  useEffect(() => {
+    if (initialChallengeTag) {
+      setHashtagsText((prev) =>
+        prev.includes(initialChallengeTag) ? prev : `${initialChallengeTag} ${prev}`.trim()
+      );
+    }
+  }, [initialChallengeTag]);
 
   // Hydrate when opened via an Edit button (Profile / Feed / VideoDetail)
   useEffect(() => {
@@ -659,6 +751,40 @@ export const CreateScreen: React.FC<{
     showMessage(formatT(t.createTemplateApplied, { title: t[tpl.titleKey] }));
   };
 
+  const duetSourcePost = useMemo(
+    () => duetCandidates.find((p) => p.id === selectedDuetPostId) ?? duetCandidates[0],
+    [duetCandidates, selectedDuetPostId]
+  );
+
+  const duetSourceAllowed = duetSourcePost
+    ? duetSourcePost.creatorId === MY_USER_ID
+      ? preferences.allowDuets
+      : !(state.creators.find((c) => c.id === duetSourcePost.creatorId)?.isBlocked ?? false)
+    : true;
+
+  // Auto-advance carousel preview slide
+  useEffect(() => {
+    if (creationMode !== 'carousel' || carouselSlides.length <= 1 || !previewPlaying) return;
+    const currentDurMs = (carouselSlides[activeSlideIdx]?.durationSec ?? 3) * 1000;
+    const timer = window.setTimeout(() => {
+      setActiveSlideIdx((idx) => (idx + 1) % carouselSlides.length);
+    }, currentDurMs);
+    return () => window.clearTimeout(timer);
+  }, [creationMode, carouselSlides, activeSlideIdx, previewPlaying]);
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
+    if (files.length === 0) return;
+    const added: PhotoCarouselSlide[] = files.slice(0, 8).map((f, i) => ({
+      id: `sl-${Date.now()}-${i}`,
+      imageUrl: URL.createObjectURL(f),
+      caption: f.name.replace(/\.[^/.]+$/, '').slice(0, 42),
+      durationSec: 3,
+    }));
+    setCarouselSlides((prev) => [...prev, ...added].slice(0, 10));
+    e.target.value = '';
+  };
+
   const handlePublish = (asDraft: boolean) => {
     triggerHaptic('button3d', preferences.hapticsEnabled);
     setIsSoundPreviewing(false);
@@ -671,14 +797,28 @@ export const CreateScreen: React.FC<{
       .filter(Boolean)
       .map((tagItem) => (tagItem.startsWith('#') ? tagItem : `#${tagItem}`));
 
-    publishOrSavePost({
-      caption,
+    const effectiveDuration =
+      creationMode === 'carousel'
+        ? Math.max(
+            6,
+            carouselSlides.reduce((acc, sl) => acc + sl.durationSec, 0)
+          )
+        : Math.max(5, trimEnd - trimStart);
+
+    const saved = publishOrSavePost({
+      caption:
+        caption.trim() ||
+        (creationMode === 'duet' && duetSourcePost
+          ? `Duet with @${duetSourcePost.creatorUsername}`
+          : creationMode === 'carousel'
+            ? carouselSlides[0]?.caption || 'Nepal Photo Carousel'
+            : 'Nepal Short'),
       hashtags: parsedTags,
       soundTitle: selectedTrack.title,
       soundArtist: selectedTrack.artist,
       genreKey,
       visibility,
-      durationSec: Math.max(5, trimEnd - trimStart),
+      durationSec: effectiveDuration,
       videoUri: selectedVideoUrl || DEMO_VIDEO_URL,
       filterPreset,
       textOverlay: textOverlay.trim() || undefined,
@@ -686,6 +826,20 @@ export const CreateScreen: React.FC<{
       isTemporary: !asDraft && isTemporary,
       existingPostId: editingPostId ?? undefined,
     });
+
+    if (creationMode === 'duet' && duetSourcePost) {
+      registerDuetMeta(saved.id, {
+        layout: duetLayout,
+        sourceCreatorUsername: duetSourcePost.creatorUsername,
+        sourceCaption: duetSourcePost.caption,
+      });
+    } else if (creationMode === 'carousel' && carouselSlides.length > 0) {
+      registerCarouselMeta(saved.id, {
+        slides: carouselSlides,
+        transition: carouselTransition,
+      });
+    }
+
     onNavigate({ name: asDraft ? 'Profile' : 'Home' });
   };
 
@@ -710,13 +864,139 @@ export const CreateScreen: React.FC<{
         onChange={handleFileChange}
         className="hidden"
       />
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        onChange={handlePhotoUpload}
+        className="hidden"
+      />
 
       {/* STEP 1: TIKTOK CREATE SHORT CAMERA STUDIO */}
       {step === 1 && (
         <div className="w-full h-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center lg:gap-8 lg:px-6">
           {/* Full-Bleed Vertical Viewfinder */}
           <div className="relative w-full max-w-[440px] h-full lg:h-[calc(100%-24px)] bg-[#0A0A0F] lg:rounded-3xl lg:border lg:border-white/15 overflow-hidden shadow-2xl">
-            {cameraActive ? (
+            {creationMode === 'duet' && duetSourcePost ? (
+              <div className="w-full h-full relative">
+                {duetLayout === 'split-h' && (
+                  <div className="w-full h-full grid grid-cols-2">
+                    <div className="relative h-full overflow-hidden border-r border-white/20">
+                      {cameraActive ? (
+                        <video
+                          ref={liveVideoRef}
+                          muted
+                          playsInline
+                          autoPlay
+                          className={`w-full h-full object-cover ${mirrored ? '-scale-x-100' : ''} ${getFilterCssClass(filterPreset)}`}
+                        />
+                      ) : (
+                        <img
+                          src={getGenreCoverUrl(genreKey)}
+                          alt="Your camera"
+                          referrerPolicy="no-referrer"
+                          className={`w-full h-full object-cover ${getFilterCssClass(filterPreset)}`}
+                        />
+                      )}
+                    </div>
+                    <div className="relative h-full overflow-hidden">
+                      <img
+                        src={getGenreCoverUrl(duetSourcePost.genreKey)}
+                        alt={duetSourcePost.creatorDisplayName}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                      <span className="absolute bottom-36 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-bold text-[#25F4EE]">
+                        @{duetSourcePost.creatorUsername}
+                      </span>
+                    </div>
+                  </div>
+                )}
+                {duetLayout === 'split-v' && (
+                  <div className="w-full h-full grid grid-rows-2">
+                    <div className="relative w-full overflow-hidden border-b border-white/20">
+                      {cameraActive ? (
+                        <video
+                          ref={liveVideoRef}
+                          muted
+                          playsInline
+                          autoPlay
+                          className={`w-full h-full object-cover ${mirrored ? '-scale-x-100' : ''} ${getFilterCssClass(filterPreset)}`}
+                        />
+                      ) : (
+                        <img
+                          src={getGenreCoverUrl(genreKey)}
+                          alt="Your camera"
+                          referrerPolicy="no-referrer"
+                          className={`w-full h-full object-cover ${getFilterCssClass(filterPreset)}`}
+                        />
+                      )}
+                    </div>
+                    <div className="relative w-full overflow-hidden">
+                      <img
+                        src={getGenreCoverUrl(duetSourcePost.genreKey)}
+                        alt={duetSourcePost.creatorDisplayName}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                  </div>
+                )}
+                {(duetLayout === 'pip' || duetLayout === 'greenscreen') && (
+                  <div className="w-full h-full relative">
+                    <img
+                      src={getGenreCoverUrl(duetSourcePost.genreKey)}
+                      alt={duetSourcePost.creatorDisplayName}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                    <div
+                      className={`absolute overflow-hidden shadow-2xl border-2 border-[#25F4EE] ${
+                        duetLayout === 'pip'
+                          ? 'top-28 left-4 w-28 h-40 rounded-2xl'
+                          : 'bottom-44 left-4 w-36 h-48 rounded-full'
+                      }`}
+                    >
+                      {cameraActive ? (
+                        <video
+                          ref={liveVideoRef}
+                          muted
+                          playsInline
+                          autoPlay
+                          className={`w-full h-full object-cover ${mirrored ? '-scale-x-100' : ''} ${getFilterCssClass(filterPreset)}`}
+                        />
+                      ) : (
+                        <img
+                          src={getGenreCoverUrl(genreKey)}
+                          alt="Your reaction"
+                          referrerPolicy="no-referrer"
+                          className={`w-full h-full object-cover ${getFilterCssClass(filterPreset)}`}
+                        />
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : creationMode === 'carousel' ? (
+              <div className="w-full h-full relative bg-black">
+                <img
+                  src={carouselSlides[activeSlideIdx]?.imageUrl ?? CURATED_PHOTO_PRESETS[0].imageUrl}
+                  alt={carouselSlides[activeSlideIdx]?.caption ?? 'Slide'}
+                  referrerPolicy="no-referrer"
+                  className={`w-full h-full object-cover transition-all duration-500 ${
+                    carouselTransition === 'zoom' ? 'scale-105' : ''
+                  } ${getFilterCssClass(filterPreset)}`}
+                />
+                {carouselSlides[activeSlideIdx]?.caption && (
+                  <div className="absolute inset-x-5 bottom-48 flex justify-center pointer-events-none">
+                    <span className="px-3.5 py-1.5 rounded-xl bg-black/70 border border-white/20 text-xs font-bold text-white text-center">
+                      {carouselSlides[activeSlideIdx].caption}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ) : cameraActive ? (
               <video
                 ref={liveVideoRef}
                 muted
@@ -804,14 +1084,158 @@ export const CreateScreen: React.FC<{
               </button>
             </div>
 
-            {/* Camera & Mic Permission Banner / Recording Timer */}
-            <div className="absolute top-[64px] inset-x-4 z-25 flex flex-col gap-2 pointer-events-none">
+            {/* Camera & Mic Permission Banner / Mode Config / Recording Timer */}
+            <div className="absolute top-[64px] inset-x-3 z-25 flex flex-col gap-2 pointer-events-none">
+              {/* Creation Mode Switcher: Short | Duet | Carousel | Story */}
+              <div className="pointer-events-auto flex items-center gap-1 overflow-x-auto no-scrollbar pr-12">
+                {(
+                  [
+                    { id: 'short', label: t.shortModeLabel, icon: <Film size={11} /> },
+                    { id: 'duet', label: t.duetModeLabel, icon: <Users size={11} /> },
+                    { id: 'carousel', label: t.carouselModeLabel, icon: <Layers size={11} /> },
+                  ] as const
+                ).map((modeOpt) => (
+                  <button
+                    key={modeOpt.id}
+                    type="button"
+                    onClick={() => {
+                      setCreationMode(modeOpt.id);
+                      if (modeOpt.id === 'carousel') stopCamera();
+                    }}
+                    className={`min-h-[30px] px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer border ${
+                      creationMode === modeOpt.id
+                        ? 'bg-[#25F4EE] border-[#25F4EE] text-[#090612]'
+                        : 'bg-black/60 border-white/20 text-white/85'
+                    }`}
+                  >
+                    {modeOpt.icon}
+                    <span>{modeOpt.label}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopCamera();
+                    openStoryCreator();
+                  }}
+                  className="min-h-[30px] px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer border border-[#FF8FAB]/50 bg-[#F23868]/30 text-white"
+                >
+                  <Sparkles size={11} />
+                  <span>{t.storyModeLabel}</span>
+                </button>
+              </div>
+
               {isRecording ? (
                 <div className="self-center inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EF4444]/90 text-white text-xs font-mono-num font-bold shadow-lg">
                   <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
                   <span>
                     REC {recordElapsedSec}s / {durationLimit}s
                   </span>
+                </div>
+              ) : creationMode === 'duet' ? (
+                <div className="pointer-events-auto rounded-2xl bg-black/75 backdrop-blur-md border border-white/15 p-2.5 text-white space-y-2 mr-12">
+                  <div className="grid grid-cols-4 gap-1">
+                    {(
+                      [
+                        { id: 'split-h', label: t.duetLayoutSplitH },
+                        { id: 'split-v', label: t.duetLayoutSplitV },
+                        { id: 'pip', label: t.duetLayoutPip },
+                        { id: 'greenscreen', label: t.duetLayoutGreenscreen },
+                      ] as const
+                    ).map((lay) => (
+                      <button
+                        key={lay.id}
+                        type="button"
+                        onClick={() => setDuetLayout(lay.id)}
+                        className={`px-1.5 py-1 rounded-lg text-[10px] font-bold cursor-pointer border truncate ${
+                          duetLayout === lay.id
+                            ? 'border-[#25F4EE] bg-[#25F4EE]/20 text-[#25F4EE]'
+                            : 'border-white/15 text-white/75'
+                        }`}
+                      >
+                        {lay.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    {duetCandidates.slice(0, 6).map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setSelectedDuetPostId(p.id)}
+                        className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold border cursor-pointer ${
+                          duetSourcePost?.id === p.id
+                            ? 'border-[#F23868] bg-[#F23868]/25 text-white'
+                            : 'border-white/15 bg-black/40 text-white/70'
+                        }`}
+                      >
+                        @{p.creatorUsername}
+                      </button>
+                    ))}
+                  </div>
+                  {!duetSourceAllowed && (
+                    <div className="text-[10px] font-bold text-[#FFD166]">
+                      ⚠ {t.duetNotAllowedBadge}
+                    </div>
+                  )}
+                </div>
+              ) : creationMode === 'carousel' ? (
+                <div className="pointer-events-auto rounded-2xl bg-black/75 backdrop-blur-md border border-white/15 p-2.5 text-white space-y-2 mr-12">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-[#25F4EE]">
+                      {formatT(t.carouselSlidesTitle, { count: carouselSlides.length })}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const preset =
+                            CURATED_PHOTO_PRESETS[carouselSlides.length % CURATED_PHOTO_PRESETS.length];
+                          setCarouselSlides((prev) => [
+                            ...prev,
+                            {
+                              id: `sl-${Date.now()}`,
+                              imageUrl: preset.imageUrl,
+                              caption: preset.title,
+                              durationSec: 3,
+                            },
+                          ]);
+                        }}
+                        className="px-2 py-1 rounded-full bg-[#25F4EE]/20 text-[#25F4EE] text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus size={10} /> {t.carouselAddSlideBtn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        className="px-2 py-1 rounded-full bg-white/15 text-white text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <ImageIcon size={10} /> {t.createUploadBtn}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    {carouselSlides.map((sl, idx) => (
+                      <button
+                        key={sl.id}
+                        type="button"
+                        onClick={() => setActiveSlideIdx(idx)}
+                        className={`relative shrink-0 w-10 h-12 rounded-lg overflow-hidden border cursor-pointer ${
+                          activeSlideIdx === idx ? 'border-[#25F4EE] ring-2 ring-[#25F4EE]/40' : 'border-white/20'
+                        }`}
+                      >
+                        <img
+                          src={sl.imageUrl}
+                          alt={sl.caption}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-0 inset-x-0 bg-black/75 text-[8px] font-mono-num text-center">
+                          {sl.durationSec}s
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : !cameraActive ? (
                 <div className="pointer-events-auto rounded-2xl bg-black/65 backdrop-blur-md border border-white/15 p-3 text-white flex items-center justify-between gap-3 mr-12">
@@ -1394,64 +1818,120 @@ export const CreateScreen: React.FC<{
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-[360px_1fr] gap-5 items-start">
-              {/* Reliable Video Preview Canvas */}
-              <div className="relative aspect-[9/16] max-h-[540px] w-full mx-auto rounded-3xl overflow-hidden bg-black border border-white/20 shadow-[0_24px_60px_rgba(242,56,104,0.22)] card-3d">
-                <video
-                  key={selectedVideoUrl}
-                  ref={previewVideoRef}
-                  src={selectedVideoUrl}
-                  poster={getGenreCoverUrl(genreKey)}
-                  autoPlay
-                  loop
-                  muted={previewMuted}
-                  playsInline
-                  preload="auto"
-                  onClick={() => setPreviewPlaying((p) => !p)}
-                  onLoadedData={(e) => {
-                    const vid = e.currentTarget;
-                    vid.playbackRate = speed;
-                    if (trimStart > 0 && Number.isFinite(vid.duration) && vid.duration > trimStart) {
-                      vid.currentTime = trimStart;
-                    }
-                    if (previewPlaying) {
-                      vid.play().catch(() => {});
-                    }
-                  }}
-                  onTimeUpdate={(e) => {
-                    const vid = e.currentTarget;
-                    const clipDur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : trimEnd;
-                    const effectiveEnd = Math.min(trimEnd, clipDur);
-                    if (vid.currentTime < trimStart) {
-                      vid.currentTime = trimStart;
-                    } else if (effectiveEnd > trimStart + 1 && vid.currentTime >= effectiveEnd) {
-                      vid.currentTime = trimStart;
-                    }
-                    const span = Math.max(1, effectiveEnd - trimStart);
-                    setPreviewProgressPct(
-                      Math.min(100, Math.max(0, Math.round(((vid.currentTime - trimStart) / span) * 100)))
-                    );
-                  }}
-                  onError={() => {
-                    if (selectedVideoUrl !== DEMO_VIDEO_URL) {
-                      setSelectedVideoUrl(DEMO_VIDEO_URL);
-                      showMessage(t.createVideoFallbackNotice);
-                    }
-                  }}
-                  className={`w-full h-full object-cover cursor-pointer ${getFilterCssClass(filterPreset)}`}
-                />
+              {/* Reliable Video / Carousel / Duet Preview Canvas */}
+              <div className="space-y-2.5">
+                <div
+                  className={`relative w-full mx-auto rounded-3xl overflow-hidden bg-black border border-white/20 shadow-[0_24px_60px_rgba(242,56,104,0.22)] card-3d ${
+                    aspectRatio === '9:16'
+                      ? 'aspect-[9/16] max-h-[520px]'
+                      : aspectRatio === '1:1'
+                        ? 'aspect-square max-h-[360px]'
+                        : 'aspect-video max-h-[240px]'
+                  }`}
+                >
+                  {creationMode === 'carousel' ? (
+                    <img
+                      src={carouselSlides[activeSlideIdx]?.imageUrl ?? CURATED_PHOTO_PRESETS[0].imageUrl}
+                      alt={carouselSlides[activeSlideIdx]?.caption ?? 'Carousel slide'}
+                      referrerPolicy="no-referrer"
+                      onClick={() => setPreviewPlaying((p) => !p)}
+                      className={`w-full h-full object-cover cursor-pointer transition-all duration-500 ${
+                        carouselTransition === 'zoom' ? 'scale-105' : ''
+                      } ${compareOriginal ? '' : getFilterCssClass(filterPreset)}`}
+                    />
+                  ) : creationMode === 'duet' && duetSourcePost ? (
+                    <div
+                      className={`w-full h-full grid ${
+                        duetLayout === 'split-v' ? 'grid-rows-2' : 'grid-cols-2'
+                      }`}
+                    >
+                      <video
+                        key={selectedVideoUrl}
+                        ref={previewVideoRef}
+                        src={selectedVideoUrl}
+                        poster={getGenreCoverUrl(genreKey)}
+                        autoPlay
+                        loop
+                        muted={previewMuted}
+                        playsInline
+                        preload="auto"
+                        onClick={() => setPreviewPlaying((p) => !p)}
+                        className={`w-full h-full object-cover cursor-pointer ${
+                          compareOriginal ? '' : getFilterCssClass(filterPreset)
+                        }`}
+                      />
+                      <div className="relative w-full h-full overflow-hidden border-l border-white/20">
+                        <img
+                          src={getGenreCoverUrl(duetSourcePost.genreKey)}
+                          alt={duetSourcePost.creatorDisplayName}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                        <span className="absolute bottom-10 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[10px] font-bold text-[#25F4EE]">
+                          @{duetSourcePost.creatorUsername}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <video
+                      key={selectedVideoUrl}
+                      ref={previewVideoRef}
+                      src={selectedVideoUrl}
+                      poster={getGenreCoverUrl(genreKey)}
+                      autoPlay
+                      loop
+                      muted={previewMuted}
+                      playsInline
+                      preload="auto"
+                      onClick={() => setPreviewPlaying((p) => !p)}
+                      onLoadedData={(e) => {
+                        const vid = e.currentTarget;
+                        vid.playbackRate = speed;
+                        if (trimStart > 0 && Number.isFinite(vid.duration) && vid.duration > trimStart) {
+                          vid.currentTime = trimStart;
+                        }
+                        if (previewPlaying) {
+                          vid.play().catch(() => {});
+                        }
+                      }}
+                      onTimeUpdate={(e) => {
+                        const vid = e.currentTarget;
+                        const clipDur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : trimEnd;
+                        const effectiveEnd = Math.min(trimEnd, clipDur);
+                        if (vid.currentTime < trimStart) {
+                          vid.currentTime = trimStart;
+                        } else if (effectiveEnd > trimStart + 1 && vid.currentTime >= effectiveEnd) {
+                          vid.currentTime = trimStart;
+                        }
+                        const span = Math.max(1, effectiveEnd - trimStart);
+                        setPreviewProgressPct(
+                          Math.min(100, Math.max(0, Math.round(((vid.currentTime - trimStart) / span) * 100)))
+                        );
+                      }}
+                      onError={() => {
+                        if (selectedVideoUrl !== DEMO_VIDEO_URL) {
+                          setSelectedVideoUrl(DEMO_VIDEO_URL);
+                          showMessage(t.createVideoFallbackNotice);
+                        }
+                      }}
+                      className={`w-full h-full object-cover cursor-pointer ${
+                        compareOriginal ? '' : getFilterCssClass(filterPreset)
+                      }`}
+                    />
+                  )}
 
-                <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/65 via-transparent to-black/35" />
+                  <div className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/65 via-transparent to-black/35" />
 
-                {!previewPlaying && (
-                  <button
-                    type="button"
-                    onClick={() => setPreviewPlaying(true)}
-                    aria-label="Play preview"
-                    className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/60 backdrop-blur-md border border-white/30 text-white flex items-center justify-center cursor-pointer"
-                  >
-                    <Play size={24} className="ml-0.5" fill="currentColor" />
-                  </button>
-                )}
+                  {!previewPlaying && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewPlaying(true)}
+                      aria-label="Play preview"
+                      className="absolute inset-0 m-auto w-14 h-14 rounded-full bg-black/60 backdrop-blur-md border border-white/30 text-white flex items-center justify-center cursor-pointer"
+                    >
+                      <Play size={24} className="ml-0.5" fill="currentColor" />
+                    </button>
+                  )}
 
                 {textOverlay && (
                   <div className="absolute inset-x-4 top-1/3 flex justify-center pointer-events-none">
@@ -1506,9 +1986,140 @@ export const CreateScreen: React.FC<{
                     style={{ width: `${previewProgressPct}%` }}
                   />
                 </div>
+                </div>
+
+                {/* Aspect Ratio & Before/After Compare Bar */}
+                <div className="flex items-center justify-between gap-2 px-2 py-2 rounded-2xl bg-black/50 border border-white/15 text-white">
+                  <div className="flex items-center gap-1">
+                    <span className="text-[10px] font-bold text-white/60 mr-1">
+                      {t.createAspectRatioLabel}:
+                    </span>
+                    {(['9:16', '1:1', '16:9'] as const).map((ratio) => (
+                      <button
+                        key={ratio}
+                        type="button"
+                        onClick={() => setAspectRatio(ratio)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-mono-num font-bold cursor-pointer border ${
+                          aspectRatio === ratio
+                            ? 'border-[#25F4EE] bg-[#25F4EE]/20 text-[#25F4EE]'
+                            : 'border-white/15 text-white/70'
+                        }`}
+                      >
+                        {ratio}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCompareOriginal((v) => !v)}
+                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer border ${
+                      compareOriginal
+                        ? 'border-[#FFD166] bg-[#FFD166]/20 text-[#FFD166]'
+                        : 'border-white/15 text-white/80'
+                    }`}
+                  >
+                    <Columns size={11} />
+                    <span>{t.createCompareToggle}</span>
+                  </button>
+                </div>
               </div>
 
               <div className="rounded-3xl glass-3d bg-[#140F24]/90 border border-white/15 p-5 space-y-5 text-white shadow-2xl">
+                {/* Photo Carousel Slide Editor when in Carousel mode */}
+                {creationMode === 'carousel' && (
+                  <div className="p-4 rounded-2xl bg-black/45 border border-[#25F4EE]/35 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#25F4EE] flex items-center gap-1.5">
+                        <Layers size={14} /> {formatT(t.carouselSlidesTitle, { count: carouselSlides.length })}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {(['slide', 'fade', 'zoom'] as const).map((tr) => (
+                          <button
+                            key={tr}
+                            type="button"
+                            onClick={() => setCarouselTransition(tr)}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold capitalize cursor-pointer border ${
+                              carouselTransition === tr
+                                ? 'border-[#F23868] bg-[#F23868]/20 text-white'
+                                : 'border-white/15 text-white/70'
+                            }`}
+                          >
+                            {tr}
+                          </button>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => photoInputRef.current?.click()}
+                          className="px-2.5 py-1 rounded-full bg-[#25F4EE]/20 text-[#25F4EE] text-[10px] font-bold cursor-pointer"
+                        >
+                          + {t.carouselAddSlideBtn}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
+                      {carouselSlides.map((sl, idx) => (
+                        <div
+                          key={sl.id}
+                          onClick={() => setActiveSlideIdx(idx)}
+                          className={`p-2 rounded-xl border flex items-center gap-2.5 cursor-pointer ${
+                            activeSlideIdx === idx ? 'border-[#25F4EE] bg-[#25F4EE]/10' : 'border-white/15 bg-black/40'
+                          }`}
+                        >
+                          <img
+                            src={sl.imageUrl}
+                            alt={sl.caption}
+                            referrerPolicy="no-referrer"
+                            className="w-10 h-12 rounded-lg object-cover shrink-0"
+                          />
+                          <input
+                            type="text"
+                            value={sl.caption}
+                            onChange={(e) =>
+                              setCarouselSlides((prev) =>
+                                prev.map((item) =>
+                                  item.id === sl.id ? { ...item, caption: e.target.value } : item
+                                )
+                              )
+                            }
+                            className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-black/60 border border-white/15 text-xs text-white"
+                          />
+                          <select
+                            value={sl.durationSec}
+                            onChange={(e) =>
+                              setCarouselSlides((prev) =>
+                                prev.map((item) =>
+                                  item.id === sl.id
+                                    ? { ...item, durationSec: Number(e.target.value) as 2 | 3 | 4 | 5 }
+                                    : item
+                                )
+                              )
+                            }
+                            className="px-2 py-1.5 rounded-lg bg-black/60 border border-white/15 text-xs font-mono-num text-white"
+                          >
+                            {[2, 3, 4, 5].map((sec) => (
+                              <option key={sec} value={sec}>
+                                {sec}s
+                              </option>
+                            ))}
+                          </select>
+                          {carouselSlides.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setCarouselSlides((prev) => prev.filter((item) => item.id !== sl.id));
+                                setActiveSlideIdx(0);
+                              }}
+                              className="w-7 h-7 rounded-lg bg-white/10 hover:bg-[#EF4444]/30 flex items-center justify-center text-white/75 cursor-pointer shrink-0"
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 {/* TikNP AI Auto Edit & Tailored Design Studio Card */}
                 <div className="p-4 rounded-2xl bg-gradient-to-br from-[#25F4EE]/12 via-[#19122B] to-[#9B5DE5]/18 border border-[#25F4EE]/35 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1899,18 +2510,32 @@ export const CreateScreen: React.FC<{
 
             <div className="flex items-center gap-4 p-4 rounded-2xl bg-black/40 border border-white/10">
               <div className="relative shrink-0">
-                <video
-                  key={selectedVideoUrl}
-                  src={selectedVideoUrl}
-                  poster={getGenreCoverUrl(genreKey)}
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className={`w-20 h-28 rounded-2xl object-cover border border-white/20 ${getFilterCssClass(filterPreset)}`}
-                />
+                {creationMode === 'carousel' && carouselSlides[0] ? (
+                  <img
+                    src={carouselSlides[0].imageUrl}
+                    alt="Carousel cover"
+                    referrerPolicy="no-referrer"
+                    className={`w-20 h-28 rounded-2xl object-cover border border-white/20 ${getFilterCssClass(filterPreset)}`}
+                  />
+                ) : (
+                  <video
+                    key={selectedVideoUrl}
+                    src={selectedVideoUrl}
+                    poster={getGenreCoverUrl(genreKey)}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className={`w-20 h-28 rounded-2xl object-cover border border-white/20 ${getFilterCssClass(filterPreset)}`}
+                  />
+                )}
                 {isTemporary && (
                   <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-[#FFD166] text-[#090612] text-[9px] font-black">
                     24H
+                  </span>
+                )}
+                {coverFrameLook !== 'Natural Frame' && (
+                  <span className="absolute bottom-1.5 inset-x-1 px-1 py-0.5 rounded bg-black/80 text-[8px] font-bold text-[#25F4EE] text-center truncate">
+                    {coverFrameLook}
                   </span>
                 )}
               </div>
@@ -1927,6 +2552,29 @@ export const CreateScreen: React.FC<{
                   placeholder={t.createCaptionPlaceholder}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-black/55 border border-white/15 text-sm text-white focus:outline-none focus:border-[#F23868]"
                 />
+              </div>
+            </div>
+
+            {/* Cover Frame Look Selector */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-white/80">
+                {t.createCoverFrameLabel}
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {COVER_FRAME_LOOKS.map((look) => (
+                  <button
+                    key={look}
+                    type="button"
+                    onClick={() => setCoverFrameLook(look)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
+                      coverFrameLook === look
+                        ? 'border-[#25F4EE] bg-[#25F4EE]/15 text-[#25F4EE]'
+                        : 'border-white/15 bg-black/40 text-white/75'
+                    }`}
+                  >
+                    {look}
+                  </button>
+                ))}
               </div>
             </div>
 

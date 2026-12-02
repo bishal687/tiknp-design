@@ -50,6 +50,17 @@ import {
 } from './screens/ProfileAndSettingsScreens';
 import { BackendCenterScreen } from './screens/BackendCenterScreen';
 import { AiStudioScreen } from './screens/AiStudioScreen';
+import { FrontendGapsProvider } from './context/FrontendGapsContext';
+import { StoryCreatorModal, StoryViewerModal } from './components/StoriesSuite';
+import { PlaylistDetailScreen } from './components/PlaylistSuite';
+import {
+  ContentAppealsScreen,
+  CreatorMarketplaceScreen,
+  CreatorMembershipsScreen,
+  CreatorSafetyCenterScreen,
+  DigitalWellbeingScreen,
+  OnboardingWizardScreen,
+} from './components/SafetyWellbeingAndEconomySuite';
 
 const TOP_LEVEL_ROUTES = new Set<AppRoute['name']>([
   'Home',
@@ -145,8 +156,11 @@ const AppShell: React.FC = () => {
           <AuthScreen
             onAuthenticated={() => navigate({ name: 'Home' })}
             onOpenBackendCenter={() => navigate({ name: 'BackendCenter' })}
+            onOpenOnboarding={() => navigate({ name: 'Onboarding' })}
           />
         );
+      case 'Onboarding':
+        return <OnboardingWizardScreen onDone={navigate} />;
       case 'Home':
         return (
           <FeedScreen
@@ -162,6 +176,9 @@ const AppShell: React.FC = () => {
             initialSoundId={currentRoute.initialSoundId}
             editPostId={currentRoute.editPostId}
             aiDraft={currentRoute.aiDraft}
+            initialMode={currentRoute.initialMode}
+            duetSourcePostId={currentRoute.duetSourcePostId}
+            initialChallengeTag={currentRoute.initialChallengeTag}
             onNavigate={navigate}
           />
         );
@@ -252,6 +269,24 @@ const AppShell: React.FC = () => {
             onNavigate={navigate}
           />
         );
+      case 'PlaylistDetail':
+        return (
+          <PlaylistDetailScreen
+            playlistId={currentRoute.playlistId}
+            onBack={goBack}
+            onNavigate={navigate}
+          />
+        );
+      case 'DigitalWellbeing':
+        return <DigitalWellbeingScreen onBack={goBack} />;
+      case 'CreatorSafety':
+        return <CreatorSafetyCenterScreen onBack={goBack} />;
+      case 'ContentAppeals':
+        return <ContentAppealsScreen onBack={goBack} />;
+      case 'CreatorMemberships':
+        return <CreatorMembershipsScreen onBack={goBack} />;
+      case 'CreatorMarketplace':
+        return <CreatorMarketplaceScreen onBack={goBack} />;
       case 'BackendCenter':
         return <BackendCenterScreen onBack={goBack} />;
     }
@@ -475,6 +510,8 @@ const AppShell: React.FC = () => {
         celebration={latestGiftCelebration}
         onDismiss={clearGiftCelebration}
       />
+      <StoryViewerModal />
+      <StoryCreatorModal />
       <OfflineIndicator label={tCopy.offlineBanner} />
     </div>
   );
@@ -495,9 +532,11 @@ const I18nProviderBridge: React.FC<{ children: React.ReactNode }> = ({ children 
 export function App() {
   return (
     <TikNpProvider>
-      <I18nProviderBridge>
-        <AppShell />
-      </I18nProviderBridge>
+      <FrontendGapsProvider>
+        <I18nProviderBridge>
+          <AppShell />
+        </I18nProviderBridge>
+      </FrontendGapsProvider>
     </TikNpProvider>
   );
 }

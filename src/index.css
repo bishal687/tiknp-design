@@ -102,6 +102,65 @@ body,
   font-variant-numeric: tabular-nums;
 }
 
+/* Elevation & Surface Hierarchy (Levels 0-5) + Consistent Focus Ring */
+:root,
+[data-theme="dark"] {
+  --surface-0: #090612;
+  --surface-1: #110c1e;
+  --surface-2: #18122b;
+  --surface-3: #211939;
+  --surface-4: rgba(20, 15, 36, 0.84);
+  --surface-5: #292045;
+}
+
+[data-theme="light"] {
+  --surface-0: #fff8fa;
+  --surface-1: #ffffff;
+  --surface-2: #fdf1f5;
+  --surface-3: #f8e4eb;
+  --surface-4: rgba(255, 255, 255, 0.9);
+  --surface-5: #ffffff;
+}
+
+[data-theme="pink"] {
+  --surface-0: #fdf8f1;
+  --surface-1: #fbf2e6;
+  --surface-2: #f5e8d8;
+  --surface-3: #eedbc5;
+  --surface-4: rgba(251, 242, 230, 0.9);
+  --surface-5: #fffaf3;
+}
+
+.tiknp-surface-0 { background-color: var(--surface-0); }
+.tiknp-surface-1 { background-color: var(--surface-1); border: 1px solid var(--border-color); }
+.tiknp-surface-2 { background-color: var(--surface-2); border: 1px solid var(--border-color); }
+.tiknp-surface-3 { background-color: var(--surface-3); border: 1px solid var(--border-color); }
+.tiknp-surface-4 { background-color: var(--surface-4); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--border-color); }
+.tiknp-surface-5 { background-color: var(--surface-5); border: 1px solid var(--border-color); box-shadow: 0 22px 48px -14px rgba(0,0,0,0.55); }
+
+.tiknp-page-container {
+  width: 100%;
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 1rem 1rem 6rem 1rem;
+}
+
+@media (min-width: 768px) {
+  .tiknp-page-container {
+    padding: 1.5rem 2rem 3rem 2rem;
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--secondary-accent);
+  outline-offset: 2px;
+}
+
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
@@ -393,8 +452,114 @@ body,
   transform: translateZ(6px);
 }
 
+/* ============================================================================
+   Creator Profile Card — 3D-Inspired Multi-Tier Elevation System
+   ============================================================================ */
+
+.creator-card-3d {
+  position: relative;
+  transform-style: preserve-3d;
+  background: linear-gradient(165deg, var(--surface-2) 0%, var(--surface-1) 58%, var(--bg-secondary) 100%);
+  border: 1px solid var(--border-color);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.28),
+    0 14px 28px -12px rgba(0, 0, 0, 0.58),
+    0 24px 44px -18px rgba(9, 6, 18, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.26);
+  transition: box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms ease;
+  will-change: transform;
+}
+
+.creator-card-3d:hover {
+  border-color: rgba(242, 56, 104, 0.45);
+  box-shadow:
+    0 6px 12px -4px rgba(0, 0, 0, 0.35),
+    0 22px 38px -12px rgba(242, 56, 104, 0.22),
+    0 10px 24px -10px rgba(37, 244, 238, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.28);
+}
+
+.creator-card-3d-hero {
+  position: relative;
+  transform-style: preserve-3d;
+  background: linear-gradient(170deg, var(--surface-2) 0%, var(--surface-1) 52%, var(--bg-secondary) 100%);
+  border: 1px solid var(--border-color);
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.3),
+    0 22px 46px -14px rgba(0, 0, 0, 0.65),
+    0 12px 32px -16px rgba(155, 93, 229, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.28);
+}
+
+.creator-plinth-3d {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border-color);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.creator-avatar-plinth-3d {
+  border-radius: 9999px;
+  padding: 3px;
+  background: linear-gradient(145deg, var(--surface-3), var(--surface-1));
+  box-shadow:
+    0 12px 24px -6px rgba(0, 0, 0, 0.62),
+    0 0 0 1px var(--border-color),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: translateZ(14px);
+}
+
+.verified-badge-3d {
+  box-shadow:
+    0 3px 8px -2px rgba(37, 244, 238, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(9, 6, 18, 0.2);
+}
+
+[data-theme="light"] .creator-card-3d,
+[data-theme="pink"] .creator-card-3d,
+[data-theme="light"] .creator-card-3d-hero,
+[data-theme="pink"] .creator-card-3d-hero {
+  box-shadow:
+    0 2px 6px rgba(33, 19, 26, 0.06),
+    0 14px 28px -12px rgba(33, 19, 26, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -2px 0 rgba(33, 19, 26, 0.06);
+}
+
+[data-theme="light"] .creator-card-3d:hover,
+[data-theme="pink"] .creator-card-3d:hover {
+  box-shadow:
+    0 6px 14px -4px rgba(33, 19, 26, 0.1),
+    0 22px 36px -12px rgba(232, 106, 146, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -2px 0 rgba(33, 19, 26, 0.08);
+}
+
+[data-theme="light"] .creator-plinth-3d,
+[data-theme="pink"] .creator-plinth-3d {
+  box-shadow:
+    inset 0 2px 5px rgba(33, 19, 26, 0.07),
+    0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+[data-theme="light"] .creator-avatar-plinth-3d,
+[data-theme="pink"] .creator-avatar-plinth-3d {
+  box-shadow:
+    0 10px 20px -6px rgba(33, 19, 26, 0.22),
+    0 0 0 1px var(--border-color),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card-3d:hover,
+  .creator-card-3d:hover,
   .btn-3d:hover:not(:disabled),
   .btn-3d:active:not(:disabled) {
     transform: none;

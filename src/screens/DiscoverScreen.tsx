@@ -8,6 +8,7 @@ import {
   Flame,
   Hash,
   Heart,
+  ListVideo,
   MessageCircle,
   Music,
   Play,
@@ -16,6 +17,7 @@ import {
   Share2,
   Sparkles,
   Trash2,
+  Trophy,
   Users,
   Video,
   WifiOff,
@@ -49,18 +51,29 @@ import {
   TikNpVideoPlayer,
   VerifiedBadge,
 } from '../components/CommonComponents';
+import { CreatorCard } from '../components/creator/CreatorCard';
 import { CommentsBottomSheet, SendCoinsBottomSheet } from '../components/ModalsAndSheets';
 import { ShareSheetModal, ShareTargetPayload } from '../components/ShareSheetModal';
+import { StoriesTray } from '../components/StoriesSuite';
+import { AddToPlaylistModal, PlaylistsGridSection } from '../components/PlaylistSuite';
+import { ChallengeDetailModal, TrendingRadarPanel } from '../components/TrendingAndChallengesSuite';
+import { PREVIEW_CHALLENGES } from '../data/previewFixtures';
+import { ChallengeCampaign } from '../types/frontendGaps';
+import { useFrontendGaps } from '../context/FrontendGapsContext';
 
 const GENRE_CHIPS = ['All', 'Travel', 'Food', 'Music', 'Comedy', 'Gaming', 'Technology', 'Sports', 'Fashion'];
 
-const SEARCH_TABS: { id: SearchTab; label: string }[] = [
+type DiscoverTab = SearchTab | 'playlists' | 'challenges';
+
+const SEARCH_TABS: { id: DiscoverTab; label: string }[] = [
   { id: 'top', label: 'Top' },
   { id: 'creators', label: 'Creators' },
   { id: 'music', label: 'Music' },
   { id: 'videos', label: 'Videos' },
   { id: 'hashtags', label: 'Hashtags' },
   { id: 'live', label: 'LIVE' },
+  { id: 'playlists', label: 'Playlists' },
+  { id: 'challenges', label: 'Challenges' },
 ];
 
 export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
@@ -72,10 +85,12 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
 
   const [query, setQuery] = useState('');
   const [searchHistory, setSearchHistory] = useState<string[]>(() => loadSearchHistory());
-  const [activeTab, setActiveTab] = useState<SearchTab>('top');
+  const [activeTab, setActiveTab] = useState<DiscoverTab>('top');
   const [selectedGenre, setSelectedGenre] = useState('All');
   const [genderFilter, setGenderFilter] = useState<'all' | CreatorGender>('all');
   const [sortBy, setSortBy] = useState<'relevance' | 'popular' | 'recent'>('relevance');
+  const [activeChallenge, setActiveChallenge] = useState<ChallengeCampaign | null>(null);
+  const { playlists } = useFrontendGaps();
 
   useEffect(() => {
     if (isOnline && publishedPosts.length > 0) {
@@ -110,14 +125,34 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
     [query, selectedGenre, genderFilter, sortBy, state.creators, isOnline, offlineVideos, publishedPosts, state.liveSessions]
   );
 
+  const matchingChallenges = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return PREVIEW_CHALLENGES.filter(
+      (c) =>
+        !q ||
+        c.title.toLowerCase().includes(q) ||
+        c.hashtag.toLowerCase().includes(q) ||
+        c.subtitle.toLowerCase().includes(q)
+    );
+  }, [query]);
+
+  const matchingPlaylistsCount = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return playlists.filter(
+      (p) => !q || p.title.toLowerCase().includes(q) || p.description.toLowerCase().includes(q)
+    ).length;
+  }, [playlists, query]);
+
   const totalHits =
     searchResults.creators.length +
     searchResults.music.length +
     searchResults.videos.length +
     searchResults.hashtags.length +
-    searchResults.live.length;
+    searchResults.live.length +
+    matchingChallenges.length +
+    matchingPlaylistsCount;
 
-  const showSection = (section: Exclude<SearchTab, 'top'>) =>
+  const showSection = (section: Exclude<DiscoverTab, 'top'>) =>
     activeTab === 'top' || activeTab === section;
 
   return (
@@ -265,6 +300,16 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           </div>
         </div>
 
+        {/* Stories Tray on Discover */}
+        <div className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+          <StoriesTray />
+        </div>
+
+        {/* Nepal 7-Province Trending Radar */}
+        {!query.trim() && activeTab === 'top' && (
+          <TrendingRadarPanel onNavigate={onNavigate} />
+        )}
+
         {/* TikTok-style Search Entity Tabs */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
           {SEARCH_TABS.map((tabItem) => {
@@ -279,7 +324,11 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                       ? searchResults.videos.length
                       : tabItem.id === 'hashtags'
                         ? searchResults.hashtags.length
-                        : searchResults.live.length;
+                        : tabItem.id === 'playlists'
+                          ? matchingPlaylistsCount
+                          : tabItem.id === 'challenges'
+                            ? matchingChallenges.length
+                            : searchResults.live.length;
             const active = activeTab === tabItem.id;
             const tabLabel =
               tabItem.id === 'top'
@@ -292,7 +341,11 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                       ? t.discoverTabVideos
                       : tabItem.id === 'hashtags'
                         ? t.discoverTabHashtags
-                        : t.discoverTabLive;
+                        : tabItem.id === 'playlists'
+                          ? t.playlistsTabLabel
+                          : tabItem.id === 'challenges'
+                            ? t.challengesTitle
+                            : t.discoverTabLive;
             return (
               <button
                 key={tabItem.id}
@@ -472,45 +525,16 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
               <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                 <Users size={16} className="text-[#25F4EE]" /> {t.discoverTabCreators}
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {searchResults.creators.map(({ item: c, matchReason }) => (
-                  <div
+                  <CreatorCard
                     key={c.id}
-                    className="p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] card-3d flex items-center justify-between gap-3"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onNavigate({ name: 'UserProfile', creatorId: c.id })}
-                      className="flex items-center gap-3 min-w-0 text-left cursor-pointer"
-                    >
-                      <CreatorAvatar displayName={c.displayName} size={46} isLive={c.isLiveNow} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1">
-                          <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
-                            {c.displayName}
-                          </span>
-                          {c.verified && <VerifiedBadge size={13} />}
-                        </div>
-                        <div className="text-xs text-[var(--text-secondary)] truncate">
-                          @{c.username} · {matchReason}
-                        </div>
-                        <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
-                          {formatCompactCount(c.followersCount)} {t.followers} · {c.location}
-                        </div>
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleFollow(c.id)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
-                        c.isFollowing
-                          ? 'bg-[var(--bg-tertiary)] border border-[var(--border-color)] text-[var(--text-primary)]'
-                          : 'bg-[var(--accent)] text-white btn-3d'
-                      }`}
-                    >
-                      {c.isFollowing ? t.following : t.follow}
-                    </button>
-                  </div>
+                    creator={c}
+                    variant="card"
+                    subtitleReason={matchReason}
+                    onOpenProfile={() => onNavigate({ name: 'UserProfile', creatorId: c.id })}
+                    onToggleFollow={toggleFollow}
+                  />
                 ))}
               </div>
             </section>
@@ -634,8 +658,60 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
               )}
             </section>
           )}
+          {/* Challenges & Community Campaigns */}
+          {showSection('challenges') && matchingChallenges.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <Trophy size={16} className="text-[#FFD166]" /> {t.challengesTitle}
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {matchingChallenges.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => setActiveChallenge(ch)}
+                    className="p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#FFD166] text-left space-y-2 card-3d cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-extrabold text-[#25F4EE]">{ch.hashtag}</span>
+                      <span className="text-[var(--text-secondary)]">{ch.endsInLabel}</span>
+                    </div>
+                    <div className="font-display text-sm font-extrabold">{ch.title}</div>
+                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{ch.subtitle}</p>
+                    <div className="flex items-center justify-between text-[11px] font-mono-num text-[#FFD166]">
+                      <span>{ch.prizePoolLabel}</span>
+                      <span>{formatCompactCount(ch.entriesCount)} entries</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Playlists Section */}
+          {showSection('playlists') && (
+            <section className="space-y-3">
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                <ListVideo size={16} className="text-[#25F4EE]" /> {t.playlistsTitle}
+              </h2>
+              <PlaylistsGridSection onNavigate={onNavigate} />
+            </section>
+          )}
         </>
       )}
+
+      <ChallengeDetailModal
+        challenge={activeChallenge}
+        onClose={() => setActiveChallenge(null)}
+        onOpenPost={(postId) => {
+          setActiveChallenge(null);
+          onNavigate({ name: 'VideoDetail', postId });
+        }}
+        onJoinChallenge={(ch) => {
+          setActiveChallenge(null);
+          onNavigate({ name: 'Create', initialMode: 'short', initialChallengeTag: ch.hashtag });
+        }}
+      />
     </div>
   );
 };
@@ -812,12 +888,14 @@ export const VideoDetailScreen: React.FC<{
   onBack: () => void;
   onNavigate: (route: AppRoute) => void;
 }> = ({ postId, onBack, onNavigate }) => {
-  const { state, toggleLike, toggleSave } = useTikNp();
+  const { state, toggleLike, toggleSave, toggleFollow } = useTikNp();
   const { t } = useTikNpI18n();
   const post = state.posts.find((p) => p.id === postId);
+  const postCreator = post ? state.creators.find((c) => c.id === post.creatorId) : undefined;
   const [isMuted, setIsMuted] = useState(false);
   const [showComments, setShowComments] = useState(false);
   const [showGift, setShowGift] = useState(false);
+  const [showAddPlaylist, setShowAddPlaylist] = useState(false);
   const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
 
   if (!post) {
@@ -863,38 +941,53 @@ export const VideoDetailScreen: React.FC<{
         </div>
 
         <div className="rounded-3xl bg-[var(--bg-secondary)] glass-3d border border-[var(--border-color)] p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => onNavigate({ name: 'UserProfile', creatorId: post.creatorId })}
-              className="flex items-center gap-3 text-left cursor-pointer"
-            >
-              <CreatorAvatar displayName={post.creatorDisplayName} size={46} />
-              <div>
-                <div className="flex items-center gap-1.5 font-display font-bold text-base text-[var(--text-primary)]">
-                  <span>{post.creatorDisplayName}</span>
-                  {post.creatorVerified && <VerifiedBadge size={14} />}
-                </div>
-                <div className="text-xs text-[var(--text-secondary)]">
-                  @{post.creatorUsername} • {post.createdAtLabel}
-                </div>
+          {postCreator && post.creatorId !== MY_USER_ID ? (
+            <div className="space-y-2">
+              <CreatorCard
+                creator={postCreator}
+                variant="compact"
+                onOpenProfile={() => onNavigate({ name: 'UserProfile', creatorId: postCreator.id })}
+                onToggleFollow={toggleFollow}
+              />
+              <div className="flex items-center justify-between text-xs text-[var(--text-secondary)] px-1">
+                <span>{post.createdAtLabel}</span>
+                <span>{post.visibility}</span>
               </div>
-            </button>
-            <div className="flex items-center gap-2">
-              {post.creatorId === MY_USER_ID && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ name: 'Create', editPostId: post.id })}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold hover:bg-[#25F4EE]/25 transition-colors cursor-pointer"
-                >
-                  <Edit3 size={14} /> {t.editVideoBtn}
-                </button>
-              )}
-              <span className="text-xs font-semibold text-[var(--text-secondary)]">
-                {post.visibility}
-              </span>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => onNavigate({ name: 'UserProfile', creatorId: post.creatorId })}
+                className="flex items-center gap-3 text-left cursor-pointer"
+              >
+                <CreatorAvatar displayName={post.creatorDisplayName} size={46} />
+                <div>
+                  <div className="flex items-center gap-1.5 font-display font-bold text-base text-[var(--text-primary)]">
+                    <span>{post.creatorDisplayName}</span>
+                    {post.creatorVerified && <VerifiedBadge size={14} />}
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    @{post.creatorUsername} • {post.createdAtLabel}
+                  </div>
+                </div>
+              </button>
+              <div className="flex items-center gap-2">
+                {post.creatorId === MY_USER_ID && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate({ name: 'Create', editPostId: post.id })}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold hover:bg-[#25F4EE]/25 transition-colors cursor-pointer"
+                  >
+                    <Edit3 size={14} /> {t.editVideoBtn}
+                  </button>
+                )}
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                  {post.visibility}
+                </span>
+              </div>
+            </div>
+          )}
 
           <p className="text-sm text-[var(--text-primary)] leading-relaxed">{post.caption}</p>
 
@@ -981,6 +1074,23 @@ export const VideoDetailScreen: React.FC<{
           >
             {formatT(t.videoSendGiftTo, { username: post.creatorUsername })}
           </button>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'Create', initialMode: 'duet', duetSourcePostId: post.id })}
+              className="py-2.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Users size={14} className="text-[#B388FF]" /> {t.duetModeLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddPlaylist(true)}
+              className="py-2.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ListVideo size={14} className="text-[#25F4EE]" /> {t.playlistsAddBtn}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -995,6 +1105,10 @@ export const VideoDetailScreen: React.FC<{
         defaultTier="short_feed"
         onClose={() => setShowGift(false)}
         onNavigateWallet={() => onNavigate({ name: 'Wallet' })}
+      />
+      <AddToPlaylistModal
+        post={showAddPlaylist ? post : null}
+        onClose={() => setShowAddPlaylist(false)}
       />
       <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
     </div>

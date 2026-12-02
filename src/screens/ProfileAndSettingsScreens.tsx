@@ -7,38 +7,48 @@ import {
   BarChart3,
   BatteryCharging,
   Bookmark,
+  ChevronRight,
   Clapperboard,
   Clock,
+  Crown,
   Download,
   Edit3,
   ExternalLink,
   Eye,
   Film,
-  Gift,
   Globe,
   Heart,
   HelpCircle,
   Languages,
+  ListVideo,
   Lock,
   LogOut,
   MapPin,
-  MessageCircle,
+  Moon,
   PauseCircle,
   Play,
+  Radio,
+  Repeat2,
   RotateCcw,
   Send,
   Settings,
   Share2,
   ShieldBan,
+  ShieldCheck,
+  Sliders,
   Sparkles,
+  Swords,
   Trash2,
+  Trophy,
   UserCheck,
-  Vibrate,
   Video,
+  Vibrate,
   Volume2,
   Wallet,
   X,
   Youtube,
+  Briefcase,
+  Compass,
 } from 'lucide-react';
 import { AppRoute } from '../types/tiknp';
 import {
@@ -49,14 +59,15 @@ import {
   resolveGiftCategory,
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
+import { useFrontendGaps } from '../context/FrontendGapsContext';
 import {
   Coin3DBadge,
   CreatorAvatar,
   LivePulseBadge,
   ThemeSelectorRow,
   TikNpEmptyState,
-  VerifiedBadge,
 } from '../components/CommonComponents';
+import { CreatorCard } from '../components/creator/CreatorCard';
 import {
   ConnectionsBottomSheet,
   HelpGuidelinesDialog,
@@ -66,6 +77,9 @@ import {
 import { ShareSheetModal, ShareTargetPayload } from '../components/ShareSheetModal';
 import { CreatorInsightsD3 } from '../components/CreatorInsightsD3';
 import { PWAInstallButton } from '../components/PWAComponents';
+import { PlaylistsGridSection } from '../components/PlaylistSuite';
+import { FeedPersonalizationModal } from '../components/SafetyWellbeingAndEconomySuite';
+import { TikNpStatusBanner } from '../components/DesignSystem';
 import { triggerHaptic, usePowerEfficiency } from '../services/tiknpEffects';
 import { formatT, translateCategory, useTikNpI18n } from '../i18n/translations';
 
@@ -90,9 +104,12 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
     deletePost,
     publishOrSavePost,
   } = useTikNp();
+  const { repostedPostIds, playlists, stories, openStoryViewer } = useFrontendGaps();
   const { t } = useTikNpI18n();
 
-  const [tab, setTab] = useState<'videos' | 'drafts' | 'saved' | 'liked'>('videos');
+  const [tab, setTab] = useState<
+    'videos' | 'drafts' | 'saved' | 'liked' | 'reposts' | 'playlists' | 'live_history' | 'badges'
+  >('videos');
   const [showEditModal, setShowEditModal] = useState(false);
   const [showConnections, setShowConnections] = useState(false);
   const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
@@ -115,6 +132,16 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
     [myPublishedPosts]
   );
 
+  const repostedPosts = useMemo(
+    () => state.posts.filter((p) => !p.isDraft && repostedPostIds.includes(p.id)),
+    [state.posts, repostedPostIds]
+  );
+
+  const highlightAndArchivedStories = useMemo(
+    () => stories.filter((s) => s.isHighlighted || s.isArchived),
+    [stories]
+  );
+
   const activePosts =
     tab === 'videos'
       ? myPublishedPosts
@@ -122,7 +149,11 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
         ? draftPosts
         : tab === 'saved'
           ? savedPosts
-          : likedPosts;
+          : tab === 'liked'
+            ? likedPosts
+            : tab === 'reposts'
+              ? repostedPosts
+              : [];
 
   const openEdit = () => {
     setEditName(preferences.myDisplayName);
@@ -174,84 +205,104 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
         </div>
       </div>
 
-      {/* Identity Card */}
-      <div className="p-6 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col items-center text-center space-y-3 card-3d scene-3d">
-        <CreatorAvatar displayName={preferences.myDisplayName} size={84} />
-        <div>
-          <h2 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
-            {preferences.myDisplayName}
-          </h2>
-          <div className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] mt-0.5">
-            <MapPin size={12} /> {preferences.myLocation}
-          </div>
-        </div>
-        <p className="text-sm text-[var(--text-secondary)] max-w-md">{preferences.myBio}</p>
-
-        {/* Clickable Social Links */}
-        {(preferences.myFacebookUrl || preferences.myYoutubeUrl || preferences.myWebsiteUrl) && (
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-            {ensureSafeHttpUrl(preferences.myFacebookUrl) && (
-              <a
-                href={ensureSafeHttpUrl(preferences.myFacebookUrl)!}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1877F2]/15 border border-[#1877F2]/35 text-[11px] font-bold text-[#60A5FA] hover:opacity-85"
-              >
-                📘 {t.socialFacebook} <ExternalLink size={10} />
-              </a>
-            )}
-            {ensureSafeHttpUrl(preferences.myYoutubeUrl) && (
-              <a
-                href={ensureSafeHttpUrl(preferences.myYoutubeUrl)!}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/35 text-[11px] font-bold text-[#F87171] hover:opacity-85"
-              >
-                <Youtube size={12} /> {t.socialYouTube} <ExternalLink size={10} />
-              </a>
-            )}
-            {ensureSafeHttpUrl(preferences.myWebsiteUrl) && (
-              <a
-                href={ensureSafeHttpUrl(preferences.myWebsiteUrl)!}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/35 text-[11px] font-bold text-[#25F4EE] hover:opacity-85"
-              >
-                <Globe size={11} /> {t.socialWebsite} <ExternalLink size={10} />
-              </a>
-            )}
-          </div>
-        )}
-
-        {/* Stats */}
-        <div className="flex items-center justify-center gap-4 sm:gap-7 py-2">
-          <button
-            type="button"
-            onClick={() => setShowConnections(true)}
-            className="text-center cursor-pointer"
+      {/* Identity Card — 3D Elevation System */}
+      <div className="scene-3d">
+        <div className="creator-card-3d-hero rounded-3xl overflow-hidden">
+          <div
+            className="relative h-24 sm:h-28 w-full overflow-hidden"
+            style={{
+              background:
+                'linear-gradient(135deg, rgba(242,56,104,0.26), rgba(155,93,229,0.26), rgba(37,244,238,0.16))',
+            }}
           >
-            <div className="font-display font-mono-num text-lg font-extrabold text-[var(--text-primary)]">
-              {followingCount}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)]">{t.following}</div>
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowConnections(true)}
-            className="text-center cursor-pointer"
-          >
-            <div className="font-display font-mono-num text-lg font-extrabold text-[var(--text-primary)]">
-              4.2K
-            </div>
-            <div className="text-xs text-[var(--text-secondary)]">{t.followers}</div>
-          </button>
-          <div className="text-center">
-            <div className="font-display font-mono-num text-lg font-extrabold text-[var(--text-primary)]">
-              {formatCompactCount(totalLikes)}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)]">{t.feedLike}</div>
+            <img
+              src={getGenreCoverUrl('travel')}
+              alt={preferences.myDisplayName}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover opacity-45"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/30 to-[var(--surface-1)]" />
           </div>
-        </div>
+
+          <div className="px-5 sm:px-7 pb-6 -mt-11 relative z-10 flex flex-col items-center text-center space-y-3.5">
+            <div className="creator-avatar-plinth-3d">
+              <CreatorAvatar displayName={preferences.myDisplayName} size={84} />
+            </div>
+            <div>
+              <h2 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
+                {preferences.myDisplayName}
+              </h2>
+              <div className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] mt-0.5">
+                <MapPin size={12} /> @{preferences.myUsername} · {preferences.myLocation}
+              </div>
+            </div>
+            <p className="text-sm text-[var(--text-secondary)] max-w-md">{preferences.myBio}</p>
+
+            {/* Clickable Social Links */}
+            {(preferences.myFacebookUrl || preferences.myYoutubeUrl || preferences.myWebsiteUrl) && (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+                {ensureSafeHttpUrl(preferences.myFacebookUrl) && (
+                  <a
+                    href={ensureSafeHttpUrl(preferences.myFacebookUrl)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1877F2]/15 border border-[#1877F2]/35 text-[11px] font-bold text-[#60A5FA] hover:opacity-85"
+                  >
+                    📘 {t.socialFacebook} <ExternalLink size={10} />
+                  </a>
+                )}
+                {ensureSafeHttpUrl(preferences.myYoutubeUrl) && (
+                  <a
+                    href={ensureSafeHttpUrl(preferences.myYoutubeUrl)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/35 text-[11px] font-bold text-[#F87171] hover:opacity-85"
+                  >
+                    <Youtube size={12} /> {t.socialYouTube} <ExternalLink size={10} />
+                  </a>
+                )}
+                {ensureSafeHttpUrl(preferences.myWebsiteUrl) && (
+                  <a
+                    href={ensureSafeHttpUrl(preferences.myWebsiteUrl)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/35 text-[11px] font-bold text-[#25F4EE] hover:opacity-85"
+                  >
+                    <Globe size={11} /> {t.socialWebsite} <ExternalLink size={10} />
+                  </a>
+                )}
+              </div>
+            )}
+
+            {/* Quick Stats 3D Stepped Plinth */}
+            <div className="creator-plinth-3d w-full max-w-md rounded-2xl grid grid-cols-3 divide-x divide-[var(--border-color)] py-3 px-2">
+              <button
+                type="button"
+                onClick={() => setShowConnections(true)}
+                className="text-center cursor-pointer px-2"
+              >
+                <div className="font-display font-mono-num text-lg font-extrabold text-[var(--text-primary)]">
+                  {followingCount}
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)]">{t.following}</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowConnections(true)}
+                className="text-center cursor-pointer px-2"
+              >
+                <div className="font-display font-mono-num text-lg font-extrabold text-[var(--accent)]">
+                  4.2K
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)]">{t.followers}</div>
+              </button>
+              <div className="text-center px-2">
+                <div className="font-display font-mono-num text-lg font-extrabold text-[var(--secondary-accent)]">
+                  {formatCompactCount(totalLikes)}
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)]">{t.notifCatLikes}</div>
+              </div>
+            </div>
 
         <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
@@ -285,35 +336,243 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
             <Video size={13} /> {t.createShortTitle}
           </button>
         </div>
+          </div>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div className="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+      {/* Profile Navigation Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
         {[
-          { id: 'videos' as const, shortLabel: t.profilePostsTab, label: `${t.profilePostsTab} (${myPublishedPosts.length})`, icon: <Film size={13} /> },
-          { id: 'drafts' as const, shortLabel: t.profileDraftsTab, label: `${t.profileDraftsTab} (${draftPosts.length})`, icon: <Edit3 size={13} /> },
-          { id: 'saved' as const, shortLabel: t.profileSavedTab, label: `${t.profileSavedTab} (${savedPosts.length})`, icon: <Bookmark size={13} /> },
-          { id: 'liked' as const, shortLabel: t.profileLikedTab, label: `${t.profileLikedTab} (${likedPosts.length})`, icon: <Heart size={13} /> },
+          { id: 'videos' as const, label: `${t.profilePostsTab} (${myPublishedPosts.length})`, icon: <Film size={13} /> },
+          { id: 'drafts' as const, label: `${t.profileDraftsTab} (${draftPosts.length})`, icon: <Edit3 size={13} /> },
+          { id: 'saved' as const, label: `${t.profileSavedTab} (${savedPosts.length})`, icon: <Bookmark size={13} /> },
+          { id: 'liked' as const, label: `${t.profileLikedTab} (${likedPosts.length})`, icon: <Heart size={13} /> },
+          { id: 'reposts' as const, label: `${t.profileTabReposts} (${repostedPosts.length})`, icon: <Repeat2 size={13} /> },
+          { id: 'playlists' as const, label: `${t.playlistsTabLabel} (${playlists.length})`, icon: <ListVideo size={13} /> },
+          { id: 'live_history' as const, label: t.profileTabLiveHistory, icon: <Radio size={13} /> },
+          { id: 'badges' as const, label: t.profileTabBadges, icon: <Trophy size={13} /> },
         ].map((tabItem) => (
           <button
             key={tabItem.id}
             type="button"
             onClick={() => setTab(tabItem.id)}
-            className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer ${
+            className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               tab === tabItem.id
                 ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow-[0_0_12px_rgba(242,56,104,0.4)]'
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             {tabItem.icon}
-            <span className="hidden sm:inline">{tabItem.label}</span>
-            <span className="sm:hidden">{tabItem.shortLabel}</span>
+            <span>{tabItem.label}</span>
           </button>
         ))}
       </div>
 
-      {/* Video Grid */}
-      {activePosts.length === 0 ? (
+      {/* Tab Content */}
+      {tab === 'playlists' ? (
+        <div className="space-y-4">
+          <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
+          <PlaylistsGridSection
+            username={preferences.myUsername}
+            allowCreate
+            onNavigate={onNavigate}
+          />
+        </div>
+      ) : tab === 'live_history' ? (
+        <div className="space-y-5">
+          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Swords size={16} className="text-[#F23868]" />
+                <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
+                  {t.profileTabLiveHistory} ({state.pkBattleHistory.length})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate({ name: 'AiStudio', initialTab: 'live-to-short' })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold cursor-pointer"
+              >
+                <Sparkles size={12} /> {t.aiLiveToShortCta}
+              </button>
+            </div>
+
+            {state.pkBattleHistory.length === 0 ? (
+              <TikNpEmptyState
+                title={t.profileTabLiveHistory}
+                subtitle={t.profilePostsEmptySub}
+                actionLabel={t.liveHub}
+                onAction={() => onNavigate({ name: 'LiveDiscovery' })}
+              />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {state.pkBattleHistory.map((pk) => {
+                  const hostWon = pk.winnerSide === 'host';
+                  return (
+                    <div
+                      key={pk.id}
+                      className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[var(--text-primary)] truncate">
+                          @{pk.hostUsername} vs @{pk.opponentUsername}
+                        </span>
+                        <span
+                          className={`text-[11px] font-extrabold shrink-0 ${
+                            hostWon ? 'text-[#22C55E]' : pk.winnerSide === 'draw' ? 'text-[#FFD166]' : 'text-[#F23868]'
+                          }`}
+                        >
+                          {hostWon ? 'WIN' : pk.winnerSide === 'draw' ? 'DRAW' : 'CHALLENGER'}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs font-mono-num text-[var(--text-secondary)]">
+                        <span>
+                          {pk.hostScore.toLocaleString()} — {pk.opponentScore.toLocaleString()}
+                        </span>
+                        <span className="text-[#FFD166] font-bold">
+                          🪙 {pk.totalCoins.toLocaleString()}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)] flex items-center justify-between">
+                        <span>Top: @{pk.topContributor}</span>
+                        <span>{Math.round(pk.durationSec / 60)}m</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
+                {t.storiesHighlightsTitle} ({highlightAndArchivedStories.length})
+              </h3>
+              <span className="text-[11px] text-[var(--text-secondary)]">{t.previewOnlyLabel}</span>
+            </div>
+            {highlightAndArchivedStories.length === 0 ? (
+              <p className="text-xs text-[var(--text-secondary)]">{t.storiesViewersEmpty}</p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {highlightAndArchivedStories.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => openStoryViewer(st.id)}
+                    className={`relative aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border-color)] p-3 flex flex-col justify-between text-left cursor-pointer ${st.gradientClass}`}
+                  >
+                    <span className="text-[10px] font-bold text-white/90">
+                      {st.isHighlighted ? t.storiesHighlighted : t.storiesArchived}
+                    </span>
+                    <div className="text-white space-y-0.5">
+                      <div className="text-xs font-extrabold line-clamp-2">
+                        {st.textSticker || st.highlightTitle || `@${st.creatorUsername}`}
+                      </div>
+                      <div className="text-[10px] text-white/75">{st.createdAtLabel}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : tab === 'badges' ? (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[
+              {
+                title: t.profileBadgeEarlyCreator,
+                earned: true,
+                detail: `${myPublishedPosts.length} shorts published · Nepal Creator`,
+                icon: <Award size={18} className="text-[#FFD166]" />,
+              },
+              {
+                title: t.profileBadgePkChallenger,
+                earned: state.pkBattleHistory.length > 0,
+                detail: `${state.pkBattleHistory.length} PK arena matches logged`,
+                icon: <Swords size={18} className="text-[#F23868]" />,
+              },
+              {
+                title: t.profileBadgeAiStudio,
+                earned: myPublishedPosts.some((p) => Boolean(p.filterPreset || p.textOverlay)),
+                detail: 'Used AI filters, overlays, or bilingual captions',
+                icon: <Sparkles size={18} className="text-[#25F4EE]" />,
+              },
+              {
+                title: t.profileBadgeSafeHost,
+                earned: !preferences.isGuest,
+                detail: 'Verified account safety & creator care active',
+                icon: <ShieldCheck size={18} className="text-[#22C55E]" />,
+              },
+            ].map((badge) => (
+              <div
+                key={badge.title}
+                className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-start gap-3"
+              >
+                <div className="w-10 h-10 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center shrink-0">
+                  {badge.icon}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-[var(--text-primary)] truncate">
+                      {badge.title}
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold shrink-0 ${
+                        badge.earned ? 'text-[#22C55E]' : 'text-[var(--text-secondary)]'
+                      }`}
+                    >
+                      {badge.earned ? '✓ Earned' : 'In Progress'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--text-secondary)] mt-0.5">{badge.detail}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'CreatorMemberships' })}
+              className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#FFD166] flex items-center justify-between gap-3 text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Crown size={18} className="text-[#FFD166] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate">
+                    {t.membershipsTitle}
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)] truncate">
+                    {t.membershipsSub}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={16} className="text-[var(--text-secondary)] shrink-0" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'CreatorMarketplace' })}
+              className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#25F4EE] flex items-center justify-between gap-3 text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Briefcase size={18} className="text-[#25F4EE] shrink-0" />
+                <div className="min-w-0">
+                  <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate">
+                    {t.marketplaceTitle}
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)] truncate">
+                    {t.marketplaceSub}
+                  </div>
+                </div>
+              </div>
+              <ChevronRight size={16} className="text-[var(--text-secondary)] shrink-0" />
+            </button>
+          </div>
+        </div>
+      ) : activePosts.length === 0 ? (
         <TikNpEmptyState
           title={t.profileNoPosts}
           subtitle={tab === 'drafts' ? t.profileDraftsEmptySub : t.profilePostsEmptySub}
@@ -346,6 +605,11 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                   {post.isTemporary && (
                     <span className="px-1.5 py-0.5 rounded-full bg-[#FFD166] text-[#090612] text-[9px] font-black inline-flex items-center gap-0.5">
                       <Clock size={9} /> 24h
+                    </span>
+                  )}
+                  {tab === 'reposts' && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#25F4EE] text-[#090612] text-[9px] font-black inline-flex items-center gap-0.5">
+                      <Repeat2 size={9} /> {t.feedRepostedLabel}
                     </span>
                   )}
                 </div>
@@ -648,157 +912,90 @@ export const UserProfileScreen: React.FC<{
         </div>
       </div>
 
-      <div className="p-6 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col items-center text-center space-y-3 card-3d scene-3d">
-        <CreatorAvatar
-          displayName={creator.displayName}
-          size={86}
-          isLive={creator.isLiveNow}
-          genreKey={creator.genreKey}
-        />
-        <div>
-          <div className="flex items-center justify-center gap-1.5">
-            <h1 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
-              {creator.displayName}
-            </h1>
-            {creator.verified && <VerifiedBadge size={16} />}
-          </div>
-          <div className="text-xs text-[var(--text-secondary)]">
-            @{creator.username} • {creator.location}
-          </div>
-          <div className="flex items-center justify-center gap-1.5 mt-1.5 flex-wrap">
-            <span
-              className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                creator.gender === 'female'
-                  ? 'bg-[#F23868]/15 text-[#FF7AA2] border border-[#F23868]/35'
-                  : 'bg-[#25F4EE]/15 text-[#25F4EE] border border-[#25F4EE]/35'
-              }`}
+      <CreatorCard
+        creator={creator}
+        variant="hero"
+        onToggleFollow={toggleFollow}
+        onMessage={() => {
+          const conv = openOrCreateConversation(creator);
+          onNavigate({ name: 'ChatThread', conversationId: conv.id });
+        }}
+        onSendGift={() => setShowGift(true)}
+        socialLinks={
+          (creator.facebookUrl || creator.youtubeUrl || creator.websiteUrl) ? (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+              {ensureSafeHttpUrl(creator.facebookUrl) && (
+                <a
+                  href={ensureSafeHttpUrl(creator.facebookUrl)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1877F2]/15 border border-[#1877F2]/35 text-[11px] font-bold text-[#60A5FA]"
+                >
+                  📘 {t.socialFacebook} <ExternalLink size={10} />
+                </a>
+              )}
+              {ensureSafeHttpUrl(creator.youtubeUrl) && (
+                <a
+                  href={ensureSafeHttpUrl(creator.youtubeUrl)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/35 text-[11px] font-bold text-[#F87171]"
+                >
+                  <Youtube size={12} /> {t.socialYouTube} <ExternalLink size={10} />
+                </a>
+              )}
+              {ensureSafeHttpUrl(creator.websiteUrl) && (
+                <a
+                  href={ensureSafeHttpUrl(creator.websiteUrl)!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/35 text-[11px] font-bold text-[#25F4EE]"
+                >
+                  <Globe size={11} /> {t.socialWebsite} <ExternalLink size={10} />
+                </a>
+              )}
+            </div>
+          ) : undefined
+        }
+        extraActions={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('button3d', preferences.hapticsEnabled);
+                setShareTarget({
+                  kind: 'profile',
+                  id: creator.id,
+                  title: `${creator.displayName} (@${creator.username})`,
+                  subtitle: creator.bio,
+                  shareUrl: `https://tiknp.app/@${creator.username}`,
+                });
+              }}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[var(--surface-2)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] whitespace-nowrap cursor-pointer transition-colors"
             >
-              {creator.gender === 'female'
-                ? t.sendGiftGenderFemale
-                : creator.gender === 'duo'
-                  ? t.sendGiftGenderDuo
-                  : t.sendGiftGenderMale}
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-[10px] font-semibold text-[var(--text-secondary)] capitalize">
-              {creator.genreKey}
-            </span>
-          </div>
-        </div>
-        <p className="text-sm text-[var(--text-secondary)] max-w-md">{creator.bio}</p>
-
-        {/* Creator Social Links */}
-        {(creator.facebookUrl || creator.youtubeUrl || creator.websiteUrl) && (
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-            {ensureSafeHttpUrl(creator.facebookUrl) && (
-              <a
-                href={ensureSafeHttpUrl(creator.facebookUrl)!}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1877F2]/15 border border-[#1877F2]/35 text-[11px] font-bold text-[#60A5FA]"
-              >
-                📘 {t.socialFacebook} <ExternalLink size={10} />
-              </a>
-            )}
-            {ensureSafeHttpUrl(creator.youtubeUrl) && (
-              <a
-                href={ensureSafeHttpUrl(creator.youtubeUrl)!}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/35 text-[11px] font-bold text-[#F87171]"
-              >
-                <Youtube size={12} /> {t.socialYouTube} <ExternalLink size={10} />
-              </a>
-            )}
-            {ensureSafeHttpUrl(creator.websiteUrl) && (
-              <a
-                href={ensureSafeHttpUrl(creator.websiteUrl)!}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/35 text-[11px] font-bold text-[#25F4EE]"
-              >
-                <Globe size={11} /> {t.socialWebsite} <ExternalLink size={10} />
-              </a>
-            )}
-          </div>
-        )}
-
-        <div className="flex items-center gap-4 sm:gap-7 py-2">
-          <div>
-            <div className="font-mono-num text-lg font-extrabold">
-              {formatCompactCount(creator.followingCount)}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)]">{t.following}</div>
-          </div>
-          <div>
-            <div className="font-mono-num text-lg font-extrabold">
-              {formatCompactCount(creator.followersCount)}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)]">{t.followers}</div>
-          </div>
-          <div>
-            <div className="font-mono-num text-lg font-extrabold">
-              {formatCompactCount(creator.likesCount)}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)]">{t.feedLike}</div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => toggleFollow(creator.id)}
-            className={`px-5 py-2 rounded-full text-xs font-bold cursor-pointer btn-3d ${
-              creator.isFollowing
-                ? 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]'
-                : 'bg-[var(--accent)] text-white'
-            }`}
-          >
-            {creator.isFollowing ? t.following : t.follow}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const conv = openOrCreateConversation(creator);
-              onNavigate({ name: 'ChatThread', conversationId: conv.id });
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <MessageCircle size={14} /> {t.profileMessage}
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowGift(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FFD166] text-[#0A0A0F] text-xs font-bold cursor-pointer btn-3d"
-          >
-            <Gift size={14} /> {t.feedSendGift}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('button3d', preferences.hapticsEnabled);
-              setShareTarget({
-                kind: 'profile',
-                id: creator.id,
-                title: `${creator.displayName} (@${creator.username})`,
-                subtitle: creator.bio,
-                shareUrl: `https://tiknp.app/@${creator.username}`,
-              });
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] cursor-pointer btn-3d"
-          >
-            <Share2 size={13} className="text-[#25F4EE]" /> {t.feedShare}
-          </button>
-          {liveSession && (
+              <Share2 size={13} className="text-[#25F4EE]" /> {t.feedShare}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'CreatorMemberships' })}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[var(--surface-2)] border border-[#FFD166]/45 text-[#FFD166] text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
+            >
+              <Crown size={13} /> {t.membershipsTitle}
+            </button>
+          </>
+        }
+        isLiveAction={
+          liveSession ? (
             <button
               type="button"
               onClick={() => onNavigate({ name: 'LiveRoom', sessionId: liveSession.id })}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F23868]/15 border border-[#F23868]/40 text-[#F23868] text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[#F23868]/15 border border-[#F23868]/40 text-[#F23868] text-xs font-bold whitespace-nowrap cursor-pointer"
             >
               <LivePulseBadge label={t.feedWatchLive} />
             </button>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      />
 
       {/* Creator Expense & Gift Package Match */}
       <div className="p-4 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
@@ -888,6 +1085,25 @@ export const UserProfileScreen: React.FC<{
         </div>
       </div>
 
+      {/* Creator Playlists & Badges */}
+      <div className="p-4 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+            <ListVideo size={15} className="text-[#25F4EE]" /> {t.playlistsTitle}
+          </h3>
+          <div className="flex items-center gap-3 text-[11px] font-semibold text-[var(--text-secondary)]">
+            <span>{t.profileBadgeEarlyCreator}</span>
+            {creator.verified && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#22C55E]">{t.profileBadgeSafeHost}</span>
+              </>
+            )}
+          </div>
+        </div>
+        <PlaylistsGridSection username={creator.username} onNavigate={onNavigate} />
+      </div>
+
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {posts.map((post) => (
           <button
@@ -933,21 +1149,68 @@ export const CreatorStudioScreen: React.FC<{
   onBack: () => void;
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
-  const { myPublishedPosts, draftPosts, preferences } = useTikNp();
+  const { myPublishedPosts, draftPosts, preferences, showMessage } = useTikNp();
   const { t } = useTikNpI18n();
+  const [range, setRange] = useState<'7d' | '30d' | '90d'>('7d');
 
-  const totalViews = myPublishedPosts.reduce((s, p) => s + p.viewsCount, 0);
-  const totalLikes = myPublishedPosts.reduce((s, p) => s + p.likesCount, 0);
+  const multiplier = range === '7d' ? 1 : range === '30d' ? 3.8 : 9.6;
+  const totalViews = Math.round(
+    myPublishedPosts.reduce((s, p) => s + p.viewsCount, 0) * multiplier
+  );
+  const totalLikes = Math.round(
+    myPublishedPosts.reduce((s, p) => s + p.likesCount, 0) * multiplier
+  );
   const weeklyBars = [
-    { day: t.dayMon, views: 1850 },
-    { day: t.dayTue, views: 2400 },
-    { day: t.dayWed, views: 3100 },
-    { day: t.dayThu, views: 2780 },
-    { day: t.dayFri, views: 4120 },
-    { day: t.daySat, views: 5400 },
-    { day: t.daySun, views: Math.max(3800, totalViews % 6500) },
+    { day: t.dayMon, views: Math.round(1850 * multiplier) },
+    { day: t.dayTue, views: Math.round(2400 * multiplier) },
+    { day: t.dayWed, views: Math.round(3100 * multiplier) },
+    { day: t.dayThu, views: Math.round(2780 * multiplier) },
+    { day: t.dayFri, views: Math.round(4120 * multiplier) },
+    { day: t.daySat, views: Math.round(5400 * multiplier) },
+    { day: t.daySun, views: Math.max(Math.round(3800 * multiplier), totalViews % 6500) },
   ];
   const maxVal = Math.max(...weeklyBars.map((b) => b.views));
+
+  const retentionCurve = [
+    { stage: '0s Hook', pct: 100 },
+    { stage: '3s Hold', pct: 76 },
+    { stage: '50% Mid', pct: 54 },
+    { stage: 'Completion', pct: 39 },
+  ];
+
+  const handleExport = (format: 'csv' | 'json') => {
+    const rows = myPublishedPosts.map((p) => ({
+      id: p.id,
+      caption: p.caption,
+      views: p.viewsCount,
+      likes: p.likesCount,
+      comments: p.commentsCount,
+      shares: p.sharesCount,
+      saves: p.savesCount,
+      genre: p.genreKey,
+    }));
+    let content = '';
+    let mime = 'application/json';
+    if (format === 'json') {
+      content = JSON.stringify({ range, username: preferences.myUsername, totalViews, totalLikes, videos: rows }, null, 2);
+    } else {
+      mime = 'text/csv;charset=utf-8;';
+      const header = 'id,caption,views,likes,comments,shares,saves,genre';
+      const lines = rows.map(
+        (r) =>
+          `"${r.id}","${r.caption.replace(/"/g, '""')}",${r.views},${r.likes},${r.comments},${r.shares},${r.saves},"${r.genre}"`
+      );
+      content = [header, ...lines].join('\n');
+    }
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `tiknp-analytics-${range}.${format}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showMessage(`${format.toUpperCase()} exported (${range})`);
+  };
 
   return (
     <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 pb-24 space-y-6">
@@ -962,19 +1225,51 @@ export const CreatorStudioScreen: React.FC<{
           </button>
           <div>
             <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
-              {t.studioTitle}
+              {t.analyticsTitle} · {t.studioTitle}
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">@{preferences.myUsername}</p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate({ name: 'Create' })}
-          className="px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer btn-3d"
-        >
-          + {t.createShortTitle}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+            {(['7d', '30d', '90d'] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRange(r)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase cursor-pointer ${
+                  range === r ? 'bg-[#25F4EE] text-[#0B0C10]' : 'text-[var(--text-secondary)]'
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => handleExport('csv')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            <Download size={13} /> {t.analyticsExportCsv}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExport('json')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            <Download size={13} /> {t.analyticsExportJson}
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'Create' })}
+            className="px-4 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer btn-3d"
+          >
+            + {t.createShortTitle}
+          </button>
+        </div>
       </div>
+
+      <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
@@ -998,33 +1293,159 @@ export const CreatorStudioScreen: React.FC<{
         ))}
       </div>
 
-      {/* 7-Day Views Bar Chart */}
-      <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-            <BarChart3 size={16} className="text-[#25F4EE]" /> {t.profile7DayReach}
-          </h2>
-          <span className="text-xs font-mono-num text-[#22C55E] font-bold">
-            {t.profileReachDelta}
-          </span>
+      {/* Views Bar Chart & Audience Retention */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+              <BarChart3 size={16} className="text-[#25F4EE]" /> {t.profile7DayReach} ({range})
+            </h2>
+            <span className="text-xs font-mono-num text-[#22C55E] font-bold">
+              {t.profileReachDelta}
+            </span>
+          </div>
+          <div className="grid grid-cols-7 gap-2 items-end h-40 pt-4">
+            {weeklyBars.map((b) => {
+              const hPct = Math.max(12, Math.round((b.views / maxVal) * 100));
+              return (
+                <div key={b.day} className="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <span className="font-mono-num text-[10px] text-[var(--text-secondary)]">
+                    {formatCompactCount(b.views)}
+                  </span>
+                  <div
+                    className="w-full max-w-[36px] rounded-t-xl bg-gradient-to-t from-[#F23868] to-[#25F4EE] transition-all"
+                    style={{ height: `${hPct}%` }}
+                  />
+                  <span className="text-[11px] font-semibold text-[var(--text-primary)]">{b.day}</span>
+                </div>
+              );
+            })}
+          </div>
         </div>
-        <div className="grid grid-cols-7 gap-2 items-end h-40 pt-4">
-          {weeklyBars.map((b) => {
-            const hPct = Math.max(12, Math.round((b.views / maxVal) * 100));
-            return (
-              <div key={b.day} className="flex flex-col items-center gap-1.5 h-full justify-end">
-                <span className="font-mono-num text-[10px] text-[var(--text-secondary)]">
-                  {formatCompactCount(b.views)}
-                </span>
-                <div
-                  className="w-full max-w-[36px] rounded-t-xl bg-gradient-to-t from-[#F23868] to-[#25F4EE] transition-all"
-                  style={{ height: `${hPct}%` }}
-                />
-                <span className="text-[11px] font-semibold text-[var(--text-primary)]">{b.day}</span>
+
+        <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+              {t.analyticsRetentionTitle}
+            </h2>
+            <span className="text-[11px] text-[var(--text-secondary)]">{t.previewOnlyLabel}</span>
+          </div>
+          <div className="space-y-3">
+            {retentionCurve.map((step) => (
+              <div key={step.stage} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-[var(--text-primary)]">{step.stage}</span>
+                  <span className="font-mono-num font-bold text-[#25F4EE]">{step.pct}%</span>
+                </div>
+                <div className="h-2 rounded-full bg-[var(--bg-primary)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#25F4EE] to-[#B388FF]"
+                    style={{ width: `${step.pct}%` }}
+                  />
+                </div>
               </div>
-            );
-          })}
+            ))}
+          </div>
         </div>
+      </div>
+
+      {/* Video Performance Breakdown */}
+      <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
+        <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+          {t.analyticsVideoBreakdown}
+        </h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-[var(--border-color)] text-[var(--text-secondary)]">
+                <th className="py-2 pr-3 font-semibold">Video</th>
+                <th className="py-2 px-2 font-semibold text-right">Views</th>
+                <th className="py-2 px-2 font-semibold text-right">Likes</th>
+                <th className="py-2 px-2 font-semibold text-right">Comments</th>
+                <th className="py-2 px-2 font-semibold text-right">Shares</th>
+                <th className="py-2 pl-2 font-semibold text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {myPublishedPosts.map((post) => (
+                <tr
+                  key={post.id}
+                  className="border-b border-[var(--border-color)]/60 hover:bg-[var(--bg-primary)]/50"
+                >
+                  <td className="py-2.5 pr-3 max-w-[220px]">
+                    <div className="font-semibold text-[var(--text-primary)] truncate">
+                      {post.caption}
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-2 text-right font-mono-num">{post.viewsCount.toLocaleString()}</td>
+                  <td className="py-2.5 px-2 text-right font-mono-num">{post.likesCount.toLocaleString()}</td>
+                  <td className="py-2.5 px-2 text-right font-mono-num">{post.commentsCount.toLocaleString()}</td>
+                  <td className="py-2.5 px-2 text-right font-mono-num">{post.sharesCount.toLocaleString()}</td>
+                  <td className="py-2.5 pl-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
+                      className="text-[#25F4EE] font-bold hover:underline cursor-pointer"
+                    >
+                      Open
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Monetization & AI Growth Hubs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigate({ name: 'CreatorMemberships' })}
+          className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#FFD166] flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div className="min-w-0">
+            <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
+              <Crown size={14} className="text-[#FFD166]" /> {t.membershipsTitle}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+              {t.membershipsSub}
+            </div>
+          </div>
+          <ChevronRight size={15} className="shrink-0 text-[var(--text-secondary)]" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ name: 'CreatorMarketplace' })}
+          className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#25F4EE] flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div className="min-w-0">
+            <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
+              <Briefcase size={14} className="text-[#25F4EE]" /> {t.marketplaceTitle}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+              {t.marketplaceSub}
+            </div>
+          </div>
+          <ChevronRight size={15} className="shrink-0 text-[var(--text-secondary)]" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate({ name: 'AiStudio', initialTab: 'assistant' })}
+          className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#F23868] flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div className="min-w-0">
+            <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
+              <Sparkles size={14} className="text-[#F23868]" /> {t.aiTabAssistant}
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+              {t.aiAssistantCalendarTitle}
+            </div>
+          </div>
+          <ChevronRight size={15} className="shrink-0 text-[var(--text-secondary)]" />
+        </button>
       </div>
 
       {/* D3 Creator Insights Dashboard */}
@@ -1047,6 +1468,7 @@ export const SettingsScreen: React.FC<{
   } = useTikNp();
   const { t, isNe } = useTikNpI18n();
   const [showHelp, setShowHelp] = useState(false);
+  const [showPersonalization, setShowPersonalization] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const { isPowerSaving, lowBatteryTriggered, batteryPct, batterySupported } = usePowerEfficiency(
@@ -1383,6 +1805,55 @@ export const SettingsScreen: React.FC<{
         )}
       </div>
 
+      {/* TikNP Wellbeing, Safety, Personalization & Onboarding Hub */}
+      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
+        <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+          {t.wellbeingTitle} · {t.creatorCareTitle}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'DigitalWellbeing' })}
+            className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            <span className="flex items-center gap-2"><Moon size={15} className="text-[#25F4EE]" /> {t.wellbeingTitle}</span>
+            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'CreatorSafety' })}
+            className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#22C55E] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            <span className="flex items-center gap-2"><ShieldCheck size={15} className="text-[#22C55E]" /> {t.creatorCareTitle}</span>
+            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'ContentAppeals' })}
+            className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#FFD166] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            <span className="flex items-center gap-2"><Award size={15} className="text-[#FFD166]" /> {t.appealsTitle}</span>
+            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPersonalization(true)}
+            className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#F23868] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            <span className="flex items-center gap-2"><Sliders size={15} className="text-[#F23868]" /> {t.feedManageTopicsTitle}</span>
+            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'Onboarding' })}
+            className="sm:col-span-2 flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#B388FF] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          >
+            <span className="flex items-center gap-2"><Compass size={15} className="text-[#B388FF]" /> {t.onboardingReplayBtn}</span>
+            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
+          </button>
+        </div>
+      </div>
+
       {/* Quick Actions */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
@@ -1419,6 +1890,10 @@ export const SettingsScreen: React.FC<{
       </div>
 
       <HelpGuidelinesDialog open={showHelp} onClose={() => setShowHelp(false)} />
+      <FeedPersonalizationModal
+        open={showPersonalization}
+        onClose={() => setShowPersonalization(false)}
+      />
     </div>
   );
 };

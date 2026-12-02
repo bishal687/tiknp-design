@@ -97,9 +97,10 @@ export const VerifiedBadge: React.FC<{ size?: number }> = ({ size = 14 }) => {
   const { t } = useTikNpI18n();
   return (
     <span
-      className="inline-flex items-center justify-center rounded-full bg-[#25F4EE] text-[#0A0A0F] shrink-0"
+      className="inline-flex items-center justify-center rounded-full bg-[#25F4EE] text-[#090612] ring-1 ring-[#090612]/15 verified-badge-3d shrink-0"
       style={{ width: size, height: size }}
       title={t.verifiedCreator}
+      aria-label={t.verifiedCreator}
     >
       <Check size={Math.max(9, Math.round(size * 0.65))} strokeWidth={3.2} />
     </span>

@@ -6,22 +6,31 @@ import {
   Clock,
   Disc3,
   Edit3,
+  EyeOff,
   Flag,
   Gift,
   Heart,
+  Info,
+  ListVideo,
   Menu,
   MessageCircle,
+  MoreHorizontal,
   Music,
   Plus,
   Radio,
   RefreshCw,
+  Repeat2,
   Search,
   Share2,
+  Sliders,
+  Sparkles,
+  Users,
   WifiOff,
 } from 'lucide-react';
 import { AppRoute, VideoPost } from '../types/tiknp';
 import { formatCompactCount, GIFT_CATALOG, MUSIC_TRACKS, MY_USER_ID } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
+import { useFrontendGaps } from '../context/FrontendGapsContext';
 import { useOnlineStatus } from '../hooks/usePWAInstall';
 import {
   cacheLatestVideos,
@@ -43,6 +52,12 @@ import {
   SendCoinsBottomSheet,
 } from '../components/ModalsAndSheets';
 import { ShareSheetModal, ShareTargetPayload } from '../components/ShareSheetModal';
+import { StoriesTray } from '../components/StoriesSuite';
+import { AddToPlaylistModal } from '../components/PlaylistSuite';
+import {
+  FeedPersonalizationModal,
+  WhySeeingThisModal,
+} from '../components/SafetyWellbeingAndEconomySuite';
 
 export const FeedScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
@@ -63,6 +78,16 @@ export const FeedScreen: React.FC<{
   const isOnline = useOnlineStatus();
   const { t } = useTikNpI18n();
 
+  const {
+    feedPersonalization,
+    markNotInterested,
+    restoreHiddenPosts,
+    repostedPostIds,
+    toggleRepost,
+    duetMetaByPostId,
+    carouselMetaByPostId,
+  } = useFrontendGaps();
+
   const [feedTab, setFeedTab] = useState<'forYou' | 'following'>('forYou');
   const [activeIndex, setActiveIndex] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
@@ -72,6 +97,12 @@ export const FeedScreen: React.FC<{
   const [giftPost, setGiftPost] = useState<VideoPost | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
   const [reportTarget, setReportTarget] = useState<string | null>(null);
+  const [showStoriesBar, setShowStoriesBar] = useState(false);
+  const [actionsPost, setActionsPost] = useState<VideoPost | null>(null);
+  const [playlistPost, setPlaylistPost] = useState<VideoPost | null>(null);
+  const [whyPost, setWhyPost] = useState<VideoPost | null>(null);
+  const [showManageTopics, setShowManageTopics] = useState(false);
+  const [carouselIndices, setCarouselIndices] = useState<Record<string, number>>({});
 
   // Pull-to-refresh & 3D skeleton state
   const [isInitialLoading, setIsInitialLoading] = useState(true);
@@ -90,8 +121,16 @@ export const FeedScreen: React.FC<{
     const now = Date.now();
     return rankedItems
       .map((r) => r.post)
-      .filter((p) => !p.expiresAtEpoch || p.expiresAtEpoch > now);
-  }, [rankedItems]);
+      .filter((p) => {
+        if (p.expiresAtEpoch && p.expiresAtEpoch <= now) return false;
+        if (feedPersonalization.notInterestedPostIds.includes(p.id)) return false;
+        if (feedPersonalization.mutedKeywords.length > 0) {
+          const hay = `${p.caption} ${p.hashtags.join(' ')}`.toLowerCase();
+          if (feedPersonalization.mutedKeywords.some((kw) => hay.includes(kw))) return false;
+        }
+        return true;
+      });
+  }, [rankedItems, feedPersonalization.notInterestedPostIds, feedPersonalization.mutedKeywords]);
 
   // Cache last 5 loaded videos locally for offline unstable connectivity
   useEffect(() => {
@@ -256,10 +295,23 @@ export const FeedScreen: React.FC<{
           <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
             <button
               type="button"
+              onClick={() => setShowStoriesBar((s) => !s)}
+              aria-label={t.storiesTrayTitle}
+              title={t.storiesTrayTitle}
+              className={`w-10 h-10 rounded-full backdrop-blur-md border flex items-center justify-center active:scale-95 transition-transform cursor-pointer ${
+                showStoriesBar
+                  ? 'bg-[#25F4EE] border-[#25F4EE] text-[#0B0C10]'
+                  : 'bg-black/50 border-white/15 text-white hover:bg-black/75'
+              }`}
+            >
+              <Sparkles size={14} />
+            </button>
+            <button
+              type="button"
               onClick={triggerPullRefresh}
               aria-label={t.feedAriaRefresh}
               title={t.feedTitleRefresh}
-              className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:bg-black/75 active:scale-95 transition-transform cursor-pointer"
+              className="hidden sm:flex w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white items-center justify-center hover:bg-black/75 active:scale-95 transition-transform cursor-pointer"
             >
               <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-[#FFD166]' : ''} />
             </button>
@@ -281,6 +333,13 @@ export const FeedScreen: React.FC<{
             </button>
           </div>
         </div>
+
+        {/* Collapsible Compact Stories Tray */}
+        {showStoriesBar && (
+          <div className="absolute top-[60px] inset-x-3 z-30 p-2.5 rounded-2xl bg-black/80 backdrop-blur-lg border border-white/15 shadow-2xl">
+            <StoriesTray compact />
+          </div>
+        )}
 
         {/* Offline Banner in Feed when disconnected */}
         {!isOnline && (
@@ -340,10 +399,20 @@ export const FeedScreen: React.FC<{
         ) : posts.length === 0 ? (
           <div className="w-full h-full flex items-center justify-center p-6 bg-[var(--bg-primary)]">
             <TikNpEmptyState
-              title={t.feedNoFollowingTitle}
+              title={feedPersonalization.notInterestedPostIds.length > 0 ? t.feedRestoreHidden : t.feedNoFollowingTitle}
               subtitle={t.feedNoFollowingDesc}
-              actionLabel={t.feedBrowseForYou}
-              onAction={() => setFeedTab('forYou')}
+              actionLabel={
+                feedPersonalization.notInterestedPostIds.length > 0
+                  ? t.feedRestoreHidden
+                  : t.feedBrowseForYou
+              }
+              onAction={() => {
+                if (feedPersonalization.notInterestedPostIds.length > 0) {
+                  restoreHiddenPosts();
+                } else {
+                  setFeedTab('forYou');
+                }
+              }}
             />
           </div>
         ) : (
@@ -363,27 +432,71 @@ export const FeedScreen: React.FC<{
               const isExpanded = Boolean(expandedCaptions[post.id]);
               const isActive = idx === activeIndex;
 
+              const duetMeta = duetMetaByPostId[post.id];
+              const carouselMeta = carouselMetaByPostId[post.id];
+              const slideIdx = carouselIndices[post.id] ?? 0;
+
               return (
                 <div
                   key={post.id}
                   className="relative w-full h-full snap-start shrink-0 overflow-hidden"
                 >
-                  <TikNpVideoPlayer
-                    videoUri={post.videoUri}
-                    genreKey={post.genreKey}
-                    isActive={isActive}
-                    isMuted={isMuted}
-                    onToggleMute={() => setIsMuted((m) => !m)}
-                    onDoubleTapLike={() => {
-                      triggerHaptic('button3d', preferences.hapticsEnabled);
-                      if (!post.isLiked) toggleLike(post.id);
-                    }}
-                    onProgress={isActive ? setVideoProgress : undefined}
-                    unmuteHint={t.feedTapUnmute}
-                    filterPreset={post.filterPreset}
-                    textOverlay={post.textOverlay}
-                    muteClassName="top-[64px] left-3"
-                  />
+                  {carouselMeta && carouselMeta.slides.length > 0 ? (
+                    <div
+                      onClick={() =>
+                        setCarouselIndices((prev) => ({
+                          ...prev,
+                          [post.id]: (slideIdx + 1) % carouselMeta.slides.length,
+                        }))
+                      }
+                      className="relative w-full h-full bg-black cursor-pointer"
+                    >
+                      <img
+                        src={carouselMeta.slides[slideIdx % carouselMeta.slides.length]?.imageUrl}
+                        alt={post.caption}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute top-[64px] inset-x-4 z-20 flex items-center gap-1">
+                        {carouselMeta.slides.map((sl, sIdx) => (
+                          <span
+                            key={sl.id}
+                            className={`h-1 flex-1 rounded-full ${
+                              sIdx === slideIdx % carouselMeta.slides.length
+                                ? 'bg-[#25F4EE]'
+                                : 'bg-white/30'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      {carouselMeta.slides[slideIdx % carouselMeta.slides.length]?.caption && (
+                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 px-4 py-2 rounded-2xl bg-black/60 text-white text-sm font-bold text-center max-w-[82%]">
+                          {carouselMeta.slides[slideIdx % carouselMeta.slides.length].caption}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <TikNpVideoPlayer
+                      videoUri={post.videoUri}
+                      genreKey={post.genreKey}
+                      isActive={isActive}
+                      isMuted={isMuted}
+                      onToggleMute={() => setIsMuted((m) => !m)}
+                      onDoubleTapLike={() => {
+                        triggerHaptic('button3d', preferences.hapticsEnabled);
+                        if (!post.isLiked) toggleLike(post.id);
+                      }}
+                      onProgress={isActive ? setVideoProgress : undefined}
+                      unmuteHint={t.feedTapUnmute}
+                      filterPreset={post.filterPreset}
+                      textOverlay={post.textOverlay}
+                      muteClassName="top-[64px] left-3"
+                    />
+                  )}
+                  {duetMeta && (
+                    <div className="absolute top-[64px] right-3 z-20 px-2.5 py-1 rounded-full bg-black/65 border border-[#B388FF]/50 text-[#D8B4FE] text-[10px] font-bold">
+                      {t.duetModeLabel} · @{duetMeta.sourceCreatorUsername}
+                    </div>
+                  )}
 
                   {/* Bottom Contrast Scrim for Crisp Metadata */}
                   <div className="absolute inset-x-0 bottom-0 h-60 pointer-events-none bg-gradient-to-t from-black/90 via-black/45 to-transparent z-20" />
@@ -631,6 +744,14 @@ export const FeedScreen: React.FC<{
 
                       <button
                         type="button"
+                        onClick={() => setActionsPost(post)}
+                        aria-label="Video actions"
+                        className="shrink-0 w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center text-white/85 hover:text-[#25F4EE] active:scale-95 transition-all cursor-pointer"
+                      >
+                        <MoreHorizontal size={15} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setReportTarget(`@${post.creatorUsername}`)}
                         aria-label={t.feedAriaReport}
                         title={t.feedAriaReport}
@@ -673,6 +794,106 @@ export const FeedScreen: React.FC<{
         open={Boolean(reportTarget)}
         targetLabel={reportTarget ?? ''}
         onClose={() => setReportTarget(null)}
+      />
+
+      {/* Video Options Sheet (Duet, Playlist, Repost, Why Seeing This, Not Interested) */}
+      {actionsPost && (
+        <div
+          className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
+          onClick={() => setActionsPost(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl tiknp-surface-5 p-4 space-y-2 gift-pop-3d"
+          >
+            <div className="text-xs font-extrabold text-[var(--text-secondary)] px-2 pb-1 truncate">
+              @{actionsPost.creatorUsername} · {actionsPost.caption}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const target = actionsPost;
+                setActionsPost(null);
+                onNavigate({ name: 'Create', initialMode: 'duet', duetSourcePostId: target.id });
+              }}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] hover:border-[#B388FF] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+            >
+              <Users size={15} className="text-[#B388FF]" /> {t.duetModeLabel}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const target = actionsPost;
+                setActionsPost(null);
+                setPlaylistPost(target);
+              }}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+            >
+              <ListVideo size={15} className="text-[#25F4EE]" /> {t.playlistsAddBtn}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const active = toggleRepost(actionsPost.id);
+                showMessage(active ? t.feedRepostedLabel : 'Removed repost');
+                setActionsPost(null);
+              }}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+            >
+              <Repeat2 size={15} className={repostedPostIds.includes(actionsPost.id) ? 'text-[#22C55E]' : 'text-[var(--text-secondary)]'} />
+              {repostedPostIds.includes(actionsPost.id) ? t.feedRepostedLabel : t.feedRepostBtn}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const target = actionsPost;
+                setActionsPost(null);
+                setWhyPost(target);
+              }}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+            >
+              <Info size={15} className="text-[#FFD166]" /> {t.feedWhySeeingThis}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActionsPost(null);
+                setShowManageTopics(true);
+              }}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+            >
+              <Sliders size={15} className="text-[#25F4EE]" /> {t.feedManageTopicsTitle}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                markNotInterested(actionsPost.id);
+                showMessage('We will show fewer clips like this');
+                setActionsPost(null);
+              }}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/35 text-[#EF4444] text-xs font-bold cursor-pointer"
+            >
+              <EyeOff size={15} /> {t.feedNotInterested}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <AddToPlaylistModal post={playlistPost} onClose={() => setPlaylistPost(null)} />
+      <WhySeeingThisModal
+        post={whyPost}
+        onClose={() => setWhyPost(null)}
+        onOpenManage={() => setShowManageTopics(true)}
+      />
+      <FeedPersonalizationModal
+        open={showManageTopics}
+        onClose={() => setShowManageTopics(false)}
       />
     </div>
   );

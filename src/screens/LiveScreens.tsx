@@ -8,8 +8,10 @@ import {
   Calendar,
   Camera,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   Crown,
   Eye,
   Film,
@@ -49,6 +51,7 @@ import {
 } from 'lucide-react';
 import { AppRoute, CreatorProfile, LiveSession, LiveTemplate } from '../types/tiknp';
 import type { AiLiveAssistantInsight, LiveHighlightBookmark } from '../types/aiStudio';
+import type { MultiGuestGridMode } from '../types/frontendGaps';
 import {
   DEMO_VIDEO_URL,
   formatCompactCount,
@@ -58,7 +61,9 @@ import {
   LIVE_TEMPLATES,
   MY_USER_ID,
 } from '../data/seedData';
+import { CURATED_PHOTO_PRESETS } from '../data/previewFixtures';
 import { useTikNp } from '../context/TikNpContext';
+import { useFrontendGaps } from '../context/FrontendGapsContext';
 import {
   DEFAULT_STAGE_RULES,
   getActivePkMultiplier,
@@ -73,6 +78,7 @@ import {
   TikNpVideoPlayer,
   VerifiedBadge,
 } from '../components/CommonComponents';
+import { TikNpStatusBanner } from '../components/DesignSystem';
 import {
   ReportBottomSheet,
   SendCoinsBottomSheet,
@@ -243,6 +249,7 @@ const LivePkSplitStage: React.FC<{
   onQuickCheer?: (side: 'host' | 'opponent') => void;
   onRematch?: () => void;
   onEndPk?: () => void;
+  onShareResult?: () => void;
   hostMediaStream?: MediaStream | null;
   isHostCamActive?: boolean;
   hostFacingMode?: 'user' | 'environment';
@@ -257,6 +264,7 @@ const LivePkSplitStage: React.FC<{
   onQuickCheer,
   onRematch,
   onEndPk,
+  onShareResult,
   hostMediaStream = null,
   isHostCamActive = false,
   hostFacingMode = 'user',
@@ -628,6 +636,11 @@ const LivePkSplitStage: React.FC<{
                   <div className="font-display text-base font-extrabold tracking-tight text-white">
                     {isDraw ? t.livePkDrawBanner : `@${winnerUsername}`}
                   </div>
+                  <div className="flex items-center justify-center gap-2 text-[10px] font-bold">
+                    <span className="text-[#FF8FB1]">{t.liveTeamALabel}</span>
+                    <span className="text-white/40">·</span>
+                    <span className="text-[#25F4EE]">{t.liveTeamBLabel}</span>
+                  </div>
                   <div className="text-xs text-white/80 font-mono-num">
                     <span className="text-[#FF8FB1] font-bold">{pk.hostScore.toLocaleString()}</span>
                     <span className="mx-1.5 text-white/45">vs</span>
@@ -636,28 +649,35 @@ const LivePkSplitStage: React.FC<{
                   </div>
                 </div>
 
-                {isHost && (
-                  <div className="flex items-center justify-center gap-2 pt-0.5 relative z-10">
-                    {onRematch && (
-                      <button
-                        type="button"
-                        onClick={onRematch}
-                        className="min-h-[38px] px-4 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold cursor-pointer btn-3d"
-                      >
-                        {t.liveRematch} ⚡
-                      </button>
-                    )}
-                    {onEndPk && (
-                      <button
-                        type="button"
-                        onClick={onEndPk}
-                        className="min-h-[38px] px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
-                      >
-                        {t.liveClosePk}
-                      </button>
-                    )}
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5 relative z-10">
+                  {onShareResult && (
+                    <button
+                      type="button"
+                      onClick={onShareResult}
+                      className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-[#25F4EE] text-[#090612] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Share2 size={12} /> {t.liveBattleShareCard}
+                    </button>
+                  )}
+                  {isHost && onRematch && (
+                    <button
+                      type="button"
+                      onClick={onRematch}
+                      className="min-h-[36px] px-4 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold cursor-pointer btn-3d"
+                    >
+                      {t.liveRematch} ⚡
+                    </button>
+                  )}
+                  {isHost && onEndPk && (
+                    <button
+                      type="button"
+                      onClick={onEndPk}
+                      className="min-h-[36px] px-4 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer"
+                    >
+                      {t.liveClosePk}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           );
@@ -752,6 +772,7 @@ const StageRosterModal: React.FC<{
     approveStageRequest,
     declineStageRequest,
   } = useTikNp();
+  const { preferredMultiGuestGrid, setPreferredMultiGuestGrid } = useFrontendGaps();
 
   if (!open || !session) return null;
 
@@ -760,6 +781,13 @@ const StageRosterModal: React.FC<{
     MAX_STAGE_SEATS,
     Math.max(1, session.maxParticipants || MAX_STAGE_SEATS)
   );
+  const displaySeats = Math.min(maxSeats, Math.max(session.participants.length, preferredMultiGuestGrid));
+  const gridColsClass =
+    preferredMultiGuestGrid <= 2
+      ? 'grid-cols-2'
+      : preferredMultiGuestGrid === 6 || preferredMultiGuestGrid === 9
+        ? 'grid-cols-3'
+        : 'grid-cols-4';
   const rules = {
     ...DEFAULT_STAGE_RULES,
     ...(session.stageRules ?? {}),
@@ -804,26 +832,54 @@ const StageRosterModal: React.FC<{
         </div>
 
         <div className="p-5 space-y-5 overflow-y-auto">
-          {/* Interactive 16-Seat Visual Matrix */}
+          {/* Multi-Guest Grid Switcher (2 / 4 / 6 / 9 / 16) */}
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-bold text-[var(--text-secondary)] flex items-center gap-1.5">
+              <LayoutGrid size={13} className="text-[#25F4EE]" /> {t.liveGridModeLabel}
+            </span>
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+              {([2, 4, 6, 9, 16] as MultiGuestGridMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setPreferredMultiGuestGrid(mode)}
+                  className={`px-2.5 py-1 rounded-lg font-mono-num text-[11px] font-bold cursor-pointer ${
+                    preferredMultiGuestGrid === mode
+                      ? 'bg-[#25F4EE] text-[#0B0C10]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Interactive Multi-Guest Visual Matrix */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs font-bold uppercase text-[var(--text-secondary)]">
-              <span>{formatT(t.liveStageGridHeading, { max: maxSeats })}</span>
+              <span>{formatT(t.liveStageGridHeading, { max: displaySeats })}</span>
               <span className="font-mono-num text-[#25F4EE]">
                 {maxSeats - session.participants.length} {t.liveStageOpenSeats}
               </span>
             </div>
-            <div className="grid grid-cols-4 gap-2">
-              {Array.from({ length: maxSeats }, (_, seatIdx) => {
+            <div className={`grid ${gridColsClass} gap-2`}>
+              {Array.from({ length: displaySeats }, (_, seatIdx) => {
                 const occupant = session.participants.find((p) => p.seatIndex === seatIdx);
+                const qualityLabel = occupant
+                  ? occupant.isLocal || occupant.role === 'HOST'
+                    ? t.liveGuestQualityGood
+                    : t.liveGuestQualityFair
+                  : t.liveGuestQualityWaiting;
                 return (
                   <div
                     key={seatIdx}
-                    className={`p-2 rounded-xl border text-center flex flex-col items-center justify-center gap-1 min-h-[70px] ${
+                    className={`p-2 rounded-xl border text-center flex flex-col items-center justify-center gap-1 min-h-[76px] ${
                       occupant
                         ? occupant.role === 'HOST'
                           ? 'border-[#F23868]/60 bg-[#F23868]/10'
                           : 'border-[#25F4EE]/45 bg-[#25F4EE]/10'
-                        : 'border-dashed border-[var(--border-color)] bg-[var(--bg-primary)]/60 opacity-75'
+                        : 'border-dashed border-[var(--border-color)] bg-[var(--bg-primary)]/60 opacity-80'
                     }`}
                   >
                     {occupant ? (
@@ -835,6 +891,15 @@ const StageRosterModal: React.FC<{
                         <span className="text-[9px] font-mono-num text-[var(--text-secondary)]">
                           #{seatIdx + 1} {occupant.micMuted ? '🔇' : '🎙️'}
                         </span>
+                        <span
+                          className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full ${
+                            occupant.isLocal || occupant.role === 'HOST'
+                              ? 'bg-[#22C55E]/15 text-[#22C55E]'
+                              : 'bg-[#FFD166]/15 text-[#FFD166]'
+                          }`}
+                        >
+                          {qualityLabel}
+                        </span>
                       </>
                     ) : (
                       <>
@@ -844,6 +909,7 @@ const StageRosterModal: React.FC<{
                         <span className="text-[9px] text-[var(--text-secondary)]">
                           {t.liveStageSeatOpen}
                         </span>
+                        <span className="text-[9px] text-[#25F4EE]/80">{qualityLabel}</span>
                       </>
                     )}
                   </div>
@@ -1941,9 +2007,17 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
   onNavigate,
 }) => {
   const { t } = useTikNpI18n();
-  const { state, rankedLiveSessions, showMessage } = useTikNp();
+  const { state, preferences, rankedLiveSessions, showMessage } = useTikNp();
+  const { scheduledEvents, addScheduledEvent, toggleScheduledEventReminder } = useFrontendGaps();
   const [selectedCategory, setSelectedCategory] = useState('For You');
   const [reminders, setReminders] = useState<Record<string, boolean>>({});
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [schedTitle, setSchedTitle] = useState('');
+  const [schedCategory, setSchedCategory] = useState('Music');
+  const [schedDate, setSchedDate] = useState('Tomorrow');
+  const [schedTimeNpt, setSchedTimeNpt] = useState('8:30 PM NPT');
+  const [schedAudience, setSchedAudience] = useState<'Public' | 'Followers'>('Public');
+  const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
 
   const activeRankedStreams = useMemo(
     () =>
@@ -1974,7 +2048,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
             {t.liveHubSub}
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigate({ name: 'LiveFeed' })}
@@ -1982,6 +2056,14 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
           >
             <Eye size={15} className="text-[#25F4EE]" />{' '}
             {t.liveWatchAll}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowScheduleModal(true)}
+            className="inline-flex items-center gap-2 min-h-[42px] px-4 py-2 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#FFD166] card-3d whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Calendar size={15} className="text-[#FFD166]" />{' '}
+            {t.liveScheduleLaterBtn}
           </button>
           <button
             type="button"
@@ -2143,12 +2225,73 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
         )}
       </section>
 
-      {/* Scheduled Streams */}
+      {/* Scheduled Streams & Creator Event Calendar (Preview) */}
       <section className="space-y-4">
-        <h3 className="font-display text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
-          <Calendar size={18} className="text-[#25F4EE]" /> {t.liveScheduled}
-        </h3>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h3 className="font-display text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
+            <Calendar size={18} className="text-[#25F4EE]" /> {t.liveScheduled}
+          </h3>
+          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#B388FF]/15 text-[#B388FF] border border-[#B388FF]/35">
+            {t.previewOnlyLabel}
+          </span>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {scheduledEvents.map((ev) => (
+            <div
+              key={ev.id}
+              className="p-4 rounded-2xl border border-[#25F4EE]/30 bg-[var(--bg-secondary)] flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <CreatorAvatar displayName={preferences.myDisplayName} size={44} />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm font-bold text-[var(--text-primary)] truncate">
+                      {ev.title}
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#B388FF]/15 text-[#B388FF] shrink-0">
+                      {t.previewOnlyLabel}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#25F4EE] font-semibold mt-0.5">
+                    {ev.scheduledDateLabel} · {ev.scheduledTimeNpt}
+                  </div>
+                  <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                    {translateLiveCategory(ev.category, t)} · {ev.audience}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => toggleScheduledEventReminder(ev.id)}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
+                    ev.reminderSet
+                      ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/40'
+                      : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]'
+                  }`}
+                >
+                  {ev.reminderSet ? t.liveRemindedBtn : t.liveRemindMeBtn}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShareTarget({
+                      kind: 'live',
+                      id: ev.id,
+                      title: ev.title,
+                      subtitle: `${ev.scheduledDateLabel} · ${ev.scheduledTimeNpt}`,
+                      shareUrl: `https://tiknp.app/live/event/${ev.id}`,
+                    })
+                  }
+                  aria-label={t.feedShare}
+                  className="w-9 h-9 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[#25F4EE] cursor-pointer"
+                >
+                  <Share2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
+
           {scheduledStreams.map((s) => {
             const reminded = Boolean(reminders[s.id]);
             return (
@@ -2193,6 +2336,103 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
           })}
         </div>
       </section>
+
+      {showScheduleModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+            onClick={() => setShowScheduleModal(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl tiknp-surface-5 p-5 space-y-4 gift-pop-3d"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                  <Calendar size={16} className="text-[#FFD166]" /> {t.liveScheduleFormTitle}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowScheduleModal(false)}
+                  aria-label={t.modalCloseAria}
+                  className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
+              <div className="space-y-3 text-xs">
+                <input
+                  type="text"
+                  value={schedTitle}
+                  onChange={(e) => setSchedTitle(e.target.value)}
+                  placeholder={t.goLiveStreamTitle}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={schedCategory}
+                    onChange={(e) => setSchedCategory(e.target.value)}
+                    className="px-3 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]"
+                  >
+                    {LIVE_CATEGORIES.filter((c) => c !== 'For You').map((cat) => (
+                      <option key={cat} value={cat}>
+                        {translateLiveCategory(cat, t)}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={schedAudience}
+                    onChange={(e) => setSchedAudience(e.target.value as 'Public' | 'Followers')}
+                    className="px-3 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]"
+                  >
+                    <option value="Public">Public</option>
+                    <option value="Followers">Followers</option>
+                  </select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={schedDate}
+                    onChange={(e) => setSchedDate(e.target.value)}
+                    placeholder="Friday / Tomorrow"
+                    className="px-3 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]"
+                  />
+                  <input
+                    type="text"
+                    value={schedTimeNpt}
+                    onChange={(e) => setSchedTimeNpt(e.target.value)}
+                    placeholder="8:30 PM NPT"
+                    className="px-3 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  addScheduledEvent({
+                    title: schedTitle.trim() || `${preferences.myDisplayName} LIVE Jam`,
+                    category: schedCategory,
+                    scheduledDateLabel: schedDate.trim() || 'Tomorrow',
+                    scheduledTimeNpt: schedTimeNpt.trim() || '8:30 PM NPT',
+                    audience: schedAudience,
+                    reminderSet: true,
+                  });
+                  setSchedTitle('');
+                  setShowScheduleModal(false);
+                  showMessage(`${t.liveScheduleFormTitle} (${t.previewOnlyLabel})`);
+                }}
+                className="w-full min-h-[44px] rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white font-display font-extrabold text-xs btn-3d cursor-pointer"
+              >
+                {t.liveScheduleLaterBtn} ({t.previewOnlyLabel})
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
     </div>
   );
 };
@@ -2228,6 +2468,7 @@ export const LiveRoomScreen: React.FC<{
     sendGift,
     showMessage,
   } = useTikNp();
+  const { creatorCare, preferredMultiGuestGrid, setPreferredMultiGuestGrid } = useFrontendGaps();
 
   const session: LiveSession | undefined = state.liveSessions.find((s) => s.id === sessionId);
 
@@ -2264,6 +2505,8 @@ export const LiveRoomScreen: React.FC<{
   const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
   const [leadChangedPulse, setLeadChangedPulse] = useState(false);
   const [showMobileGoal, setShowMobileGoal] = useState(false);
+  const [showEndSummary, setShowEndSummary] = useState(false);
+  const [finalDurationSec, setFinalDurationSec] = useState(0);
 
   // Studio control form states
   const [titleDraft, setTitleDraft] = useState(session?.title ?? '');
@@ -2649,6 +2892,15 @@ export const LiveRoomScreen: React.FC<{
               }}
               onRematch={handleRematch}
               onEndPk={() => endPkBattle(session.id)}
+              onShareResult={() =>
+                setShareTarget({
+                  kind: 'live',
+                  id: session.id,
+                  title: `${session.hostName} vs ${session.pkBattle?.opponentName ?? ''}`,
+                  subtitle: `PK Battle Score ${session.pkBattle?.hostScore ?? 0} - ${session.pkBattle?.opponentScore ?? 0} on TikNP`,
+                  shareUrl: `https://tiknp.app/live/${session.id}`,
+                })
+              }
             />
           ) : isHost && hostCamActive ? (
             <>
@@ -2782,9 +3034,12 @@ export const LiveRoomScreen: React.FC<{
                   <button
                     type="button"
                     onClick={() => {
-                      stopHostMedia();
-                      endLiveBroadcast(session.id);
-                      onNavigate({ name: 'LiveDiscovery' });
+                      const elapsed = Math.max(
+                        1,
+                        Math.round((Date.now() - streamStartedAtRef.current) / 1000)
+                      );
+                      setFinalDurationSec(elapsed);
+                      setShowEndSummary(true);
                     }}
                     className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-full bg-[#EF4444] hover:bg-[#DC2626] text-white text-xs font-bold active:scale-95 transition-all cursor-pointer shadow-lg whitespace-nowrap"
                   >
@@ -3439,6 +3694,47 @@ export const LiveRoomScreen: React.FC<{
                     />
                   </div>
 
+                  {/* Host Safety & Multi-Guest Grid Shortcut */}
+                  <div className="space-y-2 pt-2 border-t border-white/10">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-white/75 flex items-center gap-1.5">
+                        <LayoutGrid size={12} className="text-[#25F4EE]" /> {t.liveGridModeLabel}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {([2, 4, 6, 9, 16] as MultiGuestGridMode[]).map((mode) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => setPreferredMultiGuestGrid(mode)}
+                            className={`px-2 py-0.5 rounded-md font-mono-num text-[10px] font-bold cursor-pointer ${
+                              preferredMultiGuestGrid === mode
+                                ? 'bg-[#25F4EE] text-[#090612]'
+                                : 'bg-white/10 text-white/75'
+                            }`}
+                          >
+                            {mode}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveDrawer('none');
+                        stopHostMedia();
+                        onNavigate({ name: 'CreatorSafety' });
+                      }}
+                      className="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-between text-[11px] font-bold cursor-pointer"
+                    >
+                      <span className="flex items-center gap-1.5 text-[#25F4EE]">
+                        <ShieldCheck size={13} /> {t.creatorCareTitle}
+                      </span>
+                      <span className="text-[10px] text-white/70 font-mono-num">
+                        {creatorCare.blockedKeywords.length} kw · {creatorCare.liveSlowModeSec}s
+                      </span>
+                    </button>
+                  </div>
+
                   {/* Quick Live Poll Launcher */}
                   <div className="space-y-1.5 pt-2 border-t border-white/10">
                     <div className="text-[11px] font-bold text-white/70">
@@ -4055,6 +4351,105 @@ export const LiveRoomScreen: React.FC<{
         onRematch={handleRematch}
       />
       <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
+
+      {/* Host End-LIVE Session Summary Modal */}
+      {showEndSummary &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+            onClick={() => setShowEndSummary(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl tiknp-surface-5 p-6 space-y-5 gift-pop-3d"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+                    {t.liveEndSummaryTitle}
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] truncate">{session.title}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowEndSummary(false)}
+                  aria-label={t.modalCloseAria}
+                  className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                  <div className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1">
+                    <Clock size={12} className="text-[#25F4EE]" /> {t.liveEndSummaryTitle}
+                  </div>
+                  <div className="font-mono-num text-lg font-extrabold text-[var(--text-primary)] mt-1">
+                    {formatMmSs(finalDurationSec)}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                  <div className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1">
+                    <Eye size={12} className="text-[#B388FF]" /> {t.liveViewers}
+                  </div>
+                  <div className="font-mono-num text-lg font-extrabold text-[var(--text-primary)] mt-1">
+                    {formatCompactCount(session.viewerCount)}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                  <div className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1">
+                    <Gift size={12} className="text-[#FFD166]" /> {t.liveGoal}
+                  </div>
+                  <div className="font-mono-num text-lg font-extrabold text-[#FFD166] mt-1">
+                    {session.giftGoalCurrent.toLocaleString()} / {session.giftGoalTarget.toLocaleString()}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                  <div className="text-[11px] text-[var(--text-secondary)] flex items-center gap-1">
+                    <Bookmark size={12} className="text-[#F23868]" /> AI Highlights
+                  </div>
+                  <div className="font-mono-num text-lg font-extrabold text-[#F23868] mt-1">
+                    {liveHighlights.length}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopHostMedia();
+                    endLiveBroadcast(session.id);
+                    setShowEndSummary(false);
+                    onNavigate({
+                      name: 'AiStudio',
+                      initialTab: 'live-to-short',
+                      prefillSessionId: session.id,
+                    });
+                  }}
+                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-full bg-[var(--bg-tertiary)] border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Sparkles size={14} /> {t.aiLiveToShortCta}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopHostMedia();
+                    endLiveBroadcast(session.id);
+                    setShowEndSummary(false);
+                    onNavigate({ name: 'LiveDiscovery' });
+                  }}
+                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold btn-3d cursor-pointer"
+                >
+                  {t.liveEndSummaryBtn}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };
@@ -4068,6 +4463,7 @@ export const GoLivePreviewScreen: React.FC<{
 }> = ({ onBack, onNavigate }) => {
   const { t } = useTikNpI18n();
   const { preferences, startLiveBroadcast, updateLiveRoomSettings, showMessage } = useTikNp();
+  const { addScheduledEvent, preferredMultiGuestGrid, setPreferredMultiGuestGrid } = useFrontendGaps();
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(LIVE_TEMPLATES[0].id);
   const [title, setTitle] = useState(LIVE_TEMPLATES[0].suggestedTitle);
   const [category, setCategory] = useState(LIVE_TEMPLATES[0].category);
@@ -4077,8 +4473,14 @@ export const GoLivePreviewScreen: React.FC<{
   const [startWithPk, setStartWithPk] = useState(false);
   const [liveModeTab, setLiveModeTab] = useState<'live' | 'template'>('live');
   const [activeToolDrawer, setActiveToolDrawer] = useState<
-    'none' | 'templates' | 'enhance' | 'goal'
+    'none' | 'templates' | 'enhance' | 'goal' | 'setup'
   >('none');
+  const [coverUrl, setCoverUrl] = useState<string>(CURATED_PHOTO_PRESETS[0]?.imageUrl ?? '');
+  const [streamQuality, setStreamQuality] = useState<'720p' | '1080p' | 'Low-Latency'>('1080p');
+  const [streamAudience, setStreamAudience] = useState<'Public' | 'Followers'>('Public');
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [schedDate, setSchedDate] = useState('Tomorrow');
+  const [schedTimeNpt, setSchedTimeNpt] = useState('8:30 PM NPT');
 
   // Camera & Mic permission + hardware states
   const [camActive, setCamActive] = useState(false);
@@ -4247,7 +4649,7 @@ export const GoLivePreviewScreen: React.FC<{
             />
           ) : (
             <img
-              src={getGenreCoverUrl(activeTemplate.genreKey || category.toLowerCase())}
+              src={coverUrl || getGenreCoverUrl(activeTemplate.genreKey || category.toLowerCase())}
               alt="LIVE Studio Stage"
               referrerPolicy="no-referrer"
               className={`w-full h-full object-cover opacity-80 ${getFilterCssClass(filterPreset)}`}
@@ -4520,6 +4922,23 @@ export const GoLivePreviewScreen: React.FC<{
                 {t.goLivePkMatch}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveToolDrawer(activeToolDrawer === 'setup' ? 'none' : 'setup')}
+              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+            >
+              <span
+                className={`w-11 h-11 rounded-full backdrop-blur-md border flex items-center justify-center shadow-lg ${
+                  activeToolDrawer === 'setup'
+                    ? 'bg-[#B388FF]/35 border-[#B388FF] text-white'
+                    : 'bg-black/50 border-white/15 text-white'
+                }`}
+              >
+                <SlidersHorizontal size={18} className="text-[#B388FF]" />
+              </span>
+              <span className="text-[10px] font-bold drop-shadow">{t.liveQualityLabel}</span>
+            </button>
           </div>
 
           {/* LIVE Templates Grid Overlay when bottom Template tab or right Templates rail is open */}
@@ -4583,14 +5002,16 @@ export const GoLivePreviewScreen: React.FC<{
             </div>
           )}
 
-          {/* Inline Enhance / Gift Goal Drawer */}
-          {(activeToolDrawer === 'enhance' || activeToolDrawer === 'goal') && (
-            <div className="absolute inset-x-4 bottom-36 z-40 rounded-2xl bg-[#14141C]/95 backdrop-blur-md border border-white/15 p-4 text-white space-y-3 shadow-2xl">
+          {/* Inline Enhance / Gift Goal / Broadcast Setup Drawer */}
+          {(activeToolDrawer === 'enhance' || activeToolDrawer === 'goal' || activeToolDrawer === 'setup') && (
+            <div className="absolute inset-x-4 bottom-36 z-40 rounded-2xl bg-[#14141C]/95 backdrop-blur-md border border-white/15 p-4 text-white space-y-3 shadow-2xl max-h-[55%] overflow-y-auto">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold">
                   {activeToolDrawer === 'enhance'
                     ? t.goLiveBroadcastLook
-                    : t.goLiveGoalTarget}
+                    : activeToolDrawer === 'goal'
+                      ? t.goLiveGoalTarget
+                      : t.liveReadinessTitle}
                 </span>
                 <button
                   type="button"
@@ -4617,7 +5038,7 @@ export const GoLivePreviewScreen: React.FC<{
                     </button>
                   ))}
                 </div>
-              ) : (
+              ) : activeToolDrawer === 'goal' ? (
                 <div className="space-y-2">
                   <div className="flex justify-between text-xs">
                     <span className="text-white/70">
@@ -4637,20 +5058,97 @@ export const GoLivePreviewScreen: React.FC<{
                     className="w-full accent-[#FFD166]"
                   />
                 </div>
+              ) : (
+                <div className="space-y-3 text-xs">
+                  <div>
+                    <div className="text-[11px] font-bold text-white/75 mb-1.5">
+                      {t.liveCoverPickerLabel}
+                    </div>
+                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                      {CURATED_PHOTO_PRESETS.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setCoverUrl(p.imageUrl)}
+                          className={`w-12 h-12 rounded-xl overflow-hidden border-2 shrink-0 cursor-pointer ${
+                            coverUrl === p.imageUrl ? 'border-[#25F4EE]' : 'border-white/15'
+                          }`}
+                        >
+                          <img src={p.imageUrl} alt={p.title} className="w-full h-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="text-[10px] text-white/65 mb-1">{t.liveQualityLabel}</div>
+                      <select
+                        value={streamQuality}
+                        onChange={(e) => setStreamQuality(e.target.value as '720p' | '1080p' | 'Low-Latency')}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
+                      >
+                        <option value="1080p">1080p HD</option>
+                        <option value="720p">720p Balanced</option>
+                        <option value="Low-Latency">Low-Latency Preview</option>
+                      </select>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-white/65 mb-1">{t.liveAudienceLabel}</div>
+                      <select
+                        value={streamAudience}
+                        onChange={(e) => setStreamAudience(e.target.value as 'Public' | 'Followers')}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
+                      >
+                        <option value="Public">Public</option>
+                        <option value="Followers">Followers</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-white/75">{t.liveGridModeLabel}</span>
+                    <div className="flex gap-1">
+                      {([2, 4, 6, 9, 16] as MultiGuestGridMode[]).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => setPreferredMultiGuestGrid(mode)}
+                          className={`px-2 py-0.5 rounded-md font-mono-num text-[10px] font-bold cursor-pointer ${
+                            preferredMultiGuestGrid === mode
+                              ? 'bg-[#25F4EE] text-[#090612]'
+                              : 'bg-white/10 text-white/75'
+                          }`}
+                        >
+                          {mode}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
           )}
 
-          {/* Bottom Go LIVE Button + Template | LIVE Tabs */}
-          <div className="absolute bottom-0 inset-x-0 z-30 pb-[max(18px,env(safe-area-inset-bottom))] pt-4 px-5 flex flex-col items-center gap-3.5 text-white">
-            <button
-              type="button"
-              onClick={handleGoLive}
-              className="w-full min-h-[48px] py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-extrabold text-sm shadow-xl hover:opacity-95 active:scale-[0.99] transition-transform cursor-pointer flex items-center justify-center gap-2"
-            >
-              <Radio size={16} />
-              <span>{startWithPk ? t.goLiveLaunchPk : t.goLiveLaunch}</span>
-            </button>
+          {/* Bottom Go LIVE Button + Schedule Later + Template | LIVE Tabs */}
+          <div className="absolute bottom-0 inset-x-0 z-30 pb-[max(18px,env(safe-area-inset-bottom))] pt-4 px-5 flex flex-col items-center gap-3 text-white">
+            <div className="w-full flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleGoLive}
+                className="flex-1 min-h-[48px] py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-extrabold text-sm shadow-xl hover:opacity-95 active:scale-[0.99] transition-transform cursor-pointer flex items-center justify-center gap-2"
+              >
+                <Radio size={16} />
+                <span>{startWithPk ? t.goLiveLaunchPk : t.goLiveLaunch}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowScheduleModal(true)}
+                title={t.liveScheduleLaterBtn}
+                className="min-h-[48px] px-4 rounded-full bg-black/65 backdrop-blur-md border border-white/20 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer hover:border-[#FFD166]"
+              >
+                <Calendar size={14} className="text-[#FFD166]" />
+                <span className="hidden sm:inline">{t.liveScheduleLaterBtn}</span>
+              </button>
+            </div>
 
             <div className="flex items-center gap-8 text-xs font-bold">
               <button
@@ -4693,42 +5191,78 @@ export const GoLivePreviewScreen: React.FC<{
               {t.goLiveDesktopDesc}
             </p>
           </div>
+
+          {/* Host Readiness Checklist */}
+          <div className="p-3 rounded-2xl bg-black/40 border border-white/10 space-y-2">
+            <div className="text-[11px] font-bold text-[#25F4EE]">{t.liveReadinessTitle}</div>
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              {[
+                { label: t.onboardingStepPerms, ok: camActive },
+                { label: t.liveBtnMic, ok: hasAudioTrack && !micMuted },
+                { label: t.goLiveStreamTitle, ok: title.trim().length > 2 },
+                { label: t.liveCoverPickerLabel, ok: Boolean(coverUrl) },
+              ].map((chk) => (
+                <div key={chk.label} className="flex items-center gap-1.5 text-white/80">
+                  <CheckCircle2
+                    size={12}
+                    className={chk.ok ? 'text-[#22C55E] shrink-0' : 'text-white/30 shrink-0'}
+                  />
+                  <span className="truncate">{chk.label}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="space-y-2 text-xs">
-            <div className="flex justify-between py-2 border-b border-white/10">
+            <div className="flex justify-between py-1.5 border-b border-white/10">
               <span className="text-white/60">{t.goLiveTemplate}</span>
               <span className="font-semibold" style={{ color: activeTemplate.accentColor }}>
                 {activeTemplate.name}
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-white/10">
-              <span className="text-white/60">{t.goLiveCategory}</span>
-              <span className="font-semibold">{translateLiveCategory(category, t)}</span>
+            <div className="flex justify-between py-1.5 border-b border-white/10">
+              <span className="text-white/60">{t.liveQualityLabel}</span>
+              <span className="font-semibold font-mono-num">{streamQuality}</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-white/10">
+            <div className="flex justify-between py-1.5 border-b border-white/10">
+              <span className="text-white/60">{t.liveAudienceLabel}</span>
+              <span className="font-semibold">{streamAudience}</span>
+            </div>
+            <div className="flex justify-between py-1.5 border-b border-white/10">
               <span className="text-white/60">{t.liveGoal}</span>
               <span className="font-mono-num font-bold text-[#FFD166]">
                 {giftGoal.toLocaleString()} {t.coins}
               </span>
             </div>
-            <div className="flex justify-between py-2 border-b border-white/10">
+            <div className="flex justify-between py-1.5 border-b border-white/10">
               <span className="text-white/60">{t.goLiveStageModeLabel}</span>
               <span className="font-semibold text-[#25F4EE]">
                 {startWithPk
                   ? t.goLivePkArenaValue
                   : multiGuestEnabled
-                    ? t.goLiveMultiGuest
+                    ? `${t.goLiveMultiGuest} (${preferredMultiGuestGrid})`
                     : t.goLiveSoloStudio}
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => (camActive ? stopPreviewMedia() : enableCameraAndMic())}
-            className="w-full py-2.5 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Camera size={14} />{' '}
-            {camActive ? t.liveCamOn : t.liveEnableCamMic}
-          </button>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => (camActive ? stopPreviewMedia() : enableCameraAndMic())}
+              className="py-2.5 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Camera size={13} />{' '}
+              {camActive ? t.liveCamOn : t.permGrantBtn}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowScheduleModal(true)}
+              className="py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Calendar size={13} className="text-[#FFD166]" /> {t.liveScheduleLaterBtn}
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -4746,6 +5280,76 @@ export const GoLivePreviewScreen: React.FC<{
           </div>
         </div>
       </div>
+
+      {showScheduleModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[95] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+            onClick={() => setShowScheduleModal(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl tiknp-surface-5 p-5 space-y-4 gift-pop-3d"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                  <Calendar size={16} className="text-[#FFD166]" /> {t.liveScheduleFormTitle}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowScheduleModal(false)}
+                  aria-label={t.modalCloseAria}
+                  className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] flex items-center justify-center cursor-pointer"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
+              <div className="space-y-3 text-xs">
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={schedDate}
+                    onChange={(e) => setSchedDate(e.target.value)}
+                    className="px-3 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]"
+                  />
+                  <input
+                    type="text"
+                    value={schedTimeNpt}
+                    onChange={(e) => setSchedTimeNpt(e.target.value)}
+                    className="px-3 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  addScheduledEvent({
+                    title: title.trim() || `${preferences.myDisplayName} LIVE`,
+                    category,
+                    scheduledDateLabel: schedDate.trim() || 'Tomorrow',
+                    scheduledTimeNpt: schedTimeNpt.trim() || '8:30 PM NPT',
+                    audience: streamAudience,
+                    reminderSet: true,
+                  });
+                  setShowScheduleModal(false);
+                  showMessage(`${t.liveScheduleFormTitle} (${t.previewOnlyLabel})`);
+                }}
+                className="w-full min-h-[44px] rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white font-display font-extrabold text-xs btn-3d cursor-pointer"
+              >
+                {t.liveScheduleLaterBtn} ({t.previewOnlyLabel})
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

@@ -64,7 +64,8 @@ export const SplashGateScreen: React.FC<{ onDone: (route: AppRoute) => void }> =
 export const AuthScreen: React.FC<{
   onAuthenticated: () => void;
   onOpenBackendCenter: () => void;
-}> = ({ onAuthenticated, onOpenBackendCenter }) => {
+  onOpenOnboarding?: () => void;
+}> = ({ onAuthenticated, onOpenBackendCenter, onOpenOnboarding }) => {
   const {
     authUiState,
     clearAuthNotice,
@@ -408,16 +409,29 @@ export const AuthScreen: React.FC<{
           )}
         </div>
 
-        <div className="text-center text-[11px] text-[var(--text-secondary)]">
-          {t.authTermsPrefix}
-          <button
-            type="button"
-            onClick={() => setShowLegalModal(true)}
-            className="text-[var(--text-primary)] underline font-semibold cursor-pointer"
-          >
-            {t.authTermsLink}
-          </button>
-          {t.authTermsSuffix}
+        <div className="text-center text-[11px] text-[var(--text-secondary)] space-y-2">
+          <div>
+            {t.authTermsPrefix}
+            <button
+              type="button"
+              onClick={() => setShowLegalModal(true)}
+              className="text-[var(--text-primary)] underline font-semibold cursor-pointer"
+            >
+              {t.authTermsLink}
+            </button>
+            {t.authTermsSuffix}
+          </div>
+          {onOpenOnboarding && (
+            <div>
+              <button
+                type="button"
+                onClick={onOpenOnboarding}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#25F4EE] hover:underline cursor-pointer"
+              >
+                <Sparkles size={13} /> {t.onboardingTitle}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
