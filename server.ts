@@ -18,8 +18,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const AI_MODEL = 'gemini-4-hydrogen';
+const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe';
 
 const ALLOWED_FRAME_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/webm',
+  'audio/mp4',
+  'audio/ogg',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/aac',
+  'audio/x-m4a',
+]);
 const ALLOWED_FILTERS = [
   'Original',
   'Himalayan Crisp',
@@ -862,6 +873,429 @@ async function createApp() {
       const { status, message } = extractUpstreamError(err);
       res.status(status).json({ error: message });
     }
+  });
+
+  /**
+   * 5. Nepal Real-Time Search Grounding — Google Search grounded news, trends & events in Nepal
+   */
+  app.post('/api/ai/nepal-search', async (req: Request, res: Response) => {
+    const ai = getAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Real-time Nepal search grounding requires GEMINI_API_KEY configured on the server.',
+      });
+      return;
+    }
+
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const query = sanitizeText(body.query, 240);
+      if (!query) {
+        res.status(400).json({ error: 'Please enter or speak a search query.' });
+        return;
+      }
+
+      const rawCategory = sanitizeText(body.category, 24).toLowerCase();
+      const category =
+        rawCategory === 'news' || rawCategory === 'trending' || rawCategory === 'events'
+          ? rawCategory
+          : 'all';
+      const languageHint = sanitizeText(body.languageHint, 32) || 'auto';
+
+      const categoryGuidance =
+        category === 'news'
+          ? 'Focus on the latest verified Nepal news, current affairs, and official updates.'
+          : category === 'trending'
+            ? 'Focus on what is currently trending in Nepal across social media, culture, entertainment, sports, and tech.'
+            : category === 'events'
+              ? 'Focus on upcoming or ongoing events, festivals, concerts, sports fixtures, and community happenings in Nepal.'
+              : 'Cover the most relevant real-time Nepal news, trending topics, and events matching the query.';
+
+      const languageInstruction =
+        languageHint === 'ne' || /[\u0900-\u097F]/.test(query)
+          ? 'Respond in clear, natural Nepali (Devanagari script) unless the user specifically asked in English.'
+          : 'Respond in clear, concise English (keep Nepali proper nouns, places, and festivals accurate).';
+
+      const promptText = [
+        'You are TikNP Nepal Live Search, a real-time discovery assistant grounded in live Google Search results for users in Nepal.',
+        `User Query: "${query}"`,
+        categoryGuidance,
+        languageInstruction,
+        'Provide a concise, well-structured summary (1 short overview paragraph followed by 3 to 5 crisp bullet points with dates, locations, or key facts when available). Do not fabricate URLs or facts outside the search results.',
+      ].join('\n');
+
+      const result = await ai.models.generateContent({
+        model: AI_MODEL,
+        contents: promptText,
+        config: {
+          tools: [{ googleSearch: {} }],
+        },
+      });
+
+      const answer = (result.text ?? '').trim();
+      const groundingMetadata = result.candidates?.[0]?.groundingMetadata;
+      const rawChunks = Array.isArray(groundingMetadata?.groundingChunks)
+        ? groundingMetadata.groundingChunks
+        : [];
+
+      const seenUris = new Set<string>();
+      const sources: Array<{ title: string; uri: string }> = [];
+      for (const chunk of rawChunks) {
+        const web = (chunk as { web?: { uri?: string; title?: string } })?.web;
+        const uri = typeof web?.uri === 'string' ? web.uri.trim() : '';
+        if (!uri || (!uri.startsWith('https://') && !uri.startsWith('http://'))) continue;
+        if (seenUris.has(uri)) continue;
+        seenUris.add(uri);
+        const title = sanitizeText(web?.title, 120) || new URL(uri).hostname;
+        sources.push({ title, uri });
+        if (sources.length >= 8) break;
+      }
+
+      const rawQueries = Array.isArray(groundingMetadata?.webSearchQueries)
+        ? groundingMetadata.webSearchQueries
+        : [];
+      const searchQueries = rawQueries
+        .map((q) => sanitizeText(q, 100))
+        .filter(Boolean)
+        .slice(0, 6);
+
+      res.json({
+        query,
+        category,
+        answer,
+        sources,
+        searchQueries,
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      const { status, message } = extractUpstreamError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  /**
+   * 5b. Nepal Trending Topics & Hashtags — Google Search grounded real-time popular hashtags in Nepal
+   */
+  app.post('/api/ai/nepal-trending-topics', async (req: Request, res: Response) => {
+    const ai = getAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Trending topics search grounding requires GEMINI_API_KEY configured on the server.',
+      });
+      return;
+    }
+
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const rawFocus = sanitizeText(body.focus, 24).toLowerCase();
+      const focus =
+        rawFocus === 'news' ||
+        rawFocus === 'entertainment' ||
+        rawFocus === 'sports' ||
+        rawFocus === 'culture'
+          ? rawFocus
+          : 'all';
+      const languageHint = sanitizeText(body.languageHint, 24) || 'en';
+
+      const focusGuidance =
+        focus === 'news'
+          ? 'Prioritize top breaking Nepal news, economy, governance, and major public discussions.'
+          : focus === 'entertainment'
+            ? 'Prioritize viral Nepali music releases, cinema, creators, comedy, and pop culture.'
+            : focus === 'sports'
+              ? 'Prioritize Nepal national cricket, football, athletics, and tournament conversations.'
+              : focus === 'culture'
+                ? 'Prioritize active Nepali festivals, heritage events, food trends, and travel hotspots.'
+                : 'Cover a diverse mix of what is currently trending in Nepal across news, cricket/sports, music, festivals, and travel.';
+
+      const languageGuidance =
+        languageHint === 'ne'
+          ? 'Write Topic Title and Reason in natural Nepali (Devanagari), keeping the hashtag concise in Latin/CamelCase (e.g. #NepalCricket).'
+          : 'Write Topic Title, Category, and Reason in crisp English with accurate Nepali names/places, and concise hashtags (e.g. #NepalCricket).';
+
+      const promptText = [
+        'You are TikNP Trending Radar, grounded in real-time Google Search results for Nepal.',
+        'Find 6 to 8 currently popular topics and hashtags trending in Nepal right now.',
+        focusGuidance,
+        languageGuidance,
+        'Format EACH trending topic strictly on its own line as:',
+        'TREND: #Hashtag | Short Topic Title | Category | One concise sentence explaining why it is trending now in Nepal',
+        'Do not output anything outside the TREND lines except optionally one brief SUMMARY: line at the end.',
+      ].join('\n');
+
+      const result = await ai.models.generateContent({
+        model: AI_MODEL,
+        contents: promptText,
+        config: {
+          tools: [{ googleSearch: {} }],
+        },
+      });
+
+      const rawText = (result.text ?? '').trim();
+      const lines = rawText
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      const topics: Array<{
+        id: string;
+        hashtag: string;
+        title: string;
+        category: string;
+        context: string;
+      }> = [];
+      let summary = '';
+
+      for (const line of lines) {
+        if (/^summary\s*:/i.test(line)) {
+          summary = sanitizeText(line.replace(/^summary\s*:/i, ''), 240);
+          continue;
+        }
+        const cleanedLine = line.replace(/^(?:TREND\s*:\s*|\d+\.\s*|[-*•]\s+)/i, '').trim();
+        const parts = cleanedLine.split('|').map((p) => p.trim());
+        if (parts.length >= 2) {
+          const rawTag = parts[0].replace(/[*`]/g, '').trim();
+          const extractedTag =
+            rawTag.match(/#[\p{L}\p{N}_]+/u)?.[0] ||
+            `#${rawTag.replace(/[^a-zA-Z0-9\u0900-\u097F_]/g, '').slice(0, 28) || 'NepalTrending'}`;
+          const title = sanitizeText(parts[1].replace(/[*`]/g, ''), 72);
+          const category = sanitizeText((parts[2] ?? focus).replace(/[*`]/g, ''), 28) || 'Trending';
+          const context = sanitizeText((parts[3] ?? parts[2] ?? '').replace(/[*`]/g, ''), 180);
+          if (title || extractedTag) {
+            topics.push({
+              id: `trend_${topics.length + 1}_${extractedTag.slice(1, 16).toLowerCase()}`,
+              hashtag: extractedTag,
+              title: title || extractedTag.replace(/^#/, ''),
+              category,
+              context,
+            });
+          }
+        } else {
+          const hashMatch = cleanedLine.match(/#[\p{L}\p{N}_]+/u);
+          if (hashMatch && topics.length < 8) {
+            topics.push({
+              id: `trend_${topics.length + 1}`,
+              hashtag: hashMatch[0],
+              title: sanitizeText(cleanedLine.replace(hashMatch[0], '').replace(/^[-–:\s]+/, ''), 72) || hashMatch[0],
+              category: focus === 'all' ? 'Nepal' : focus,
+              context: sanitizeText(cleanedLine, 180),
+            });
+          }
+        }
+        if (topics.length >= 8) break;
+      }
+
+      if (!summary && rawText && topics.length === 0) {
+        summary = sanitizeText(rawText, 320);
+      }
+
+      const groundingMetadata = result.candidates?.[0]?.groundingMetadata;
+      const rawChunks = Array.isArray(groundingMetadata?.groundingChunks)
+        ? groundingMetadata.groundingChunks
+        : [];
+      const seenUris = new Set<string>();
+      const sources: Array<{ title: string; uri: string }> = [];
+      for (const chunk of rawChunks) {
+        const web = (chunk as { web?: { uri?: string; title?: string } })?.web;
+        const uri = typeof web?.uri === 'string' ? web.uri.trim() : '';
+        if (!uri || (!uri.startsWith('https://') && !uri.startsWith('http://'))) continue;
+        if (seenUris.has(uri)) continue;
+        seenUris.add(uri);
+        const title = sanitizeText(web?.title, 120) || new URL(uri).hostname;
+        sources.push({ title, uri });
+        if (sources.length >= 8) break;
+      }
+
+      const rawQueries = Array.isArray(groundingMetadata?.webSearchQueries)
+        ? groundingMetadata.webSearchQueries
+        : [];
+      const searchQueries = rawQueries
+        .map((q) => sanitizeText(q, 100))
+        .filter(Boolean)
+        .slice(0, 6);
+
+      res.json({
+        focus,
+        topics,
+        summary,
+        sources,
+        searchQueries,
+        generatedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      const { status, message } = extractUpstreamError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  /**
+   * 6. Voice-to-Text Search Transcription — Transcribe Nepali/English spoken queries using gemini-3.5-transcribe
+   */
+  app.post('/api/ai/transcribe-search', async (req: Request, res: Response) => {
+    const ai = getAiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Voice transcription requires GEMINI_API_KEY configured on the server.',
+      });
+      return;
+    }
+
+    try {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const rawMime = typeof body.mimeType === 'string' ? body.mimeType : '';
+      const cleanMime = rawMime.split(';')[0].trim().toLowerCase();
+      const normalizedMime = cleanMime === 'audio/mp3' ? 'audio/mpeg' : cleanMime;
+      if (!ALLOWED_AUDIO_MIMES.has(normalizedMime)) {
+        res.status(400).json({ error: 'Unsupported audio format for voice search.' });
+        return;
+      }
+
+      const audioBase64 = typeof body.audioBase64 === 'string' ? body.audioBase64.trim() : '';
+      if (audioBase64.length < 32 || audioBase64.length > 8_000_000 || !/^[A-Za-z0-9+/=]+$/.test(audioBase64)) {
+        res.status(400).json({ error: 'Invalid or empty voice recording.' });
+        return;
+      }
+
+      const languageHint = sanitizeText(body.languageHint, 24) || 'auto';
+      const langPrompt =
+        languageHint === 'ne-NP' || languageHint === 'ne'
+          ? 'The speaker is likely speaking Nepali (or Nepali with English loanwords). Output Nepali in Devanagari script.'
+          : languageHint === 'en-NP' || languageHint === 'en'
+            ? 'The speaker is speaking English (possibly with Nepali names or places). Output clean English text.'
+            : 'The speaker may speak Nepali (Devanagari), English, or mixed Nepali-English. Transcribe accurately in the spoken script.';
+
+      const promptText = [
+        'Transcribe this short voice search query for a Nepal social video & news discovery app.',
+        langPrompt,
+        'Return ONLY the spoken search query text without quotes, labels, timestamps, or extra explanation. If no intelligible speech is present, return an empty string.',
+      ].join(' ');
+
+      const result = await ai.models.generateContent({
+        model: TRANSCRIBE_MODEL,
+        contents: {
+          parts: [
+            {
+              inlineData: {
+                mimeType: normalizedMime,
+                data: audioBase64,
+              },
+            },
+            { text: promptText },
+          ],
+        },
+      });
+
+      const rawText = (result.text ?? '').trim();
+      const transcript = rawText
+        .replace(/^["'`]+|["'`]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 200);
+
+      res.json({ transcript });
+    } catch (err) {
+      const { status, message } = extractUpstreamError(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  /**
+   * 7. Date-Based Autonomous Gift Rules Sync & Evaluation
+   */
+  const syncedRulesStore = new Map<string, unknown[]>();
+  app.post('/api/autonomous-gifts/sync', (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as { rules?: unknown[] };
+    const rules = Array.isArray(body.rules) ? body.rules : [];
+    syncedRulesStore.set('default', rules);
+    res.json({ ok: true, count: rules.length, syncedAt: new Date().toISOString() });
+  });
+
+  app.post('/api/autonomous-gifts/evaluate', (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as {
+      rules?: Array<{
+        id: string;
+        status?: string;
+        triggerMode?: string;
+        targetDateIso?: string;
+        nextTriggerDateIso?: string;
+        sendTimeLocal?: string;
+        unitCoinCost?: number;
+        quantity?: number;
+        lastExecutedDateKey?: string | null;
+        recipientUsername?: string;
+        guardrails?: { minReserveCoins?: number; maxDailySpendCoins?: number; skipIfBlocked?: boolean };
+      }>;
+      evaluationDateIso?: string;
+      evaluationTimeHHmm?: string;
+      coinBalance?: number;
+      todayAutoSpentCoins?: number;
+      myUsername?: string;
+      blockedUsernames?: string[];
+      executedIdempotencyKeys?: string[];
+      ignoreTimeWindow?: boolean;
+    };
+
+    const rules = Array.isArray(body.rules) ? body.rules : [];
+    const dateKey = typeof body.evaluationDateIso === 'string' ? body.evaluationDateIso : new Date().toISOString().slice(0, 10);
+    const timeHHmm = typeof body.evaluationTimeHHmm === 'string' ? body.evaluationTimeHHmm : '12:00';
+    const coinBalance = Number(body.coinBalance ?? 0);
+    const todayAutoSpentCoins = Number(body.todayAutoSpentCoins ?? 0);
+    const myUsername = String(body.myUsername ?? '').trim().toLowerCase();
+    const blocked = new Set((body.blockedUsernames ?? []).map((u) => String(u).trim().toLowerCase()));
+    const executedKeys = new Set(body.executedIdempotencyKeys ?? []);
+    const ignoreTimeWindow = Boolean(body.ignoreTimeWindow);
+
+    const evaluations = rules.map((rule) => {
+      const idempotencyKey = `${rule.id}:${dateKey}`;
+      const grossCoins = Math.max(1, Number(rule.unitCoinCost ?? 1)) * Math.max(1, Number(rule.quantity ?? 1));
+      const receiverCreditCoins = Math.floor(grossCoins * 0.9);
+      const platformFeeCoins = grossCoins - receiverCreditCoins;
+      const matchesDate = rule.nextTriggerDateIso === dateKey || rule.targetDateIso === dateKey;
+
+      let decision: 'due' | 'not_due' | 'already_executed' | 'skipped_guardrail' = 'not_due';
+      let reason = `Next scheduled trigger is ${rule.nextTriggerDateIso ?? dateKey}.`;
+
+      if (rule.status !== 'active') {
+        reason = `Rule is ${rule.status ?? 'paused'}.`;
+      } else if (rule.lastExecutedDateKey === dateKey || executedKeys.has(idempotencyKey)) {
+        decision = 'already_executed';
+        reason = `Already dispatched for ${dateKey}.`;
+      } else if (!matchesDate) {
+        decision = 'not_due';
+      } else if (!ignoreTimeWindow && (rule.sendTimeLocal ?? '00:00') > timeHHmm) {
+        decision = 'not_due';
+        reason = `Scheduled for ${rule.sendTimeLocal} NST today.`;
+      } else if (String(rule.recipientUsername ?? '').trim().toLowerCase() === myUsername) {
+        decision = 'skipped_guardrail';
+        reason = 'Self-gifting blocked.';
+      } else if (rule.guardrails?.skipIfBlocked && blocked.has(String(rule.recipientUsername ?? '').trim().toLowerCase())) {
+        decision = 'skipped_guardrail';
+        reason = 'Recipient is blocked.';
+      } else if (coinBalance - grossCoins < (rule.guardrails?.minReserveCoins ?? 200)) {
+        decision = 'skipped_guardrail';
+        reason = 'Protected coin reserve floor would be breached.';
+      } else if (todayAutoSpentCoins + grossCoins > (rule.guardrails?.maxDailySpendCoins ?? 1500)) {
+        decision = 'skipped_guardrail';
+        reason = 'Daily autonomous spend cap exceeded.';
+      } else {
+        decision = 'due';
+        reason = 'Date, time, and wallet guardrails satisfied.';
+      }
+
+      return {
+        ruleId: rule.id,
+        shouldExecute: decision === 'due',
+        decision,
+        reason,
+        dateKey,
+        idempotencyKey,
+        grossCoins,
+        creatorCreditedCoins: receiverCreditCoins,
+        platformFeeCoins,
+      };
+    });
+
+    res.json({ ok: true, evaluations });
   });
 
   if (process.env.NODE_ENV !== 'production') {

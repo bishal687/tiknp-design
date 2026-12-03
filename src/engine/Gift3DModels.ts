@@ -7,6 +7,7 @@ import {
   createNewariBrickTexture,
   createRadialAlphaTexture,
   createRadialGlowTexture,
+  createRangoliTexture,
   createSelRotiTexture,
   createWoodGrainTexture,
 } from './Gift3DTextures';
@@ -2104,7 +2105,895 @@ function buildGalaxyScene(tr: ResourceTracker): Gift3DInstance {
 }
 
 // ============================================================================
-// 16. GIFT BUNDLE PACKAGE (package) — Royal gift chest opening + orbiting golden coins
+// 16. DASHAIN TIKA & JAMARA (g_tika_jamara) — Brass Puja Thali, Abir Bowl, Kalash & Jamara Sprouts
+// ============================================================================
+function buildTikaJamaraScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.94, 1.8);
+
+  const stageGroup = new THREE.Group();
+  stageGroup.position.set(0, -0.68, 0);
+  root.add(stageGroup);
+
+  const brassMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xeeb63c,
+      roughness: 0.24,
+      metalness: 0.92,
+      clearcoat: 0.4,
+    })
+  );
+  const crimsonTikaMat = tr.mat(
+    new THREE.MeshStandardMaterial({
+      color: 0xd91c3e,
+      roughness: 0.65,
+      metalness: 0.04,
+      emissive: 0x3b0511,
+      emissiveIntensity: 0.45,
+    })
+  );
+  const clayMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xa44b2a, roughness: 0.78, metalness: 0.05 })
+  );
+  const jamaraMat = tr.mat(
+    new THREE.MeshStandardMaterial({
+      color: 0xb7e44c,
+      roughness: 0.45,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    })
+  );
+  const mangoLeafMat = tr.mat(
+    new THREE.MeshStandardMaterial({
+      color: 0x1e7a3c,
+      roughness: 0.38,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    })
+  );
+
+  // Brass Puja Thali (Lathe)
+  const thaliPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(1.18, 0.02),
+    new THREE.Vector2(1.42, 0.14),
+    new THREE.Vector2(1.46, 0.18),
+    new THREE.Vector2(1.38, 0.19),
+    new THREE.Vector2(1.15, 0.08),
+    new THREE.Vector2(0, 0.07),
+  ];
+  const thali = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(thaliPts, 48)), brassMat);
+  thali.castShadow = true;
+  thali.receiveShadow = true;
+  stageGroup.add(thali);
+
+  // Crimson Abir Tika Katori Bowl (front-left)
+  const katoriGroup = new THREE.Group();
+  katoriGroup.position.set(-0.56, 0.08, 0.44);
+  const katoriPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.24, 0.02),
+    new THREE.Vector2(0.34, 0.16),
+    new THREE.Vector2(0.32, 0.18),
+    new THREE.Vector2(0.22, 0.06),
+    new THREE.Vector2(0, 0.05),
+  ];
+  const katori = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(katoriPts, 32)), brassMat);
+  const abirMound = new THREE.Mesh(tr.geo(new THREE.SphereGeometry(0.26, 20, 14)), crimsonTikaMat);
+  abirMound.scale.set(1, 0.55, 1);
+  abirMound.position.y = 0.11;
+  katoriGroup.add(katori, abirMound);
+  stageGroup.add(katoriGroup);
+
+  // Auspicious Brass Kalash + Mango Leaves + Coconut (back-left)
+  const kalashGroup = new THREE.Group();
+  kalashGroup.position.set(-0.42, 0.08, -0.46);
+  const kalashPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.22, 0.03),
+    new THREE.Vector2(0.36, 0.25),
+    new THREE.Vector2(0.34, 0.46),
+    new THREE.Vector2(0.16, 0.62),
+    new THREE.Vector2(0.25, 0.72),
+    new THREE.Vector2(0.22, 0.74),
+    new THREE.Vector2(0.14, 0.62),
+  ];
+  const kalash = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(kalashPts, 32)), brassMat);
+  kalash.castShadow = true;
+  kalashGroup.add(kalash);
+
+  const leafGeo = tr.geo(new THREE.PlaneGeometry(0.16, 0.42));
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const leaf = new THREE.Mesh(leafGeo, mangoLeafMat);
+    leaf.position.set(Math.cos(a) * 0.2, 0.78, Math.sin(a) * 0.2);
+    leaf.rotation.order = 'YXZ';
+    leaf.rotation.y = -a + Math.PI / 2;
+    leaf.rotation.x = 0.78;
+    kalashGroup.add(leaf);
+  }
+  const coconut = new THREE.Mesh(
+    tr.geo(new THREE.SphereGeometry(0.18, 20, 16)),
+    tr.mat(new THREE.MeshStandardMaterial({ color: 0x6c3d1e, roughness: 0.85, metalness: 0.02 }))
+  );
+  coconut.scale.set(0.95, 1.15, 0.95);
+  coconut.position.y = 0.82;
+  kalashGroup.add(coconut);
+  stageGroup.add(kalashGroup);
+
+  // Jamara Terracotta Pot + 54 Sprouting Golden-Green Stalks (front-right)
+  const jamaraPot = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.42, 0.32, 0.26, 24)), clayMat);
+  jamaraPot.position.set(0.48, 0.2, 0.14);
+  stageGroup.add(jamaraPot);
+
+  const bladeCount = 54;
+  const bladeGeo = tr.geo(new THREE.ConeGeometry(0.026, 0.78, 5));
+  bladeGeo.translate(0, 0.39, 0);
+  const jamaraBlades = new THREE.InstancedMesh(bladeGeo, jamaraMat, bladeCount);
+  jamaraBlades.position.set(0.48, 0.31, 0.14);
+  const bladeSeeds = Array.from({ length: bladeCount }, (_, i) => {
+    const ring = (i % 4) * 0.085 + 0.04;
+    const ang = i * 2.39996;
+    return {
+      x: Math.cos(ang) * ring,
+      z: Math.sin(ang) * ring,
+      tiltX: Math.sin(ang) * (0.14 + (i % 3) * 0.06),
+      tiltZ: -Math.cos(ang) * (0.14 + (i % 3) * 0.06),
+      scaleY: 0.75 + ((i * 19) % 10) * 0.045,
+      phase: i * 0.4,
+    };
+  });
+  stageGroup.add(jamaraBlades);
+
+  // Orbiting Tika/Gold blessing sparkles
+  const sparkCount = 24;
+  const sparkMat = tr.mat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffd166,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const sparks = new THREE.InstancedMesh(tr.geo(new THREE.OctahedronGeometry(0.045, 0)), sparkMat, sparkCount);
+  root.add(sparks);
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.45, 1.55, 3.65),
+    cameraTarget: new THREE.Vector3(0, -0.08, 0),
+    fogColor: 0x260711,
+    fogDensity: 0.045,
+    keyLightColor: 0xffdf9e,
+    keyLightIntensity: 3.0,
+    rimLightColor: 0xf23868,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.68);
+      stageGroup.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      stageGroup.rotation.y = elapsed * 0.38;
+
+      for (let i = 0; i < bladeCount; i++) {
+        const b = bladeSeeds[i];
+        const sway = Math.sin(elapsed * 2.4 + b.phase) * 0.08;
+        _dummy.position.set(b.x, 0, b.z);
+        _dummy.rotation.set(b.tiltX + sway, 0, b.tiltZ + sway * 0.7);
+        _dummy.scale.set(1, b.scaleY, 1);
+        _dummy.updateMatrix();
+        jamaraBlades.setMatrixAt(i, _dummy.matrix);
+      }
+      jamaraBlades.instanceMatrix.needsUpdate = true;
+
+      for (let i = 0; i < sparkCount; i++) {
+        const a = elapsed * 1.15 + (i / sparkCount) * Math.PI * 2;
+        const r = 1.2 + Math.sin(elapsed * 2 + i) * 0.25;
+        const y = -0.35 + ((elapsed * 0.45 + i / sparkCount) % 1) * 1.55;
+        _dummy.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+        _dummy.rotation.set(elapsed * 2 + i, elapsed * 3, 0);
+        _dummy.scale.setScalar(0.55 + Math.sin(elapsed * 5 + i) * 0.35);
+        _dummy.updateMatrix();
+        sparks.setMatrixAt(i, _dummy.matrix);
+      }
+      sparks.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// ============================================================================
+// 17. TIHAR DIYO & RANGOLI (g_tihar_diyo) — Mandala Rangoli, Clay Diyo, Animated Flame & Sayapatri Petals
+// ============================================================================
+function buildTiharDiyoScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.92, 1.85);
+
+  const stageGroup = new THREE.Group();
+  stageGroup.position.set(0, -0.78, 0);
+  root.add(stageGroup);
+
+  const rangoliTex = tr.tex(createRangoliTexture());
+  const rangoliMat = tr.mat(
+    new THREE.MeshStandardMaterial({
+      map: rangoliTex,
+      roughness: 0.45,
+      metalness: 0.12,
+      emissive: 0x3b1206,
+      emissiveIntensity: 0.38,
+    })
+  );
+  const rangoliDisc = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(1.56, 1.58, 0.04, 56)), rangoliMat);
+  rangoliDisc.receiveShadow = true;
+  stageGroup.add(rangoliDisc);
+
+  // Brass & Terracotta Diyo
+  const diyoMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xd97706,
+      roughness: 0.28,
+      metalness: 0.86,
+      clearcoat: 0.35,
+    })
+  );
+  const diyoPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.32, 0.02),
+    new THREE.Vector2(0.24, 0.1),
+    new THREE.Vector2(0.68, 0.32),
+    new THREE.Vector2(0.74, 0.38),
+    new THREE.Vector2(0.64, 0.39),
+    new THREE.Vector2(0.28, 0.18),
+    new THREE.Vector2(0, 0.16),
+  ];
+  const diyo = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(diyoPts, 40)), diyoMat);
+  diyo.position.y = 0.04;
+  diyo.castShadow = true;
+  stageGroup.add(diyo);
+
+  // Golden oil/ghee pool
+  const oilMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xf59e0b,
+      roughness: 0.08,
+      metalness: 0.1,
+      clearcoat: 1,
+      emissive: 0x78350f,
+      emissiveIntensity: 0.45,
+    })
+  );
+  const oil = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.56, 0.56, 0.02, 32)), oilMat);
+  oil.position.y = 0.25;
+  stageGroup.add(oil);
+
+  // Wick + Outer/Inner 3D Flame
+  const flameGroup = new THREE.Group();
+  flameGroup.position.set(0, 0.34, 0);
+  stageGroup.add(flameGroup);
+
+  const flamePts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.16, 0.18),
+    new THREE.Vector2(0.18, 0.38),
+    new THREE.Vector2(0.08, 0.64),
+    new THREE.Vector2(0, 0.84),
+  ];
+  const outerFlameMat = tr.mat(
+    new THREE.MeshBasicMaterial({
+      color: 0xff8c1a,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const innerFlameMat = tr.mat(
+    new THREE.MeshBasicMaterial({
+      color: 0xfff3b0,
+      transparent: true,
+      opacity: 0.96,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const outerFlame = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(flamePts, 24)), outerFlameMat);
+  const innerFlame = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(flamePts, 20)), innerFlameMat);
+  innerFlame.scale.set(0.56, 0.66, 0.56);
+  innerFlame.position.y = 0.06;
+  flameGroup.add(outerFlame, innerFlame);
+
+  const glowTex = tr.tex(createRadialGlowTexture('rgba(255,214,102,0.9)', 'rgba(255,140,26,0)'));
+  const flameHalo = new THREE.Sprite(
+    tr.mat(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.72, depthWrite: false }))
+  );
+  flameHalo.position.set(0, 0.48, 0);
+  flameHalo.scale.set(1.85, 1.85, 1);
+  flameGroup.add(flameHalo);
+
+  // Orbiting Sayapatri Marigold Petals
+  const petalCount = 32;
+  const petalMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.42, emissive: 0x7c2d12, emissiveIntensity: 0.25, side: THREE.DoubleSide })
+  );
+  const petals = new THREE.InstancedMesh(tr.geo(new THREE.SphereGeometry(0.06, 8, 6)), petalMat, petalCount);
+  root.add(petals);
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0, 1.48, 3.65),
+    cameraTarget: new THREE.Vector3(0, -0.1, 0),
+    fogColor: 0x1e0905,
+    fogDensity: 0.045,
+    keyLightColor: 0xffd166,
+    keyLightIntensity: 3.1,
+    rimLightColor: 0xf23868,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.65);
+      stageGroup.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      rangoliDisc.rotation.y = elapsed * 0.22;
+      diyo.rotation.y = -elapsed * 0.18;
+
+      const flicker = 1 + Math.sin(elapsed * 14) * 0.08 + Math.cos(elapsed * 23) * 0.05;
+      flameGroup.scale.set(1 + Math.sin(elapsed * 11) * 0.04, flicker, 1);
+      flameGroup.rotation.z = Math.sin(elapsed * 8.5) * 0.07;
+      flameHalo.scale.setScalar(1.75 + Math.sin(elapsed * 10) * 0.18);
+
+      for (let i = 0; i < petalCount; i++) {
+        const a = elapsed * 0.9 + (i / petalCount) * Math.PI * 2;
+        const r = 1.05 + (i % 3) * 0.22;
+        const y = -0.58 + ((elapsed * 0.36 + i / petalCount) % 1) * 1.75;
+        _dummy.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+        _dummy.rotation.set(elapsed * 2 + i, elapsed * 1.5, i);
+        _dummy.scale.set(1.2, 0.35, 0.85);
+        _dummy.updateMatrix();
+        petals.setMatrixAt(i, _dummy.matrix);
+      }
+      petals.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// ============================================================================
+// 18. HOLI PICHKARI & ABIR (g_holi_abir) — Brass Pichkari, 4 Pigment Bowls & 96 Abir Fountain
+// ============================================================================
+function buildHoliAbirScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.94, 1.8);
+
+  const stageGroup = new THREE.Group();
+  stageGroup.position.set(0, -0.52, 0);
+  root.add(stageGroup);
+
+  const brassMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({ color: 0xf4c542, roughness: 0.2, metalness: 0.92, clearcoat: 0.4 })
+  );
+  const dhakaTex = tr.tex(createDhakaWeaveTexture());
+  const dhakaBandMat = tr.mat(new THREE.MeshStandardMaterial({ map: dhakaTex, roughness: 0.45 }));
+
+  // Brass Pichkari angled dynamically
+  const pichkari = new THREE.Group();
+  pichkari.position.set(-0.22, 0.22, 0);
+  pichkari.rotation.z = -Math.PI / 5;
+  pichkari.rotation.x = 0.22;
+  stageGroup.add(pichkari);
+
+  const barrel = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.16, 0.16, 1.35, 28)), brassMat);
+  const dhakaSleeve = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.168, 0.168, 0.56, 28)), dhakaBandMat);
+  const nozzle = new THREE.Mesh(tr.geo(new THREE.ConeGeometry(0.12, 0.3, 24)), brassMat);
+  nozzle.position.y = 0.82;
+  const rod = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.035, 0.035, 0.65, 12)), brassMat);
+  rod.position.y = -0.92;
+  const handleRing = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.14, 0.035, 12, 24)), brassMat);
+  handleRing.position.y = -1.26;
+  pichkari.add(barrel, dhakaSleeve, nozzle, rod, handleRing);
+
+  // 4 Vibrant Abir Bowls around the base
+  const abirColors = [0xf23868, 0xfacc15, 0x25f4ee, 0x22c55e];
+  abirColors.forEach((hex, idx) => {
+    const angle = (idx / 4) * Math.PI * 2 + Math.PI / 4;
+    const bowlGroup = new THREE.Group();
+    bowlGroup.position.set(Math.cos(angle) * 0.95, -0.34, Math.sin(angle) * 0.95);
+    const bowl = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.28, 0.19, 0.16, 22)), brassMat);
+    const mound = new THREE.Mesh(
+      tr.geo(new THREE.ConeGeometry(0.24, 0.22, 20)),
+      tr.mat(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.78, emissive: hex, emissiveIntensity: 0.2 }))
+    );
+    mound.position.y = 0.14;
+    bowlGroup.add(bowl, mound);
+    stageGroup.add(bowlGroup);
+  });
+
+  // 96-particle multicolor swirling Abir burst
+  const burstCount = 96;
+  const burstGeo = tr.geo(new THREE.DodecahedronGeometry(0.068, 0));
+  const burstMat = tr.mat(
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+  );
+  const burstMesh = new THREE.InstancedMesh(burstGeo, burstMat, burstCount);
+  const color = new THREE.Color();
+  for (let i = 0; i < burstCount; i++) {
+    color.setHex(abirColors[i % abirColors.length]);
+    burstMesh.setColorAt(i, color);
+  }
+  if (burstMesh.instanceColor) burstMesh.instanceColor.needsUpdate = true;
+  root.add(burstMesh);
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.3, 1.35, 3.7),
+    cameraTarget: new THREE.Vector3(0, 0.02, 0),
+    fogColor: 0x1e0929,
+    fogDensity: 0.04,
+    keyLightColor: 0xffffff,
+    keyLightIntensity: 3.1,
+    rimLightColor: 0x25f4ee,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.6);
+      stageGroup.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      stageGroup.rotation.y = elapsed * 0.55;
+      pichkari.position.y = 0.22 + Math.sin(elapsed * 4.5) * 0.08;
+
+      for (let i = 0; i < burstCount; i++) {
+        const life = (elapsed * 0.85 + i / burstCount) % 1;
+        const a = i * 2.39996 + elapsed * 1.4;
+        const spread = 0.25 + life * 1.45;
+        const y = -0.35 + life * 1.9 - life * life * 0.45;
+        _dummy.position.set(Math.cos(a) * spread, y, Math.sin(a) * spread);
+        _dummy.rotation.set(elapsed * 3 + i, elapsed * 2, i);
+        _dummy.scale.setScalar(Math.sin(life * Math.PI) * 1.15);
+        _dummy.updateMatrix();
+        burstMesh.setMatrixAt(i, _dummy.matrix);
+      }
+      burstMesh.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// ============================================================================
+// 19. CHHATH SURYA ARGHYA (g_chhath_arghya) — Bamboo Soop, Thekuwa, River Ripples & Rising Sun
+// ============================================================================
+function buildChhathArghyaScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.94, 1.85);
+
+  const sunGroup = new THREE.Group();
+  sunGroup.position.set(0, 0.42, -0.85);
+  root.add(sunGroup);
+
+  const sunMat = tr.mat(
+    new THREE.MeshBasicMaterial({ color: 0xffcf40 })
+  );
+  const sunSphere = new THREE.Mesh(tr.geo(new THREE.SphereGeometry(0.54, 32, 24)), sunMat);
+  sunGroup.add(sunSphere);
+
+  // 12 rotating solar corona rays
+  const rayMat = tr.mat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffaa00,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const raysGroup = new THREE.Group();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const ray = new THREE.Mesh(tr.geo(new THREE.ConeGeometry(0.09, 0.56, 8)), rayMat);
+    ray.position.set(Math.cos(a) * 0.74, Math.sin(a) * 0.74, 0);
+    ray.rotation.z = a - Math.PI / 2;
+    raysGroup.add(ray);
+  }
+  sunGroup.add(raysGroup);
+
+  const sunGlowTex = tr.tex(createRadialGlowTexture('rgba(255,214,70,0.85)', 'rgba(255,140,0,0)'));
+  const sunHalo = new THREE.Sprite(
+    tr.mat(new THREE.SpriteMaterial({ map: sunGlowTex, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.8, depthWrite: false }))
+  );
+  sunHalo.scale.set(2.9, 2.9, 1);
+  sunGroup.add(sunHalo);
+
+  // River Ripples
+  const waterMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x0ea5e9,
+      roughness: 0.14,
+      metalness: 0.2,
+      clearcoat: 1,
+      transparent: true,
+      opacity: 0.58,
+    })
+  );
+  const riverRing1 = new THREE.Mesh(tr.geo(new THREE.RingGeometry(0.7, 0.85, 48)), waterMat);
+  riverRing1.rotation.x = -Math.PI / 2;
+  riverRing1.position.y = -0.82;
+  const riverRing2 = new THREE.Mesh(tr.geo(new THREE.RingGeometry(1.15, 1.28, 48)), waterMat);
+  riverRing2.rotation.x = -Math.PI / 2;
+  riverRing2.position.y = -0.82;
+  root.add(riverRing1, riverRing2);
+
+  // Woven Bamboo Soop Tray Offering
+  const soopGroup = new THREE.Group();
+  soopGroup.position.set(0, -0.34, 0.35);
+  soopGroup.rotation.x = 0.24;
+  root.add(soopGroup);
+
+  const bambooTex = tr.tex(createBambooWeaveTexture());
+  const bambooMat = tr.mat(new THREE.MeshStandardMaterial({ map: bambooTex, roughness: 0.72 }));
+  const soopBase = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.86, 0.72, 0.12, 28)), bambooMat);
+  soopBase.scale.set(1.15, 1, 0.86);
+  soopGroup.add(soopBase);
+
+  // Golden Thekuwa discs inside the Soop
+  const thekuwaMat = tr.mat(
+    new THREE.MeshStandardMaterial({ map: tr.tex(createSelRotiTexture()), roughness: 0.55 })
+  );
+  for (let i = 0; i < 4; i++) {
+    const tk = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.2, 0.2, 0.065, 16)), thekuwaMat);
+    tk.position.set(-0.3 + i * 0.2, 0.1 + (i % 2) * 0.04, (i % 2 === 0 ? 0.12 : -0.1));
+    tk.rotation.z = (i - 1.5) * 0.14;
+    soopGroup.add(tk);
+  }
+
+  // Sugarcane stalks
+  const caneMat = tr.mat(new THREE.MeshStandardMaterial({ color: 0x65a30d, roughness: 0.45 }));
+  for (const offset of [-0.36, 0.36]) {
+    const cane = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.055, 0.055, 1.35, 12)), caneMat);
+    cane.position.set(offset, 0.32, -0.25);
+    cane.rotation.z = offset > 0 ? -0.32 : 0.32;
+    cane.rotation.x = -0.28;
+    soopGroup.add(cane);
+  }
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.2, 1.25, 3.75),
+    cameraTarget: new THREE.Vector3(0, 0.05, 0),
+    fogColor: 0x261205,
+    fogDensity: 0.04,
+    keyLightColor: 0xffd166,
+    keyLightIntensity: 3.1,
+    rimLightColor: 0x38bdf8,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.72);
+      soopGroup.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      soopGroup.position.y = -0.34 + Math.sin(elapsed * 2.1) * 0.06;
+      soopGroup.rotation.y = Math.sin(elapsed * 0.8) * 0.24;
+
+      raysGroup.rotation.z = elapsed * 0.45;
+      sunGroup.position.y = 0.35 + Math.sin(elapsed * 1.4) * 0.06;
+      riverRing1.scale.setScalar(1 + Math.sin(elapsed * 2.4) * 0.08);
+      riverRing2.scale.setScalar(1 + Math.cos(elapsed * 2.1) * 0.09);
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// ============================================================================
+// 20. STEAMED YOMARI PLATTER (g_yomari) — Sal-Leaf Tapari, 3 Conical Yomaris, Chaku & Steam
+// ============================================================================
+function buildYomariScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.92, 1.65);
+
+  const stageGroup = new THREE.Group();
+  stageGroup.position.set(0, -0.64, 0);
+  root.add(stageGroup);
+
+  const leafPlateMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.62, metalness: 0.04, side: THREE.DoubleSide })
+  );
+  const brassMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({ color: 0xe6b33c, roughness: 0.24, metalness: 0.9 })
+  );
+  const doughMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfff8eb,
+      roughness: 0.34,
+      metalness: 0.02,
+      clearcoat: 0.28,
+      clearcoatRoughness: 0.45,
+    })
+  );
+  const chakuMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({ color: 0x3f1808, roughness: 0.14, clearcoat: 0.9 })
+  );
+
+  // Brass rim + Sal-leaf Tapari base
+  const platter = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(1.18, 0.95, 0.12, 36)), brassMat);
+  const leafLiner = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(1.1, 0.88, 0.04, 24)), leafPlateMat);
+  leafLiner.position.y = 0.06;
+  stageGroup.add(platter, leafLiner);
+
+  // Sculpted Yomari Conical-Teardrop Lathe Geometry
+  const yomariPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.18, 0.03),
+    new THREE.Vector2(0.28, 0.18),
+    new THREE.Vector2(0.24, 0.38),
+    new THREE.Vector2(0.12, 0.58),
+    new THREE.Vector2(0.03, 0.72),
+    new THREE.Vector2(0, 0.76),
+  ];
+  const yomariGeo = tr.geo(new THREE.LatheGeometry(yomariPts, 28));
+  const positions = [
+    { x: -0.38, z: 0.22, rot: 0.18 },
+    { x: 0.36, z: 0.18, rot: -0.2 },
+    { x: 0, z: -0.34, rot: 0.08 },
+  ];
+  positions.forEach((p, idx) => {
+    const ym = new THREE.Mesh(yomariGeo, doughMat);
+    ym.position.set(p.x, 0.08, p.z);
+    ym.rotation.z = p.rot;
+    ym.rotation.y = idx * 1.1;
+    ym.castShadow = true;
+    stageGroup.add(ym);
+  });
+
+  // Molten Chaku Bowl
+  const chakuBowl = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.26, 0.18, 0.16, 24)), brassMat);
+  chakuBowl.position.set(0.02, 0.14, 0.38);
+  const chakuTop = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 24)), chakuMat);
+  chakuTop.position.set(0.02, 0.22, 0.38);
+  stageGroup.add(chakuBowl, chakuTop);
+
+  // Rising steam puffs
+  const puffTex = tr.tex(createRadialGlowTexture('rgba(255,250,240,0.45)', 'rgba(255,250,240,0)'));
+  const puffs = Array.from({ length: 10 }, (_, i) => {
+    const sp = new THREE.Sprite(
+      tr.mat(new THREE.SpriteMaterial({ map: puffTex, transparent: true, opacity: 0.4, depthWrite: false }))
+    );
+    sp.scale.setScalar(0.45 + (i % 3) * 0.12);
+    root.add(sp);
+    return { sp, offset: i / 10, xSeed: Math.sin(i * 2.1) * 0.35 };
+  });
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.35, 1.4, 3.55),
+    cameraTarget: new THREE.Vector3(0, -0.05, 0),
+    fogColor: 0x1b0e08,
+    fogDensity: 0.045,
+    keyLightColor: 0xfff0d4,
+    keyLightIntensity: 2.95,
+    rimLightColor: 0xf59e0b,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.62);
+      stageGroup.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      stageGroup.rotation.y = elapsed * 0.48;
+
+      for (const p of puffs) {
+        const life = (elapsed * 0.42 + p.offset) % 1;
+        p.sp.position.set(p.xSeed + Math.sin(elapsed * 2 + p.offset * 6) * 0.12, -0.1 + life * 1.45, Math.cos(elapsed + p.offset * 4) * 0.18);
+        p.sp.material.opacity = Math.sin(life * Math.PI) * 0.48;
+      }
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// ============================================================================
+// 21. PASHUPATI SACRED DAMARU (g_damaru_trishul) — Golden Trishul, Hourglass Damaru & Rudraksha Orbit
+// ============================================================================
+function buildDamaruTrishulScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.95, 1.7);
+
+  const sacredGroup = new THREE.Group();
+  sacredGroup.position.set(0, -0.1, 0);
+  root.add(sacredGroup);
+
+  const goldMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({ color: 0xf4c542, roughness: 0.2, metalness: 0.94, clearcoat: 0.5 })
+  );
+  const woodMat = tr.mat(
+    new THREE.MeshStandardMaterial({ map: tr.tex(createWoodGrainTexture('#4A1C12', '#260C06')), roughness: 0.58 })
+  );
+  const drumheadMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xf5e8cf, roughness: 0.68, metalness: 0.02 })
+  );
+  const crimsonCordMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.55 })
+  );
+
+  // Golden Trishul
+  const staff = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.048, 0.055, 2.25, 16)), goldMat);
+  staff.position.y = -0.15;
+  const crescent = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.36, 0.045, 12, 28, Math.PI)), goldMat);
+  crescent.rotation.z = Math.PI;
+  crescent.position.y = 0.72;
+  const centerBlade = new THREE.Mesh(tr.geo(new THREE.ConeGeometry(0.09, 0.76, 8)), goldMat);
+  centerBlade.position.y = 1.02;
+  const leftProng = new THREE.Mesh(tr.geo(new THREE.ConeGeometry(0.065, 0.52, 8)), goldMat);
+  leftProng.position.set(-0.36, 0.96, 0);
+  leftProng.rotation.z = 0.14;
+  const rightProng = new THREE.Mesh(tr.geo(new THREE.ConeGeometry(0.065, 0.52, 8)), goldMat);
+  rightProng.position.set(0.36, 0.96, 0);
+  rightProng.rotation.z = -0.14;
+  sacredGroup.add(staff, crescent, centerBlade, leftProng, rightProng);
+
+  // Hourglass Damaru attached near center-top
+  const damaruGroup = new THREE.Group();
+  damaruGroup.position.set(0, 0.15, 0.12);
+  damaruGroup.rotation.z = Math.PI / 2.2;
+  sacredGroup.add(damaruGroup);
+
+  const damaruPts = [
+    new THREE.Vector2(0.34, -0.34),
+    new THREE.Vector2(0.24, -0.16),
+    new THREE.Vector2(0.11, 0),
+    new THREE.Vector2(0.24, 0.16),
+    new THREE.Vector2(0.34, 0.34),
+  ];
+  const damaruBody = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(damaruPts, 28)), woodMat);
+  const headTop = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.34, 0.34, 0.025, 28)), drumheadMat);
+  headTop.position.y = 0.34;
+  const headBot = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.34, 0.34, 0.025, 28)), drumheadMat);
+  headBot.position.y = -0.34;
+  const waistBand = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.125, 0.035, 10, 24)), crimsonCordMat);
+  waistBand.rotation.x = Math.PI / 2;
+  damaruGroup.add(damaruBody, headTop, headBot, waistBand);
+
+  // Orbiting Rudraksha beads + Temple Aarti fire sparks
+  const beadMat = tr.mat(new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.72 }));
+  const rudrakshaRing = new THREE.Group();
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const bead = new THREE.Mesh(tr.geo(new THREE.SphereGeometry(0.068, 10, 8)), beadMat);
+    bead.position.set(Math.cos(a) * 1.15, Math.sin(a) * 0.25, Math.sin(a) * 1.15);
+    rudrakshaRing.add(bead);
+  }
+  root.add(rudrakshaRing);
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.35, 1.0, 3.75),
+    cameraTarget: new THREE.Vector3(0, 0.15, 0),
+    fogColor: 0x160926,
+    fogDensity: 0.045,
+    keyLightColor: 0xffe4b5,
+    keyLightIntensity: 3.1,
+    rimLightColor: 0xa78bfa,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.65);
+      sacredGroup.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      sacredGroup.rotation.y = Math.sin(elapsed * 0.9) * 0.35;
+      damaruGroup.rotation.z = Math.PI / 2.2 + Math.sin(elapsed * 14) * 0.16;
+      rudrakshaRing.rotation.y = elapsed * 0.95;
+      rudrakshaRing.position.y = -0.2 + Math.sin(elapsed * 1.8) * 0.08;
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// ============================================================================
+// 22. TEEJ CRIMSON MADAL (g_teej_madal) — Dhaka-Trimmed Barrel Madal, Stacked Bangles & Sound Rings
+// ============================================================================
+function buildTeejMadalScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.92, 1.75);
+
+  const stageGroup = new THREE.Group();
+  stageGroup.position.set(0, -0.18, 0);
+  root.add(stageGroup);
+
+  const madalGroup = new THREE.Group();
+  madalGroup.rotation.z = Math.PI / 2 - 0.15;
+  madalGroup.rotation.y = 0.28;
+  stageGroup.add(madalGroup);
+
+  const crimsonLacquerMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({ color: 0xb91c1c, roughness: 0.25, clearcoat: 0.85 })
+  );
+  const dhakaMat = tr.mat(
+    new THREE.MeshStandardMaterial({ map: tr.tex(createDhakaWeaveTexture()), roughness: 0.45 })
+  );
+  const parchmentMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xf7ecd8, roughness: 0.68 })
+  );
+  const syahiMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.52 })
+  );
+
+  // Asymmetric Madal Barrel (Lathe)
+  const madalPts = [
+    new THREE.Vector2(0.32, -0.68),
+    new THREE.Vector2(0.45, -0.22),
+    new THREE.Vector2(0.46, 0.1),
+    new THREE.Vector2(0.38, 0.68),
+  ];
+  const shell = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(madalPts, 32)), crimsonLacquerMat);
+  const dhakaWrap = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.468, 0.452, 0.42, 32, 1, true)), dhakaMat);
+  dhakaWrap.position.y = -0.05;
+
+  const headA = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.38, 0.38, 0.03, 28)), parchmentMat);
+  headA.position.y = 0.68;
+  const syahiA = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.18, 0.18, 0.036, 24)), syahiMat);
+  syahiA.position.y = 0.685;
+
+  const headB = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 28)), parchmentMat);
+  headB.position.y = -0.68;
+  const syahiB = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.15, 0.15, 0.036, 24)), syahiMat);
+  syahiB.position.y = -0.685;
+  madalGroup.add(shell, dhakaWrap, headA, syahiA, headB, syahiB);
+
+  // Stacked Emerald, Crimson & Gold Teej Glass Bangles
+  const bangleGroup = new THREE.Group();
+  bangleGroup.position.set(0.88, -0.45, 0.42);
+  const bangleColors = [0x16a34a, 0xe11d48, 0xfacc15, 0x16a34a, 0xe11d48];
+  bangleColors.forEach((hex, idx) => {
+    const bangle = new THREE.Mesh(
+      tr.geo(new THREE.TorusGeometry(0.26, 0.032, 12, 28)),
+      tr.mat(new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.12, clearcoat: 1, metalness: idx === 2 ? 0.85 : 0.15 }))
+    );
+    bangle.rotation.x = Math.PI / 2;
+    bangle.position.y = idx * 0.068;
+    bangleGroup.add(bangle);
+  });
+  stageGroup.add(bangleGroup);
+
+  // Acoustic Beat Rings
+  const beatRingMat = tr.mat(
+    new THREE.MeshBasicMaterial({
+      color: 0xfbbf24,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
+  const beatRing1 = new THREE.Mesh(tr.geo(new THREE.RingGeometry(0.7, 0.78, 48)), beatRingMat);
+  beatRing1.rotation.x = -Math.PI / 2;
+  beatRing1.position.y = -0.78;
+  const beatRing2 = new THREE.Mesh(tr.geo(new THREE.RingGeometry(1.05, 1.13, 48)), beatRingMat);
+  beatRing2.rotation.x = -Math.PI / 2;
+  beatRing2.position.y = -0.78;
+  root.add(beatRing1, beatRing2);
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.35, 1.25, 3.65),
+    cameraTarget: new THREE.Vector3(0, -0.1, 0),
+    fogColor: 0x260812,
+    fogDensity: 0.045,
+    keyLightColor: 0xffe4c4,
+    keyLightIntensity: 3.0,
+    rimLightColor: 0x16a34a,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.62);
+      stageGroup.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      stageGroup.rotation.y = elapsed * 0.42;
+
+      const beatPulse = Math.abs(Math.sin(elapsed * Math.PI * 2.2));
+      madalGroup.scale.setScalar(1 + beatPulse * 0.05);
+      bangleGroup.position.y = -0.45 + Math.sin(elapsed * 4.4) * 0.05;
+
+      const r1 = 0.8 + ((elapsed * 0.9) % 1) * 0.85;
+      const r2 = 0.8 + ((elapsed * 0.9 + 0.5) % 1) * 0.85;
+      beatRing1.scale.setScalar(r1);
+      beatRing2.scale.setScalar(r2);
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// ============================================================================
+// 23. GIFT BUNDLE PACKAGE (package) — Royal gift chest opening + orbiting golden coins
 // ============================================================================
 function buildPackageScene(tr: ResourceTracker, accentHex = '#F23868'): Gift3DInstance {
   const root = new THREE.Group();
@@ -2229,6 +3118,20 @@ export function buildGift3DScene(
       return buildEverestScene(tr);
     case 'g_galaxy':
       return buildGalaxyScene(tr);
+    case 'g_tika_jamara':
+      return buildTikaJamaraScene(tr);
+    case 'g_tihar_diyo':
+      return buildTiharDiyoScene(tr);
+    case 'g_holi_abir':
+      return buildHoliAbirScene(tr);
+    case 'g_chhath_arghya':
+      return buildChhathArghyaScene(tr);
+    case 'g_yomari':
+      return buildYomariScene(tr);
+    case 'g_damaru_trishul':
+      return buildDamaruTrishulScene(tr);
+    case 'g_teej_madal':
+      return buildTeejMadalScene(tr);
     default:
       return buildPackageScene(tr, options.accentHex);
   }

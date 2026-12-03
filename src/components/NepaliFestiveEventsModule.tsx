@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Calendar, Check, ExternalLink, Music2, Palette } from 'lucide-react';
+import { Calendar, Check, ExternalLink, Music2, Palette, Play, Sparkles, Zap } from 'lucide-react';
 import { AppRoute, TikNpThemeMode } from '../types/tiknp';
 import { useTikNp } from '../context/TikNpContext';
+import { GIFT_CATALOG } from '../data/seedData';
+import { giftScheduler } from '../services/giftScheduler';
 import { formatT, useTikNpI18n } from '../i18n/translations';
 import {
   NEPALI_FOLK_BEATS,
@@ -19,7 +21,14 @@ export const NepaliFestiveEventsModule: React.FC<{
   onNavigate: (route: AppRoute) => void;
   compact?: boolean;
 }> = ({ onNavigate, compact = false }) => {
-  const { preferences, setThemeMode, showMessage } = useTikNp();
+  const {
+    state,
+    preferences,
+    setThemeMode,
+    showMessage,
+    armFestivalAutoGift,
+    simulateFestivalDateDispatch,
+  } = useTikNp();
   const { t, isNe } = useTikNpI18n();
 
   const [filterMode, setFilterMode] = useState<'all' | 'major'>('major');
@@ -38,6 +47,24 @@ export const NepaliFestiveEventsModule: React.FC<{
 
   const isFestiveThemeActive = preferences.themeKey === TikNpThemeMode.NEPALI_FESTIVE;
   const beatSpec = NEPALI_FOLK_BEATS[activeFestival.folkBeatId];
+
+  const signatureGift = useMemo(
+    () =>
+      GIFT_CATALOG.find((g) => g.id === activeFestival.recommendedGiftId) ??
+      GIFT_CATALOG[0],
+    [activeFestival.recommendedGiftId]
+  );
+
+  const isFestivalArmed = useMemo(
+    () =>
+      state.autonomousGiftRules.some(
+        (r) =>
+          r.status === 'active' &&
+          r.triggerMode === 'bs_festival' &&
+          r.festivalId === activeFestival.id
+      ),
+    [state.autonomousGiftRules, activeFestival.id]
+  );
 
   const formatCountdown = (daysUntil: number) => {
     if (daysUntil === 0) return t.festiveTodayBadge;
@@ -207,6 +234,74 @@ export const NepaliFestiveEventsModule: React.FC<{
         <p className="text-xs text-[#DEC3A8] leading-relaxed">
           {isNe ? activeFestival.traditionNe : activeFestival.traditionEn}
         </p>
+
+        {/* Signature Festival Gift & Date-Based Autonomous Controls */}
+        <div className="p-2.5 rounded-xl bg-[#240A13]/85 border border-[#EAB308]/30 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#5E1328]/80 border border-[#EAB308]/40 flex items-center justify-center text-xl shrink-0">
+              {signatureGift.emoji}
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#EAB308]">
+                {t.festiveSignatureGiftLabel}
+              </div>
+              <div className="text-xs font-extrabold text-[#FEF6E4] truncate">
+                {signatureGift.name}{' '}
+                <span className="font-mono-num text-[#FFD166]">
+                  · 🪙 {signatureGift.coinCost}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
+                giftScheduler.triggerFestiveGiftPreview({
+                  gift: signatureGift,
+                  event: activeFestival,
+                  senderUsername: preferences.myUsername,
+                  recipientName: preferences.myDisplayName,
+                  recipientUsername: preferences.myUsername,
+                });
+              }}
+              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-full bg-[#1B070E] border border-[#EAB308]/45 text-[11px] font-bold text-[#FFD166] hover:bg-[#EAB308]/15 cursor-pointer"
+            >
+              <Play size={10} fill="currentColor" />
+              <span>{t.festiveGiftPreviewBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
+                armFestivalAutoGift(activeFestival);
+              }}
+              className={`inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition-colors ${
+                isFestivalArmed
+                  ? 'bg-[#188C48]/25 border-[#22C55E]/55 text-[#86EFAC]'
+                  : 'bg-[#1B070E] border-[#EAB308]/45 text-[#FEF6E4] hover:border-[#EAB308]'
+              }`}
+            >
+              {isFestivalArmed ? <Check size={11} /> : <Sparkles size={11} className="text-[#EAB308]" />}
+              <span>{isFestivalArmed ? t.catalogFestivalArmedBtn : t.festiveGiftAutoArmBtn}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerNepaliFolkHaptic(activeFestival.folkBeatId, preferences.hapticsEnabled);
+                simulateFestivalDateDispatch(activeFestival);
+              }}
+              className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-[11px] font-bold cursor-pointer"
+            >
+              <Zap size={10} />
+              <span>{t.festiveGiftTestDispatchBtn}</span>
+            </button>
+          </div>
+        </div>
 
         {/* Action Row: Apply 'nepali-festive' Theme + Folk Beat Haptic + Explore Hashtag */}
         <div className="flex flex-wrap items-center gap-2 pt-1">

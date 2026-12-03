@@ -943,6 +943,7 @@ textarea:focus-visible {
 .gift-firework-burst { animation: gift-firework-burst 1.6s ease-out infinite; }
 .gift-everest-snow { animation: gift-everest-snow 2.2s linear infinite; }
 .gift-galaxy-orbit { animation: gift-galaxy-orbit 5.2s linear infinite; }
+.gift-rangoli-spin { animation: gift-galaxy-orbit 7.5s linear infinite; }
 .gift-pack-parade { animation: gift-pack-parade 1.6s ease-in-out infinite; }
 
 [data-power-save="true"] .gift-steam-rise,
@@ -950,7 +951,8 @@ textarea:focus-visible {
 [data-power-save="true"] .gift-shockwave-ring,
 [data-power-save="true"] .gift-firework-burst,
 [data-power-save="true"] .gift-everest-snow,
-[data-power-save="true"] .gift-galaxy-orbit {
+[data-power-save="true"] .gift-galaxy-orbit,
+[data-power-save="true"] .gift-rangoli-spin {
   animation-duration: 5s !important;
 }
 
@@ -977,6 +979,7 @@ textarea:focus-visible {
   .gift-firework-burst,
   .gift-everest-snow,
   .gift-galaxy-orbit,
+  .gift-rangoli-spin,
   .gift-pack-parade {
     animation: none !important;
   }

@@ -105,6 +105,48 @@ const STAGE_PROFILES: Record<string, StageVisualProfile> = {
     accentHex: '#A855F7',
     particleEmojis: ['🪐', '🌠', '⭐', '✨'],
   },
+  g_tika_jamara: {
+    gradient: 'from-[#5E1328] via-[#2D0A18] to-[#11060B]',
+    borderGlow: 'rgba(242, 56, 104, 0.88)',
+    accentHex: '#F23868',
+    particleEmojis: ['🌺', '🌾', '✨', '🎊'],
+  },
+  g_tihar_diyo: {
+    gradient: 'from-[#4E1A06] via-[#291008] to-[#100706]',
+    borderGlow: 'rgba(255, 209, 102, 0.9)',
+    accentHex: '#FFD166',
+    particleEmojis: ['🪔', '🌼', '✨', '🕯️'],
+  },
+  g_holi_abir: {
+    gradient: 'from-[#4A0E3D] via-[#1E1438] to-[#0B0917]',
+    borderGlow: 'rgba(37, 244, 238, 0.85)',
+    accentHex: '#25F4EE',
+    particleEmojis: ['🎨', '💜', '💛', '✨'],
+  },
+  g_chhath_arghya: {
+    gradient: 'from-[#542207] via-[#2B150A] to-[#0D0A12]',
+    borderGlow: 'rgba(251, 191, 36, 0.9)',
+    accentHex: '#FBBF24',
+    particleEmojis: ['🌞', '🌾', '🌊', '✨'],
+  },
+  g_yomari: {
+    gradient: 'from-[#3D1D0D] via-[#21110A] to-[#0D0807]',
+    borderGlow: 'rgba(245, 158, 11, 0.78)',
+    accentHex: '#F59E0B',
+    particleEmojis: ['🥮', '♨️', '🍯', '✨'],
+  },
+  g_damaru_trishul: {
+    gradient: 'from-[#2E1348] via-[#190B29] to-[#080510]',
+    borderGlow: 'rgba(167, 139, 250, 0.9)',
+    accentHex: '#A78BFA',
+    particleEmojis: ['🔱', '🪘', '🔥', '✨'],
+  },
+  g_teej_madal: {
+    gradient: 'from-[#5E0E1F] via-[#183121] to-[#090F0C]',
+    borderGlow: 'rgba(239, 68, 68, 0.84)',
+    accentHex: '#EF4444',
+    particleEmojis: ['🪘', '💚', '🎶', '✨'],
+  },
 };
 
 export function getStageProfile(giftId?: string): StageVisualProfile {
@@ -491,6 +533,13 @@ export const GiftAnimationStage: React.FC<{
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       className="relative h-[36dvh] min-h-[205px] max-h-[340px] sm:h-72 md:h-80 w-full overflow-hidden rounded-2xl bg-transparent select-none"
+      style={
+        celebration.festiveAccentHex
+          ? {
+              boxShadow: `inset 0 0 0 1px ${celebration.festiveAccentHex}55, 0 0 28px ${celebration.festiveAccentHex}33`,
+            }
+          : undefined
+      }
     >
       {/* Dedicated Transparent WebGL Canvas Container (no backdrop-filter over canvas) */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
@@ -507,11 +556,23 @@ export const GiftAnimationStage: React.FC<{
         </div>
       )}
 
-      {/* Top-left Quantity & Live Combo HUD */}
-      <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 flex-wrap max-w-[65%]">
+      {/* Top-left Quantity, Festive Trigger & Live Combo HUD */}
+      <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 flex-wrap max-w-[70%]">
         <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-black/45 border border-white/15 text-white whitespace-nowrap">
           {celebration.giftEmoji} {celebration.quantity > 1 ? `×${celebration.quantity}` : '3D'}
         </span>
+        {celebration.festiveEventName && (
+          <span
+            className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(15, 7, 26, 0.72)',
+              borderColor: `${celebration.festiveAccentHex ?? '#FFD166'}99`,
+              color: celebration.festiveAccentHex ?? '#FFD166',
+            }}
+          >
+            🪔 {celebration.festiveEventName}
+          </span>
+        )}
         {comboCount >= 2 && (
           <span
             key={comboCount}

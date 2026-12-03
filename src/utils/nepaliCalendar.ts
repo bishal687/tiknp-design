@@ -328,7 +328,7 @@ export const NEPALI_FESTIVE_EVENTS: NepaliFestiveEvent[] = [
     traditionNe: 'मान्यजनबाट रातो टीका र जमराको आशीर्वाद, लिङ्गे पिङ र मालाश्री धुनको पावन उत्सव।',
     hashtag: '#DashainVibes',
     folkBeatId: 'panche_baja',
-    recommendedGiftId: 'g_dhaka',
+    recommendedGiftId: 'g_tika_jamara',
     palette: { maroon: '#5E1328', mustard: '#EAB308', green: '#188C48' },
   },
   {
@@ -344,7 +344,7 @@ export const NEPALI_FESTIVE_EVENTS: NepaliFestiveEvent[] = [
     traditionNe: 'सयपत्री र मखमली माला, दियो बत्ती, सेलरोटी र देउसी-भैलोको रमाइलो पर्व।',
     hashtag: '#TiharLights',
     folkBeatId: 'madal_jhyaure',
-    recommendedGiftId: 'g_marigold',
+    recommendedGiftId: 'g_tihar_diyo',
     palette: { maroon: '#4E1124', mustard: '#F59E0B', green: '#15803D' },
   },
   {
@@ -376,7 +376,7 @@ export const NEPALI_FESTIVE_EVENTS: NepaliFestiveEvent[] = [
     traditionNe: 'पशुपतिनाथ परिसरमा सन्ध्याकालीन आरती, भजन-कीर्तन र धूनीको भक्तिमय उत्सव।',
     hashtag: '#PashupatiAarti',
     folkBeatId: 'dhime_newari',
-    recommendedGiftId: 'g_lantern',
+    recommendedGiftId: 'g_damaru_trishul',
     palette: { maroon: '#450F21', mustard: '#EAB308', green: '#166534' },
   },
   {
@@ -392,7 +392,7 @@ export const NEPALI_FESTIVE_EVENTS: NepaliFestiveEvent[] = [
     traditionNe: 'बसन्तपुरको चीर उत्सव, अबिर र सप्तरङ्गी खुसीको वसन्त पर्व।',
     hashtag: '#HoliKathmandu',
     folkBeatId: 'damphu_tamang',
-    recommendedGiftId: 'g_rose',
+    recommendedGiftId: 'g_holi_abir',
     palette: { maroon: '#6B1330', mustard: '#FACC15', green: '#188C48' },
   },
   {
@@ -424,7 +424,7 @@ export const NEPALI_FESTIVE_EVENTS: NepaliFestiveEvent[] = [
     traditionNe: 'दर खाने रमाइलो, रातो र हरियो पहिरन अनि तीजका लोक भाकामा नाचगान।',
     hashtag: '#TeejNepal',
     folkBeatId: 'madal_jhyaure',
-    recommendedGiftId: 'g_marigold',
+    recommendedGiftId: 'g_teej_madal',
     palette: { maroon: '#681124', mustard: '#EAB308', green: '#15803D' },
   },
   {
@@ -440,7 +440,7 @@ export const NEPALI_FESTIVE_EVENTS: NepaliFestiveEvent[] = [
     traditionNe: 'जनकपुरको गङ्गासागर र नदी किनारमा ठेकुवा, केरा र अस्ताउँदो-उदाउँदो सूर्यलाई अर्घ्य।',
     hashtag: '#ChhathJanakpur',
     folkBeatId: 'madal_khyali',
-    recommendedGiftId: 'g_selroti',
+    recommendedGiftId: 'g_chhath_arghya',
     palette: { maroon: '#541226', mustard: '#F59E0B', green: '#167E42' },
   },
   {
@@ -456,7 +456,7 @@ export const NEPALI_FESTIVE_EVENTS: NepaliFestiveEvent[] = [
     traditionNe: 'नेवाः बस्तीमा चाकु र तिलको योमरी अनि किरात समुदायमा साकेला सिली र उधौली पर्वको रमाइलो।',
     hashtag: '#YomariPunhi',
     folkBeatId: 'dhime_newari',
-    recommendedGiftId: 'g_momo',
+    recommendedGiftId: 'g_yomari',
     palette: { maroon: '#5E1328', mustard: '#EAB308', green: '#188C48' },
   },
 ];

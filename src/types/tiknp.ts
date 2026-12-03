@@ -268,6 +268,9 @@ export interface GiftItem {
   animated?: boolean;
   rarity: GiftRarity;
   description: string;
+  festivalIds?: string[];
+  availableBsMonths?: number[];
+  seasonalExclusive?: boolean;
 }
 
 export interface ExpenseGiftPackage {
@@ -306,6 +309,11 @@ export interface GiftCelebrationEvent {
   isPreview?: boolean;
   comboCount?: number;
   comboIntensity?: number;
+  festiveEventId?: string;
+  festiveEventName?: string;
+  festiveHashtag?: string;
+  festiveBeatId?: 'madal_jhyaure' | 'madal_khyali' | 'dhime_newari' | 'damphu_tamang' | 'panche_baja';
+  festiveAccentHex?: string;
 }
 
 export interface CreatorCoinAccount {
@@ -358,6 +366,7 @@ export type AutonomousGiftTriggerMode =
 
 export type AutonomousGiftRecurrence =
   | 'once'
+  | 'weekly'
   | 'monthly'
   | 'yearly'
   | 'festival_yearly';
@@ -377,6 +386,8 @@ export interface AutonomousGiftGuardrails {
 
 export interface AutonomousGiftRule {
   id: string;
+  batchId?: string;
+  batchLabel?: string;
   title: string;
   recipientCreatorId: string;
   recipientName: string;
@@ -425,6 +436,46 @@ export interface AutonomousGiftExecutionLog {
   creatorCreditedCoins: number;
   platformFeeCoins: number;
   txId?: string;
+}
+
+export type AutonomousGiftLogStatus =
+  | 'pending'
+  | 'processed'
+  | 'skipped_guardrail'
+  | 'failed';
+
+export interface AutonomousGiftLogRecord {
+  id: string;
+  ruleId?: string;
+  ruleTitle: string;
+  direction: 'dispatched' | 'received';
+  status: AutonomousGiftLogStatus;
+  giftName: string;
+  giftEmoji: string;
+  giftCategory: GiftCategory;
+  coinCost: number;
+  creatorCreditedCoins: number;
+  platformFeeCoins: number;
+  quantity: number;
+  peerUsername: string;
+  peerDisplayName: string;
+  triggerMode: AutonomousGiftTriggerMode;
+  scheduledDateKey: string;
+  scheduledTimeLocal: string;
+  timestamp: number;
+  reason?: string;
+  festivalId?: string;
+}
+
+export interface AutonomousGiftSendSuccessEvent {
+  id: number;
+  giftName: string;
+  giftEmoji: string;
+  quantity: number;
+  totalCoins: number;
+  recipientUsername: string;
+  recipientName: string;
+  ruleTitle: string;
 }
 
 export interface Conversation {

@@ -1,20 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
   Clock,
   Edit3,
   Eye,
   Flame,
+  Globe2,
   Hash,
   Heart,
   ListVideo,
+  Loader2,
   MessageCircle,
+  Mic,
   Music,
   Play,
   Radio,
   Search,
   Share2,
   Sparkles,
+  Square,
   Trash2,
   Trophy,
   Users,
@@ -61,6 +65,19 @@ import { ChallengeCampaign } from '../types/frontendGaps';
 import { useFrontendGaps } from '../context/FrontendGapsContext';
 import { TikNpButton, TikNpPageHeader, TikNpTabs } from '../components/DesignSystem';
 import { formatBikramSambatDate, getNepaliTimeContext } from '../utils/nepaliCalendar';
+import {
+  NepalSearchCategory,
+  NepalSearchGroundingResult,
+  NepalTrendingTopicItem,
+} from '../types/aiStudio';
+import { searchNepalWithGrounding } from '../services/aiStudioClient';
+import { useVoiceSearch } from '../hooks/useVoiceSearch';
+import {
+  NepalSearchGroundingPanel,
+  VoiceSearchListeningBar,
+} from '../components/NepalSearchGroundingPanel';
+import { DiscoverSearchTrendsD3 } from '../components/DiscoverSearchTrendsD3';
+import { TrendingTopicsGroundingWidget } from '../components/TrendingTopicsGroundingWidget';
 
 const GENRE_CHIPS = ['All', 'Travel', 'Food', 'Music', 'Comedy', 'Gaming', 'Technology', 'Sports', 'Fashion'];
 
@@ -82,7 +99,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
 }) => {
   const { state, preferences, publishedPosts, toggleFollow } = useTikNp();
   const isOnline = useOnlineStatus();
-  const { t, locale } = useTikNpI18n();
+  const { t, locale, isNe } = useTikNpI18n();
 
   const [query, setQuery] = useState('');
   const [searchHistory, setSearchHistory] = useState<string[]>(() => loadSearchHistory());
@@ -92,6 +109,13 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
   const [sortBy, setSortBy] = useState<'relevance' | 'popular' | 'recent'>('relevance');
   const [activeChallenge, setActiveChallenge] = useState<ChallengeCampaign | null>(null);
   const { playlists } = useFrontendGaps();
+
+  const [liveCategory, setLiveCategory] = useState<NepalSearchCategory>('all');
+  const [liveResult, setLiveResult] = useState<NepalSearchGroundingResult | null>(null);
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [autoVoiceWebSearch, setAutoVoiceWebSearch] = useState(true);
+  const [groundedTopics, setGroundedTopics] = useState<NepalTrendingTopicItem[]>([]);
 
   useEffect(() => {
     if (isOnline && publishedPosts.length > 0) {
@@ -105,10 +129,52 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
     []
   );
 
-  const commitSearchTerm = (term: string) => {
+  const commitSearchTerm = useCallback((term: string) => {
     if (!term.trim()) return;
     setSearchHistory(saveSearchHistoryTerm(term));
-  };
+  }, []);
+
+  const runNepalLiveSearch = useCallback(
+    async (searchQuery: string, cat?: NepalSearchCategory) => {
+      const trimmed = searchQuery.trim();
+      if (!trimmed) return;
+      if (!isOnline) {
+        setLiveError(t.discoverLiveOfflineError);
+        return;
+      }
+      commitSearchTerm(trimmed);
+      setLiveLoading(true);
+      setLiveError(null);
+      try {
+        const res = await searchNepalWithGrounding({
+          query: trimmed,
+          category: cat ?? liveCategory,
+          languageHint: isNe ? 'ne' : 'auto',
+        });
+        setLiveResult(res);
+      } catch (err) {
+        setLiveError(
+          err instanceof Error ? err.message : t.discoverLiveFetchError
+        );
+      } finally {
+        setLiveLoading(false);
+      }
+    },
+    [commitSearchTerm, isNe, isOnline, liveCategory, t.discoverLiveFetchError, t.discoverLiveOfflineError]
+  );
+
+  const voiceSearch = useVoiceSearch({
+    defaultLanguageMode: isNe ? 'ne-NP' : 'auto',
+    isOnline,
+    onTranscriptReady: (transcript) => {
+      triggerHaptic('tap', preferences.hapticsEnabled);
+      setQuery(transcript);
+      commitSearchTerm(transcript);
+      if (autoVoiceWebSearch && isOnline) {
+        void runNepalLiveSearch(transcript, liveCategory);
+      }
+    },
+  });
 
   const searchResults = useMemo(
     () =>
@@ -205,7 +271,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
         >
           <Search
             size={18}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-secondary)]"
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none"
           />
           <input
             type="text"
@@ -215,19 +281,111 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
               if (query.trim().length >= 2) commitSearchTerm(query);
             }}
             placeholder={t.discoverSearchPlaceholder}
-            className="w-full pl-11 pr-10 py-3 rounded-2xl bg-[var(--bg-secondary)] glass-3d border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
+            className="w-full pl-11 pr-40 sm:pr-44 py-3 rounded-2xl bg-[var(--bg-secondary)] glass-3d border border-[var(--border-color)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
           />
-          {query && (
+          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label={t.discoverClearSearchAria}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/5 cursor-pointer"
+              >
+                <X size={15} />
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => setQuery('')}
-              aria-label={t.discoverClearSearchAria}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              onClick={() => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
+                void voiceSearch.startListening();
+              }}
+              aria-label={
+                voiceSearch.status === 'listening'
+                  ? t.discoverVoiceStopAria
+                  : t.discoverVoiceStartAria
+              }
+              title={
+                voiceSearch.status === 'listening'
+                  ? t.discoverVoiceStopAria
+                  : t.discoverVoiceStartAria
+              }
+              className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
+                voiceSearch.status === 'listening'
+                  ? 'bg-[#F23868] text-white shadow-[0_0_12px_rgba(242,56,104,0.6)] animate-pulse'
+                  : voiceSearch.status === 'transcribing'
+                    ? 'bg-[#25F4EE]/20 text-[#25F4EE] border border-[#25F4EE]/45'
+                    : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[#25F4EE] hover:border-[#25F4EE]/60'
+              }`}
             >
-              <X size={16} />
+              {voiceSearch.status === 'listening' ? (
+                <Square size={14} fill="currentColor" />
+              ) : voiceSearch.status === 'transcribing' ? (
+                <Loader2 size={15} className="animate-spin" />
+              ) : (
+                <Mic size={16} />
+              )}
             </button>
-          )}
+
+            <button
+              type="button"
+              disabled={!query.trim() || liveLoading || !isOnline}
+              onClick={() => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
+                void runNepalLiveSearch(query, liveCategory);
+              }}
+              title={t.discoverLiveSearchAction}
+              className="h-9 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-[#25F4EE] to-[#0EA5A4] text-[#090612] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              {liveLoading ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Globe2 size={13} />
+              )}
+              <span className="hidden sm:inline">{t.discoverLiveBtnShort}</span>
+            </button>
+          </div>
         </form>
+
+        <VoiceSearchListeningBar
+          status={voiceSearch.status}
+          languageMode={voiceSearch.languageMode}
+          onChangeLanguageMode={voiceSearch.setLanguageMode}
+          micLevel={voiceSearch.micLevel}
+          elapsedSec={voiceSearch.elapsedSec}
+          interimText={voiceSearch.interimText}
+          errorMessage={voiceSearch.errorMessage}
+          autoWebSearch={autoVoiceWebSearch}
+          onToggleAutoWebSearch={() => setAutoVoiceWebSearch((prev) => !prev)}
+          onStopAndSearch={voiceSearch.stopAndTranscribe}
+          onCancel={voiceSearch.cancelListening}
+          onRetry={() => {
+            voiceSearch.clearError();
+            void voiceSearch.startListening();
+          }}
+        />
+
+        <NepalSearchGroundingPanel
+          query={query}
+          category={liveCategory}
+          onChangeCategory={setLiveCategory}
+          result={liveResult}
+          isLoading={liveLoading}
+          error={liveError}
+          isOnline={isOnline}
+          onSearchLive={(sq, cat) => {
+            void runNepalLiveSearch(sq, cat);
+          }}
+          onApplyQueryToDiscover={(text) => {
+            setQuery(text);
+            commitSearchTerm(text);
+          }}
+          onClearResult={() => {
+            setLiveResult(null);
+            setLiveError(null);
+          }}
+        />
 
         {/* Recent Search History (3D styled list before typing) */}
         {!query.trim() && searchHistory.length > 0 && (
@@ -306,6 +464,36 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
             ))}
           </div>
         </div>
+
+        {/* Live Search-Grounded Trending Topics in Nepal */}
+        {!query.trim() && activeTab === 'top' && (
+          <TrendingTopicsGroundingWidget
+            isOnline={isOnline}
+            onTopicsLoaded={setGroundedTopics}
+            onSelectHashtag={(tag) => {
+              triggerHaptic('button3d', preferences.hapticsEnabled);
+              onNavigate({ name: 'HashtagDetail', tag });
+            }}
+            onLiveSearchTopic={(topicQuery) => {
+              triggerHaptic('tap', preferences.hapticsEnabled);
+              setQuery(topicQuery);
+              void runNepalLiveSearch(topicQuery, 'trending');
+            }}
+          />
+        )}
+
+        {/* D3 Daily Search Volume Line Chart for Trending Nepali Keywords */}
+        {!query.trim() && activeTab === 'top' && (
+          <DiscoverSearchTrendsD3
+            groundedTopics={groundedTopics}
+            onSelectKeyword={(kw) => {
+              triggerHaptic('tap', preferences.hapticsEnabled);
+              const clean = kw.replace(/^#/, '');
+              setQuery(clean);
+              commitSearchTerm(clean);
+            }}
+          />
+        )}
 
         {/* Stories Tray on Discover */}
         <div className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">

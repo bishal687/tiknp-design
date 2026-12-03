@@ -924,20 +924,29 @@ export const GIFT_CATALOG: GiftItem[] = [
   { id: 'g_chiya', name: 'Himalayan Chiya', emoji: '☕', coinCost: 1, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'all', rarity: GiftRarity.COMMON, description: 'Steaming cup of spiced Nepali masala chiya for quick cheers.' },
   { id: 'g_momo', name: 'Chicken Momo', emoji: '🥟', coinCost: 5, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'male', rarity: GiftRarity.COMMON, description: 'Hot plate of Kathmandu steamed chicken momo with jhol achar.' },
   { id: 'g_rose', name: 'Laligurans Rose', emoji: '🌹', coinCost: 10, category: 'Floral & Love', tier: 'short_feed', recommendedFor: 'female', rarity: GiftRarity.COMMON, description: "Nepal's national rhododendron bloom to brighten any short clip." },
-  { id: 'g_selroti', name: 'Sel Roti & Achar', emoji: '🍩', coinCost: 15, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'all', rarity: GiftRarity.RARE, description: 'Crispy festive Nepali ring bread bite for rising creators.' },
+  { id: 'g_selroti', name: 'Sel Roti & Achar', emoji: '🍩', coinCost: 15, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'all', rarity: GiftRarity.RARE, festivalIds: ['maghe_sankranti', 'tihar'], availableBsMonths: [6, 9], description: 'Crispy festive Nepali ring bread bite for rising creators.' },
   { id: 'g_laphing', name: 'Boudha Laphing', emoji: '🌶️', coinCost: 20, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'male', rarity: GiftRarity.RARE, description: 'Spicy Kathmandu street treat to fire up the comment section.' },
-  { id: 'g_marigold', name: 'Marigold Garland', emoji: '🌼', coinCost: 25, category: 'Floral & Love', tier: 'short_feed', recommendedFor: 'female', rarity: GiftRarity.RARE, description: 'Golden Sayapatri garland honoring style, travel, and festive clips.' },
+  { id: 'g_marigold', name: 'Marigold Garland', emoji: '🌼', coinCost: 25, category: 'Floral & Love', tier: 'short_feed', recommendedFor: 'female', rarity: GiftRarity.RARE, festivalIds: ['tihar', 'dashain'], availableBsMonths: [5, 6], description: 'Golden Sayapatri garland honoring style, travel, and festive clips.' },
   { id: 'g_khukuri', name: 'Khukuri Charm', emoji: '⚔️', coinCost: 30, category: 'Culture & Music', tier: 'short_feed', recommendedFor: 'male', rarity: GiftRarity.RARE, description: 'Heroic Gorkha crest salute for clutch reels and skills.' },
 
   // LIVE Premium & Animated Packages (50 - 5,000 coins)
-  { id: 'g_dhaka', name: 'Dhaka Topi Crown', emoji: '👑', coinCost: 50, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.RARE, description: 'Handwoven Palpali Dhaka royalty badge for LIVE hosts.' },
-  { id: 'g_lantern', name: 'Swayambhu Lanterns', emoji: '🏮', coinCost: 75, category: 'Floral & Love', tier: 'live_premium', recommendedFor: 'female', animated: true, rarity: GiftRarity.EPIC, description: 'Glowing golden temple lanterns floating across the LIVE stage.' },
+  { id: 'g_dhaka', name: 'Dhaka Topi Crown', emoji: '👑', coinCost: 50, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.RARE, festivalIds: ['dashain', 'nepali_new_year'], availableBsMonths: [0, 5], description: 'Handwoven Palpali Dhaka royalty badge for LIVE hosts.' },
+  { id: 'g_lantern', name: 'Swayambhu Lanterns', emoji: '🏮', coinCost: 75, category: 'Floral & Love', tier: 'live_premium', recommendedFor: 'female', animated: true, rarity: GiftRarity.EPIC, festivalIds: ['tihar', 'maha_shivaratri'], availableBsMonths: [6, 10], description: 'Glowing golden temple lanterns floating across the LIVE stage.' },
   { id: 'g_sarangi', name: 'Sarangi Encore', emoji: '🎻', coinCost: 100, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.EPIC, description: 'Golden Himalayan folk strings serenade across the stage.' },
   { id: 'g_yacht', name: 'Phewa Yacht', emoji: '⛵', coinCost: 299, category: 'Luxury & Rides', tier: 'live_premium', recommendedFor: 'female', animated: true, rarity: GiftRarity.EPIC, description: 'Luxury lakeside cruise animation across Pokhara.' },
   { id: 'g_supercar', name: 'Thamel Supercar', emoji: '🏎️', coinCost: 500, category: 'Luxury & Rides', tier: 'live_premium', recommendedFor: 'male', animated: true, rarity: GiftRarity.LEGENDARY, description: 'Neon purple supercar stage entrance with laser trail.' },
-  { id: 'g_palace', name: 'Patan Royal Palace', emoji: '🏰', coinCost: 1000, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'female', animated: true, rarity: GiftRarity.LEGENDARY, description: 'Golden heritage palace celebration with full-screen fireworks.' },
+  { id: 'g_palace', name: 'Patan Royal Palace', emoji: '🏰', coinCost: 1000, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'female', animated: true, rarity: GiftRarity.LEGENDARY, festivalIds: ['nepali_new_year'], availableBsMonths: [0], description: 'Golden heritage palace celebration with full-screen fireworks.' },
   { id: 'g_everest', name: 'Sagarmatha Summit', emoji: '🏔️', coinCost: 2500, category: 'Himalayan VIP', tier: 'live_premium', recommendedFor: 'male', animated: true, rarity: GiftRarity.EXCLUSIVE, description: 'Summit of Everest golden crown storm for PK champions.' },
   { id: 'g_galaxy', name: 'Annapurna Galaxy', emoji: '🌌', coinCost: 5000, category: 'Himalayan VIP', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.EXCLUSIVE, description: 'Full-screen cosmic Himalayan nebula aurora drop.' },
+
+  // Date-Based Nepali Festival Signature Gifts
+  { id: 'g_yomari', name: 'Steamed Yomari Platter', emoji: '🥮', coinCost: 35, category: 'Nepali Snacks', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.RARE, festivalIds: ['yomari_punhi', 'maghe_sankranti'], availableBsMonths: [7, 8, 9], seasonalExclusive: true, description: 'Steaming Newa Yomari with melted chaku & sesame in a brass Tapari for Yomari Punhi.' },
+  { id: 'g_teej_madal', name: 'Teej Crimson Madal', emoji: '🪘', coinCost: 45, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'female', animated: true, rarity: GiftRarity.RARE, festivalIds: ['teej'], availableBsMonths: [3, 4], seasonalExclusive: true, description: 'Rhythmic Dhaka-trimmed Madal drum with emerald & gold bangles for Haritalika Teej.' },
+  { id: 'g_holi_abir', name: 'Holi Pichkari & Abir', emoji: '🎨', coinCost: 65, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.RARE, festivalIds: ['fagu_purnima'], availableBsMonths: [10, 11], seasonalExclusive: true, description: 'Brass pichkari cannon bursting with seven vibrant Basantapur abir pigments for Fagu Purnima.' },
+  { id: 'g_tihar_diyo', name: 'Tihar Diyo & Rangoli', emoji: '🪔', coinCost: 88, category: 'Floral & Love', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.EPIC, festivalIds: ['tihar'], availableBsMonths: [6], seasonalExclusive: true, description: 'Glowing clay diyo lamp centered over an illuminated mandala Rangoli and Sayapatri petals.' },
+  { id: 'g_tika_jamara', name: 'Dashain Tika & Jamara', emoji: '🌺', coinCost: 108, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.EPIC, festivalIds: ['dashain'], availableBsMonths: [5], seasonalExclusive: true, description: 'Sacred brass Puja Thali with crimson Tika, sprouted Jamara & auspicious Kalash for Bada Dashain.' },
+  { id: 'g_chhath_arghya', name: 'Chhath Surya Arghya', emoji: '🌞', coinCost: 125, category: 'Himalayan VIP', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.EPIC, festivalIds: ['chhath'], availableBsMonths: [6, 7], seasonalExclusive: true, description: 'Woven bamboo Soop with golden Thekuwa & sugarcane offering toward the rising Sun over Ganga Sagar.' },
+  { id: 'g_damaru_trishul', name: 'Pashupati Sacred Damaru', emoji: '🔱', coinCost: 150, category: 'Culture & Music', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.LEGENDARY, festivalIds: ['maha_shivaratri'], availableBsMonths: [10], seasonalExclusive: true, description: 'Golden Trishul, resonating hourglass Damaru & Rudraksha orbit for Maha Shivaratri.' },
 ];
 
 export const EXPENSE_GIFT_PACKAGES: ExpenseGiftPackage[] = [
@@ -1053,16 +1062,16 @@ export function resolveGiftCategory(giftName: string, coinCost: number): GiftCat
   const clean = giftName.toLowerCase().replace(/\s*×\d+$/, '').trim();
   const found = GIFT_CATALOG.find((g) => g.name.toLowerCase() === clean);
   if (found) return found.category;
-  if (clean.includes('momo') || clean.includes('chiya') || clean.includes('laphing') || clean.includes('roti')) {
+  if (clean.includes('momo') || clean.includes('chiya') || clean.includes('laphing') || clean.includes('roti') || clean.includes('yomari')) {
     return 'Nepali Snacks';
   }
-  if (clean.includes('rose') || clean.includes('star') || clean.includes('marigold') || clean.includes('lantern')) {
+  if (clean.includes('rose') || clean.includes('star') || clean.includes('marigold') || clean.includes('lantern') || clean.includes('diyo') || clean.includes('rangoli')) {
     return 'Floral & Love';
   }
   if (clean.includes('car') || clean.includes('yacht')) {
     return 'Luxury & Rides';
   }
-  if (clean.includes('bonfire') || clean.includes('summit') || clean.includes('galaxy') || coinCost >= 2000) {
+  if (clean.includes('bonfire') || clean.includes('summit') || clean.includes('galaxy') || clean.includes('chhath') || clean.includes('arghya') || clean.includes('surya') || coinCost >= 2000) {
     return 'Himalayan VIP';
   }
   return 'Culture & Music';

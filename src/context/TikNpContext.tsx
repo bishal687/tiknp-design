@@ -1,6 +1,9 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AuthUiState,
+  AutonomousGiftLogRecord,
+  AutonomousGiftRule,
+  AutonomousGiftSendSuccessEvent,
   BackendHealthReport,
   ChatMessage,
   CoinPackage,
@@ -70,6 +73,21 @@ import {
 } from '../engine/tiknpAlgorithms';
 import { giftAnimationEngine, useGiftAnimationQueue } from '../engine/GiftAnimationEngine';
 import { applyDhakaSurfacePatterns } from '../utils/nepaliPatterns';
+import {
+  buildFestivalAutoRuleInput,
+  computeDailyAutoSpentCoins,
+  createDefaultSeedAutoGiftRules,
+  createSeedAutonomousGiftLogs,
+  evaluateAutonomousRuleForDate,
+  findNextAdDateForBsDay,
+  parseIsoDateLocal,
+  resolveNextTriggerDateIso,
+  syncAutonomousRulesToServer,
+  toIsoDateKey,
+} from '../services/autonomousGiftEngine';
+import { giftScheduler } from '../services/giftScheduler';
+import { triggerHaptic } from '../services/tiknpEffects';
+import { UpcomingNepaliFestival } from '../utils/nepaliCalendar';
 
 const STORAGE_KEY = 'tiknp_web_state_v1';
 
@@ -87,6 +105,8 @@ interface PersistedTikNpState {
   pkBattleHistory: PkBattleHistoryRecord[];
   walletTransactions: WalletTransaction[];
   giftHistory: GiftHistoryRecord[];
+  autonomousGiftRules: AutonomousGiftRule[];
+  autonomousGiftLogs: AutonomousGiftLogRecord[];
   conversations: Conversation[];
   chatMessages: ChatMessage[];
   notifications: NotificationItem[];
@@ -150,6 +170,8 @@ function buildInitialState(): PersistedTikNpState {
     ],
     walletTransactions: createSeedWalletTransactions(now),
     giftHistory: createSeedGiftHistory(now),
+    autonomousGiftRules: createDefaultSeedAutoGiftRules(new Date(now)),
+    autonomousGiftLogs: createSeedAutonomousGiftLogs(new Date(now)),
     conversations: createSeedConversations(now),
     chatMessages: createSeedChatMessages(now),
     notifications: createSeedNotifications(now),
@@ -239,6 +261,30 @@ function loadPersistedState(): PersistedTikNpState {
         : fallback.pkBattleHistory,
       walletTransactions: Array.isArray(parsed.walletTransactions) ? parsed.walletTransactions : fallback.walletTransactions,
       giftHistory: hydratedGiftHistory,
+      autonomousGiftRules:
+        Array.isArray(parsed.autonomousGiftRules) && parsed.autonomousGiftRules.length > 0
+          ? [
+              ...parsed.autonomousGiftRules,
+              ...fallback.autonomousGiftRules.filter(
+                (fr) =>
+                  (Boolean(fr.batchId) &&
+                    !parsed.autonomousGiftRules!.some((pr) => pr.id === fr.id || pr.batchId === fr.batchId)) ||
+                  (fr.triggerMode === 'bs_festival' &&
+                    !parsed.autonomousGiftRules!.some(
+                      (pr) => pr.id === fr.id || (pr.festivalId && pr.festivalId === fr.festivalId && pr.giftId === fr.giftId)
+                    ))
+              ),
+            ]
+          : fallback.autonomousGiftRules,
+      autonomousGiftLogs:
+        Array.isArray(parsed.autonomousGiftLogs) && parsed.autonomousGiftLogs.length > 0
+          ? [
+              ...parsed.autonomousGiftLogs,
+              ...fallback.autonomousGiftLogs.filter(
+                (fl) => !parsed.autonomousGiftLogs!.some((pl) => pl.id === fl.id)
+              ),
+            ]
+          : fallback.autonomousGiftLogs,
       conversations: Array.isArray(parsed.conversations) ? parsed.conversations : fallback.conversations,
       chatMessages: Array.isArray(parsed.chatMessages) ? parsed.chatMessages : fallback.chatMessages,
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : fallback.notifications,
@@ -262,6 +308,8 @@ interface TikNpContextValue {
   latestGiftCelebration: GiftCelebrationEvent | null;
   pendingGiftQueueCount: number;
   clearGiftCelebration: () => void;
+  latestAutonomousGiftSend: AutonomousGiftSendSuccessEvent | null;
+  clearAutonomousGiftSend: () => void;
   backendHealth: BackendHealthReport;
   isProbingBackend: boolean;
   isProcessingPayment: boolean;
@@ -360,6 +408,32 @@ interface TikNpContextValue {
     liveSessionId?: string;
     pkSide?: 'host' | 'opponent';
   }) => boolean;
+  triggerAutonomousGiftDispatchNow: (ruleId: string) => boolean;
+  toggleAutonomousRuleStatus: (ruleId: string) => void;
+  scheduleBatchGifts: (params: {
+    title: string;
+    creatorIds: string[];
+    gift: GiftItem;
+    quantity: number;
+    recurrence: 'weekly' | 'monthly' | 'yearly';
+    startDateIso: string;
+    sendTimeLocal: string;
+    note?: string;
+    triggerMode?: AutonomousGiftRule['triggerMode'];
+  }) => { ok: boolean; count: number; totalCoinsPerCycle: number };
+  toggleBatchGroupStatus: (batchId: string) => void;
+  dispatchBatchGroupNow: (batchId: string) => number;
+  armFestivalAutoGift: (
+    festival: UpcomingNepaliFestival,
+    creator?: CreatorProfile,
+    customGift?: GiftItem,
+    sendTimeLocal?: string
+  ) => { ok: boolean; alreadyArmed: boolean; ruleId: string; ruleTitle: string };
+  evaluateDueAutonomousRulesForDate: (
+    evalDate?: Date,
+    options?: { ignoreTimeWindow?: boolean; festivalIdFilter?: string }
+  ) => number;
+  simulateFestivalDateDispatch: (festival: UpcomingNepaliFestival) => number;
 
   // LIVE & Studio
   getLiveChat: (sessionId: string) => LiveChatMessage[];
@@ -461,14 +535,21 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const giftQueueState = useGiftAnimationQueue();
   const latestGiftCelebration = giftQueueState.active;
   const pendingGiftQueueCount = giftQueueState.pendingCount;
+  const [latestAutonomousGiftSend, setLatestAutonomousGiftSend] =
+    useState<AutonomousGiftSendSuccessEvent | null>(null);
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
   const [isProbingBackend, setIsProbingBackend] = useState(false);
   const [backendHealth, setBackendHealth] = useState<BackendHealthReport>(() =>
     buildDefaultHealthReport(loadPersistedState().preferences)
   );
+  const autoDispatchedKeysRef = useRef<Set<string>>(new Set());
 
   const clearGiftCelebration = useCallback(() => {
     giftAnimationEngine.dismissCurrent();
+  }, []);
+
+  const clearAutonomousGiftSend = useCallback(() => {
+    setLatestAutonomousGiftSend(null);
   }, []);
 
   // Persist to localStorage
@@ -590,6 +671,55 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }, 3200);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  // Listen to GiftScheduler daily quota limit events and emit user-friendly responsible gifting alerts
+  useEffect(() => {
+    return giftScheduler.onQuotaLimitReached((event) => {
+      const { type, status } = event;
+      const isNepali = (state.preferences.language || '').toLowerCase().startsWith('ne');
+      const limitStr = status.dailyLimitCoins.toLocaleString();
+      const usedStr = status.usedCoins.toLocaleString();
+      const notifId = `quota_limit_${status.userId}_${status.dateKey}`;
+
+      const toastMsg = isNepali
+        ? type === 'limit_blocked'
+          ? `दैनिक उपहार सीमा (${limitStr} 🪙) पूरा भयो — जिम्मेवार प्रयोगका लागि आजका थप उपहार रोकिएका छन्।`
+          : `आजको दैनिक उपहार सीमा (${usedStr}/${limitStr} 🪙) पूरा भयो। जिम्मेवार उपहार प्रयोगका लागि धन्यवाद!`
+        : type === 'limit_blocked'
+          ? `Daily gifting quota (${limitStr} 🪙) reached for today — further gifts paused to encourage responsible usage.`
+          : `You've reached today's responsible gifting limit (${usedStr}/${limitStr} 🪙). Come back tomorrow or manage your quota in Wallet.`;
+
+      triggerHaptic('tap', state.preferences.hapticsEnabled);
+      showMessage(toastMsg);
+
+      setState((prev) => {
+        const alreadyHasTodayNotif = prev.notifications.some((n) => n.id === notifId);
+        if (alreadyHasTodayNotif && type === 'limit_reached') {
+          return prev;
+        }
+        const entry: NotificationItem = {
+          id: alreadyHasTodayNotif ? `${notifId}_${Date.now()}` : notifId,
+          category: NotificationCategory.MENTIONS,
+          actorId: 'system_quota',
+          actorName: 'TikNP Gift Guard',
+          actorUsername: prev.preferences.myUsername,
+          message: isNepali
+            ? `दैनिक उपहार सीमा (${limitStr} 🪙) पूरा भयो`
+            : `Daily gifting quota reached (${usedStr}/${limitStr} 🪙)`,
+          previewText: isNepali
+            ? 'जिम्मेवार खर्चका लागि आजको उपहार सीमा पूरा भएको छ। भोलि पुनः प्रयास गर्नुहोस् वा वालेटमा सीमा हेर्नुहोस्।'
+            : 'Responsible gifting limit active for today. Manage or review your quota anytime in Wallet.',
+          timeLabel: 'Just now',
+          isRead: false,
+          createdAt: Date.now(),
+        };
+        return {
+          ...prev,
+          notifications: [entry, ...prev.notifications].slice(0, 40),
+        };
+      });
+    });
+  }, [showMessage, state.preferences.hapticsEnabled, state.preferences.language]);
 
   const preferences = state.preferences;
 
@@ -1460,6 +1590,14 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }): boolean => {
       const qty = Math.max(1, Math.min(99, Math.round(quantity)));
       const totalCost = gift.coinCost * qty;
+      const quotaCheck = giftScheduler.canSendGiftWithinQuota(
+        state.preferences.myUsername,
+        totalCost
+      );
+      if (!quotaCheck.allowed) {
+        giftScheduler.notifyQuotaBlocked(state.preferences.myUsername, totalCost);
+        return false;
+      }
       if (state.preferences.coinBalance < totalCost) {
         showMessage(`Need ${totalCost} coins — recharge in Wallet`);
         return false;
@@ -1655,9 +1793,15 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         pkMultiplierApplied: liveSessionId && targetSession?.pkBattle?.status === 'active' ? pkCalc.multiplier : undefined,
         isPremium: gift.tier === 'live_premium',
       });
-      showMessage(
-        `-${split.senderDebitCoins} 🪙 from your wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
+      const quotaResult = giftScheduler.recordGiftUsage(
+        state.preferences.myUsername,
+        split.senderDebitCoins
       );
+      if (!quotaResult.shouldNotifyLimitReached) {
+        showMessage(
+          `-${split.senderDebitCoins} 🪙 from your wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
+        );
+      }
       return true;
     },
     [
@@ -1685,6 +1829,14 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       liveSessionId?: string;
       pkSide?: 'host' | 'opponent';
     }): boolean => {
+      const quotaCheck = giftScheduler.canSendGiftWithinQuota(
+        state.preferences.myUsername,
+        pkg.totalCoins
+      );
+      if (!quotaCheck.allowed) {
+        giftScheduler.notifyQuotaBlocked(state.preferences.myUsername, pkg.totalCoins);
+        return false;
+      }
       if (state.preferences.coinBalance < pkg.totalCoins) {
         showMessage(`Need ${pkg.totalCoins} coins for ${pkg.name} — recharge in Wallet`);
         return false;
@@ -1880,9 +2032,15 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         pkMultiplierApplied: liveSessionId && targetSession?.pkBattle?.status === 'active' ? pkCalc.multiplier : undefined,
         isPremium: pkg.expenseBand !== 'Daily Micro',
       });
-      showMessage(
-        `-${split.senderDebitCoins} 🪙 from wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
+      const quotaResult = giftScheduler.recordGiftUsage(
+        state.preferences.myUsername,
+        split.senderDebitCoins
       );
+      if (!quotaResult.shouldNotifyLimitReached) {
+        showMessage(
+          `-${split.senderDebitCoins} 🪙 from wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
+        );
+      }
       return true;
     },
     [
@@ -1893,6 +2051,620 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       state.preferences.myUsername,
     ]
   );
+
+  const triggerAutonomousGiftDispatchNow = useCallback(
+    (ruleId: string): boolean => {
+      const rule = state.autonomousGiftRules.find((r) => r.id === ruleId);
+      if (!rule) return false;
+
+      const gift =
+        GIFT_CATALOG.find((g) => g.id === rule.giftId) ?? GIFT_CATALOG[0];
+      const qty = Math.max(1, Math.min(99, Math.round(rule.quantity)));
+      const totalCost = (gift?.coinCost ?? rule.unitCoinCost) * qty;
+      const split = computeGiftCoinSplit(totalCost);
+      const now = Date.now();
+      const todayIso = toIsoDateKey(new Date(now));
+      const cleanRecipientKey = rule.recipientUsername
+        .trim()
+        .toLowerCase()
+        .replace(/^@/, '');
+
+      const quotaCheck = giftScheduler.canSendGiftWithinQuota(
+        state.preferences.myUsername,
+        split.senderDebitCoins
+      );
+      if (!quotaCheck.allowed) {
+        giftScheduler.notifyQuotaBlocked(
+          state.preferences.myUsername,
+          split.senderDebitCoins
+        );
+        return false;
+      }
+
+      if (
+        state.preferences.coinBalance < split.senderDebitCoins ||
+        state.preferences.coinBalance - split.senderDebitCoins <
+          rule.guardrails.minReserveCoins
+      ) {
+        const reason =
+          state.preferences.coinBalance < split.senderDebitCoins
+            ? `Insufficient coins (${state.preferences.coinBalance}/${split.senderDebitCoins})`
+            : `Skipped to protect reserve floor (${rule.guardrails.minReserveCoins} 🪙)`;
+        const skippedLog: AutonomousGiftLogRecord = {
+          id: `auto_log_skip_${now}`,
+          ruleId: rule.id,
+          ruleTitle: rule.title,
+          direction: 'dispatched',
+          status: 'skipped_guardrail',
+          giftName: qty > 1 ? `${rule.giftName} ×${qty}` : rule.giftName,
+          giftEmoji: rule.giftEmoji,
+          giftCategory: rule.giftCategory,
+          coinCost: split.senderDebitCoins,
+          creatorCreditedCoins: split.receiverCreditCoins,
+          platformFeeCoins: split.platformFeeCoins,
+          quantity: qty,
+          peerUsername: cleanRecipientKey,
+          peerDisplayName: rule.recipientName,
+          triggerMode: rule.triggerMode,
+          scheduledDateKey: todayIso,
+          scheduledTimeLocal: rule.sendTimeLocal,
+          timestamp: now,
+          reason,
+          festivalId: rule.festivalId,
+        };
+        setState((prev) => ({
+          ...prev,
+          autonomousGiftLogs: [skippedLog, ...prev.autonomousGiftLogs],
+        }));
+        showMessage(reason);
+        return false;
+      }
+
+      const qtySuffix = qty > 1 ? ` ×${qty}` : '';
+      const tx: WalletTransaction = {
+        id: `tx_auto_${now}`,
+        title: `Auto Gift: ${rule.giftName}${qtySuffix} ${rule.giftEmoji}`,
+        subtitle: `${rule.title} • -${split.senderDebitCoins} 🪙 → @${cleanRecipientKey} (+${split.receiverCreditCoins} 🪙)`,
+        coinDelta: -split.senderDebitCoins,
+        amountNpr: null,
+        provider: null,
+        txType: 'debit',
+        status: 'Completed',
+        createdAtLabel: 'Just now',
+        timestamp: now,
+        senderUsername: state.preferences.myUsername,
+        receiverUsername: cleanRecipientKey,
+        receiverCreditedCoins: split.receiverCreditCoins,
+        platformFeeCoins: split.platformFeeCoins,
+        senderBalanceAfter: state.preferences.coinBalance - split.senderDebitCoins,
+      };
+      const gh: GiftHistoryRecord = {
+        id: `gh_auto_${now}`,
+        giftName: `${rule.giftName}${qtySuffix}`,
+        giftEmoji: rule.giftEmoji,
+        giftCategory: rule.giftCategory,
+        coinCost: split.senderDebitCoins,
+        receiverCreditedCoins: split.receiverCreditCoins,
+        peerUsername: cleanRecipientKey,
+        recipientGender: rule.recipientGender,
+        direction: 'sent',
+        createdAtLabel: 'Autonomous',
+        timestamp: now,
+      };
+      const logEntry: AutonomousGiftLogRecord = {
+        id: `auto_log_${now}`,
+        ruleId: rule.id,
+        ruleTitle: rule.title,
+        direction: 'dispatched',
+        status: 'processed',
+        giftName: `${rule.giftName}${qtySuffix}`,
+        giftEmoji: rule.giftEmoji,
+        giftCategory: rule.giftCategory,
+        coinCost: split.senderDebitCoins,
+        creatorCreditedCoins: split.receiverCreditCoins,
+        platformFeeCoins: split.platformFeeCoins,
+        quantity: qty,
+        peerUsername: cleanRecipientKey,
+        peerDisplayName: rule.recipientName,
+        triggerMode: rule.triggerMode,
+        scheduledDateKey: todayIso,
+        scheduledTimeLocal: rule.sendTimeLocal,
+        timestamp: now,
+        reason: 'Autonomous gift rule processed and delivered.',
+        festivalId: rule.festivalId,
+      };
+
+      setState((prev) => {
+        const existingReceiverAcc = prev.creatorCoinAccounts[cleanRecipientKey];
+        const nextCreatorCoinAccounts: Record<string, CreatorCoinAccount> = {
+          ...prev.creatorCoinAccounts,
+          [cleanRecipientKey]: {
+            username: cleanRecipientKey,
+            displayName: existingReceiverAcc?.displayName ?? rule.recipientName,
+            grossGiftedCoins:
+              (existingReceiverAcc?.grossGiftedCoins ?? 0) + split.senderDebitCoins,
+            netEarnedCoins:
+              (existingReceiverAcc?.netEarnedCoins ?? 0) + split.receiverCreditCoins,
+            giftsReceivedCount: (existingReceiverAcc?.giftsReceivedCount ?? 0) + qty,
+            lastGiftEmoji: rule.giftEmoji,
+            lastUpdatedAt: now,
+          },
+        };
+
+        const nextRules = prev.autonomousGiftRules.map((r) => {
+          if (r.id !== rule.id) return r;
+          const nextStatus = r.recurrence === 'once' ? ('completed' as const) : r.status;
+          const nextDate =
+            r.recurrence === 'once'
+              ? r.nextTriggerDateIso
+              : resolveNextTriggerDateIso(
+                  {
+                    triggerMode: r.triggerMode,
+                    recurrence: r.recurrence,
+                    targetDateIso: r.targetDateIso,
+                    bsMonthIndex: r.bsMonthIndex,
+                    bsDay: r.bsDay,
+                    festivalId: r.festivalId,
+                    lastExecutedDateKey: todayIso,
+                  },
+                  new Date(now)
+                );
+          return {
+            ...r,
+            status: nextStatus,
+            nextTriggerDateIso: nextDate,
+            lastExecutedDateKey: todayIso,
+            lastExecutedAt: now,
+            executionCount: r.executionCount + 1,
+            totalCoinsSpent: r.totalCoinsSpent + split.senderDebitCoins,
+            updatedAt: now,
+          };
+        });
+
+        return {
+          ...prev,
+          preferences: {
+            ...prev.preferences,
+            coinBalance: Math.max(
+              0,
+              prev.preferences.coinBalance - split.senderDebitCoins
+            ),
+            totalSpentCoins:
+              prev.preferences.totalSpentCoins + split.senderDebitCoins,
+          },
+          creatorCoinAccounts: nextCreatorCoinAccounts,
+          walletTransactions: [tx, ...prev.walletTransactions],
+          giftHistory: [gh, ...prev.giftHistory],
+          autonomousGiftRules: nextRules,
+          autonomousGiftLogs: [logEntry, ...prev.autonomousGiftLogs],
+        };
+      });
+
+      if (gift) {
+        if (rule.festivalId) {
+          giftAnimationEngine.enqueueFestiveGift({
+            id: now,
+            giftId: gift.id,
+            category: gift.category,
+            rarity: gift.rarity,
+            senderUsername: state.preferences.myUsername,
+            recipientName: rule.recipientName,
+            recipientUsername: cleanRecipientKey,
+            giftName: gift.name,
+            giftEmoji: gift.emoji,
+            quantity: qty,
+            totalCoins: split.senderDebitCoins,
+            receiverCreditedCoins: split.receiverCreditCoins,
+            platformFeeCoins: split.platformFeeCoins,
+            isPremium: gift.tier === 'live_premium',
+            festiveEventId: rule.festivalId,
+            festiveEventName: rule.title,
+          });
+        } else {
+          giftAnimationEngine.enqueue({
+            id: now,
+            giftId: gift.id,
+            category: gift.category,
+            rarity: gift.rarity,
+            senderUsername: state.preferences.myUsername,
+            recipientName: rule.recipientName,
+            recipientUsername: cleanRecipientKey,
+            giftName: gift.name,
+            giftEmoji: gift.emoji,
+            quantity: qty,
+            totalCoins: split.senderDebitCoins,
+            receiverCreditedCoins: split.receiverCreditCoins,
+            platformFeeCoins: split.platformFeeCoins,
+            isPremium: gift.tier === 'live_premium',
+          });
+        }
+      }
+
+      setLatestAutonomousGiftSend({
+        id: now + Math.floor(Math.random() * 1000) + 1,
+        giftName: rule.giftName,
+        giftEmoji: rule.giftEmoji,
+        quantity: qty,
+        totalCoins: split.senderDebitCoins,
+        recipientUsername: cleanRecipientKey,
+        recipientName: rule.recipientName,
+        ruleTitle: rule.title,
+      });
+
+      const quotaResult = giftScheduler.recordGiftUsage(
+        state.preferences.myUsername,
+        split.senderDebitCoins
+      );
+      if (!quotaResult.shouldNotifyLimitReached) {
+        showMessage(
+          `Autonomous gift ${rule.giftEmoji} ${rule.giftName}${qtySuffix} dispatched to @${cleanRecipientKey}!`
+        );
+      }
+      return true;
+    },
+    [
+      showMessage,
+      state.autonomousGiftRules,
+      state.preferences.coinBalance,
+      state.preferences.myUsername,
+    ]
+  );
+
+  const toggleAutonomousRuleStatus = useCallback(
+    (ruleId: string) => {
+      setState((prev) => ({
+        ...prev,
+        autonomousGiftRules: prev.autonomousGiftRules.map((r) => {
+          if (r.id !== ruleId || r.status === 'completed') return r;
+          const nextStatus = r.status === 'active' ? ('paused' as const) : ('active' as const);
+          return { ...r, status: nextStatus, updatedAt: Date.now() };
+        }),
+      }));
+      showMessage('Autonomous gift schedule updated');
+    },
+    [showMessage]
+  );
+
+  const scheduleBatchGifts = useCallback(
+    (params: {
+      title: string;
+      creatorIds: string[];
+      gift: GiftItem;
+      quantity: number;
+      recurrence: 'weekly' | 'monthly' | 'yearly';
+      startDateIso: string;
+      sendTimeLocal: string;
+      note?: string;
+      triggerMode?: AutonomousGiftRule['triggerMode'];
+    }): { ok: boolean; count: number; totalCoinsPerCycle: number } => {
+      const selectedCreators = state.creators.filter((c) =>
+        params.creatorIds.includes(c.id)
+      );
+      if (selectedCreators.length === 0) {
+        showMessage('Select at least one creator to schedule gifts');
+        return { ok: false, count: 0, totalCoinsPerCycle: 0 };
+      }
+
+      const plan = giftScheduler.buildBatchGiftRules({
+        title: params.title,
+        creators: selectedCreators,
+        gift: params.gift,
+        quantity: params.quantity,
+        recurrence: params.recurrence,
+        startDateIso: params.startDateIso,
+        sendTimeLocal: params.sendTimeLocal,
+        myUsername: state.preferences.myUsername,
+        note: params.note,
+        triggerMode: params.triggerMode,
+      });
+
+      if (plan.rules.length === 0) {
+        showMessage('No eligible recipients in selection');
+        return { ok: false, count: 0, totalCoinsPerCycle: 0 };
+      }
+
+      setState((prev) => ({
+        ...prev,
+        autonomousGiftRules: [...plan.rules, ...prev.autonomousGiftRules],
+      }));
+
+      const quotaStatus = giftScheduler.getDailyQuotaStatus(state.preferences.myUsername);
+      const quotaWarn =
+        plan.totalCoinsPerCycle > quotaStatus.dailyLimitCoins
+          ? ` (heads up: ${plan.totalCoinsPerCycle} 🪙/cycle exceeds daily quota ${quotaStatus.dailyLimitCoins} 🪙)`
+          : '';
+      showMessage(
+        `Scheduled ${plan.batchLabel} for ${plan.creatorCount} creator${plan.creatorCount > 1 ? 's' : ''} (${plan.totalCoinsPerCycle.toLocaleString()} 🪙/cycle)${quotaWarn}`
+      );
+      return {
+        ok: true,
+        count: plan.creatorCount,
+        totalCoinsPerCycle: plan.totalCoinsPerCycle,
+      };
+    },
+    [showMessage, state.creators, state.preferences.myUsername]
+  );
+
+  const toggleBatchGroupStatus = useCallback(
+    (batchId: string) => {
+      setState((prev) => {
+        const matching = prev.autonomousGiftRules.filter(
+          (r) => (r.batchId || `single_${r.id}`) === batchId
+        );
+        const anyActive = matching.some((r) => r.status === 'active');
+        const nextStatus = anyActive ? ('paused' as const) : ('active' as const);
+        return {
+          ...prev,
+          autonomousGiftRules: prev.autonomousGiftRules.map((r) =>
+            (r.batchId || `single_${r.id}`) === batchId && r.status !== 'completed'
+              ? { ...r, status: nextStatus, updatedAt: Date.now() }
+              : r
+          ),
+        };
+      });
+      showMessage('Batch gifting schedule updated');
+    },
+    [showMessage]
+  );
+
+  const dispatchBatchGroupNow = useCallback(
+    (batchId: string): number => {
+      const groupRules = state.autonomousGiftRules.filter(
+        (r) =>
+          (r.batchId || `single_${r.id}`) === batchId && r.status === 'active'
+      );
+      let dispatchedCount = 0;
+      for (const r of groupRules) {
+        const ok = triggerAutonomousGiftDispatchNow(r.id);
+        if (!ok) break;
+        dispatchedCount += 1;
+      }
+      if (dispatchedCount > 1) {
+        showMessage(`Batch dispatched ${dispatchedCount} autonomous gifts!`);
+      }
+      return dispatchedCount;
+    },
+    [showMessage, state.autonomousGiftRules, triggerAutonomousGiftDispatchNow]
+  );
+
+  const armFestivalAutoGift = useCallback(
+    (
+      festival: UpcomingNepaliFestival,
+      creator?: CreatorProfile,
+      customGift?: GiftItem,
+      sendTimeLocal?: string
+    ): { ok: boolean; alreadyArmed: boolean; ruleId: string; ruleTitle: string } => {
+      const targetGift =
+        customGift ??
+        GIFT_CATALOG.find((g) => g.id === festival.recommendedGiftId) ??
+        GIFT_CATALOG[0];
+      const targetCreator =
+        creator ??
+        state.creators.find((c) => !c.isBlocked && c.isFollowing) ??
+        state.creators[0];
+
+      if (!targetCreator || !targetGift) {
+        return { ok: false, alreadyArmed: false, ruleId: '', ruleTitle: '' };
+      }
+
+      const existing = state.autonomousGiftRules.find(
+        (r) =>
+          r.status === 'active' &&
+          r.triggerMode === 'bs_festival' &&
+          r.festivalId === festival.id &&
+          r.giftId === targetGift.id &&
+          r.recipientUsername.toLowerCase() === targetCreator.username.toLowerCase()
+      );
+      if (existing) {
+        showMessage(
+          `Already armed: ${targetGift.emoji} ${targetGift.name} for ${festival.nameEn.split(' (')[0]} (${existing.nextTriggerDateIso})`
+        );
+        return {
+          ok: true,
+          alreadyArmed: true,
+          ruleId: existing.id,
+          ruleTitle: existing.title,
+        };
+      }
+
+      const curation = giftScheduler.getCurationForFestival(festival.id);
+      const cronParts = (curation?.cronExpression ?? '30 8 * * *').split(' ');
+      const defaultTime = `${String(Number(cronParts[1] ?? 8)).padStart(2, '0')}:${String(Number(cronParts[0] ?? 30)).padStart(2, '0')}`;
+      const baseInput = buildFestivalAutoRuleInput(
+        festival,
+        targetGift,
+        targetCreator,
+        sendTimeLocal ?? defaultTime
+      );
+      const now = Date.now();
+      const newRule: AutonomousGiftRule = {
+        ...baseInput,
+        id: `auto_rule_fest_${festival.id}_${now}`,
+        nextTriggerDateIso: baseInput.targetDateIso,
+        lastExecutedDateKey: null,
+        lastExecutedAt: null,
+        executionCount: 0,
+        totalCoinsSpent: 0,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      setState((prev) => {
+        const nextRules = [newRule, ...prev.autonomousGiftRules];
+        syncAutonomousRulesToServer(nextRules).catch(() => {});
+        return {
+          ...prev,
+          autonomousGiftRules: nextRules,
+        };
+      });
+
+      const shortFest = festival.nameEn.split(' (')[0];
+      showMessage(
+        `Armed ${targetGift.emoji} ${targetGift.name} for ${shortFest} (${newRule.nextTriggerDateIso}) → @${targetCreator.username}`
+      );
+      return {
+        ok: true,
+        alreadyArmed: false,
+        ruleId: newRule.id,
+        ruleTitle: newRule.title,
+      };
+    },
+    [showMessage, state.autonomousGiftRules, state.creators]
+  );
+
+  const evaluateDueAutonomousRulesForDate = useCallback(
+    (
+      evalDate: Date = new Date(),
+      options?: { ignoreTimeWindow?: boolean; festivalIdFilter?: string }
+    ): number => {
+      const dateKey = toIsoDateKey(evalDate);
+      const blockedSet = new Set(
+        state.creators
+          .filter((c) => c.isBlocked)
+          .map((c) => c.username.trim().toLowerCase())
+      );
+      const executedKeys = new Set<string>(autoDispatchedKeysRef.current);
+      for (const log of state.autonomousGiftLogs) {
+        if (log.ruleId && log.status === 'processed') {
+          executedKeys.add(`${log.ruleId}:${log.scheduledDateKey}`);
+        }
+      }
+      for (const r of state.autonomousGiftRules) {
+        if (r.lastExecutedDateKey) {
+          executedKeys.add(`${r.id}:${r.lastExecutedDateKey}`);
+        }
+      }
+
+      const todayAutoSpentCoins = computeDailyAutoSpentCoins(
+        state.autonomousGiftLogs.map((l) => ({
+          id: l.id,
+          ruleId: l.ruleId ?? l.id,
+          ruleTitle: l.ruleTitle,
+          giftId: '',
+          giftName: l.giftName,
+          giftEmoji: l.giftEmoji,
+          quantity: l.quantity,
+          coinsDebited: l.coinCost,
+          creatorCreditedCoins: l.creatorCreditedCoins,
+          platformFeeCoins: l.platformFeeCoins,
+          recipientUsername: l.peerUsername,
+          scheduledDateKey: l.scheduledDateKey,
+          executedAt: l.timestamp,
+          status:
+            l.status === 'processed'
+              ? 'executed'
+              : l.status === 'failed'
+                ? 'failed'
+                : 'skipped_guardrail',
+          reason: l.reason ?? '',
+          idempotencyKey: `${l.ruleId ?? l.id}:${l.scheduledDateKey}`,
+        })),
+        dateKey
+      );
+
+      let runningBalance = state.preferences.coinBalance;
+      let runningSpent = todayAutoSpentCoins;
+      let dispatched = 0;
+
+      for (const rule of state.autonomousGiftRules) {
+        if (options?.festivalIdFilter && rule.festivalId !== options.festivalIdFilter) {
+          continue;
+        }
+        const evaluation = evaluateAutonomousRuleForDate(rule, {
+          now: evalDate,
+          coinBalance: runningBalance,
+          todayAutoSpentCoins: runningSpent,
+          myUsername: state.preferences.myUsername,
+          blockedCreatorUsernames: blockedSet,
+          executedIdempotencyKeys: executedKeys,
+          ignoreTimeWindow: options?.ignoreTimeWindow ?? false,
+        });
+
+        if (evaluation.shouldExecute) {
+          if (autoDispatchedKeysRef.current.has(evaluation.idempotencyKey)) {
+            continue;
+          }
+          autoDispatchedKeysRef.current.add(evaluation.idempotencyKey);
+          const ok = triggerAutonomousGiftDispatchNow(rule.id);
+          if (ok) {
+            runningBalance = Math.max(0, runningBalance - evaluation.grossCoins);
+            runningSpent += evaluation.grossCoins;
+            dispatched += 1;
+          }
+        }
+      }
+
+      return dispatched;
+    },
+    [
+      state.autonomousGiftLogs,
+      state.autonomousGiftRules,
+      state.creators,
+      state.preferences.coinBalance,
+      state.preferences.myUsername,
+      triggerAutonomousGiftDispatchNow,
+    ]
+  );
+
+  const simulateFestivalDateDispatch = useCallback(
+    (festival: UpcomingNepaliFestival): number => {
+      const targetIso = findNextAdDateForBsDay(
+        festival.bsMonthIndex,
+        festival.bsDay,
+        new Date(),
+        true
+      );
+      const simDate = parseIsoDateLocal(targetIso);
+
+      // Check if an active rule for this festival already exists; if not, arm one cleanly
+      const hasRule = state.autonomousGiftRules.some(
+        (r) => r.status === 'active' && r.festivalId === festival.id
+      );
+      if (!hasRule) {
+        const armed = armFestivalAutoGift(festival);
+        if (armed.ok && armed.ruleId) {
+          // Dispatch immediately on next tick or fall through with direct trigger for instant preview
+          return triggerAutonomousGiftDispatchNow(armed.ruleId) ? 1 : 0;
+        }
+      }
+
+      const count = evaluateDueAutonomousRulesForDate(simDate, {
+        ignoreTimeWindow: true,
+        festivalIdFilter: festival.id,
+      });
+
+      if (count === 0) {
+        // Re-trigger the matching active festival rule for visual date-test demonstration
+        const matchingRule = state.autonomousGiftRules.find(
+          (r) => r.status === 'active' && r.festivalId === festival.id
+        );
+        if (matchingRule && triggerAutonomousGiftDispatchNow(matchingRule.id)) {
+          return 1;
+        }
+      }
+      return count;
+    },
+    [
+      armFestivalAutoGift,
+      evaluateDueAutonomousRulesForDate,
+      state.autonomousGiftRules,
+      triggerAutonomousGiftDispatchNow,
+    ]
+  );
+
+  // Automatic Date-Based Autonomous Gift Scheduler (runs on mount + every 60s)
+  useEffect(() => {
+    const initialTimer = window.setTimeout(() => {
+      evaluateDueAutonomousRulesForDate(new Date());
+    }, 1200);
+    const intervalId = window.setInterval(() => {
+      evaluateDueAutonomousRulesForDate(new Date());
+    }, 60_000);
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(intervalId);
+    };
+  }, [evaluateDueAutonomousRulesForDate]);
 
   const getLiveChat = useCallback(
     (sessionId: string): LiveChatMessage[] => state.liveChats[sessionId] ?? INITIAL_LIVE_CHAT,
@@ -2729,6 +3501,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       latestGiftCelebration,
       pendingGiftQueueCount,
       clearGiftCelebration,
+      latestAutonomousGiftSend,
+      clearAutonomousGiftSend,
       backendHealth,
       isProbingBackend,
       isProcessingPayment,
@@ -2775,6 +3549,14 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       purchaseCoins,
       sendGift,
       sendGiftPackage,
+      triggerAutonomousGiftDispatchNow,
+      toggleAutonomousRuleStatus,
+      scheduleBatchGifts,
+      toggleBatchGroupStatus,
+      dispatchBatchGroupNow,
+      armFestivalAutoGift,
+      evaluateDueAutonomousRulesForDate,
+      simulateFestivalDateDispatch,
       getLiveChat,
       getSupporters,
       sendLiveChat,
@@ -2816,6 +3598,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       latestGiftCelebration,
       pendingGiftQueueCount,
       clearGiftCelebration,
+      latestAutonomousGiftSend,
+      clearAutonomousGiftSend,
       backendHealth,
       isProbingBackend,
       isProcessingPayment,
@@ -2862,6 +3646,14 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       purchaseCoins,
       sendGift,
       sendGiftPackage,
+      triggerAutonomousGiftDispatchNow,
+      toggleAutonomousRuleStatus,
+      scheduleBatchGifts,
+      toggleBatchGroupStatus,
+      dispatchBatchGroupNow,
+      armFestivalAutoGift,
+      evaluateDueAutonomousRulesForDate,
+      simulateFestivalDateDispatch,
       getLiveChat,
       getSupporters,
       sendLiveChat,

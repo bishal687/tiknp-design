@@ -993,6 +993,18 @@ export const GiftCelebrationOverlay: React.FC<{
             <Sparkles size={11} />
             {badgeText}
           </span>
+          {celebration.festiveEventName && (
+            <span
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/65 border text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap"
+              style={{
+                borderColor: `${celebration.festiveAccentHex ?? '#FFD166'}88`,
+                color: celebration.festiveAccentHex ?? '#FFD166',
+              }}
+            >
+              🪔 {celebration.festiveEventName}
+              {celebration.festiveHashtag ? ` · ${celebration.festiveHashtag}` : ''}
+            </span>
+          )}
           {comboCount >= 2 && (
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F23868]/90 border border-[#FFD166] text-white text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap shadow-[0_0_16px_rgba(242,56,104,0.65)]">
               🔥{' '}

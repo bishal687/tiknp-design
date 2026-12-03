@@ -231,3 +231,76 @@ export function createRadialAlphaTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   return tex;
 }
+
+export function createRangoliTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(512);
+  const cx = 256;
+  const cy = 256;
+
+  // Deep festive base disc
+  ctx.fillStyle = '#2B0816';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Outer marigold & vermilion rings
+  const ringColors = ['#F59E0B', '#F23868', '#FFD166', '#25F4EE', '#A855F7'];
+  const radii = [242, 212, 178, 138, 94];
+  radii.forEach((r, idx) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = ringColors[idx];
+    ctx.lineWidth = idx === 0 ? 12 : 8;
+    ctx.stroke();
+  });
+
+  // 16 lotus / mandala petals
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.fillStyle = i % 2 === 0 ? '#F23868' : '#F59E0B';
+    ctx.beginPath();
+    ctx.moveTo(0, -82);
+    ctx.quadraticCurveTo(28, -145, 0, -206);
+    ctx.quadraticCurveTo(-28, -145, 0, -82);
+    ctx.fill();
+
+    ctx.fillStyle = '#FFD166';
+    ctx.beginPath();
+    ctx.arc(0, -172, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Inner 8-point star
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.fillStyle = i % 2 === 0 ? '#25F4EE' : '#FFD166';
+    ctx.beginPath();
+    ctx.moveTo(0, -24);
+    ctx.lineTo(18, -68);
+    ctx.lineTo(0, -90);
+    ctx.lineTo(-18, -68);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Center golden bindi
+  const centerGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34);
+  centerGrad.addColorStop(0, '#FFF7CC');
+  centerGrad.addColorStop(0.6, '#FFD166');
+  centerGrad.addColorStop(1, '#D97706');
+  ctx.fillStyle = centerGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+

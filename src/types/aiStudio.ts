@@ -122,3 +122,45 @@ export interface LiveHighlightBookmark {
   recordedClipUrl?: string | null;
   createdAt: number;
 }
+
+export type NepalSearchCategory = 'all' | 'news' | 'trending' | 'events';
+
+export interface NepalSearchSource {
+  title: string;
+  uri: string;
+}
+
+export interface NepalSearchGroundingResult {
+  query: string;
+  category: NepalSearchCategory;
+  answer: string;
+  sources: NepalSearchSource[];
+  searchQueries: string[];
+  generatedAt: string;
+}
+
+export type NepalTrendingTopicFocus =
+  | 'all'
+  | 'news'
+  | 'entertainment'
+  | 'sports'
+  | 'culture';
+
+export interface NepalTrendingTopicItem {
+  id: string;
+  hashtag: string;
+  title: string;
+  category: string;
+  context: string;
+}
+
+export interface NepalTrendingTopicsResult {
+  focus: NepalTrendingTopicFocus;
+  topics: NepalTrendingTopicItem[];
+  summary: string;
+  sources: NepalSearchSource[];
+  searchQueries: string[];
+  generatedAt: string;
+}
+
+

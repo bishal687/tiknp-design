@@ -6,6 +6,10 @@ import {
   AiVideoAnalysisResult,
   AiVideoFramePayload,
   LiveHighlightBookmark,
+  NepalSearchCategory,
+  NepalSearchGroundingResult,
+  NepalTrendingTopicFocus,
+  NepalTrendingTopicsResult,
 } from '../types/aiStudio';
 
 const LIVE_HIGHLIGHTS_STORAGE_KEY = 'tiknp_live_highlights_v1';
@@ -251,3 +255,28 @@ export async function fetchLiveAssistantInsight(params: {
     availableFilters: AVAILABLE_FILTERS,
   });
 }
+
+export async function searchNepalWithGrounding(params: {
+  query: string;
+  category?: NepalSearchCategory;
+  languageHint?: string;
+}): Promise<NepalSearchGroundingResult> {
+  return postAiJson<NepalSearchGroundingResult>('/api/ai/nepal-search', params);
+}
+
+export async function transcribeVoiceSearch(params: {
+  audioBase64: string;
+  mimeType: string;
+  languageHint?: string;
+}): Promise<{ transcript: string }> {
+  return postAiJson<{ transcript: string }>('/api/ai/transcribe-search', params);
+}
+
+export async function fetchNepalTrendingTopics(params?: {
+  focus?: NepalTrendingTopicFocus;
+  languageHint?: string;
+}): Promise<NepalTrendingTopicsResult> {
+  return postAiJson<NepalTrendingTopicsResult>('/api/ai/nepal-trending-topics', params ?? {});
+}
+
+

@@ -391,6 +391,28 @@ export function playGiftCelebrationSfx(
       playNote(261.63, 523.25, 0, 0.3, 'sine', 0.08);
       playNote(392, 783.99, 0.12, 0.35, 'triangle', 0.075);
       playNote(523.25, 1046.5, 0.24, 0.42, 'sine', 0.085);
+    } else if (giftId === 'g_tika_jamara') {
+      playNote(523.25, 659.25, 0, 0.18, 'triangle', 0.075);
+      playNote(659.25, 783.99, 0.14, 0.22, 'sine', 0.08);
+      playNote(1046.5, 1318.5, 0.28, 0.3, 'sine', 0.075);
+    } else if (giftId === 'g_tihar_diyo') {
+      playNote(587.33, 739.99, 0, 0.2, 'sine', 0.07);
+      playNote(880, 1174.66, 0.14, 0.26, 'sine', 0.075);
+    } else if (giftId === 'g_holi_abir') {
+      playNote(440, 880, 0, 0.16, 'triangle', 0.075);
+      playNote(659.25, 1046.5, 0.1, 0.22, 'sine', 0.075);
+    } else if (giftId === 'g_chhath_arghya') {
+      playNote(293.66, 440, 0, 0.28, 'sine', 0.075);
+      playNote(587.33, 880, 0.18, 0.34, 'triangle', 0.075);
+    } else if (giftId === 'g_yomari') {
+      playNote(392, 523.25, 0, 0.16, 'triangle', 0.07);
+      playNote(659.25, 783.99, 0.12, 0.22, 'sine', 0.065);
+    } else if (giftId === 'g_damaru_trishul') {
+      playNote(196, 293.66, 0, 0.22, 'triangle', 0.085);
+      playNote(523.25, 783.99, 0.16, 0.28, 'sine', 0.08);
+    } else if (giftId === 'g_teej_madal') {
+      playNote(220, 110, 0, 0.14, 'triangle', 0.085);
+      playNote(587.33, 880, 0.12, 0.24, 'sine', 0.075);
     } else if (giftId === 'g_palace' || rarity === 'Legendary') {
       playNote(440, 440, 0, 0.14, 'triangle', 0.08);
       playNote(554.37, 554.37, 0.11, 0.14, 'triangle', 0.08);
@@ -443,6 +465,20 @@ export type GiftTriggerCue =
   | 'everest_crown'
   | 'galaxy_swell'
   | 'galaxy_chime'
+  | 'tika_blessing'
+  | 'jamara_rustle'
+  | 'diyo_spark'
+  | 'rangoli_chime'
+  | 'holi_splash'
+  | 'holi_burst'
+  | 'chhath_dawn'
+  | 'chhath_ripple'
+  | 'yomari_steam'
+  | 'yomari_bell'
+  | 'damaru_beat'
+  | 'trishul_bell'
+  | 'madal_dha'
+  | 'bangles_clink'
   | 'pack_bounce'
   | 'pack_open'
   | 'pack_coins'
@@ -698,6 +734,78 @@ export function playGiftTriggerCue(
         tone(523.25, 783.99, 0, 0.26, 'sine', 0.06);
         tone(783.99, 1046.5, 0.12, 0.3, 'sine', 0.065);
         tone(1046.5, 1567.98, 0.24, 0.4, 'sine', 0.065);
+        break;
+
+      // Dashain Tika & Jamara
+      case 'tika_blessing':
+        tone(1046.5, 1046.5, 0, 0.26, 'sine', 0.065);
+        tone(1567.98, 1567.98, 0.1, 0.3, 'triangle', 0.055);
+        break;
+      case 'jamara_rustle':
+        noise(0, 0.42, 'bandpass', 1600, 3200, 1.8, 0.032);
+        tone(523.25, 659.25, 0.08, 0.28, 'sine', 0.055);
+        break;
+
+      // Tihar Diyo & Rangoli
+      case 'diyo_spark':
+        noise(0, 0.34, 'highpass', 2200, 4600, 1.5, 0.038);
+        tone(587.33, 880, 0.04, 0.24, 'sine', 0.06);
+        break;
+      case 'rangoli_chime':
+        tone(783.99, 987.77, 0, 0.22, 'sine', 0.06);
+        tone(1174.66, 1567.98, 0.12, 0.28, 'sine', 0.055);
+        break;
+
+      // Holi Pichkari & Abir
+      case 'holi_splash':
+        noise(0, 0.38, 'bandpass', 900, 3800, 1.3, 0.055);
+        tone(340, 760, 0.04, 0.18, 'triangle', 0.065);
+        break;
+      case 'holi_burst':
+        tone(523.25, 783.99, 0, 0.2, 'triangle', 0.07);
+        tone(880, 1318.5, 0.1, 0.26, 'sine', 0.065);
+        break;
+
+      // Chhath Surya Arghya
+      case 'chhath_dawn':
+        tone(293.66, 440, 0, 0.42, 'sine', 0.068);
+        tone(440, 659.25, 0.16, 0.4, 'triangle', 0.06);
+        break;
+      case 'chhath_ripple':
+        noise(0, 0.56, 'bandpass', 500, 1400, 1.1, 0.042);
+        tone(587.33, 880, 0.08, 0.28, 'sine', 0.055);
+        break;
+
+      // Steamed Yomari Platter
+      case 'yomari_steam':
+        noise(0, 0.48, 'bandpass', 1800, 3400, 2.0, 0.034);
+        tone(440, 587.33, 0.06, 0.22, 'triangle', 0.055);
+        break;
+      case 'yomari_bell':
+        tone(987.77, 987.77, 0, 0.22, 'sine', 0.06);
+        tone(1318.5, 1318.5, 0.1, 0.26, 'sine', 0.055);
+        break;
+
+      // Pashupati Sacred Damaru
+      case 'damaru_beat':
+        tone(220, 110, 0, 0.14, 'triangle', 0.085);
+        tone(246.94, 130, 0.16, 0.14, 'triangle', 0.08);
+        tone(293.66, 150, 0.32, 0.16, 'triangle', 0.085);
+        break;
+      case 'trishul_bell':
+        tone(1174.66, 1170, 0, 0.46, 'sine', 0.075);
+        tone(2349.32, 2340, 0.02, 0.38, 'sine', 0.045);
+        break;
+
+      // Teej Crimson Madal
+      case 'madal_dha':
+        tone(165, 64, 0, 0.18, 'triangle', 0.09);
+        tone(293.66, 180, 0.18, 0.14, 'sine', 0.07);
+        break;
+      case 'bangles_clink':
+        tone(2093, 2217, 0, 0.14, 'sine', 0.05);
+        tone(2637, 2793, 0.07, 0.16, 'sine', 0.048);
+        tone(3136, 3322, 0.14, 0.18, 'sine', 0.045);
         break;
 
       // Gift Bundle Package

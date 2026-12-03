@@ -174,6 +174,44 @@ export function pickSupportedVideoMimeType(): string {
   return '';
 }
 
+export function pickSupportedAudioMimeType(): string {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return '';
+  }
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+    'audio/ogg',
+  ];
+  for (const mime of candidates) {
+    try {
+      if (MediaRecorder.isTypeSupported(mime)) return mime;
+    } catch {
+      // Ignore unsupported mime checks
+    }
+  }
+  return '';
+}
+
+export function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const base64 = result.includes(',') ? result.split(',')[1] ?? '' : result;
+      if (!base64) {
+        reject(new Error('Empty audio buffer'));
+        return;
+      }
+      resolve(base64);
+    };
+    reader.onerror = () => reject(new Error('Failed to read audio recording'));
+    reader.readAsDataURL(blob);
+  });
+}
+
 export function createMicLevelMonitor(
   stream: MediaStream,
   onLevel: (levelPct: number) => void

@@ -22,6 +22,7 @@ import {
   GiftCelebrationOverlay,
   MoreMenuBottomSheet,
 } from './components/ModalsAndSheets';
+import { GiftSendingAnimation } from './components/GiftSendingAnimation';
 import { OfflineIndicator } from './components/PWAComponents';
 import { triggerHaptic, usePowerEfficiency } from './services/tiknpEffects';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
@@ -82,6 +83,8 @@ const AppShell: React.FC = () => {
     unreadNotificationsCount,
     latestGiftCelebration,
     clearGiftCelebration,
+    latestAutonomousGiftSend,
+    clearAutonomousGiftSend,
   } = useTikNp();
 
   const [history, setHistory] = useState<AppRoute[]>([{ name: 'Splash' }]);
@@ -524,6 +527,10 @@ const AppShell: React.FC = () => {
       <GiftCelebrationOverlay
         celebration={latestGiftCelebration}
         onDismiss={clearGiftCelebration}
+      />
+      <GiftSendingAnimation
+        event={latestAutonomousGiftSend}
+        onComplete={clearAutonomousGiftSend}
       />
       <StoryViewerModal />
       <StoryCreatorModal />

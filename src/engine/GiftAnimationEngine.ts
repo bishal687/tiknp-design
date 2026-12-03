@@ -1,6 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { GiftCelebrationEvent, GiftRarity } from '../types/tiknp';
-import { GiftTriggerCue, playGiftTriggerCue } from '../services/tiknpEffects';
+import {
+  GiftTriggerCue,
+  NepaliFolkBeatId,
+  playGiftTriggerCue,
+  triggerNepaliFolkHaptic,
+} from '../services/tiknpEffects';
 
 export interface GiftAudioTrigger {
   delayMs: number;
@@ -215,6 +220,102 @@ export const GIFT_ANIMATION_SPECS: Record<string, GiftAnimationSpec> = {
       { delayMs: 950, cue: 'galaxy_chime' },
     ],
   },
+  g_tika_jamara: {
+    id: 'g_tika_jamara',
+    primaryClass: 'gift-crown-drop',
+    secondaryClass: 'gift-petal-fall',
+    ringClass: 'gift-shockwave-ring',
+    baseDurationMs: 4400,
+    priority: 4,
+    stageEffectLabel: '3D Dashain Puja Thali, Tika & Jamara',
+    audioTriggers: [
+      { delayMs: 40, cue: 'tika_blessing' },
+      { delayMs: 650, cue: 'jamara_rustle' },
+      { delayMs: 1350, cue: 'tika_blessing' },
+    ],
+  },
+  g_tihar_diyo: {
+    id: 'g_tihar_diyo',
+    primaryClass: 'gift-lantern-ascent',
+    secondaryClass: 'gift-rangoli-spin',
+    accentClass: 'gift-petal-fall',
+    baseDurationMs: 4400,
+    priority: 4,
+    stageEffectLabel: '3D Illuminated Diyo & Mandala Rangoli',
+    audioTriggers: [
+      { delayMs: 40, cue: 'diyo_spark' },
+      { delayMs: 720, cue: 'rangoli_chime' },
+      { delayMs: 1480, cue: 'diyo_spark' },
+    ],
+  },
+  g_holi_abir: {
+    id: 'g_holi_abir',
+    primaryClass: 'gift-spice-shake',
+    secondaryClass: 'gift-firework-burst',
+    ringClass: 'gift-shockwave-ring',
+    baseDurationMs: 4200,
+    priority: 3,
+    stageEffectLabel: '3D Pichkari & Seven-Color Abir Fountain',
+    audioTriggers: [
+      { delayMs: 20, cue: 'holi_splash' },
+      { delayMs: 560, cue: 'holi_burst' },
+      { delayMs: 1180, cue: 'holi_splash' },
+    ],
+  },
+  g_chhath_arghya: {
+    id: 'g_chhath_arghya',
+    primaryClass: 'gift-palace-rise',
+    secondaryClass: 'gift-steam-rise',
+    ringClass: 'gift-sarangi-wave',
+    baseDurationMs: 4500,
+    priority: 4,
+    stageEffectLabel: '3D Bamboo Soop & Rising Surya Arghya',
+    audioTriggers: [
+      { delayMs: 50, cue: 'chhath_dawn' },
+      { delayMs: 780, cue: 'chhath_ripple' },
+      { delayMs: 1550, cue: 'chhath_dawn' },
+    ],
+  },
+  g_yomari: {
+    id: 'g_yomari',
+    primaryClass: 'gift-momo-bounce',
+    secondaryClass: 'gift-steam-rise',
+    baseDurationMs: 3900,
+    priority: 2,
+    stageEffectLabel: '3D Steamed Yomari Tapari & Chaku Glow',
+    audioTriggers: [
+      { delayMs: 40, cue: 'yomari_steam' },
+      { delayMs: 720, cue: 'yomari_bell' },
+    ],
+  },
+  g_damaru_trishul: {
+    id: 'g_damaru_trishul',
+    primaryClass: 'gift-palace-rise',
+    secondaryClass: 'gift-sarangi-wave',
+    ringClass: 'gift-shockwave-ring',
+    baseDurationMs: 4700,
+    priority: 4,
+    stageEffectLabel: '3D Pashupati Trishul, Damaru & Aarti',
+    audioTriggers: [
+      { delayMs: 20, cue: 'damaru_beat' },
+      { delayMs: 760, cue: 'trishul_bell' },
+      { delayMs: 1550, cue: 'damaru_beat' },
+    ],
+  },
+  g_teej_madal: {
+    id: 'g_teej_madal',
+    primaryClass: 'gift-garland-sway',
+    secondaryClass: 'gift-sarangi-wave',
+    accentClass: 'gift-note-float',
+    baseDurationMs: 4100,
+    priority: 3,
+    stageEffectLabel: '3D Crimson Teej Madal & Glass Bangles',
+    audioTriggers: [
+      { delayMs: 30, cue: 'madal_dha' },
+      { delayMs: 580, cue: 'bangles_clink' },
+      { delayMs: 1120, cue: 'madal_dha' },
+    ],
+  },
   package: {
     id: 'package',
     primaryClass: 'gift-pack-parade',
@@ -270,18 +371,123 @@ function durationFromRarity(rarity?: GiftRarity): number {
   }
 }
 
+export interface FestiveAnimationTriggerProfile {
+  eventId: string;
+  stageSuffix: string;
+  durationBonusMs: number;
+  priorityBoost: number;
+  defaultBeatId: NepaliFolkBeatId;
+  accentHex: string;
+}
+
+export const FESTIVE_ANIMATION_TRIGGERS: Record<string, FestiveAnimationTriggerProfile> = {
+  dashain: {
+    eventId: 'dashain',
+    stageSuffix: 'Dashain Tika & Panche Baja Aura',
+    durationBonusMs: 900,
+    priorityBoost: 2,
+    defaultBeatId: 'panche_baja',
+    accentHex: '#F23868',
+  },
+  tihar: {
+    eventId: 'tihar',
+    stageSuffix: 'Tihar Deepawali Glow & Madal Spark',
+    durationBonusMs: 900,
+    priorityBoost: 2,
+    defaultBeatId: 'madal_jhyaure',
+    accentHex: '#FFD166',
+  },
+  fagu_purnima: {
+    eventId: 'fagu_purnima',
+    stageSuffix: 'Holi Abir Burst & Damphu Rhythm',
+    durationBonusMs: 850,
+    priorityBoost: 2,
+    defaultBeatId: 'damphu_tamang',
+    accentHex: '#FF3B7F',
+  },
+  nepali_new_year: {
+    eventId: 'nepali_new_year',
+    stageSuffix: 'Bisket Jatra Dhime Celebration',
+    durationBonusMs: 950,
+    priorityBoost: 2,
+    defaultBeatId: 'dhime_newari',
+    accentHex: '#F59E0B',
+  },
+  chhath: {
+    eventId: 'chhath',
+    stageSuffix: 'Surya Arghya Golden Horizon',
+    durationBonusMs: 800,
+    priorityBoost: 1,
+    defaultBeatId: 'madal_khyali',
+    accentHex: '#FBBF24',
+  },
+  teej: {
+    eventId: 'teej',
+    stageSuffix: 'Haritalika Teej Crimson Swirl',
+    durationBonusMs: 800,
+    priorityBoost: 1,
+    defaultBeatId: 'madal_jhyaure',
+    accentHex: '#EF4444',
+  },
+  maha_shivaratri: {
+    eventId: 'maha_shivaratri',
+    stageSuffix: 'Pashupati Evening Aarti Glow',
+    durationBonusMs: 800,
+    priorityBoost: 1,
+    defaultBeatId: 'dhime_newari',
+    accentHex: '#A78BFA',
+  },
+  maghe_sankranti: {
+    eventId: 'maghe_sankranti',
+    stageSuffix: 'Maghi Harvest Warmth',
+    durationBonusMs: 700,
+    priorityBoost: 1,
+    defaultBeatId: 'madal_khyali',
+    accentHex: '#F59E0B',
+  },
+  yomari_punhi: {
+    eventId: 'yomari_punhi',
+    stageSuffix: 'Yomari & Sakela Harvest Fest',
+    durationBonusMs: 750,
+    priorityBoost: 1,
+    defaultBeatId: 'dhime_newari',
+    accentHex: '#25F4EE',
+  },
+};
+
+export function resolveFestiveTriggerProfile(
+  eventId?: string
+): FestiveAnimationTriggerProfile | null {
+  if (!eventId) return null;
+  return FESTIVE_ANIMATION_TRIGGERS[eventId] ?? null;
+}
+
 export function resolveGiftAnimationSpec(celebration: GiftCelebrationEvent): GiftAnimationSpec {
-  if (celebration.isPackage) {
-    return GIFT_ANIMATION_SPECS.package;
+  const baseSpec: GiftAnimationSpec = celebration.isPackage
+    ? GIFT_ANIMATION_SPECS.package
+    : celebration.giftId && GIFT_ANIMATION_SPECS[celebration.giftId]
+      ? GIFT_ANIMATION_SPECS[celebration.giftId]
+      : {
+          ...DEFAULT_FALLBACK_SPEC,
+          id: celebration.giftId ?? 'default',
+          priority: priorityFromRarity(celebration.rarity),
+          baseDurationMs: durationFromRarity(celebration.rarity),
+        };
+
+  const festive = resolveFestiveTriggerProfile(celebration.festiveEventId);
+  if (!festive) {
+    return baseSpec;
   }
-  if (celebration.giftId && GIFT_ANIMATION_SPECS[celebration.giftId]) {
-    return GIFT_ANIMATION_SPECS[celebration.giftId];
-  }
+
   return {
-    ...DEFAULT_FALLBACK_SPEC,
-    id: celebration.giftId ?? 'default',
-    priority: priorityFromRarity(celebration.rarity),
-    baseDurationMs: durationFromRarity(celebration.rarity),
+    ...baseSpec,
+    baseDurationMs: baseSpec.baseDurationMs + festive.durationBonusMs,
+    priority: baseSpec.priority + festive.priorityBoost,
+    stageEffectLabel: `${baseSpec.stageEffectLabel} · ${festive.stageSuffix}`,
+    audioTriggers: [
+      ...baseSpec.audioTriggers,
+      { delayMs: 260, cue: 'palace_firework' },
+    ],
   };
 }
 
@@ -390,6 +596,17 @@ class GiftAnimationEngine {
     this.emit();
 
     this.scheduleSpecAudio(spec, comboCount);
+    if (event.festiveEventId) {
+      const festive = resolveFestiveTriggerProfile(event.festiveEventId);
+      const beatId = event.festiveBeatId ?? festive?.defaultBeatId ?? 'panche_baja';
+      triggerNepaliFolkHaptic('festive_celebrate', true, 1);
+      if (this.soundEnabled && beatId) {
+        const timerId = window.setTimeout(() => {
+          playGiftTriggerCue('selroti_sparkle', this.soundEnabled, Math.max(2, comboCount));
+        }, 420);
+        this.audioTimerIds.push(timerId);
+      }
+    }
 
     const durationMs = this.computeDurationMs(spec, comboCount);
     this.activeTimerId = window.setTimeout(() => {
@@ -476,6 +693,19 @@ class GiftAnimationEngine {
     }
     this.insertByPriority(enriched);
     this.emit();
+  }
+
+  public enqueueFestiveGift(
+    event: Omit<GiftCelebrationEvent, 'festiveEventId'> & {
+      festiveEventId: string;
+    }
+  ): void {
+    const profile = resolveFestiveTriggerProfile(event.festiveEventId);
+    this.enqueue({
+      ...event,
+      festiveBeatId: event.festiveBeatId ?? profile?.defaultBeatId,
+      festiveAccentHex: event.festiveAccentHex ?? profile?.accentHex,
+    });
   }
 
   public dismissCurrent(): void {
