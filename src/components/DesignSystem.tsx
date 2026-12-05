@@ -287,7 +287,7 @@ export const TikNpConfirmDialog: React.FC<{
   if (!open || typeof document === 'undefined') return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-[92] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[var(--z-modal-elevated)] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
       onClick={onCancel}
     >
       <div

@@ -24,6 +24,7 @@ import {
 } from '../types/tiknp';
 import { CreatorAvatar } from './CommonComponents';
 import { formatT, useTikNpI18n } from '../i18n/translations';
+import { PkScoreImpactEvent, useLiveBattleFeed } from '../engine/liveBattleFeed';
 
 export interface FloatingReactionItem {
   id: number;
@@ -84,12 +85,12 @@ export const PkBattleBanner: React.FC<{
 
   return (
     <div
-      className={`mx-auto w-fit max-w-full px-3 py-1 rounded-full glass-3d border text-[10px] font-extrabold tracking-wider uppercase flex items-center gap-1.5 transition-all ${
+      className={`mx-auto w-fit max-w-full px-3 py-1 rounded-full feed-glass-pill border text-[10px] font-extrabold tracking-wider uppercase flex items-center gap-1.5 transition-all feed-text-shadow ${
         isEnded
           ? 'border-[#FFD166]/80 bg-[#FFD166]/20 text-[#FFD166]'
           : inSurge || isMatchPoint
-            ? 'border-[#F23868] bg-[#F23868]/35 text-white pk-surge-glow'
-            : 'border-[#25F4EE]/45 bg-black/65 text-white'
+            ? 'border-[#F23868]/80 bg-[#F23868]/25 text-white pk-surge-glow'
+            : 'border-white/25 text-white'
       }`}
     >
       <span className="px-1.5 py-[1px] rounded-full bg-white/15 font-mono-num text-[9px] text-[#FFD166] shrink-0">
@@ -107,8 +108,8 @@ export const PkBattleBanner: React.FC<{
           isEnded
             ? 'bg-[#FFD166] text-[#090612]'
             : isMatchPoint || inSurge
-              ? 'bg-[#EF4444] text-white'
-              : 'bg-black/60 text-white border border-white/15'
+              ? 'bg-[#EF4444]/90 text-white'
+              : 'feed-glass-pill-gold text-[#FFD166]'
         }`}
       >
         {isEnded ? t.liveTimeUp : formatPkClock(pk.remainingSec)}
@@ -117,7 +118,7 @@ export const PkBattleBanner: React.FC<{
         type="button"
         onClick={onOpenTutorial}
         aria-label={t.pkOpenTutorialAria}
-        className="w-5 h-5 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-[#25F4EE] hover:text-white cursor-pointer shrink-0"
+        className="w-5 h-5 rounded-full bg-white/12 hover:bg-white/25 flex items-center justify-center text-[#25F4EE] hover:text-white cursor-pointer shrink-0 transition-colors"
       >
         <HelpCircle size={11} />
       </button>
@@ -131,7 +132,8 @@ export const PkPowerSurgeMeter: React.FC<{
   leadChangedPulse: boolean;
   glowIntensityClass: string;
   hostUsername?: string;
-}> = ({ pk, inSurge, leadChangedPulse, glowIntensityClass, hostUsername }) => {
+  lastImpact?: PkScoreImpactEvent | null;
+}> = ({ pk, inSurge, leadChangedPulse, glowIntensityClass, hostUsername, lastImpact }) => {
   const { t } = useTikNpI18n();
   const prevScoresRef = React.useRef<{ host: number; opp: number; round: number; oppId: string }>({
     host: pk.hostScore,
@@ -182,37 +184,45 @@ export const PkPowerSurgeMeter: React.FC<{
   const leader: 'host' | 'opponent' | 'tie' =
     pk.hostScore > pk.opponentScore ? 'host' : pk.opponentScore > pk.hostScore ? 'opponent' : 'tie';
   const surgeMult = pk.surgeMultiplier ?? 2;
+  const hostHit = Boolean(hostDelta) || lastImpact?.side === 'host';
+  const oppHit = Boolean(oppDelta) || lastImpact?.side === 'opponent';
 
   return (
     <div
-      className={`relative px-3 py-2 rounded-2xl glass-3d bg-[#090612]/80 border transition-transform duration-300 ${
+      className={`pk-score-hud-3d relative px-3 py-2 rounded-2xl feed-glass-surface transition-transform duration-300 ${
         leadChangedPulse
-          ? 'scale-[1.02] border-[#FFD166] shadow-[0_0_24px_rgba(255,209,102,0.55)]'
+          ? 'scale-[1.02] border-[#FFD166]/85 shadow-[0_0_24px_rgba(255,209,102,0.45)]'
           : inSurge
             ? 'border-[#F23868]/80 pk-surge-glow'
             : 'border-white/20'
       }`}
     >
-      {/* Competitive Gift-Score Counter Row */}
+      {/* Translucent Competitive Gift-Score Counter Row */}
       <div className="flex items-center justify-between gap-2 mb-1.5">
-        {/* Red Team Score */}
+        {/* Red Team Prominent Gold-Glass Score Pill */}
         <div className="relative flex items-center gap-1.5 min-w-0">
-          {leader === 'host' && (
-            <Crown size={13} className="text-[#FFD166] shrink-0 drop-shadow-[0_0_6px_rgba(255,209,102,0.7)]" />
-          )}
-          <span
-            key={`h-${pk.hostScore}`}
-            className={`font-mono-num text-sm font-black text-white drop-shadow ${
-              hostDelta ? 'pk-score-bump text-[#FF7AA2]' : ''
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full feed-glass-pill-gold feed-text-shadow ${
+              hostDelta ? 'pk-score-bump ring-1 ring-[#FFD166]/70' : ''
             }`}
           >
-            {pk.hostScore.toLocaleString()}
-          </span>
-          <span className="text-[10px] font-bold text-[#FF7AA2]/90 font-mono-num">
+            {leader === 'host' && (
+              <Crown size={12} className="text-[#FFD166] shrink-0 drop-shadow-[0_0_6px_rgba(255,209,102,0.75)]" />
+            )}
+            <span
+              key={`h-${pk.hostScore}`}
+              className={`font-mono-num tabular-nums text-xs sm:text-sm font-black ${
+                hostDelta ? 'text-[#FFD166]' : 'text-white'
+              }`}
+            >
+              {pk.hostScore.toLocaleString()}
+            </span>
+          </div>
+          <span className="text-[10px] font-bold text-[#FF8FB1] font-mono-num feed-text-shadow">
             {hostPct}%
           </span>
           {hostUsername && (
-            <span className="hidden sm:inline text-[10px] text-white/60 truncate max-w-[72px]">
+            <span className="hidden sm:inline text-[10px] text-white/75 truncate max-w-[72px] feed-text-shadow">
               @{hostUsername}
             </span>
           )}
@@ -229,20 +239,20 @@ export const PkPowerSurgeMeter: React.FC<{
         {/* Center Differential / Surge Pill */}
         <div className="shrink-0">
           {leadChangedPulse ? (
-            <span className="px-2 py-0.5 rounded-full bg-[#FFD166] text-[#090612] text-[10px] font-black uppercase tracking-wide whitespace-nowrap">
+            <span className="px-2 py-0.5 rounded-full bg-[#FFD166] text-[#090612] text-[10px] font-black uppercase tracking-wide whitespace-nowrap shadow">
               {t.pkLeadChange}
             </span>
           ) : inSurge ? (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#090612] text-[10px] font-black font-mono-num uppercase whitespace-nowrap">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#090612] text-[10px] font-black font-mono-num uppercase whitespace-nowrap shadow">
               <Zap size={10} fill="currentColor" /> {surgeMult}× {t.liveSurgeActive}
             </span>
           ) : diff === 0 ? (
-            <span className="px-2 py-0.5 rounded-full bg-white/10 text-white/85 text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap">
+            <span className="px-2.5 py-0.5 rounded-full feed-glass-pill text-white/90 text-[10px] font-extrabold tracking-wider uppercase whitespace-nowrap">
               {t.pkTied}
             </span>
           ) : (
             <span
-              className={`px-2 py-0.5 rounded-full font-mono-num text-[10px] font-extrabold whitespace-nowrap border ${
+              className={`px-2 py-0.5 rounded-full font-mono-num text-[10px] font-extrabold whitespace-nowrap border backdrop-blur-md ${
                 leader === 'host'
                   ? 'bg-[#F23868]/25 border-[#F23868]/50 text-[#FF8FB1]'
                   : 'bg-[#25F4EE]/20 border-[#25F4EE]/50 text-[#25F4EE]'
@@ -255,22 +265,28 @@ export const PkPowerSurgeMeter: React.FC<{
           )}
         </div>
 
-        {/* Cyan Team Score */}
+        {/* Cyan Team Prominent Gold-Glass Score Pill */}
         <div className="relative flex items-center justify-end gap-1.5 min-w-0">
-          <span className="text-[10px] font-bold text-[#25F4EE]/90 font-mono-num">
+          <span className="text-[10px] font-bold text-[#25F4EE] font-mono-num feed-text-shadow">
             {oppPct}%
           </span>
-          <span
-            key={`o-${pk.opponentScore}`}
-            className={`font-mono-num text-sm font-black text-white drop-shadow ${
-              oppDelta ? 'pk-score-bump text-[#25F4EE]' : ''
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full feed-glass-pill-gold feed-text-shadow ${
+              oppDelta ? 'pk-score-bump ring-1 ring-[#FFD166]/70' : ''
             }`}
           >
-            {pk.opponentScore.toLocaleString()}
-          </span>
-          {leader === 'opponent' && (
-            <Crown size={13} className="text-[#FFD166] shrink-0 drop-shadow-[0_0_6px_rgba(255,209,102,0.7)]" />
-          )}
+            <span
+              key={`o-${pk.opponentScore}`}
+              className={`font-mono-num tabular-nums text-xs sm:text-sm font-black ${
+                oppDelta ? 'text-[#FFD166]' : 'text-white'
+              }`}
+            >
+              {pk.opponentScore.toLocaleString()}
+            </span>
+            {leader === 'opponent' && (
+              <Crown size={12} className="text-[#FFD166] shrink-0 drop-shadow-[0_0_6px_rgba(255,209,102,0.75)]" />
+            )}
+          </div>
           {oppDelta && (
             <span
               key={oppDelta.key}
@@ -282,34 +298,187 @@ export const PkPowerSurgeMeter: React.FC<{
         </div>
       </div>
 
-      {/* Real-Time Tug-of-War Battle Progress Bar */}
-      <div className="relative h-3.5 rounded-full bg-black/80 overflow-hidden flex border border-white/20 shadow-inner">
+      {/* Real-Time Translucent 3D Tug-of-War Battle Progress Bar */}
+      <div className="relative h-3 rounded-full bg-black/45 overflow-hidden flex border border-white/25 shadow-inner">
         <div
-          className={`h-full bg-gradient-to-r from-[#F23868] via-[#FF5E7E] to-[#FF7B54] transition-[width] duration-300 ease-out ${glowIntensityClass}`}
+          className={`relative h-full bg-gradient-to-r from-[#F23868]/95 via-[#FF5E7E]/95 to-[#FF7B54]/95 transition-[width] duration-300 ease-out overflow-hidden ${glowIntensityClass}`}
           style={{ width: `${hostPct}%` }}
-        />
+        >
+          {hostHit && (
+            <span
+              key={`beam-h-${hostDelta?.key ?? lastImpact?.id}`}
+              aria-hidden="true"
+              className="pk-beam-sweep absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-transparent via-white/80 to-transparent"
+            />
+          )}
+        </div>
         <div
-          className={`h-full bg-gradient-to-r from-[#38BDF8] via-[#25F4EE] to-[#00E5D4] transition-[width] duration-300 ease-out ${glowIntensityClass}`}
+          className={`relative h-full bg-gradient-to-r from-[#38BDF8]/95 via-[#25F4EE]/95 to-[#00E5D4]/95 transition-[width] duration-300 ease-out overflow-hidden ${glowIntensityClass}`}
           style={{ width: `${oppPct}%` }}
-        />
+        >
+          {oppHit && (
+            <span
+              key={`beam-o-${oppDelta?.key ?? lastImpact?.id}`}
+              aria-hidden="true"
+              className="pk-beam-sweep absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-transparent via-white/85 to-transparent"
+            />
+          )}
+        </div>
         {/* 50% Midline Reference */}
         <div
           aria-hidden="true"
-          className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1px] bg-white/35 pointer-events-none"
+          className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1px] bg-white/40 pointer-events-none"
         />
-        {/* Live Clash Spark Marker */}
+        {/* Live 3D Clash Spark Marker */}
         <div
           aria-hidden="true"
-          className="absolute top-0 bottom-0 w-2 -ml-1 flex items-center justify-center transition-[left] duration-300 ease-out pointer-events-none"
+          className="absolute top-0 bottom-0 w-2.5 -ml-1.25 flex items-center justify-center transition-[left] duration-300 ease-out pointer-events-none"
           style={{ left: `${hostPct}%` }}
         >
           <span
             className={`w-1.5 h-full bg-white shadow-[0_0_12px_#fff,0_0_18px_#FFD166] ${
-              inSurge ? 'pk-clash-spark' : ''
+              inSurge || hostHit || oppHit ? 'pk-clash-spark' : ''
             }`}
           />
         </div>
       </div>
+    </div>
+  );
+};
+
+/**
+ * Translucent 3D-Animated PK Battle Score-Tracking Visual Overlay for LiveRoomScreen
+ * Incorporates feed-glass-pill-gold prominent score capsules, tilts perspective wings,
+ * sweeps energy beams, and pops contributor strike arcs in real time.
+ */
+export const PkBattleScoreOverlay3D: React.FC<{
+  session: LiveSession;
+  inSurge: boolean;
+}> = ({ session, inSurge }) => {
+  const { t } = useTikNpI18n();
+  const { lastImpact } = useLiveBattleFeed(session.id);
+  const pk = session.pkBattle;
+
+  if (!pk || !pk.isActive || pk.status !== 'active') return null;
+
+  const total = pk.hostScore + pk.opponentScore;
+  const hostPct =
+    total === 0
+      ? 50
+      : Math.max(8, Math.min(92, Math.round((pk.hostScore / total) * 100)));
+  const oppPct = 100 - hostPct;
+  const hostImpacted = lastImpact?.side === 'host';
+  const oppImpacted = lastImpact?.side === 'opponent';
+  const balanceTiltDeg = Math.max(-7, Math.min(7, (50 - hostPct) * 0.16));
+
+  return (
+    <div
+      role="region"
+      aria-label={t.pk3dMomentumLabel}
+      className="pk-score-hud-3d pointer-events-none px-1 pt-0.5 space-y-1.5 select-none"
+    >
+      {/* Dynamic 3D Perspective Translucent Wings + Gold Score Capsules */}
+      <div
+        className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 transition-transform duration-300 ease-out"
+        style={{
+          transform: `perspective(1000px) rotateZ(${balanceTiltDeg.toFixed(2)}deg)`,
+        }}
+      >
+        {/* Left Team Red 3D Wing */}
+        <div
+          key={hostImpacted ? `h-wing-${lastImpact?.id}` : 'h-wing-idle'}
+          className={`pk-wing-3d-left relative overflow-hidden rounded-2xl px-2.5 py-1 feed-glass-surface flex items-center justify-between gap-1.5 ${
+            hostImpacted
+              ? 'pk-wing-surge-left border-[#FFD166]/80 shadow-[0_8px_22px_rgba(242,56,104,0.4)]'
+              : 'border-[#F23868]/35'
+          }`}
+        >
+          {hostImpacted && (
+            <span className="pk-beam-sweep absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-transparent via-white/50 to-transparent" />
+          )}
+          <div className="min-w-0 flex items-center gap-1.5">
+            <span className="text-[10px] font-bold text-[#FF8FB1] truncate feed-text-shadow">
+              @{session.hostUsername}
+            </span>
+            <span className="px-2 py-[1px] rounded-full feed-glass-pill-gold font-mono-num tabular-nums text-[11px] font-black text-white shrink-0">
+              {pk.hostScore.toLocaleString()}
+            </span>
+          </div>
+          <span className="font-mono-num tabular-nums text-[10px] font-extrabold text-[#FFD166] shrink-0 feed-text-shadow">
+            {hostPct}%
+          </span>
+        </div>
+
+        {/* Center 3D Fulcrum Orb */}
+        <div
+          className={`pk-orb-clash-3d w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+            inSurge
+              ? 'bg-gradient-to-br from-[#F23868] to-[#FFD166] border border-white/80 text-white shadow-lg'
+              : 'feed-glass-pill-gold text-[#FFD166]'
+          }`}
+        >
+          <Swords size={12} />
+        </div>
+
+        {/* Right Team Cyan 3D Wing */}
+        <div
+          key={oppImpacted ? `o-wing-${lastImpact?.id}` : 'o-wing-idle'}
+          className={`pk-wing-3d-right relative overflow-hidden rounded-2xl px-2.5 py-1 feed-glass-surface flex items-center justify-between gap-1.5 ${
+            oppImpacted
+              ? 'pk-wing-surge-right border-[#25F4EE]/80 shadow-[0_8px_22px_rgba(37,244,238,0.38)]'
+              : 'border-[#25F4EE]/35'
+          }`}
+        >
+          {oppImpacted && (
+            <span className="pk-beam-sweep absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-transparent via-white/55 to-transparent" />
+          )}
+          <span className="font-mono-num tabular-nums text-[10px] font-extrabold text-[#25F4EE] shrink-0 feed-text-shadow">
+            {oppPct}%
+          </span>
+          <div className="min-w-0 flex items-center justify-end gap-1.5">
+            <span className="px-2 py-[1px] rounded-full feed-glass-pill-gold font-mono-num tabular-nums text-[11px] font-black text-white shrink-0">
+              {pk.opponentScore.toLocaleString()}
+            </span>
+            <span className="text-[10px] font-bold text-[#25F4EE] truncate feed-text-shadow">
+              @{pk.opponentUsername}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Real-Time 3D Contributor Gift Impact Arc */}
+      {lastImpact && (
+        <div
+          key={lastImpact.id}
+          className={`pk-contrib-arc flex ${
+            lastImpact.side === 'host' ? 'justify-start pl-1' : 'justify-end pr-1'
+          }`}
+        >
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border backdrop-blur-md text-[10px] font-bold shadow-xl ${
+              lastImpact.side === 'host'
+                ? 'bg-[#F23868]/80 border-[#FFD166]/75 text-white'
+                : 'bg-[#25F4EE]/85 border-white/80 text-[#090612]'
+            }`}
+          >
+            <span className="truncate max-w-[92px]">
+              @{lastImpact.contributorUsername}
+            </span>
+            <span>·</span>
+            <span className="font-mono-num tabular-nums font-black whitespace-nowrap">
+              {formatT(t.pk3dContributedText, {
+                emoji: lastImpact.giftEmoji,
+                pts: lastImpact.pointsDelta.toLocaleString(),
+              })}
+            </span>
+            {lastImpact.streakCount > 1 && (
+              <span className="font-mono-num tabular-nums font-black opacity-95">
+                ×{lastImpact.streakCount}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -516,7 +685,7 @@ export const PkReactionPanel: React.FC<{
 };
 
 export const FloatingPkReactions: React.FC<{ items: FloatingReactionItem[] }> = ({ items }) => (
-  <div className="absolute inset-x-0 bottom-28 h-60 pointer-events-none z-30 overflow-hidden">
+  <div className="absolute inset-x-0 bottom-28 h-60 pointer-events-none z-[var(--z-controls)] overflow-hidden">
     {items.map((r) => (
       <div
         key={r.id}
@@ -559,7 +728,7 @@ export const PkConfettiCanvas: React.FC<{
   );
 
   return (
-    <div className="absolute inset-0 pointer-events-none z-40 overflow-hidden">
+    <div className="absolute inset-0 pointer-events-none z-[var(--z-drawer)] overflow-hidden">
       <style>{`
         @keyframes tiknpConfettiFall {
           0% { transform: translateY(-10%) rotateX(0deg) rotateZ(0deg); opacity: 1; }
@@ -593,7 +762,7 @@ export const PkTutorialOverlay: React.FC<{
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[88] flex items-center justify-center bg-black/75 p-4"
+      className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/75 p-4"
       onClick={onClose}
     >
       <div
@@ -657,7 +826,7 @@ export const PkBattleInvitationModal: React.FC<{
   if (!challenger || typeof document === 'undefined') return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 p-4">
+    <div className="fixed inset-0 z-[var(--z-modal-sheet)] flex items-center justify-center bg-black/75 p-4">
       <div className="w-full max-w-sm rounded-3xl bg-[#140F24] glass-3d border border-[#F23868]/60 p-6 space-y-4 text-white text-center shadow-[0_24px_60px_rgba(242,56,104,0.45)] gift-pop-3d">
         <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-[#F23868] to-[#9B5DE5] flex items-center justify-center shadow-xl float-3d">
           <Swords size={26} />
@@ -816,7 +985,7 @@ export const PkBattleRecapModal: React.FC<{
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4"
+      className="fixed inset-0 z-[var(--z-modal-sheet)] flex items-center justify-center bg-black/80 p-4"
       onClick={onClose}
     >
       <div

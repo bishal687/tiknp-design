@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bookmark,
+  Calendar,
   Clock,
   Edit3,
   Eye,
@@ -64,7 +65,9 @@ import { PREVIEW_CHALLENGES } from '../data/previewFixtures';
 import { ChallengeCampaign } from '../types/frontendGaps';
 import { useFrontendGaps } from '../context/FrontendGapsContext';
 import { TikNpButton, TikNpPageHeader, TikNpTabs } from '../components/DesignSystem';
-import { formatBikramSambatDate, getNepaliTimeContext } from '../utils/nepaliCalendar';
+import { FestiveHeader } from '../components/FestiveHeader';
+import { NepaliFestiveEventsModule } from '../components/NepaliFestiveEventsModule';
+import { FestivalsCalendar } from '../components/FestivalsCalendar';
 import {
   NepalSearchCategory,
   NepalSearchGroundingResult,
@@ -81,7 +84,7 @@ import { TrendingTopicsGroundingWidget } from '../components/TrendingTopicsGroun
 
 const GENRE_CHIPS = ['All', 'Travel', 'Food', 'Music', 'Comedy', 'Gaming', 'Technology', 'Sports', 'Fashion'];
 
-type DiscoverTab = SearchTab | 'playlists' | 'challenges';
+type DiscoverTab = SearchTab | 'playlists' | 'challenges' | 'festivals';
 
 const SEARCH_TABS: { id: DiscoverTab; label: string }[] = [
   { id: 'top', label: 'Top' },
@@ -92,6 +95,7 @@ const SEARCH_TABS: { id: DiscoverTab; label: string }[] = [
   { id: 'live', label: 'LIVE' },
   { id: 'playlists', label: 'Playlists' },
   { id: 'challenges', label: 'Challenges' },
+  { id: 'festivals', label: 'Festivals' },
 ];
 
 export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
@@ -99,7 +103,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
 }) => {
   const { state, preferences, publishedPosts, toggleFollow } = useTikNp();
   const isOnline = useOnlineStatus();
-  const { t, locale, isNe } = useTikNpI18n();
+  const { t, isNe } = useTikNpI18n();
 
   const [query, setQuery] = useState('');
   const [searchHistory, setSearchHistory] = useState<string[]>(() => loadSearchHistory());
@@ -241,7 +245,6 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
         <TikNpPageHeader
           title={t.discoverHeaderTitle}
           subtitle={t.discoverHeaderSubtitle}
-          metaText={`${formatBikramSambatDate(locale)} · ${getNepaliTimeContext(locale).greeting}`}
           actions={
             <>
               <TikNpButton
@@ -260,6 +263,11 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
               </TikNpButton>
             </>
           }
+        />
+
+        <FestiveHeader
+          onOpenFestivals={() => setActiveTab('festivals')}
+          className="rounded-2xl border border-[#eab308]/30 shadow-md"
         />
 
         <form
@@ -525,7 +533,9 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                           ? matchingPlaylistsCount
                           : tabItem.id === 'challenges'
                             ? matchingChallenges.length
-                            : searchResults.live.length;
+                            : tabItem.id === 'festivals'
+                              ? undefined
+                              : searchResults.live.length;
             const tabLabel =
               tabItem.id === 'top'
                 ? t.discoverTabAll
@@ -541,11 +551,14 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                           ? t.playlistsTabLabel
                           : tabItem.id === 'challenges'
                             ? t.challengesTitle
-                            : t.discoverTabLive;
+                            : tabItem.id === 'festivals'
+                              ? t.feedFestivalsTab
+                              : t.discoverTabLive;
             return {
               id: tabItem.id,
               label: tabLabel,
               count,
+              icon: tabItem.id === 'festivals' ? <Calendar size={13} /> : undefined,
             };
           })}
         />
@@ -618,7 +631,14 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
         </div>
       </div>
 
-      {totalHits === 0 ? (
+      {activeTab === 'festivals' ? (
+        <section className="space-y-5">
+          <NepaliFestiveEventsModule onNavigate={onNavigate} />
+          <FestivalsCalendar
+            onScheduleBundle={() => onNavigate({ name: 'GiftCatalog' })}
+          />
+        </section>
+      ) : totalHits === 0 ? (
         <TikNpEmptyState
           title={t.discoverNoResults}
           subtitle={t.discoverTryDifferent}

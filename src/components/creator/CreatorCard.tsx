@@ -7,7 +7,7 @@ import {
   useSpring,
   useTransform,
 } from 'framer-motion';
-import { Calendar, Check, Flag, Gift, MessageCircle, Share2, UserPlus } from 'lucide-react';
+import { Check, Flag, Gift, MessageCircle, Share2, UserPlus } from 'lucide-react';
 import { CreatorProfile, TikNpThemeMode } from '../../types/tiknp';
 import { formatCompactCount, getGenreCoverUrl } from '../../data/seedData';
 import { useTikNp } from '../../context/TikNpContext';
@@ -77,17 +77,14 @@ const AvatarHoverTooltip: React.FC<{
       id={id}
       role="tooltip"
       aria-hidden={!open}
-      className={`pointer-events-none absolute ${positionClass} z-40 glass-3d border border-[var(--border-color)] rounded-xl px-3 py-2 text-left whitespace-nowrap transition-all duration-150 ${motionClass}`}
+      className={`pointer-events-none absolute ${positionClass} z-[var(--z-drawer)] glass-3d border border-[var(--border-color)] rounded-xl px-3 py-2 text-left whitespace-nowrap transition-all duration-150 ${motionClass}`}
     >
       <div className="font-display text-xs font-bold text-[var(--text-primary)] leading-tight">
         {displayName}
       </div>
-      <div className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--text-secondary)] leading-tight">
+      <div className="mt-0.5 text-[11px] text-[var(--text-secondary)] leading-tight">
         {joinedAt ? (
-          <>
-            <Calendar size={10} className="text-[var(--secondary-accent)] shrink-0" />
-            <span>{formatT(joinedLabelTemplate, { date: joinedAt })}</span>
-          </>
+          <span>{formatT(joinedLabelTemplate, { date: joinedAt })}</span>
         ) : (
           <span>{fallbackMeta}</span>
         )}
@@ -137,7 +134,7 @@ export const CreatorCardSkeleton: React.FC<{
         className={`creator-card-3d creator-card-3d-hero rounded-3xl overflow-hidden ${className}`}
       >
         <div className="h-28 sm:h-36 w-full skeleton-3d rounded-none" />
-        <div className="px-5 sm:px-7 pb-6 -mt-12 relative z-10 flex flex-col items-center space-y-4">
+        <div className="px-5 sm:px-7 pb-6 -mt-12 relative z-[var(--z-stage)] flex flex-col items-center space-y-4">
           <div className="w-[94px] h-[94px] rounded-full skeleton-3d" />
           <div className="space-y-2 flex flex-col items-center w-full max-w-xs">
             <div className="h-6 w-40 rounded-full skeleton-3d" />
@@ -165,7 +162,7 @@ export const CreatorCardSkeleton: React.FC<{
     >
       <div>
         <div className="h-16 w-full skeleton-3d rounded-none" />
-        <div className="px-4 -mt-7 relative z-10 flex items-end justify-between gap-2">
+        <div className="px-4 -mt-7 relative z-[var(--z-stage)] flex items-end justify-between gap-2">
           <div className="w-[60px] h-[60px] rounded-full skeleton-3d shrink-0" />
           <div className="flex items-center gap-1.5">
             <div className="h-10 w-20 rounded-full skeleton-3d" />
@@ -386,7 +383,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
   if (variant === 'compact') {
     return (
       <>
-        <div className={`scene-3d relative hover:z-30 focus-within:z-30 ${className}`}>
+        <div className={`scene-3d relative hover:z-[var(--z-controls)] focus-within:z-[var(--z-controls)] ${className}`}>
           <motion.div
             ref={cardRef}
             onMouseMove={handleMouseMove}
@@ -424,7 +421,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
               </div>
             )}
 
-            <div className="relative z-10 flex items-center gap-3 min-w-0 flex-1">
+            <div className="relative z-[var(--z-stage)] flex items-center gap-3 min-w-0 flex-1">
               <div
                 className="relative shrink-0"
                 onMouseEnter={() => setAvatarTooltipOpen(true)}
@@ -493,7 +490,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
               </button>
             </div>
 
-            <div className="relative z-10 flex items-center flex-wrap sm:flex-nowrap justify-end gap-1.5 shrink-0">
+            <div className="relative z-[var(--z-stage)] flex items-center flex-wrap sm:flex-nowrap justify-end gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={handleFollowClick}
@@ -556,7 +553,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
   if (variant === 'hero') {
     return (
       <>
-        <div className={`scene-3d relative hover:z-30 focus-within:z-30 ${className}`}>
+        <div className={`scene-3d relative hover:z-[var(--z-controls)] focus-within:z-[var(--z-controls)] ${className}`}>
           <motion.div
             ref={cardRef}
             onMouseMove={handleMouseMove}
@@ -610,14 +607,14 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
               />
               <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/35 to-[var(--surface-1)]" />
               {creator.isLiveNow && (
-                <div className="absolute top-3.5 right-4 z-10">
+                <div className="absolute top-3.5 right-4 z-[var(--z-stage)]">
                   <LivePulseBadge />
                 </div>
               )}
             </div>
 
             {/* Tier 2 & 3: Avatar Plinth + Identity + Quick Stats Pedestal */}
-            <div className="px-5 sm:px-7 pb-6 -mt-12 relative z-10 flex flex-col items-center text-center space-y-4">
+            <div className="px-5 sm:px-7 pb-6 -mt-12 relative z-[var(--z-stage)] flex flex-col items-center text-center space-y-4">
               <div
                 className="relative shrink-0"
                 tabIndex={0}
@@ -783,7 +780,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
   // Default: Multi-layered 3D Grid Card with Framer Motion mouse-hover tilt & scale-up
   return (
     <>
-      <div className={`scene-3d relative hover:z-30 focus-within:z-30 h-full ${className}`}>
+      <div className={`scene-3d relative hover:z-[var(--z-controls)] focus-within:z-[var(--z-controls)] h-full ${className}`}>
         <motion.article
           ref={cardRef}
           onMouseMove={handleMouseMove}
@@ -821,7 +818,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
             </div>
           )}
 
-          <div className="relative z-10">
+          <div className="relative z-[var(--z-stage)]">
             {/* Elevated Atmospheric Cover Ribbon */}
             <div
               className="relative h-16 w-full rounded-t-3xl overflow-hidden"
@@ -839,14 +836,14 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
               />
               <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/30 to-[var(--surface-1)]" />
               {creator.isLiveNow && (
-                <div className="absolute top-2.5 right-3 z-10">
+                <div className="absolute top-2.5 right-3 z-[var(--z-stage)]">
                   <LivePulseBadge />
                 </div>
               )}
             </div>
 
             {/* Identity Header + Floating 3D Avatar Plinth */}
-            <div className="px-4 -mt-7 relative z-20 flex items-end justify-between gap-2">
+            <div className="px-4 -mt-7 relative z-[var(--z-fx)] flex items-end justify-between gap-2">
               <div
                 className="relative shrink-0"
                 tabIndex={onOpenProfile ? undefined : 0}
@@ -949,7 +946,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
           </div>
 
           {/* Stepped 3D Quick Stats Plinth — Followers & Likes + Truncated Bio + Utility Row */}
-          <div className="relative z-10 px-4 pb-4 pt-3 space-y-2.5">
+          <div className="relative z-[var(--z-stage)] px-4 pb-4 pt-3 space-y-2.5">
             <div className="creator-plinth-3d rounded-2xl grid grid-cols-2 divide-x divide-[var(--border-color)] py-2.5 text-center">
               <div className="px-2">
                 <div className="font-mono-num text-sm font-extrabold text-[var(--text-primary)]">

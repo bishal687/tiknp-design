@@ -6,8 +6,6 @@ import {
   Check,
   Edit3,
   FolderPlus,
-  ListVideo,
-  Lock,
   Play,
   Plus,
   Trash2,
@@ -18,7 +16,7 @@ import { useFrontendGaps } from '../context/FrontendGapsContext';
 import { AppRoute, VideoPost } from '../types/tiknp';
 import { formatCompactCount, getGenreCoverUrl } from '../data/seedData';
 import { formatT, useTikNpI18n } from '../i18n/translations';
-import { TikNpButton, TikNpCard, TikNpIconButton, TikNpPageHeader, TikNpStatusBanner } from './DesignSystem';
+import { TikNpButton, TikNpCard, TikNpIconButton, TikNpPageHeader } from './DesignSystem';
 
 export const AddToPlaylistModal: React.FC<{
   post: VideoPost | null;
@@ -48,7 +46,7 @@ export const AddToPlaylistModal: React.FC<{
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[93] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal-elevated)] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -195,8 +193,6 @@ export const PlaylistDetailScreen: React.FC<{
         }
       />
 
-      <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
-
       <TikNpCard level={2} className="p-5 flex flex-col sm:flex-row gap-4 items-start sm:items-center">
         <img
           src={getGenreCoverUrl(playlist.coverGenre)}
@@ -204,20 +200,9 @@ export const PlaylistDetailScreen: React.FC<{
           className="w-24 h-24 rounded-2xl object-cover shrink-0 border border-[var(--border-color)]"
         />
         <div className="flex-1 min-w-0 space-y-1.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#25F4EE]">
-              <ListVideo size={13} /> {t.playlistsTitle}
-            </span>
-            <span className="text-[11px] text-[var(--text-secondary)] inline-flex items-center gap-1">
-              <Lock size={11} /> {playlist.visibility}
-            </span>
-          </div>
-          <h1 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
-            {playlist.title}
-          </h1>
-          <p className="text-xs text-[var(--text-secondary)]">{playlist.description}</p>
+          <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">{playlist.description}</p>
           <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
-            @{playlist.creatorUsername} · {formatT(t.playlistsEpisodesCount, { count: episodes.length })} ·{' '}
+            {formatT(t.playlistsEpisodesCount, { count: episodes.length })} ·{' '}
             {formatCompactCount(playlist.totalViewsEst)} views
           </div>
         </div>
@@ -225,7 +210,7 @@ export const PlaylistDetailScreen: React.FC<{
           <TikNpButton
             onClick={() => onNavigate({ name: 'VideoDetail', postId: episodes[0].id })}
           >
-            <Play size={14} fill="currentColor" /> {t.previewOnlyLabel}
+            <Play size={14} fill="currentColor" /> Play
           </TikNpButton>
         )}
       </TikNpCard>

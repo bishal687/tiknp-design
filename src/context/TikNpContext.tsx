@@ -72,7 +72,9 @@ import {
   rankLiveSessions,
 } from '../engine/tiknpAlgorithms';
 import { giftAnimationEngine, useGiftAnimationQueue } from '../engine/GiftAnimationEngine';
-import { applyDhakaSurfacePatterns } from '../utils/nepaliPatterns';
+import { festivalGiftEngine } from '../engine/FestivalGiftEngine';
+import { festivalRitualEngine, festiveThemeEngine } from '../engine/FestivalRitualEngine';
+import { liveBattleFeed } from '../engine/liveBattleFeed';
 import {
   buildFestivalAutoRuleInput,
   computeDailyAutoSpentCoins,
@@ -330,6 +332,8 @@ interface TikNpContextValue {
   clearToast: () => void;
 
   // Theme & Settings
+  festiveThemeOverrideId: string | null;
+  setFestiveThemeOverrideId: (festivalId: string | null) => void;
   setThemeMode: (mode: TikNpThemeMode) => void;
   toggleHideBalance: () => void;
   updateProfile: (
@@ -429,6 +433,10 @@ interface TikNpContextValue {
     customGift?: GiftItem,
     sendTimeLocal?: string
   ) => { ok: boolean; alreadyArmed: boolean; ruleId: string; ruleTitle: string };
+  scheduleFestiveBundleStaggered: (
+    bundleId: string,
+    creator?: CreatorProfile
+  ) => { ok: boolean; stepsCount: number; totalCoins: number; bundleName: string };
   evaluateDueAutonomousRulesForDate: (
     evalDate?: Date,
     options?: { ignoreTimeWindow?: boolean; festivalIdFilter?: string }
@@ -542,6 +550,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [backendHealth, setBackendHealth] = useState<BackendHealthReport>(() =>
     buildDefaultHealthReport(loadPersistedState().preferences)
   );
+  const [festiveThemeOverrideId, setFestiveThemeOverrideId] = useState<string | null>(null);
   const autoDispatchedKeysRef = useRef<Set<string>>(new Set());
 
   const clearGiftCelebration = useCallback(() => {
@@ -561,22 +570,14 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [state]);
 
-  // Apply theme attribute, Dhaka surface pattern overlay & browser theme-color to document root
+  // Apply user theme + Festive Theme Engine automatic major-festival CSS variable & data-theme overrides
   useEffect(() => {
-    const themeKey = state.preferences.themeKey;
-    document.documentElement.setAttribute('data-theme', themeKey);
-    applyDhakaSurfacePatterns(themeKey);
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      const colorMap: Record<TikNpThemeMode, string> = {
-        [TikNpThemeMode.DARK]: '#090612',
-        [TikNpThemeMode.LIGHT]: '#fff8fa',
-        [TikNpThemeMode.PINK]: '#fdf8f1',
-        [TikNpThemeMode.NEPALI_FESTIVE]: '#1b070e',
-      };
-      metaTheme.setAttribute('content', colorMap[themeKey] ?? '#090612');
-    }
-  }, [state.preferences.themeKey]);
+    festiveThemeEngine.applyThemeToDocument(state.preferences.themeKey, {
+      date: new Date(),
+      festivalOverrideId: festiveThemeOverrideId,
+      autoFestiveThemeEnabled: true,
+    });
+  }, [state.preferences.themeKey, festiveThemeOverrideId]);
 
   // 1-second PK Battle live countdown & light ambient battle momentum
   const hasActivePk = useMemo(
@@ -654,6 +655,63 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
     }, 1000);
     return () => window.clearInterval(interval);
+  }, [hasActivePk]);
+
+  // Ambient real-time viewer likes & rival gift streaks broadcast to LiveInteractionLayer subscribers
+  const liveRoomsSnapshotRef = useRef(state.liveSessions);
+  const supportersSnapshotRef = useRef(state.supportersByRoom);
+  useEffect(() => {
+    liveRoomsSnapshotRef.current = state.liveSessions;
+    supportersSnapshotRef.current = state.supportersByRoom;
+  }, [state.liveSessions, state.supportersByRoom]);
+
+  useEffect(() => {
+    if (!hasActivePk) return;
+    let tick = 0;
+    const ambientTimer = window.setInterval(() => {
+      tick += 1;
+      const activePkRooms = liveRoomsSnapshotRef.current.filter(
+        (s) => s.pkBattle?.isActive && s.pkBattle.status === 'active'
+      );
+      if (activePkRooms.length === 0) return;
+
+      for (const room of activePkRooms) {
+        const roomSupporters = supportersSnapshotRef.current[room.id] ?? INITIAL_SUPPORTERS;
+        const pickedSupporter =
+          roomSupporters[tick % Math.max(1, roomSupporters.length)] ?? {
+            username: 'pokhara_fan',
+            topGiftEmoji: '🌹',
+          };
+        if (tick % 2 === 1) {
+          liveBattleFeed.publishLike({
+            sessionId: room.id,
+            senderUsername: pickedSupporter.username,
+            side: tick % 4 === 1 ? 'host' : 'opponent',
+            emoji: '❤️',
+            countDelta: 1 + (tick % 3),
+          });
+        }
+        if (tick % 4 === 0 && room.pkBattle) {
+          const inSurgeNow =
+            room.pkBattle.remainingSec > 0 &&
+            room.pkBattle.remainingSec <= (room.pkBattle.surgeWindowSec ?? PK_RULES.SURGE_WINDOW_SEC);
+          const mult = inSurgeNow
+            ? room.pkBattle.surgeMultiplier ?? PK_RULES.SURGE_MULTIPLIER
+            : 1;
+          liveBattleFeed.publishGiftStreak({
+            sessionId: room.id,
+            senderUsername: pickedSupporter.username,
+            giftEmoji: pickedSupporter.topGiftEmoji || '🌹',
+            giftName: 'Laligurans Rose',
+            coins: 45,
+            pointsDelta: 45 * mult,
+            side: tick % 8 === 0 ? 'opponent' : 'host',
+            pkMultiplier: mult,
+          });
+        }
+      }
+    }, 2800);
+    return () => window.clearInterval(ambientTimer);
   }, [hasActivePk]);
 
   const showMessage = useCallback((text: string) => {
@@ -1793,6 +1851,19 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         pkMultiplierApplied: liveSessionId && targetSession?.pkBattle?.status === 'active' ? pkCalc.multiplier : undefined,
         isPremium: gift.tier === 'live_premium',
       });
+      if (liveSessionId) {
+        liveBattleFeed.publishGiftStreak({
+          sessionId: liveSessionId,
+          senderUsername: state.preferences.myUsername,
+          giftEmoji: gift.emoji,
+          giftName: gift.name,
+          coins: split.senderDebitCoins,
+          pointsDelta: pkCalc.points,
+          side: pkSide ?? 'host',
+          pkMultiplier: pkCalc.multiplier,
+          quantity: qty,
+        });
+      }
       const quotaResult = giftScheduler.recordGiftUsage(
         state.preferences.myUsername,
         split.senderDebitCoins
@@ -2032,6 +2103,19 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         pkMultiplierApplied: liveSessionId && targetSession?.pkBattle?.status === 'active' ? pkCalc.multiplier : undefined,
         isPremium: pkg.expenseBand !== 'Daily Micro',
       });
+      if (liveSessionId) {
+        liveBattleFeed.publishGiftStreak({
+          sessionId: liveSessionId,
+          senderUsername: state.preferences.myUsername,
+          giftEmoji: leadEmoji,
+          giftName: pkg.name,
+          coins: split.senderDebitCoins,
+          pointsDelta: pkCalc.points,
+          side: pkSide ?? 'host',
+          pkMultiplier: pkCalc.multiplier,
+          quantity: items.length,
+        });
+      }
       const quotaResult = giftScheduler.recordGiftUsage(
         state.preferences.myUsername,
         split.senderDebitCoins
@@ -2280,8 +2364,16 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
 
+      if (rule.festivalId) {
+        festivalRitualEngine.triggerDeliverySoundscape(
+          rule.festivalId,
+          state.preferences.soundEffectsEnabled
+        );
+      }
+
       setLatestAutonomousGiftSend({
         id: now + Math.floor(Math.random() * 1000) + 1,
+        giftId: rule.giftId,
         giftName: rule.giftName,
         giftEmoji: rule.giftEmoji,
         quantity: qty,
@@ -2289,6 +2381,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         recipientUsername: cleanRecipientKey,
         recipientName: rule.recipientName,
         ruleTitle: rule.title,
+        festivalId: rule.festivalId,
       });
 
       const quotaResult = giftScheduler.recordGiftUsage(
@@ -2510,6 +2603,63 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
     },
     [showMessage, state.autonomousGiftRules, state.creators]
+  );
+
+  const scheduleFestiveBundleStaggered = useCallback(
+    (
+      bundleId: string,
+      creator?: CreatorProfile
+    ): { ok: boolean; stepsCount: number; totalCoins: number; bundleName: string } => {
+      const targetCreator =
+        creator ??
+        state.creators.find((c) => !c.isBlocked && c.isFollowing) ??
+        state.creators[0];
+      if (!targetCreator) {
+        return { ok: false, stepsCount: 0, totalCoins: 0, bundleName: '' };
+      }
+
+      const built = festivalGiftEngine.buildStaggeredBundleRuleInputs(
+        bundleId,
+        targetCreator,
+        new Date()
+      );
+      if (!built || built.rules.length === 0) {
+        return { ok: false, stepsCount: 0, totalCoins: 0, bundleName: '' };
+      }
+
+      const now = Date.now();
+      const newRules: AutonomousGiftRule[] = built.rules.map((input, idx) => ({
+        ...input,
+        id: `auto_rule_pack_${built.bundle.id}_${now}_${idx}`,
+        nextTriggerDateIso: input.targetDateIso,
+        lastExecutedDateKey: null,
+        lastExecutedAt: null,
+        executionCount: 0,
+        totalCoinsSpent: 0,
+        createdAt: now + idx,
+        updatedAt: now + idx,
+      }));
+
+      setState((prev) => {
+        const nextRules = [...newRules, ...prev.autonomousGiftRules];
+        syncAutonomousRulesToServer(nextRules).catch(() => {});
+        return {
+          ...prev,
+          autonomousGiftRules: nextRules,
+        };
+      });
+
+      showMessage(
+        `Scheduled ${built.bundle.nameEn} (${newRules.length} staggered gifts) → @${targetCreator.username}`
+      );
+      return {
+        ok: true,
+        stepsCount: newRules.length,
+        totalCoins: built.totalCoins,
+        bundleName: built.bundle.nameEn,
+      };
+    },
+    [showMessage, state.creators]
   );
 
   const evaluateDueAutonomousRulesForDate = useCallback(
@@ -3125,8 +3275,16 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           };
         }),
       }));
+      liveBattleFeed.publishScoreImpact({
+        sessionId,
+        side,
+        pointsDelta: points,
+        contributorUsername: state.preferences.myUsername,
+        giftEmoji: '⚡',
+        multiplier: points >= 2 ? 2 : 1,
+      });
     },
-    []
+    [state.preferences.myUsername]
   );
 
   const endPkBattle = useCallback(
@@ -3521,6 +3679,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       getCreatorCoinAccount,
       showMessage,
       clearToast,
+      festiveThemeOverrideId,
+      setFestiveThemeOverrideId,
       setThemeMode,
       toggleHideBalance,
       updateProfile,
@@ -3555,6 +3715,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       toggleBatchGroupStatus,
       dispatchBatchGroupNow,
       armFestivalAutoGift,
+      scheduleFestiveBundleStaggered,
       evaluateDueAutonomousRulesForDate,
       simulateFestivalDateDispatch,
       getLiveChat,
@@ -3618,6 +3779,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       getCreatorCoinAccount,
       showMessage,
       clearToast,
+      festiveThemeOverrideId,
+      setFestiveThemeOverrideId,
       setThemeMode,
       toggleHideBalance,
       updateProfile,
@@ -3652,6 +3815,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       toggleBatchGroupStatus,
       dispatchBatchGroupNow,
       armFestivalAutoGift,
+      scheduleFestiveBundleStaggered,
       evaluateDueAutonomousRulesForDate,
       simulateFestivalDateDispatch,
       getLiveChat,

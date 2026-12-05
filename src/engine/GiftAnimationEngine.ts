@@ -1,11 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import { GiftCelebrationEvent, GiftRarity } from '../types/tiknp';
 import {
+  crossFadeFestivalSoundscape,
+  FestivalSoundscapeId,
   GiftTriggerCue,
   NepaliFolkBeatId,
   playGiftTriggerCue,
   triggerNepaliFolkHaptic,
 } from '../services/tiknpEffects';
+import { getUpcomingNepaliFestivals } from '../utils/nepaliCalendar';
 
 export interface GiftAudioTrigger {
   delayMs: number;
@@ -18,6 +21,7 @@ export interface GiftAnimationSpec {
   secondaryClass: string;
   accentClass?: string;
   ringClass?: string;
+  festiveAuraClass?: string;
   baseDurationMs: number;
   priority: number;
   stageEffectLabel: string;
@@ -378,24 +382,30 @@ export interface FestiveAnimationTriggerProfile {
   priorityBoost: number;
   defaultBeatId: NepaliFolkBeatId;
   accentHex: string;
+  cssAnimationClass: string;
+  soundscapeId: FestivalSoundscapeId;
 }
 
 export const FESTIVE_ANIMATION_TRIGGERS: Record<string, FestiveAnimationTriggerProfile> = {
   dashain: {
     eventId: 'dashain',
-    stageSuffix: 'Dashain Tika & Panche Baja Aura',
+    stageSuffix: 'Dashain Tika & Changa Kite Aura',
     durationBonusMs: 900,
     priorityBoost: 2,
     defaultBeatId: 'panche_baja',
     accentHex: '#F23868',
+    cssAnimationClass: 'gift-dashain-kite',
+    soundscapeId: 'malashree_panche',
   },
   tihar: {
     eventId: 'tihar',
-    stageSuffix: 'Tihar Deepawali Glow & Madal Spark',
+    stageSuffix: 'Tihar Deepawali Glow & Clay Diyo Spark',
     durationBonusMs: 900,
     priorityBoost: 2,
     defaultBeatId: 'madal_jhyaure',
     accentHex: '#FFD166',
+    cssAnimationClass: 'gift-tihar-diya',
+    soundscapeId: 'deusi_bhailo_diya',
   },
   fagu_purnima: {
     eventId: 'fagu_purnima',
@@ -404,6 +414,8 @@ export const FESTIVE_ANIMATION_TRIGGERS: Record<string, FestiveAnimationTriggerP
     priorityBoost: 2,
     defaultBeatId: 'damphu_tamang',
     accentHex: '#FF3B7F',
+    cssAnimationClass: 'gift-spice-shake',
+    soundscapeId: 'holi_damphu_abir',
   },
   nepali_new_year: {
     eventId: 'nepali_new_year',
@@ -412,6 +424,8 @@ export const FESTIVE_ANIMATION_TRIGGERS: Record<string, FestiveAnimationTriggerP
     priorityBoost: 2,
     defaultBeatId: 'dhime_newari',
     accentHex: '#F59E0B',
+    cssAnimationClass: 'gift-palace-rise',
+    soundscapeId: 'bisket_dhime_fanfare',
   },
   chhath: {
     eventId: 'chhath',
@@ -420,6 +434,8 @@ export const FESTIVE_ANIMATION_TRIGGERS: Record<string, FestiveAnimationTriggerP
     priorityBoost: 1,
     defaultBeatId: 'madal_khyali',
     accentHex: '#FBBF24',
+    cssAnimationClass: 'gift-tihar-diya',
+    soundscapeId: 'surya_arghya_flute',
   },
   teej: {
     eventId: 'teej',
@@ -428,6 +444,8 @@ export const FESTIVE_ANIMATION_TRIGGERS: Record<string, FestiveAnimationTriggerP
     priorityBoost: 1,
     defaultBeatId: 'madal_jhyaure',
     accentHex: '#EF4444',
+    cssAnimationClass: 'gift-garland-sway',
+    soundscapeId: 'teej_madal_chura',
   },
   maha_shivaratri: {
     eventId: 'maha_shivaratri',
@@ -436,6 +454,8 @@ export const FESTIVE_ANIMATION_TRIGGERS: Record<string, FestiveAnimationTriggerP
     priorityBoost: 1,
     defaultBeatId: 'dhime_newari',
     accentHex: '#A78BFA',
+    cssAnimationClass: 'gift-palace-rise',
+    soundscapeId: 'pashupati_shankha_bell',
   },
   maghe_sankranti: {
     eventId: 'maghe_sankranti',
@@ -444,6 +464,8 @@ export const FESTIVE_ANIMATION_TRIGGERS: Record<string, FestiveAnimationTriggerP
     priorityBoost: 1,
     defaultBeatId: 'madal_khyali',
     accentHex: '#F59E0B',
+    cssAnimationClass: 'gift-chiya-cup',
+    soundscapeId: 'maghi_khyali_warmth',
   },
   yomari_punhi: {
     eventId: 'yomari_punhi',
@@ -452,6 +474,8 @@ export const FESTIVE_ANIMATION_TRIGGERS: Record<string, FestiveAnimationTriggerP
     priorityBoost: 1,
     defaultBeatId: 'dhime_newari',
     accentHex: '#25F4EE',
+    cssAnimationClass: 'gift-momo-bounce',
+    soundscapeId: 'yomari_dhime_chime',
   },
 };
 
@@ -460,6 +484,19 @@ export function resolveFestiveTriggerProfile(
 ): FestiveAnimationTriggerProfile | null {
   if (!eventId) return null;
   return FESTIVE_ANIMATION_TRIGGERS[eventId] ?? null;
+}
+
+export function detectDateTriggeredFestivalId(
+  giftId?: string,
+  date: Date = new Date()
+): string | undefined {
+  const upcoming = getUpcomingNepaliFestivals(date);
+  const todayFest = upcoming.find((f) => f.daysUntil === 0);
+  if (!todayFest) return undefined;
+  if (!giftId || todayFest.recommendedGiftId === giftId) {
+    return todayFest.id;
+  }
+  return undefined;
 }
 
 export function resolveGiftAnimationSpec(celebration: GiftCelebrationEvent): GiftAnimationSpec {
@@ -474,13 +511,17 @@ export function resolveGiftAnimationSpec(celebration: GiftCelebrationEvent): Gif
           baseDurationMs: durationFromRarity(celebration.rarity),
         };
 
-  const festive = resolveFestiveTriggerProfile(celebration.festiveEventId);
+  const resolvedFestId =
+    celebration.festiveEventId ?? detectDateTriggeredFestivalId(celebration.giftId);
+  const festive = resolveFestiveTriggerProfile(resolvedFestId);
   if (!festive) {
     return baseSpec;
   }
 
   return {
     ...baseSpec,
+    accentClass: baseSpec.accentClass ?? festive.cssAnimationClass,
+    festiveAuraClass: 'festive-gift-aura',
     baseDurationMs: baseSpec.baseDurationMs + festive.durationBonusMs,
     priority: baseSpec.priority + festive.priorityBoost,
     stageEffectLabel: `${baseSpec.stageEffectLabel} · ${festive.stageSuffix}`,
@@ -596,10 +637,19 @@ class GiftAnimationEngine {
     this.emit();
 
     this.scheduleSpecAudio(spec, comboCount);
-    if (event.festiveEventId) {
-      const festive = resolveFestiveTriggerProfile(event.festiveEventId);
+    const resolvedFestiveId =
+      event.festiveEventId ?? detectDateTriggeredFestivalId(event.giftId);
+    const durationMs = this.computeDurationMs(spec, comboCount);
+
+    if (resolvedFestiveId) {
+      const festive = resolveFestiveTriggerProfile(resolvedFestiveId);
       const beatId = event.festiveBeatId ?? festive?.defaultBeatId ?? 'panche_baja';
       triggerNepaliFolkHaptic('festive_celebrate', true, 1);
+      crossFadeFestivalSoundscape(
+        festive?.soundscapeId ?? resolvedFestiveId,
+        this.soundEnabled,
+        durationMs
+      );
       if (this.soundEnabled && beatId) {
         const timerId = window.setTimeout(() => {
           playGiftTriggerCue('selroti_sparkle', this.soundEnabled, Math.max(2, comboCount));
@@ -608,7 +658,6 @@ class GiftAnimationEngine {
       }
     }
 
-    const durationMs = this.computeDurationMs(spec, comboCount);
     this.activeTimerId = window.setTimeout(() => {
       this.dismissCurrent();
     }, durationMs);

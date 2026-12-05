@@ -40,7 +40,7 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 p-4"
+            className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/70 p-4"
             onClick={() => setShowGuide(false)}
           >
             <div
@@ -86,7 +86,7 @@ export const OfflineIndicator: React.FC<{ label?: string }> = ({ label }) => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-[74px] md:bottom-4 left-4 z-50 flex items-center gap-2 rounded-full bg-[#F59E0B] px-3.5 py-2 text-xs font-extrabold text-[#090612] shadow-xl glass-3d border border-white/30">
+    <div className="fixed bottom-[74px] md:bottom-4 left-4 z-[var(--z-offline)] flex items-center gap-2 rounded-full bg-[#F59E0B] px-3.5 py-2 text-xs font-extrabold text-[#090612] shadow-xl glass-3d border border-white/30">
       <WifiOff size={14} className="shrink-0" />
       <span className="h-2 w-2 rounded-full bg-[#090612] animate-pulse shrink-0" />
       <span>{label ?? t.offlineBanner}</span>

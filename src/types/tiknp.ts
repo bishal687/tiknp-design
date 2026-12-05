@@ -469,6 +469,7 @@ export interface AutonomousGiftLogRecord {
 
 export interface AutonomousGiftSendSuccessEvent {
   id: number;
+  giftId?: string;
   giftName: string;
   giftEmoji: string;
   quantity: number;
@@ -476,6 +477,7 @@ export interface AutonomousGiftSendSuccessEvent {
   recipientUsername: string;
   recipientName: string;
   ruleTitle: string;
+  festivalId?: string;
 }
 
 export interface Conversation {

@@ -75,7 +75,7 @@ export const FestiveHeader: React.FC<FestiveHeaderProps> = ({
   if (isMinimized) {
     return (
       <div
-        className={`w-full shrink-0 px-3 py-1.5 flex items-center justify-between border-b border-[#5c2234] bg-[#240a13] ${className}`}
+        className={`relative z-[var(--z-sticky)] w-full shrink-0 px-3 py-1.5 flex items-center justify-between border-b border-[#eab308]/25 bg-[#240a13]/82 backdrop-blur-md ${className}`}
         style={{ backgroundImage: dhakaOverlayUri, backgroundRepeat: 'repeat' }}
       >
         <button
@@ -107,10 +107,10 @@ export const FestiveHeader: React.FC<FestiveHeaderProps> = ({
   return (
     <header
       aria-label={t.festiveModuleTitle}
-      className={`relative w-full shrink-0 border-b border-[#5c2234] text-[#FEF6E4] overflow-hidden ${className}`}
+      className={`relative z-[var(--z-sticky)] w-full shrink-0 border-b border-[#eab308]/25 text-[#FEF6E4] overflow-hidden backdrop-blur-md ${className}`}
       style={{
-        backgroundColor: '#270c15',
-        backgroundImage: `${dhakaOverlayUri}, linear-gradient(105deg, ${greeting.festival.palette.maroon}cc 0%, rgba(39, 12, 21, 0.96) 58%, rgba(24, 140, 72, 0.24) 100%)`,
+        backgroundColor: 'rgba(39, 12, 21, 0.80)',
+        backgroundImage: `${dhakaOverlayUri}, linear-gradient(105deg, ${greeting.festival.palette.maroon}a8 0%, rgba(39, 12, 21, 0.82) 58%, rgba(24, 140, 72, 0.22) 100%)`,
         backgroundRepeat: 'repeat, no-repeat',
       }}
     >

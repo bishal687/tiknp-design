@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { AppRoute } from './types/tiknp';
 import { TikNpProvider, useTikNp } from './context/TikNpContext';
-import { BackendHealthBadge, TikNpPlayLogo, TikNpWordmark } from './components/CommonComponents';
+import { TikNpPlayLogo, TikNpWordmark } from './components/CommonComponents';
 import {
   CreateMenuBottomSheet,
   GiftCelebrationOverlay,
@@ -318,11 +318,9 @@ const AppShell: React.FC = () => {
   const secondaryNav: { route: AppRoute; label: string; icon: React.ReactNode; badge?: number }[] = [
     { route: { name: 'LiveDiscovery' }, label: tCopy.liveHub, icon: <Radio size={17} className="text-[#F23868]" /> },
     { route: { name: 'AiStudio' }, label: tCopy.aiStudioNavLabel, icon: <Sparkles size={17} className="text-[#25F4EE]" /> },
-    { route: { name: 'Notifications' }, label: tCopy.alerts, icon: <Bell size={17} />, badge: unreadNotificationsCount },
     { route: { name: 'Wallet' }, label: tCopy.wallet, icon: <Wallet size={17} className="text-[#FFD166]" /> },
     { route: { name: 'GiftCatalog' }, label: tCopy.gifts, icon: <Gift size={17} className="text-[#9B5DE5]" /> },
     { route: { name: 'Settings' }, label: tCopy.settings, icon: <Settings size={17} /> },
-    { route: { name: 'BackendCenter' }, label: tCopy.backend, icon: <Activity size={17} className="text-[#25F4EE]" /> },
   ];
 
   return (
@@ -411,9 +409,8 @@ const AppShell: React.FC = () => {
             </nav>
           </div>
 
-          <div className="pt-3 border-t border-[var(--border-color)] flex flex-col gap-2">
-            <BackendHealthBadge onClick={() => navigate({ name: 'BackendCenter' })} />
-            {preferences.isGuest && (
+          {preferences.isGuest && (
+            <div className="pt-3 border-t border-[var(--border-color)] flex flex-col gap-2">
               <button
                 type="button"
                 onClick={() => navigate({ name: 'Auth' })}
@@ -421,8 +418,8 @@ const AppShell: React.FC = () => {
               >
                 {tCopy.signInSignUp}
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </aside>
       )}
 
@@ -439,7 +436,7 @@ const AppShell: React.FC = () => {
         }`}
       >
         {preferences.accountStatus === 'deactivated_temp' && !isAuthOrSplash && (
-          <div className="sticky top-0 z-50 px-4 py-2 bg-[#FFD166] text-[#090612] text-xs font-extrabold flex items-center justify-between gap-2 shadow-lg">
+          <div className="sticky top-0 z-[var(--z-banner)] px-4 py-2 bg-[#FFD166] text-[#090612] text-xs font-extrabold flex items-center justify-between gap-2 shadow-lg">
             <span>{tCopy.deactivatedBanner}</span>
             <button
               type="button"
@@ -455,7 +452,7 @@ const AppShell: React.FC = () => {
 
       {/* Mobile Fixed Bottom Navigation Bar */}
       {showMobileBottomNav && (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 min-h-[62px] pb-[env(safe-area-inset-bottom)] bg-[var(--bg-secondary)]/95 backdrop-blur-lg border-t border-[var(--border-color)] px-2 py-1 flex items-center justify-around">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-nav)] min-h-[62px] pb-[env(safe-area-inset-bottom)] bg-[var(--bg-secondary)]/92 backdrop-blur-xl border-t border-[var(--border-color)] px-2 py-1 flex items-center justify-around shadow-[0_-8px_28px_rgba(0,0,0,0.35)]">
           {primaryNav.map((item) => {
             const active = currentRoute.name === item.name;
             if (item.name === 'Create') {
@@ -506,7 +503,7 @@ const AppShell: React.FC = () => {
           role="status"
           aria-live="polite"
           onClick={clearToast}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[110] max-w-[calc(100vw-24px)] inline-flex items-center gap-2 px-4 py-2.5 rounded-full glass-3d gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[var(--z-toast)] max-w-[calc(100vw-24px)] inline-flex items-center gap-2 px-4 py-2.5 rounded-full glass-3d gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
         >
           <CheckCircle2 size={15} className="text-[#25F4EE] shrink-0" />
           <span className="truncate">{toast.text}</span>

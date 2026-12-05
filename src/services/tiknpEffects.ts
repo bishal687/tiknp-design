@@ -233,10 +233,192 @@ function getAudioContext(): AudioContext | null {
   }
 }
 
-export type PkSpatialCue = 'surge' | 'lead_change' | 'rank_up' | 'gift_host' | 'gift_opponent' | 'victory' | 'reaction';
+export type PkSpatialCue =
+  | 'surge'
+  | 'lead_change'
+  | 'rank_up'
+  | 'gift_host'
+  | 'gift_opponent'
+  | 'victory'
+  | 'reaction'
+  | 'drum_roll'
+  | 'crowd_cheer'
+  | 'mega_gift_fanfare';
+
+export interface PkLargeGiftSfxParams {
+  coins: number;
+  streakCount?: number;
+  pointsDelta?: number;
+  side?: 'host' | 'opponent';
+  enabled?: boolean;
+}
+
+/**
+ * Synthesizes high-energy stadium PK audio (escalating drum roll, stereo crowd cheer,
+ * and side-panned brass fanfare) synchronized with LiveInteractionLayer gift animations.
+ */
+export function playPkLargeGiftSfx({
+  coins,
+  streakCount = 1,
+  pointsDelta = 0,
+  side,
+  enabled = true,
+}: PkLargeGiftSfxParams): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const isLegendary = coins >= 500 || streakCount >= 5 || pointsDelta >= 800;
+    const panCenter = side === 'host' ? -0.52 : side === 'opponent' ? 0.52 : 0;
+
+    const connectPanned = (node: AudioNode, pan: number) => {
+      if (typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
+        node.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        node.connect(ctx.destination);
+      }
+    };
+
+    // 1. Escalating Drum Roll (accelerating madal/snare hits leading to impact downbeat)
+    const rollOffsets = isLegendary
+      ? [0, 0.068, 0.13, 0.186, 0.236, 0.28, 0.32, 0.356, 0.39, 0.422]
+      : [0, 0.07, 0.132, 0.188, 0.238, 0.282, 0.322, 0.36];
+
+    rollOffsets.forEach((offset, idx) => {
+      const progress = idx / Math.max(1, rollOffsets.length - 1);
+      const hitTime = now + offset;
+
+      // Drum membrane body
+      const drumOsc = ctx.createOscillator();
+      const drumGain = ctx.createGain();
+      drumOsc.type = 'triangle';
+      const baseFreq = 128 + progress * 44;
+      drumOsc.frequency.setValueAtTime(baseFreq, hitTime);
+      drumOsc.frequency.exponentialRampToValueAtTime(58, hitTime + 0.075);
+      const hitVol = 0.048 + progress * 0.045;
+      drumGain.gain.setValueAtTime(0.001, hitTime);
+      drumGain.gain.linearRampToValueAtTime(hitVol, hitTime + 0.007);
+      drumGain.gain.exponentialRampToValueAtTime(0.0008, hitTime + 0.085);
+      drumOsc.connect(drumGain);
+      connectPanned(drumGain, panCenter * 0.65);
+      drumOsc.start(hitTime);
+      drumOsc.stop(hitTime + 0.095);
+
+      // Snare wire crisp snap
+      const snareSrc = ctx.createBufferSource();
+      snareSrc.buffer = getNoiseBuffer(ctx);
+      const snareFilter = ctx.createBiquadFilter();
+      snareFilter.type = 'bandpass';
+      snareFilter.frequency.setValueAtTime(1950 + progress * 900, hitTime);
+      snareFilter.Q.value = 1.8;
+      const snareGain = ctx.createGain();
+      snareGain.gain.setValueAtTime(0.001, hitTime);
+      snareGain.gain.linearRampToValueAtTime(0.025 + progress * 0.03, hitTime + 0.004);
+      snareGain.gain.exponentialRampToValueAtTime(0.0008, hitTime + 0.055);
+      snareSrc.connect(snareFilter);
+      snareFilter.connect(snareGain);
+      connectPanned(snareGain, panCenter * 0.65);
+      snareSrc.start(hitTime);
+      snareSrc.stop(hitTime + 0.065);
+    });
+
+    // Final crash / timpani slam at end of roll
+    const crashTime = now + (isLegendary ? 0.455 : 0.395);
+    const slamOsc = ctx.createOscillator();
+    const slamGain = ctx.createGain();
+    slamOsc.type = 'sine';
+    slamOsc.frequency.setValueAtTime(145, crashTime);
+    slamOsc.frequency.exponentialRampToValueAtTime(42, crashTime + 0.24);
+    slamGain.gain.setValueAtTime(0.001, crashTime);
+    slamGain.gain.linearRampToValueAtTime(isLegendary ? 0.13 : 0.1, crashTime + 0.012);
+    slamGain.gain.exponentialRampToValueAtTime(0.0008, crashTime + 0.26);
+    slamOsc.connect(slamGain);
+    connectPanned(slamGain, panCenter * 0.4);
+    slamOsc.start(crashTime);
+    slamOsc.stop(crashTime + 0.28);
+
+    // 2. Wide Stereo Stadium Crowd Cheer Swell
+    const cheerStart = now + 0.16;
+    const cheerDur = isLegendary ? 1.25 : 0.96;
+    ([-0.48, 0.48] as const).forEach((stereoPan, channelIdx) => {
+      const crowdSrc = ctx.createBufferSource();
+      crowdSrc.buffer = getNoiseBuffer(ctx);
+      crowdSrc.loop = true;
+
+      const crowdBand = ctx.createBiquadFilter();
+      crowdBand.type = 'bandpass';
+      crowdBand.Q.value = 1.15;
+      crowdBand.frequency.setValueAtTime(channelIdx === 0 ? 720 : 880, cheerStart);
+      crowdBand.frequency.exponentialRampToValueAtTime(
+        channelIdx === 0 ? 1580 : 1850,
+        cheerStart + cheerDur * 0.35
+      );
+      crowdBand.frequency.exponentialRampToValueAtTime(920, cheerStart + cheerDur);
+
+      const cheerGain = ctx.createGain();
+      const peakCheer = isLegendary ? 0.068 : 0.052;
+      cheerGain.gain.setValueAtTime(0.0008, cheerStart);
+      cheerGain.gain.linearRampToValueAtTime(peakCheer, cheerStart + 0.24);
+      cheerGain.gain.setValueAtTime(peakCheer * 0.85, cheerStart + cheerDur * 0.55);
+      cheerGain.gain.exponentialRampToValueAtTime(0.0006, cheerStart + cheerDur);
+
+      crowdSrc.connect(crowdBand);
+      crowdBand.connect(cheerGain);
+      connectPanned(cheerGain, stereoPan);
+      crowdSrc.start(cheerStart);
+      crowdSrc.stop(cheerStart + cheerDur + 0.04);
+    });
+
+    // 3. Celebratory Brass / Synth Fanfare Chord synced with the pop card peak
+    const fanfareTime = crashTime + 0.02;
+    const notes = isLegendary
+      ? [523.25, 659.25, 783.99, 1046.5]
+      : [440, 554.37, 659.25];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const noteGain = ctx.createGain();
+      osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
+      const t0 = fanfareTime + idx * 0.045;
+      const dur = isLegendary ? 0.42 : 0.3;
+      osc.frequency.setValueAtTime(freq, t0);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.015, t0 + dur);
+      noteGain.gain.setValueAtTime(0.001, t0);
+      noteGain.gain.linearRampToValueAtTime(isLegendary ? 0.068 : 0.052, t0 + 0.022);
+      noteGain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
+      osc.connect(noteGain);
+      connectPanned(noteGain, panCenter);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.03);
+    });
+  } catch {
+    // Audio playback safely ignored if blocked
+  }
+}
 
 export function playPkSpatialSfx(cue: PkSpatialCue, enabled = true, panOverride?: number): void {
   if (!enabled) return;
+
+  if (cue === 'drum_roll' || cue === 'crowd_cheer' || cue === 'mega_gift_fanfare') {
+    playPkLargeGiftSfx({
+      coins: cue === 'mega_gift_fanfare' ? 500 : 180,
+      side:
+        panOverride !== undefined
+          ? panOverride < -0.1
+            ? 'host'
+            : panOverride > 0.1
+              ? 'opponent'
+              : undefined
+          : undefined,
+      enabled,
+    });
+    return;
+  }
+
   const ctx = getAudioContext();
   if (!ctx) return;
 
@@ -320,6 +502,323 @@ export function playPkSpatialSfx(cue: PkSpatialCue, enabled = true, panOverride?
   } catch {
     // Audio playback safely ignored if blocked
   }
+}
+
+export type FestivalSoundscapeId =
+  | 'malashree_panche'
+  | 'deusi_bhailo_diya'
+  | 'holi_damphu_abir'
+  | 'surya_arghya_flute'
+  | 'teej_madal_chura'
+  | 'pashupati_shankha_bell'
+  | 'bisket_dhime_fanfare'
+  | 'maghi_khyali_warmth'
+  | 'yomari_dhime_chime';
+
+export interface FestivalSoundscapeSpec {
+  id: FestivalSoundscapeId;
+  festivalId: string;
+  titleEn: string;
+  titleNe: string;
+  instruments: string;
+  virtualAudioPath: string;
+}
+
+export const FESTIVAL_SOUNDSCAPES: Record<FestivalSoundscapeId, FestivalSoundscapeSpec> = {
+  malashree_panche: {
+    id: 'malashree_panche',
+    festivalId: 'dashain',
+    titleEn: 'Malashree & Panche Baja Fanfare',
+    titleNe: 'मालाश्री र पञ्चै बाजा धुन',
+    instruments: 'Shehnai, Damaha & Jhyali',
+    virtualAudioPath: '/assets/audio/festivals/dashain_malashree.wav',
+  },
+  deusi_bhailo_diya: {
+    id: 'deusi_bhailo_diya',
+    festivalId: 'tihar',
+    titleEn: 'Deusi-Bhailo Madal & Diyo Chime',
+    titleNe: 'देउसी-भैलो मादल र दियो झङ्कार',
+    instruments: 'Madal, Mujura & Temple Bells',
+    virtualAudioPath: '/assets/audio/festivals/tihar_deusi.wav',
+  },
+  holi_damphu_abir: {
+    id: 'holi_damphu_abir',
+    festivalId: 'fagu_purnima',
+    titleEn: 'Fagu Damphu & Splash Arpeggio',
+    titleNe: 'फागु डम्फु र होली तरङ्ग',
+    instruments: 'Damphu, Bansuri & Splash',
+    virtualAudioPath: '/assets/audio/festivals/holi_damphu.wav',
+  },
+  surya_arghya_flute: {
+    id: 'surya_arghya_flute',
+    festivalId: 'chhath',
+    titleEn: 'Chhath Sunrise Bansuri & River Bell',
+    titleNe: 'छठ बिहानी बाँसुरी र घण्ट',
+    instruments: 'Bansuri Flute & Ganga Ripples',
+    virtualAudioPath: '/assets/audio/festivals/chhath_arghya.wav',
+  },
+  teej_madal_chura: {
+    id: 'teej_madal_chura',
+    festivalId: 'teej',
+    titleEn: 'Haritalika Teej Madal & Bangles',
+    titleNe: 'हरितालिका तीज मादल र चुरा धुन',
+    instruments: 'Madal & Glass Chura',
+    virtualAudioPath: '/assets/audio/festivals/teej_madal.wav',
+  },
+  pashupati_shankha_bell: {
+    id: 'pashupati_shankha_bell',
+    festivalId: 'maha_shivaratri',
+    titleEn: 'Pashupati Damaru & Aarti Bell',
+    titleNe: 'पशुपति डमरु र आरती घण्ट',
+    instruments: 'Damaru, Shankha & Brass Bell',
+    virtualAudioPath: '/assets/audio/festivals/shivaratri_aarti.wav',
+  },
+  bisket_dhime_fanfare: {
+    id: 'bisket_dhime_fanfare',
+    festivalId: 'nepali_new_year',
+    titleEn: 'Biska Jatra Dhime & Bhusyah',
+    titleNe: 'बिस्काः जात्रा धिमे र भुस्याः',
+    instruments: 'Dhime Drum & Bhusyah Cymbals',
+    virtualAudioPath: '/assets/audio/festivals/bisket_dhime.wav',
+  },
+  maghi_khyali_warmth: {
+    id: 'maghi_khyali_warmth',
+    festivalId: 'maghe_sankranti',
+    titleEn: 'Maghi Khyali Folk Warmth',
+    titleNe: 'माघी ख्याली लोक धुन',
+    instruments: 'Khyali Madal & Folk Drone',
+    virtualAudioPath: '/assets/audio/festivals/maghi_khyali.wav',
+  },
+  yomari_dhime_chime: {
+    id: 'yomari_dhime_chime',
+    festivalId: 'yomari_punhi',
+    titleEn: 'Yomari & Sakela Harvest Chime',
+    titleNe: 'योमरी र साकेला उत्सव धुन',
+    instruments: 'Dhime, Dhol & Harvest Bell',
+    virtualAudioPath: '/assets/audio/festivals/yomari_sakela.wav',
+  },
+};
+
+const FESTIVAL_ID_TO_SOUNDSCAPE: Record<string, FestivalSoundscapeId> = {
+  dashain: 'malashree_panche',
+  tihar: 'deusi_bhailo_diya',
+  fagu_purnima: 'holi_damphu_abir',
+  chhath: 'surya_arghya_flute',
+  teej: 'teej_madal_chura',
+  maha_shivaratri: 'pashupati_shankha_bell',
+  nepali_new_year: 'bisket_dhime_fanfare',
+  maghe_sankranti: 'maghi_khyali_warmth',
+  yomari_punhi: 'yomari_dhime_chime',
+};
+
+export function resolveFestivalSoundscapeId(
+  soundscapeOrFestivalId?: string
+): FestivalSoundscapeId {
+  if (!soundscapeOrFestivalId) return 'malashree_panche';
+  if (soundscapeOrFestivalId in FESTIVAL_SOUNDSCAPES) {
+    return soundscapeOrFestivalId as FestivalSoundscapeId;
+  }
+  return FESTIVAL_ID_TO_SOUNDSCAPE[soundscapeOrFestivalId] ?? 'malashree_panche';
+}
+
+export function playFestivalSoundscape(
+  soundscapeOrFestivalId?: string,
+  enabled = true
+): FestivalSoundscapeSpec | null {
+  const id = resolveFestivalSoundscapeId(soundscapeOrFestivalId);
+  const spec = FESTIVAL_SOUNDSCAPES[id];
+  if (!enabled) return spec;
+
+  const ctx = getAudioContext();
+  if (!ctx) return spec;
+
+  try {
+    const now = ctx.currentTime;
+    const playTone = (
+      freqA: number,
+      freqB: number,
+      delay: number,
+      dur: number,
+      type: OscillatorType,
+      vol: number
+    ) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freqA, now + delay);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqB), now + delay + dur);
+      gain.gain.setValueAtTime(0.0008, now + delay);
+      gain.gain.linearRampToValueAtTime(vol, now + delay + Math.min(0.03, dur * 0.25));
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + delay + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + delay);
+      osc.stop(now + delay + dur + 0.02);
+    };
+
+    switch (id) {
+      case 'malashree_panche':
+        // Malashree joyful pentatonic phrase + Damaha drum thump
+        playTone(130, 58, 0, 0.16, 'triangle', 0.085);
+        playTone(523.25, 587.33, 0.04, 0.18, 'triangle', 0.065);
+        playTone(659.25, 783.99, 0.18, 0.2, 'sine', 0.07);
+        playTone(130, 60, 0.34, 0.18, 'triangle', 0.085);
+        playTone(1046.5, 1318.5, 0.38, 0.34, 'sine', 0.07);
+        break;
+      case 'deusi_bhailo_diya':
+        // Madal swing + radiant brass diyo shimmer
+        playTone(165, 68, 0, 0.14, 'triangle', 0.08);
+        playTone(587.33, 880, 0.08, 0.2, 'sine', 0.06);
+        playTone(165, 68, 0.24, 0.14, 'triangle', 0.075);
+        playTone(1174.66, 1567.98, 0.3, 0.34, 'sine', 0.065);
+        break;
+      case 'holi_damphu_abir':
+        // Upward splashy Tamang Selo burst
+        playTone(392, 523.25, 0, 0.12, 'triangle', 0.07);
+        playTone(523.25, 783.99, 0.1, 0.14, 'triangle', 0.07);
+        playTone(783.99, 1046.5, 0.2, 0.18, 'sine', 0.075);
+        playTone(1046.5, 1396.91, 0.32, 0.26, 'sine', 0.065);
+        break;
+      case 'surya_arghya_flute':
+        // Serene dawn Bansuri glide + water bell
+        playTone(293.66, 440, 0, 0.36, 'sine', 0.065);
+        playTone(440, 587.33, 0.22, 0.38, 'sine', 0.065);
+        playTone(1174.66, 1170, 0.42, 0.4, 'triangle', 0.05);
+        break;
+      case 'teej_madal_chura':
+        // Madal beat + glass chura chime
+        playTone(155, 62, 0, 0.15, 'triangle', 0.085);
+        playTone(2093, 2217, 0.12, 0.16, 'sine', 0.05);
+        playTone(2637, 2793, 0.2, 0.18, 'sine', 0.05);
+        playTone(587.33, 880, 0.3, 0.28, 'sine', 0.065);
+        break;
+      case 'pashupati_shankha_bell':
+        // Damaru triplet + resonant brass Aarti bell
+        playTone(220, 115, 0, 0.12, 'triangle', 0.08);
+        playTone(246.94, 135, 0.14, 0.12, 'triangle', 0.08);
+        playTone(1174.66, 1170, 0.28, 0.46, 'sine', 0.075);
+        break;
+      case 'bisket_dhime_fanfare':
+        // Dhime double strike + Bhusyah shimmer
+        playTone(140, 56, 0, 0.16, 'triangle', 0.09);
+        playTone(185, 72, 0.18, 0.16, 'triangle', 0.085);
+        playTone(880, 1318.5, 0.32, 0.34, 'sine', 0.07);
+        break;
+      case 'maghi_khyali_warmth':
+      case 'yomari_dhime_chime':
+      default:
+        playTone(392, 523.25, 0, 0.18, 'triangle', 0.07);
+        playTone(659.25, 987.77, 0.14, 0.28, 'sine', 0.065);
+        break;
+    }
+  } catch {
+    // Audio playback safely ignored if blocked
+  }
+  return spec;
+}
+
+let activeAmbientNodes: {
+  gain: GainNode;
+  oscillators: OscillatorNode[];
+  stopTimer: number | null;
+} | null = null;
+
+/**
+ * Context-aware ambient festival soundscape cross-fader.
+ * Smoothly fades out any currently playing ambient festival pad while ramping in
+ * the target festival's harmonic bed (Dashain Malashree, Tihar Diyo chants, Holi, Chhath).
+ */
+export function crossFadeFestivalSoundscape(
+  soundscapeOrFestivalId?: string,
+  enabled = true,
+  durationMs = 2400
+): FestivalSoundscapeSpec | null {
+  const id = resolveFestivalSoundscapeId(soundscapeOrFestivalId);
+  const spec = FESTIVAL_SOUNDSCAPES[id];
+
+  const ctx = getAudioContext();
+  if (!ctx) return spec;
+
+  try {
+    const now = ctx.currentTime;
+    const fadeSeconds = 0.45;
+
+    // Cross-fade out previous ambient soundscape if still sounding
+    if (activeAmbientNodes) {
+      const prev = activeAmbientNodes;
+      activeAmbientNodes = null;
+      if (prev.stopTimer !== null) {
+        window.clearTimeout(prev.stopTimer);
+      }
+      try {
+        prev.gain.gain.cancelScheduledValues(now);
+        prev.gain.gain.setValueAtTime(Math.max(0.0005, prev.gain.gain.value), now);
+        prev.gain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSeconds);
+        prev.oscillators.forEach((osc) => {
+          try {
+            osc.stop(now + fadeSeconds + 0.05);
+          } catch {
+            // Ignore already stopped
+          }
+        });
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+
+    if (!enabled) return spec;
+
+    // Trigger crisp lead festival motif immediately
+    playFestivalSoundscape(id, true);
+
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0005, now);
+    masterGain.gain.linearRampToValueAtTime(0.036, now + fadeSeconds);
+    const totalSec = Math.max(1.2, durationMs / 1000);
+    masterGain.gain.setValueAtTime(0.034, now + Math.max(fadeSeconds + 0.1, totalSec - 0.55));
+    masterGain.gain.exponentialRampToValueAtTime(0.0004, now + totalSec);
+    masterGain.connect(ctx.destination);
+
+    // Harmonic drone & chant intervals tailored per Nepali festival
+    const chordMap: Record<FestivalSoundscapeId, [number, number, number]> = {
+      malashree_panche: [261.63, 329.63, 392.0], // Bilawal/Malashree radiant major
+      deusi_bhailo_diya: [293.66, 440.0, 587.33], // Warm open fifth + octave
+      holi_damphu_abir: [261.63, 392.0, 523.25], // Vibrant folk fifths
+      surya_arghya_flute: [220.0, 329.63, 440.0], // Dawn Bhairav/Kafi drone
+      teej_madal_chura: [246.94, 369.99, 493.88], // Festive Teej resonance
+      pashupati_shankha_bell: [196.0, 293.66, 392.0], // Deep temple Shankha drone
+      bisket_dhime_fanfare: [233.08, 349.23, 466.16], // Ceremonial Newar brass/dhime
+      maghi_khyali_warmth: [220.0, 293.66, 440.0], // Hearth warmth
+      yomari_dhime_chime: [246.94, 329.63, 493.88], // Harvest chime
+    };
+
+    const freqs = chordMap[id] ?? [261.63, 329.63, 392.0];
+    const oscs = freqs.map((freq, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = idx === 1 ? 'triangle' : 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + totalSec + 0.05);
+      return osc;
+    });
+
+    const stopTimer = window.setTimeout(() => {
+      if (activeAmbientNodes?.gain === masterGain) {
+        activeAmbientNodes = null;
+      }
+    }, durationMs + 120);
+
+    activeAmbientNodes = {
+      gain: masterGain,
+      oscillators: oscs,
+      stopTimer,
+    };
+  } catch {
+    // Audio playback safely ignored if blocked
+  }
+
+  return spec;
 }
 
 export function playGiftCelebrationSfx(

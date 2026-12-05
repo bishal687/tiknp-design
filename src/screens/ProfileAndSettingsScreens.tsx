@@ -56,12 +56,10 @@ import {
   formatCompactCount,
   getGenreCoverUrl,
   MY_USER_ID,
-  resolveGiftCategory,
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import { useFrontendGaps } from '../context/FrontendGapsContext';
 import {
-  Coin3DBadge,
   CreatorAvatar,
   LivePulseBadge,
   ThemeSelectorRow,
@@ -79,10 +77,9 @@ import { CreatorInsightsD3 } from '../components/CreatorInsightsD3';
 import { PWAInstallButton } from '../components/PWAComponents';
 import { PlaylistsGridSection } from '../components/PlaylistSuite';
 import { FeedPersonalizationModal } from '../components/SafetyWellbeingAndEconomySuite';
-import { TikNpButton, TikNpIconButton, TikNpPageHeader, TikNpStatusBanner } from '../components/DesignSystem';
+import { TikNpButton, TikNpIconButton, TikNpPageHeader, TikNpTabs } from '../components/DesignSystem';
 import { triggerHaptic, usePowerEfficiency } from '../services/tiknpEffects';
 import { formatT, translateCategory, useTikNpI18n } from '../i18n/translations';
-import { formatBikramSambatDate, getNepaliTimeContext } from '../utils/nepaliCalendar';
 import { useI18n } from '../i18n/I18nContext';
 import {
   ENGLISH_LANGUAGE_OPTION,
@@ -115,7 +112,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
     publishOrSavePost,
   } = useTikNp();
   const { repostedPostIds, playlists, stories, openStoryViewer } = useFrontendGaps();
-  const { t, locale } = useTikNpI18n();
+  const { t } = useTikNpI18n();
 
   const [tab, setTab] = useState<
     'videos' | 'drafts' | 'saved' | 'liked' | 'reposts' | 'playlists' | 'live_history' | 'badges'
@@ -182,7 +179,6 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
       <TikNpPageHeader
         title={`@${preferences.myUsername}`}
         subtitle={`${preferences.myDisplayName} · ${preferences.myLocation}`}
-        metaText={formatBikramSambatDate(locale)}
         actions={
           <>
             {preferences.privateAccount && (
@@ -237,7 +233,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
             <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/30 to-[var(--surface-1)]" />
           </div>
 
-          <div className="px-5 sm:px-7 pb-6 -mt-11 relative z-10 flex flex-col items-center text-center space-y-3.5">
+          <div className="px-5 sm:px-7 pb-6 -mt-11 relative z-[var(--z-stage)] flex flex-col items-center text-center space-y-3.5">
             <div className="creator-avatar-plinth-3d">
               <CreatorAvatar displayName={preferences.myDisplayName} size={84} />
             </div>
@@ -261,7 +257,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1877F2]/15 border border-[#1877F2]/35 text-[11px] font-bold text-[#60A5FA] hover:opacity-85"
                   >
-                    📘 {t.socialFacebook} <ExternalLink size={10} />
+                    <Globe size={11} /> {t.socialFacebook} <ExternalLink size={10} />
                   </a>
                 )}
                 {ensureSafeHttpUrl(preferences.myYoutubeUrl) && (
@@ -383,14 +379,11 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
 
       {/* Tab Content */}
       {tab === 'playlists' ? (
-        <div className="space-y-4">
-          <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
-          <PlaylistsGridSection
-            username={preferences.myUsername}
-            allowCreate
-            onNavigate={onNavigate}
-          />
-        </div>
+        <PlaylistsGridSection
+          username={preferences.myUsername}
+          allowCreate
+          onNavigate={onNavigate}
+        />
       ) : tab === 'live_history' ? (
         <div className="space-y-5">
           <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
@@ -462,7 +455,6 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
               <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
                 {t.storiesHighlightsTitle} ({highlightAndArchivedStories.length})
               </h3>
-              <span className="text-[11px] text-[var(--text-secondary)]">{t.previewOnlyLabel}</span>
             </div>
             {highlightAndArchivedStories.length === 0 ? (
               <p className="text-xs text-[var(--text-secondary)]">{t.storiesViewersEmpty}</p>
@@ -686,7 +678,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/65 p-4"
+            className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/65 p-4"
             onClick={() => setShowEditModal(false)}
           >
             <div
@@ -825,30 +817,25 @@ export const UserProfileScreen: React.FC<{
 }> = ({ creatorId, onBack, onNavigate }) => {
   const {
     state,
-    preferences,
     publishedPosts,
     toggleFollow,
     blockCreator,
     unblockCreator,
     openOrCreateConversation,
     sendGiftPackage,
-    getCreatorCoinAccount,
   } = useTikNp();
   const { t } = useTikNpI18n();
 
   const creator = state.creators.find((c) => c.id === creatorId);
-  const creatorCoinAccount = creator ? getCreatorCoinAccount(creator.username) : null;
   const [showGift, setShowGift] = useState(false);
   const [showReport, setShowReport] = useState(false);
-  const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
+  const [profileTab, setProfileTab] = useState<'videos' | 'playlists' | 'gifts'>('videos');
 
   const creatorGiftStats = useMemo(() => {
     if (!creator) {
       return {
         totalCoins: 0,
         giftCount: 0,
-        topCategory: null as string | null,
-        targetGender: 'male' as 'female' | 'male',
         packages: EXPENSE_GIFT_PACKAGES.filter((p) => p.targetGender === 'male'),
       };
     }
@@ -858,20 +845,11 @@ export const UserProfileScreen: React.FC<{
         g.peerUsername.toLowerCase() === creator.username.toLowerCase()
     );
     const totalCoins = sentToCreator.reduce((s, g) => s + g.coinCost, 0);
-    const catCounts: Record<string, number> = {};
-    for (const g of sentToCreator) {
-      const cat = g.giftCategory ?? resolveGiftCategory(g.giftName, g.coinCost);
-      catCounts[cat] = (catCounts[cat] ?? 0) + g.coinCost;
-    }
-    const topCategory =
-      Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
     const targetGender: 'female' | 'male' = creator.gender === 'female' ? 'female' : 'male';
     const packages = EXPENSE_GIFT_PACKAGES.filter((p) => p.targetGender === targetGender);
     return {
       totalCoins,
       giftCount: sentToCreator.length,
-      topCategory,
-      targetGender,
       packages,
     };
   }, [creator, state.giftHistory]);
@@ -895,12 +873,11 @@ export const UserProfileScreen: React.FC<{
   );
 
   return (
-    <div className="tiknp-page-container space-y-6">
+    <div className="tiknp-page-container space-y-5">
       <TikNpPageHeader
         onBack={onBack}
         title={creator.displayName}
         subtitle={`@${creator.username}`}
-        metaText={creator.location}
         actions={
           <>
             <TikNpButton
@@ -943,7 +920,7 @@ export const UserProfileScreen: React.FC<{
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1877F2]/15 border border-[#1877F2]/35 text-[11px] font-bold text-[#60A5FA]"
                 >
-                  📘 {t.socialFacebook} <ExternalLink size={10} />
+                  <Globe size={11} /> {t.socialFacebook} <ExternalLink size={10} />
                 </a>
               )}
               {ensureSafeHttpUrl(creator.youtubeUrl) && (
@@ -970,31 +947,13 @@ export const UserProfileScreen: React.FC<{
           ) : undefined
         }
         extraActions={
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('button3d', preferences.hapticsEnabled);
-                setShareTarget({
-                  kind: 'profile',
-                  id: creator.id,
-                  title: `${creator.displayName} (@${creator.username})`,
-                  subtitle: creator.bio,
-                  shareUrl: `https://tiknp.app/@${creator.username}`,
-                });
-              }}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[var(--surface-2)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] whitespace-nowrap cursor-pointer transition-colors"
-            >
-              <Send size={13} className="text-[#25F4EE]" /> {t.shareSendFriend}
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate({ name: 'CreatorMemberships' })}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[var(--surface-2)] border border-[#FFD166]/45 text-[#FFD166] text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
-            >
-              <Crown size={13} /> {t.membershipsTitle}
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'CreatorMemberships' })}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-full bg-[var(--surface-2)] border border-[#FFD166]/45 text-[#FFD166] text-xs font-bold whitespace-nowrap cursor-pointer transition-colors hover:border-[#FFD166]"
+          >
+            <Crown size={13} /> {t.membershipsTitle}
+          </button>
         }
         isLiveAction={
           liveSession ? (
@@ -1009,134 +968,128 @@ export const UserProfileScreen: React.FC<{
         }
       />
 
-      {/* Creator Expense & Gift Package Match */}
-      <div className="p-4 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Sparkles size={15} className="text-[#FFD166]" />
-            <span className="font-display text-sm font-bold text-[var(--text-primary)]">
-              {t.walletPackagesTitle} ({creator.gender === 'female' ? t.catalogFemale : t.catalogMale})
-            </span>
-          </div>
-          <span className="text-xs font-mono-num text-[#FFD166] font-bold">
-            {creatorGiftStats.giftCount > 0
-              ? formatT(t.profileGiftedSummary, {
-                  amount: creatorGiftStats.totalCoins.toLocaleString(),
-                  category: translateCategory(creatorGiftStats.topCategory ?? '', t),
-                })
-              : t.profileNoGiftsSent}
-          </span>
-        </div>
+      <TikNpTabs
+        activeId={profileTab}
+        onChange={(id) => setProfileTab(id as 'videos' | 'playlists' | 'gifts')}
+        tabs={[
+          {
+            id: 'videos',
+            label: t.profilePostsTab,
+            count: posts.length,
+            icon: <Film size={13} />,
+          },
+          {
+            id: 'playlists',
+            label: t.playlistsTabLabel,
+            icon: <ListVideo size={13} />,
+          },
+          {
+            id: 'gifts',
+            label: t.gifts,
+            count: creatorGiftStats.packages.length,
+            icon: <Sparkles size={13} />,
+          },
+        ]}
+      />
 
-        {/* Receiver Coin Account Ledger Balance */}
-        <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[#22C55E]/30 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Coin3DBadge size={30} />
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">
-                @{creator.username} {t.profileCoinLedger}
-              </div>
-              <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
-                {creatorCoinAccount
-                  ? `${creatorCoinAccount.giftsReceivedCount} ${t.gifts} · ${creatorCoinAccount.grossGiftedCoins.toLocaleString()} 🪙`
-                  : t.profileReadyToReceiveSub}
-              </div>
-            </div>
-          </div>
-          <div className="text-right">
-            <div className="font-mono-num text-sm font-extrabold text-[#22C55E]">
-              +{(creatorCoinAccount?.netEarnedCoins ?? 0).toLocaleString()} 🪙
-            </div>
-            <div className="text-[10px] font-mono-num text-[var(--text-secondary)]">
-              {t.earningsNetCoins}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {creatorGiftStats.packages.map((pkg) => (
-            <div
-              key={pkg.id}
-              className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-2 card-3d"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className="text-[10px] font-extrabold uppercase"
-                    style={{ color: pkg.accentColor }}
-                  >
-                    {pkg.expenseBand}
-                  </span>
-                  <span className="text-[10px] text-[var(--text-secondary)]">
-                    {translateCategory(pkg.dominantCategory, t)}
-                  </span>
-                </div>
-                <div className="font-display text-xs font-bold text-[var(--text-primary)] mt-1">
-                  {pkg.name}
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)] line-clamp-2 mt-0.5">
-                  {pkg.tagline}
-                </div>
-              </div>
+      {profileTab === 'videos' && (
+        posts.length === 0 ? (
+          <TikNpEmptyState
+            title={t.profileNoPosts}
+            subtitle={t.profilePostsEmptySub}
+          />
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {posts.map((post) => (
               <button
+                key={post.id}
                 type="button"
-                onClick={() =>
-                  sendGiftPackage({
-                    pkg,
-                    recipientName: creator.displayName,
-                    recipientUsername: creator.username,
-                    recipientGender: creator.gender,
-                  })
-                }
-                className="w-full py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer btn-3d"
+                onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
+                className="group relative aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-black text-left cursor-pointer card-3d"
               >
-                <Send size={11} /> {t.send} • {pkg.totalCoins}🪙
+                <img
+                  src={getGenreCoverUrl(post.genreKey)}
+                  alt={post.caption}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
+                <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-white text-[10px] font-mono-num font-semibold flex items-center gap-1">
+                  <Play size={10} fill="currentColor" /> {formatCompactCount(post.viewsCount)}
+                </div>
+                <div className="absolute bottom-2.5 inset-x-2.5 text-white">
+                  <p className="text-xs font-medium line-clamp-2">{post.caption}</p>
+                </div>
               </button>
-            </div>
-          ))}
-        </div>
-      </div>
+            ))}
+          </div>
+        )
+      )}
 
-      {/* Creator Playlists & Badges */}
-      <div className="p-4 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-            <ListVideo size={15} className="text-[#25F4EE]" /> {t.playlistsTitle}
-          </h3>
-          <div className="flex items-center gap-3 text-[11px] font-semibold text-[var(--text-secondary)]">
-            <span>{t.profileBadgeEarlyCreator}</span>
-            {creator.verified && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-[#22C55E]">{t.profileBadgeSafeHost}</span>
-              </>
+      {profileTab === 'playlists' && (
+        <PlaylistsGridSection username={creator.username} onNavigate={onNavigate} />
+      )}
+
+      {profileTab === 'gifts' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2">
+              <Sparkles size={15} className="text-[#FFD166]" />
+              <span className="font-display text-sm font-bold text-[var(--text-primary)]">
+                {t.walletPackagesTitle}
+              </span>
+            </div>
+            {creatorGiftStats.giftCount > 0 && (
+              <span className="text-xs font-mono-num text-[#FFD166] font-bold">
+                {creatorGiftStats.totalCoins.toLocaleString()} 🪙 {t.gifts}
+              </span>
             )}
           </div>
-        </div>
-        <PlaylistsGridSection username={creator.username} onNavigate={onNavigate} />
-      </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        {posts.map((post) => (
-          <button
-            key={post.id}
-            type="button"
-            onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
-            className="relative aspect-[3/4] rounded-2xl overflow-hidden border border-[var(--border-color)] bg-black text-left cursor-pointer card-3d"
-          >
-            <img
-              src={getGenreCoverUrl(post.genreKey)}
-              alt={post.caption}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-transparent" />
-            <div className="absolute bottom-2.5 inset-x-2.5 text-white">
-              <p className="text-xs font-medium line-clamp-2">{post.caption}</p>
-            </div>
-          </button>
-        ))}
-      </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {creatorGiftStats.packages.map((pkg) => (
+              <div
+                key={pkg.id}
+                className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col justify-between gap-3 card-3d"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-1">
+                    <span
+                      className="text-[10px] font-extrabold uppercase"
+                      style={{ color: pkg.accentColor }}
+                    >
+                      {pkg.expenseBand}
+                    </span>
+                    <span className="text-[10px] text-[var(--text-secondary)]">
+                      {translateCategory(pkg.dominantCategory, t)}
+                    </span>
+                  </div>
+                  <div className="font-display text-sm font-bold text-[var(--text-primary)] mt-1">
+                    {pkg.name}
+                  </div>
+                  <div className="text-xs text-[var(--text-secondary)] line-clamp-2 mt-1">
+                    {pkg.tagline}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    sendGiftPackage({
+                      pkg,
+                      recipientName: creator.displayName,
+                      recipientUsername: creator.username,
+                      recipientGender: creator.gender,
+                    })
+                  }
+                  className="w-full min-h-[40px] py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer btn-3d"
+                >
+                  <Send size={12} /> {t.send} · {pkg.totalCoins}🪙
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <SendCoinsBottomSheet
         open={showGift}
@@ -1152,7 +1105,6 @@ export const UserProfileScreen: React.FC<{
         targetLabel={`@${creator.username}`}
         onClose={() => setShowReport(false)}
       />
-      <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
     </div>
   );
 };
@@ -1162,7 +1114,7 @@ export const CreatorStudioScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
   const { myPublishedPosts, draftPosts, preferences, showMessage } = useTikNp();
-  const { t, locale } = useTikNpI18n();
+  const { t } = useTikNpI18n();
   const [range, setRange] = useState<'7d' | '30d' | '90d'>('7d');
 
   const multiplier = range === '7d' ? 1 : range === '30d' ? 3.8 : 9.6;
@@ -1230,7 +1182,6 @@ export const CreatorStudioScreen: React.FC<{
         onBack={onBack}
         title={`${t.analyticsTitle} · ${t.studioTitle}`}
         subtitle={`@${preferences.myUsername}`}
-        metaText={formatBikramSambatDate(locale)}
         actions={
           <>
             <div className="flex p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
@@ -1271,8 +1222,6 @@ export const CreatorStudioScreen: React.FC<{
           </>
         }
       />
-
-      <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
@@ -1331,7 +1280,6 @@ export const CreatorStudioScreen: React.FC<{
             <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
               {t.analyticsRetentionTitle}
             </h2>
-            <span className="text-[11px] text-[var(--text-secondary)]">{t.previewOnlyLabel}</span>
           </div>
           <div className="space-y-3">
             {retentionCurve.map((step) => (
@@ -1574,7 +1522,6 @@ export const SettingsScreen: React.FC<{
             ? t.settingsLanguageActiveEn
             : `${activeLanguageOption.nativeName} · ${activeLanguageOption.greeting}`
         }
-        metaText={`${formatBikramSambatDate(locale)} · ${getNepaliTimeContext(locale).greeting}`}
       />
 
       {/* Theme Appearance */}

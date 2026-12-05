@@ -557,7 +557,7 @@ export const GiftAnimationStage: React.FC<{
       )}
 
       {/* Top-left Quantity, Festive Trigger & Live Combo HUD */}
-      <div className="pointer-events-none absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5 flex-wrap max-w-[70%]">
+      <div className="pointer-events-none absolute top-2.5 left-2.5 z-[var(--z-stage)] flex items-center gap-1.5 flex-wrap max-w-[70%]">
         <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-black/45 border border-white/15 text-white whitespace-nowrap">
           {celebration.giftEmoji} {celebration.quantity > 1 ? `×${celebration.quantity}` : '3D'}
         </span>
@@ -592,7 +592,7 @@ export const GiftAnimationStage: React.FC<{
 
       {/* Top-right Rarity Pill */}
       <span
-        className="pointer-events-none absolute top-2.5 right-2.5 z-10 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border whitespace-nowrap"
+        className="pointer-events-none absolute top-2.5 right-2.5 z-[var(--z-stage)] px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border whitespace-nowrap"
         style={{
           backgroundColor: 'rgba(0, 0, 0, 0.45)',
           borderColor: `${rarityColor}88`,
@@ -603,7 +603,7 @@ export const GiftAnimationStage: React.FC<{
       </span>
 
       {/* Bottom-left Choreography Effect Label */}
-      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-10 flex items-center justify-between gap-2">
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-[var(--z-stage)] flex items-center justify-between gap-2">
         <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/45 border border-white/15 text-white/95 truncate">
           {spec.stageEffectLabel}
         </span>

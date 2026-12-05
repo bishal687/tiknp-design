@@ -9,8 +9,11 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  Trophy,
 } from 'lucide-react';
 import { useTikNp } from '../context/TikNpContext';
+import { festivalGiftEngine } from '../engine/FestivalGiftEngine';
+import { GIFT_CATALOG } from '../data/seedData';
 import {
   AutonomousDeliverySeriesPoint,
   giftScheduler,
@@ -18,6 +21,16 @@ import {
 import { AutonomousGiftLogStatus, AutonomousGiftTriggerMode } from '../types/tiknp';
 import { formatT, useTikNpI18n } from '../i18n/translations';
 import { CreatorAvatar, TikNpEmptyState } from './CommonComponents';
+
+interface FestivalSenderLeaderboardRow {
+  username: string;
+  displayName: string;
+  genreKey?: string;
+  giftsSentCount: number;
+  coinsSettled: number;
+  topGiftEmoji: string;
+  isSelf: boolean;
+}
 
 export const AutonomousGiftAnalyticsD3: React.FC<{
   onOpenSmartScheduling?: () => void;
@@ -30,6 +43,25 @@ export const AutonomousGiftAnalyticsD3: React.FC<{
     'all' | 'dispatched' | 'received'
   >('all');
   const [hoveredDateKey, setHoveredDateKey] = useState<string | null>(null);
+  const [festPeriodScope, setFestPeriodScope] = useState<'active' | 'all'>('active');
+
+  const activeFestivalMatch = useMemo(
+    () => festivalGiftEngine.detectActiveFestivalForDate(new Date()),
+    []
+  );
+  const calendarFestivals = useMemo(
+    () => festivalGiftEngine.getFestivalsWithGiftDefinitions(new Date()),
+    []
+  );
+  const featuredFestivalEntry = useMemo(
+    () =>
+      activeFestivalMatch
+        ? calendarFestivals.find(
+            (e) => e.festival.id === activeFestivalMatch.festival.id
+          ) ?? calendarFestivals[0]
+        : calendarFestivals[0],
+    [activeFestivalMatch, calendarFestivals]
+  );
 
   const report = useMemo(
     () =>
@@ -53,8 +85,136 @@ export const AutonomousGiftAnalyticsD3: React.FC<{
     ]
   );
 
+  const festivalLeaderboard = useMemo<FestivalSenderLeaderboardRow[]>(() => {
+    const activeFestId = featuredFestivalEntry?.festival.id ?? 'dashain';
+    const festGiftIds = new Set(
+      featuredFestivalEntry?.definition.featuredGiftIds ?? []
+    );
+    const festGiftNames = new Set(
+      GIFT_CATALOG.filter((g) => festGiftIds.has(g.id)).map((g) =>
+        g.name.toLowerCase()
+      )
+    );
+    const creatorByUsername = new Map(
+      state.creators.map((c) => [c.username.trim().toLowerCase(), c])
+    );
+
+    const senderMap = new Map<string, FestivalSenderLeaderboardRow>();
+    const addContribution = (params: {
+      username: string;
+      displayName: string;
+      quantity: number;
+      coins: number;
+      emoji: string;
+      isSelf: boolean;
+    }) => {
+      const key = params.username.trim().toLowerCase();
+      if (!key) return;
+      const existing = senderMap.get(key);
+      const matchedCreator = creatorByUsername.get(key);
+      if (existing) {
+        existing.giftsSentCount += Math.max(1, params.quantity);
+        existing.coinsSettled += Math.max(0, params.coins);
+        if (!existing.topGiftEmoji && params.emoji) {
+          existing.topGiftEmoji = params.emoji;
+        }
+      } else {
+        senderMap.set(key, {
+          username: params.username,
+          displayName: matchedCreator?.displayName ?? params.displayName,
+          genreKey: matchedCreator?.genreKey,
+          giftsSentCount: Math.max(1, params.quantity),
+          coinsSettled: Math.max(0, params.coins),
+          topGiftEmoji: params.emoji || '🎁',
+          isSelf: params.isSelf,
+        });
+      }
+    };
+
+    const festLogs = state.autonomousGiftLogs.filter((log) => {
+      if (log.status !== 'processed') return false;
+      if (festPeriodScope === 'all') {
+        return log.triggerMode === 'bs_festival' || Boolean(log.festivalId);
+      }
+      if (log.festivalId) return log.festivalId === activeFestId;
+      return log.triggerMode === 'bs_festival';
+    });
+
+    for (const log of festLogs) {
+      if (log.direction === 'dispatched') {
+        addContribution({
+          username: preferences.myUsername,
+          displayName: preferences.myDisplayName,
+          quantity: log.quantity,
+          coins: log.coinCost,
+          emoji: log.giftEmoji,
+          isSelf: true,
+        });
+      } else {
+        addContribution({
+          username: log.peerUsername,
+          displayName: log.peerDisplayName,
+          quantity: log.quantity,
+          coins: log.coinCost,
+          emoji: log.giftEmoji,
+          isSelf: false,
+        });
+      }
+    }
+
+    // Include festival-associated giftHistory dispatches/receipts so the active window
+    // leaderboard compares community festival senders alongside autonomous logs
+    for (const gh of state.giftHistory) {
+      const cleanName = gh.giftName.replace(/\s*×\d+$/, '').trim().toLowerCase();
+      const matchesFest =
+        festPeriodScope === 'all'
+          ? gh.giftCategory === 'Culture & Music' || festGiftNames.has(cleanName)
+          : festGiftNames.has(cleanName);
+      if (!matchesFest) continue;
+
+      if (gh.direction === 'sent') {
+        addContribution({
+          username: preferences.myUsername,
+          displayName: preferences.myDisplayName,
+          quantity: 1,
+          coins: gh.coinCost,
+          emoji: gh.giftEmoji,
+          isSelf: true,
+        });
+      } else {
+        const matchedCreator = creatorByUsername.get(
+          gh.peerUsername.trim().toLowerCase()
+        );
+        addContribution({
+          username: gh.peerUsername,
+          displayName: matchedCreator?.displayName ?? gh.peerUsername,
+          quantity: 1,
+          coins: gh.coinCost,
+          emoji: gh.giftEmoji,
+          isSelf: false,
+        });
+      }
+    }
+
+    return Array.from(senderMap.values())
+      .sort(
+        (a, b) =>
+          b.giftsSentCount - a.giftsSentCount || b.coinsSettled - a.coinsSettled
+      )
+      .slice(0, 6);
+  }, [
+    featuredFestivalEntry,
+    festPeriodScope,
+    preferences.myDisplayName,
+    preferences.myUsername,
+    state.autonomousGiftLogs,
+    state.creators,
+    state.giftHistory,
+  ]);
+
   const lineSvgRef = useRef<SVGSVGElement | null>(null);
   const donutSvgRef = useRef<SVGSVGElement | null>(null);
+  const festivalLeaderboardSvgRef = useRef<SVGSVGElement | null>(null);
 
   const activeHoverPoint = useMemo<AutonomousDeliverySeriesPoint | null>(() => {
     if (report.deliverySeries.length === 0) return null;
@@ -412,6 +572,109 @@ export const AutonomousGiftAnalyticsD3: React.FC<{
       .attr('font-weight', '700')
       .text(t.autoAnalyticsSuccessShort);
   }, [report.deliverySuccessRatePct, report.statusDistribution, t.autoAnalyticsSuccessShort]);
+
+  // Tertiary D3 Visualization: Festival Gifting Leaderboard Horizontal Bar Chart
+  useEffect(() => {
+    const svgEl = festivalLeaderboardSvgRef.current;
+    if (!svgEl) return;
+
+    const svg = d3.select(svgEl);
+    svg.selectAll('*').remove();
+
+    if (festivalLeaderboard.length === 0) return;
+
+    const rowHeight = 32;
+    const margin = { top: 10, right: 108, bottom: 20, left: 132 };
+    const width = 620;
+    const height = Math.max(
+      140,
+      margin.top + margin.bottom + festivalLeaderboard.length * rowHeight
+    );
+    const innerW = width - margin.left - margin.right;
+    const innerH = height - margin.top - margin.bottom;
+
+    svg.attr('viewBox', `0 0 ${width} ${height}`);
+
+    const accentHex =
+      featuredFestivalEntry?.definition.auraColorHex ?? '#F23868';
+    const defs = svg.append('defs');
+    const barGrad = defs
+      .append('linearGradient')
+      .attr('id', 'festLeaderboardBarGrad')
+      .attr('x1', '0%')
+      .attr('y1', '0%')
+      .attr('x2', '100%')
+      .attr('y2', '0%');
+    barGrad.append('stop').attr('offset', '0%').attr('stop-color', accentHex);
+    barGrad.append('stop').attr('offset', '100%').attr('stop-color', '#FFD166');
+
+    const g = svg
+      .append('g')
+      .attr('transform', `translate(${margin.left},${margin.top})`);
+
+    const y = d3
+      .scaleBand<string>()
+      .domain(festivalLeaderboard.map((r) => r.username))
+      .range([0, innerH])
+      .padding(0.28);
+
+    const maxCoins = Math.max(
+      10,
+      d3.max(festivalLeaderboard, (r) => r.coinsSettled) ?? 10
+    );
+    const x = d3.scaleLinear().domain([0, maxCoins]).range([0, innerW]);
+
+    g.selectAll('line.fest-grid')
+      .data(x.ticks(4))
+      .join('line')
+      .attr('x1', (d) => x(d))
+      .attr('x2', (d) => x(d))
+      .attr('y1', 0)
+      .attr('y2', innerH)
+      .attr('stroke', 'currentColor')
+      .attr('stroke-opacity', 0.1)
+      .attr('stroke-dasharray', '3,3');
+
+    g.selectAll('rect.fest-bar')
+      .data(festivalLeaderboard)
+      .join('rect')
+      .attr('class', 'fest-bar')
+      .attr('x', 0)
+      .attr('y', (d) => y(d.username) ?? 0)
+      .attr('width', (d) => Math.max(8, x(d.coinsSettled)))
+      .attr('height', y.bandwidth())
+      .attr('rx', 6)
+      .attr('fill', 'url(#festLeaderboardBarGrad)')
+      .attr('fill-opacity', (_d, idx) => (idx === 0 ? 0.95 : 0.78));
+
+    // Left username labels
+    g.selectAll('text.fest-name')
+      .data(festivalLeaderboard)
+      .join('text')
+      .attr('class', 'fest-name')
+      .attr('x', -10)
+      .attr('y', (d) => (y(d.username) ?? 0) + y.bandwidth() / 2 + 4)
+      .attr('text-anchor', 'end')
+      .attr('fill', 'currentColor')
+      .attr('font-size', '11px')
+      .attr('font-weight', (d) => (d.isSelf ? '800' : '600'))
+      .text((d, idx) => `#${idx + 1} @${d.username.slice(0, 14)}`);
+
+    // Right value labels (gifts sent + coins)
+    g.selectAll('text.fest-val')
+      .data(festivalLeaderboard)
+      .join('text')
+      .attr('class', 'fest-val')
+      .attr('x', (d) => Math.max(8, x(d.coinsSettled)) + 8)
+      .attr('y', (d) => (y(d.username) ?? 0) + y.bandwidth() / 2 + 4)
+      .attr('text-anchor', 'start')
+      .attr('fill', '#FFD166')
+      .attr('font-size', '10.5px')
+      .attr('font-weight', '700')
+      .text(
+        (d) => `${d.topGiftEmoji} ${d.giftsSentCount} · ${d.coinsSettled.toLocaleString()} 🪙`
+      );
+  }, [featuredFestivalEntry?.definition.auraColorHex, festivalLeaderboard]);
 
   return (
     <div className="space-y-5">
@@ -837,6 +1100,126 @@ export const AutonomousGiftAnalyticsD3: React.FC<{
                 </tbody>
               </table>
             </div>
+          </section>
+
+          {/* Festival Gifting Leaderboard Widget (D3 Horizontal Bar Chart + Ranked Senders) */}
+          <section className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-0.5 min-w-0">
+                <h3 className="font-display text-sm sm:text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+                  <Trophy
+                    size={16}
+                    style={{
+                      color:
+                        featuredFestivalEntry?.definition.auraColorHex ?? '#FFD166',
+                    }}
+                  />
+                  <span>{t.autoAnalyticsFestBoardTitle}</span>
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {t.autoAnalyticsFestBoardSub}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+                <button
+                  type="button"
+                  onClick={() => setFestPeriodScope('active')}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    festPeriodScope === 'active'
+                      ? 'bg-[#FFD166] text-[#090612]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {formatT(t.autoAnalyticsFestPeriodActive, {
+                    festival: featuredFestivalEntry
+                      ? (isNe
+                          ? featuredFestivalEntry.festival.nameNe
+                          : featuredFestivalEntry.festival.nameEn
+                        ).split(' (')[0]
+                      : 'Dashain',
+                  })}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFestPeriodScope('all')}
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                    festPeriodScope === 'all'
+                      ? 'bg-[#25F4EE] text-[#090612]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {t.autoAnalyticsFestPeriodAll}
+                </button>
+              </div>
+            </div>
+
+            {festivalLeaderboard.length === 0 ? (
+              <div className="py-6 text-center text-xs text-[var(--text-secondary)]">
+                {t.autoAnalyticsFestEmptyBoard}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                <div className="lg:col-span-7 w-full overflow-x-auto no-scrollbar text-[var(--text-secondary)]">
+                  <svg
+                    ref={festivalLeaderboardSvgRef}
+                    viewBox="0 0 620 180"
+                    className="w-full min-w-[440px] h-auto overflow-visible"
+                    role="img"
+                    aria-label={t.autoAnalyticsFestBoardTitle}
+                  />
+                </div>
+
+                <div className="lg:col-span-5 divide-y divide-[var(--border-color)]/60">
+                  {festivalLeaderboard.map((row, idx) => (
+                    <div
+                      key={row.username}
+                      className="py-2.5 flex items-center justify-between gap-2.5 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-6 text-center font-mono-num tabular-nums font-extrabold text-xs shrink-0"
+                          style={{
+                            color:
+                              idx === 0
+                                ? '#FFD166'
+                                : idx === 1
+                                  ? '#25F4EE'
+                                  : 'var(--text-secondary)',
+                          }}
+                        >
+                          #{idx + 1}
+                        </span>
+                        <CreatorAvatar
+                          displayName={row.displayName}
+                          size={28}
+                          genreKey={row.genreKey}
+                        />
+                        <div className="min-w-0">
+                          <div className="font-bold text-[var(--text-primary)] truncate">
+                            {row.displayName}
+                            {row.isSelf && (
+                              <span className="ml-1.5 text-[10px] font-extrabold text-[#25F4EE]">
+                                · {t.autoAnalyticsFestYourselfLabel}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                            @{row.username} ·{' '}
+                            {formatT(t.autoAnalyticsFestGiftsUnit, {
+                              count: row.giftsSentCount,
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="font-mono-num tabular-nums font-extrabold text-[#FFD166] shrink-0">
+                        {row.coinsSettled.toLocaleString()} 🪙
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         </>
       )}

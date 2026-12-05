@@ -49,9 +49,6 @@ export const TrendingRadarPanel: React.FC<{
           <div className="flex items-center gap-2">
             <Flame size={17} className="text-[#F23868]" />
             <h2 className="font-display text-base font-extrabold">{t.trendingRadarTitle}</h2>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#B388FF]/15 text-[#B388FF]">
-              {t.previewOnlyLabel}
-            </span>
           </div>
           <p className="text-xs text-[var(--text-secondary)] mt-0.5">
             Curated regional & festival velocity across Nepal’s 7 provinces
@@ -200,7 +197,7 @@ export const ChallengeDetailModal: React.FC<{
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[94] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal-elevated)] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
       onClick={onClose}
     >
       <div

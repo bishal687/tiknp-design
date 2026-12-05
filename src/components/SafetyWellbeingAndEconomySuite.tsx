@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   Award,
   Briefcase,
   CheckCircle2,
@@ -33,11 +34,10 @@ import { formatT, useTikNpI18n } from '../i18n/translations';
 import {
   ENGLISH_LANGUAGE_OPTION,
   NEPAL_LOCAL_LANGUAGES,
-  formatSpeakerCount,
 } from '../i18n/nepalLanguages';
 import { CreatorAvatar } from './CommonComponents';
 import { CreatorCard } from './creator/CreatorCard';
-import { TikNpButton, TikNpCard, TikNpMetricTile, TikNpPageHeader, TikNpStatusBanner } from './DesignSystem';
+import { TikNpButton, TikNpCard, TikNpIconButton, TikNpMetricTile, TikNpPageHeader } from './DesignSystem';
 
 const ALL_TOPICS = ['travel', 'food', 'music', 'comedy', 'technology', 'gaming', 'sports', 'fashion', 'lifestyle'];
 
@@ -61,7 +61,7 @@ export const FeedPersonalizationModal: React.FC<{
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[94] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal-elevated)] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -203,7 +203,7 @@ export const WhySeeingThisModal: React.FC<{
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[94] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[var(--z-modal-elevated)] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
       onClick={onClose}
     >
       <div
@@ -264,8 +264,6 @@ export const DigitalWellbeingScreen: React.FC<{ onBack: () => void }> = ({ onBac
         title={t.wellbeingTitle}
         subtitle={t.settingsScreenTimeSub}
       />
-
-      <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <TikNpMetricTile label="Today's Screen Time" value={`${wellbeing.todayUsageMin}m`} accentColor="#25F4EE" />
@@ -372,8 +370,6 @@ export const CreatorSafetyCenterScreen: React.FC<{ onBack: () => void }> = ({ on
         subtitle="Comment filtering, keyword guardrails, muted viewers & LIVE channel moderators"
       />
 
-      <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <TikNpCard level={2} className="p-5 space-y-3.5">
           <div className="flex items-center gap-2 text-xs font-extrabold">
@@ -439,7 +435,7 @@ export const CreatorSafetyCenterScreen: React.FC<{ onBack: () => void }> = ({ on
               if (!modUser.trim()) return;
               addModerator(modUser, modUser, 'Chat Mod');
               setModUser('');
-              showMessage('Moderator assigned (Preview)');
+              showMessage('Moderator assigned');
             }}
             className="flex gap-2"
           >
@@ -558,8 +554,6 @@ export const ContentAppealsScreen: React.FC<{ onBack: () => void }> = ({ onBack 
         subtitle="Content warnings, community guidelines & moderation appeal tracker"
       />
 
-      <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
-
       <TikNpCard level={2} className="p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <ShieldAlert size={18} className="text-[#F59E0B]" />
@@ -623,10 +617,10 @@ export const ContentAppealsScreen: React.FC<{ onBack: () => void }> = ({ onBack 
               submitAppealPreview({ targetType, targetTitle, policyArea, statement });
               setTargetTitle('');
               setStatement('');
-              showMessage('Appeal submitted to local preview tracker');
+              showMessage('Appeal submitted');
             }}
           >
-            Submit Appeal (Preview)
+            Submit Appeal
           </TikNpButton>
         </TikNpCard>
 
@@ -672,8 +666,6 @@ export const CreatorMembershipsScreen: React.FC<{ onBack: () => void }> = ({ onB
         subtitle={t.membershipsSub}
       />
 
-      <TikNpStatusBanner tone="preview" message={t.membershipsSub} />
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {PREVIEW_MEMBERSHIP_TIERS.map((tier) => {
           const active = previewMembershipIds.includes(tier.id);
@@ -715,10 +707,10 @@ export const CreatorMembershipsScreen: React.FC<{ onBack: () => void }> = ({ onB
                 className="w-full"
                 onClick={() => {
                   const next = toggleMembershipPreview(tier.id);
-                  showMessage(next ? `${tier.name} preview activated (no coins deducted)` : `${tier.name} preview cleared`);
+                  showMessage(next ? `${tier.name} membership activated` : `${tier.name} membership cancelled`);
                 }}
               >
-                <Crown size={14} /> {active ? 'Cancel Preview' : t.membershipsJoinPreview}
+                <Crown size={14} /> {active ? 'Cancel Membership' : t.membershipsJoinPreview}
               </TikNpButton>
             </TikNpCard>
           );
@@ -741,8 +733,6 @@ export const CreatorMarketplaceScreen: React.FC<{ onBack: () => void }> = ({ onB
         title={t.marketplaceTitle}
         subtitle={t.marketplaceSub}
       />
-
-      <TikNpStatusBanner tone="preview" message={t.marketplaceSub} />
 
       <TikNpCard level={2} className="p-4 flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-3">
@@ -880,19 +870,11 @@ export const OnboardingWizardScreen: React.FC<{
                     <span className="text-sm font-extrabold">
                       {opt.code === 'en' ? opt.nativeName : `${opt.nativeName} (${opt.name})`}
                     </span>
-                    {opt.censusRank && (
-                      <span className="font-mono-num text-[11px] font-bold text-[#FFD166]">
-                        #{opt.censusRank}
-                      </span>
-                    )}
                   </div>
                   <div className="text-xs text-[var(--text-secondary)] mt-1">
                     {opt.code === 'en'
-                      ? 'Default bilingual UI with Nepali tags'
-                      : `${opt.greeting} · ${formatT(t.settingsLanguageSpeakersLabel, {
-                          count: formatSpeakerCount(opt.speakers2021),
-                          pct: opt.sharePct,
-                        })}`}
+                      ? 'English · Bilingual interface'
+                      : opt.greeting}
                   </div>
                 </button>
               ))}
@@ -903,7 +885,7 @@ export const OnboardingWizardScreen: React.FC<{
                 htmlFor="onboarding-language-select"
                 className="block text-xs font-semibold text-[var(--text-secondary)]"
               >
-                {t.settingsLanguageCensusNote}
+                {t.languageLabel}
               </label>
               <select
                 id="onboarding-language-select"
@@ -912,13 +894,12 @@ export const OnboardingWizardScreen: React.FC<{
                 className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
               >
                 <option value={ENGLISH_LANGUAGE_OPTION.code}>
-                  🇬🇧 {t.settingsLanguageEnglish}
+                  {t.settingsLanguageEnglish}
                 </option>
                 <optgroup label={t.settingsLanguageNepalOptGroup}>
                   {NEPAL_LOCAL_LANGUAGES.map((lang) => (
                     <option key={lang.code} value={lang.code}>
-                      #{lang.censusRank} {lang.nativeName} — {lang.name} ({lang.sharePct} ·{' '}
-                      {formatSpeakerCount(lang.speakers2021)})
+                      {lang.nativeName} — {lang.name}
                     </option>
                   ))}
                 </optgroup>
@@ -982,13 +963,14 @@ export const OnboardingWizardScreen: React.FC<{
         )}
 
         <div className="flex items-center justify-between pt-3 border-t border-[var(--border-color)]">
-          <TikNpButton
-            variant="secondary"
+          <TikNpIconButton
+            variant="surface"
             disabled={step === 0}
+            aria-label={t.back}
             onClick={() => setStep((s) => Math.max(0, s - 1))}
           >
-            {t.back}
-          </TikNpButton>
+            <ArrowLeft size={17} />
+          </TikNpIconButton>
           {step < 3 ? (
             <TikNpButton onClick={() => setStep((s) => Math.min(3, s + 1))}>
               {t.createNextStep}

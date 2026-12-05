@@ -14,7 +14,7 @@ import {
 import { AppRoute } from '../types/tiknp';
 import { useTikNp } from '../context/TikNpContext';
 import { useTikNpI18n } from '../i18n/translations';
-import { BackendHealthBadge, TikNpPlayLogo, TikNpWordmark } from '../components/CommonComponents';
+import { TikNpPlayLogo, TikNpWordmark } from '../components/CommonComponents';
 
 type AuthFormMode = 'signIn' | 'signUp' | 'forgot' | 'reset' | 'verify';
 
@@ -44,7 +44,7 @@ export const SplashGateScreen: React.FC<{ onDone: (route: AppRoute) => void }> =
       <div className="absolute inset-0 bg-gradient-to-b from-[#1a0d30]/75 via-[#090612]/80 to-[#090612]" />
       <div className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full bg-[#F23868]/25 blur-3xl" />
 
-      <div className="relative z-10 flex flex-col items-center">
+      <div className="relative z-[var(--z-stage)] flex flex-col items-center">
         <div className="mb-5 drop-shadow-[0_0_28px_rgba(242,56,104,0.65)] animate-pulse">
           <TikNpPlayLogo size={88} />
         </div>
@@ -63,9 +63,9 @@ export const SplashGateScreen: React.FC<{ onDone: (route: AppRoute) => void }> =
 
 export const AuthScreen: React.FC<{
   onAuthenticated: () => void;
-  onOpenBackendCenter: () => void;
+  onOpenBackendCenter?: () => void;
   onOpenOnboarding?: () => void;
-}> = ({ onAuthenticated, onOpenBackendCenter, onOpenOnboarding }) => {
+}> = ({ onAuthenticated, onOpenOnboarding }) => {
   const {
     authUiState,
     clearAuthNotice,
@@ -128,10 +128,7 @@ export const AuthScreen: React.FC<{
       <div className="pointer-events-none absolute -top-28 -left-28 w-80 h-80 rounded-full bg-[#F23868]/20 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-28 -right-28 w-80 h-80 rounded-full bg-[#9B5DE5]/20 blur-3xl" />
 
-      <div className="w-full max-w-md mx-auto relative z-10 space-y-5">
-        <div className="flex items-center justify-end">
-          <BackendHealthBadge onClick={onOpenBackendCenter} />
-        </div>
+      <div className="w-full max-w-md mx-auto relative z-[var(--z-stage)] space-y-5">
 
         <div className="flex flex-col items-center text-center space-y-2 pb-1">
           <TikNpPlayLogo size={64} />
@@ -173,9 +170,10 @@ export const AuthScreen: React.FC<{
             <button
               type="button"
               onClick={() => switchMode('signIn')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              aria-label={t.authBackToSignIn}
+              className="w-10 h-10 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              <ArrowLeft size={14} /> {t.authBackToSignIn}
+              <ArrowLeft size={16} />
             </button>
           )}
 
@@ -439,7 +437,7 @@ export const AuthScreen: React.FC<{
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/70 p-4"
+            className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/70 p-4"
             onClick={() => setShowLegalModal(false)}
           >
             <div

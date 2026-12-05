@@ -51,13 +51,13 @@ import { giftAnimationEngine } from '../engine/GiftAnimationEngine';
 import { formatT, translateCategory, translateRarity, useTikNpI18n } from '../i18n/translations';
 import { formatBikramSambatDate } from '../utils/nepaliCalendar';
 import { giftScheduler } from '../services/giftScheduler';
+import { DailyGiftQuotaBanner } from '../components/AutonomousGiftHistory';
+import { FestivalsCalendar } from '../components/FestivalsCalendar';
 import {
-  AutonomousGiftHistory,
-  DailyGiftQuotaBanner,
-} from '../components/AutonomousGiftHistory';
-import { BatchGiftingPanel } from '../components/BatchGiftingPanel';
-import { SmartSchedulingPanel } from '../components/SmartSchedulingPanel';
-import { AutonomousGiftAnalyticsD3 } from '../components/AutonomousGiftAnalyticsD3';
+  FESTIVE_GIFT_BUNDLES,
+  festivalGiftEngine,
+} from '../engine/FestivalGiftEngine';
+import { festivalRitualEngine } from '../engine/FestivalRitualEngine';
 
 const CreatorPackagePickerModal: React.FC<{
   open: boolean;
@@ -104,7 +104,7 @@ const CreatorPackagePickerModal: React.FC<{
 
   const pickerModalNode = (
     <div
-      className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal-base)] flex items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -233,10 +233,8 @@ export const WalletScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ onBack, onNavigate }) => {
   const { state, preferences, toggleHideBalance, sendGiftPackage } = useTikNp();
-  const { t, locale } = useTikNpI18n();
-  const [walletTab, setWalletTab] = useState<
-    'overview' | 'smart_scheduling' | 'auto_analytics' | 'gift_history'
-  >('overview');
+  const { t } = useTikNpI18n();
+  const [walletTab, setWalletTab] = useState<'overview' | 'gift_history'>('overview');
   const [giftDirFilter, setGiftDirFilter] = useState<'all' | 'sent' | 'received'>('all');
   const [txFilter, setTxFilter] = useState<'all' | 'credit' | 'debit'>('all');
   const [txStatusFilter, setTxStatusFilter] = useState<'all' | 'completed' | 'pending' | 'failed'>('all');
@@ -502,7 +500,6 @@ export const WalletScreen: React.FC<{
         onBack={onBack}
         title={t.walletTitle}
         subtitle={t.walletSubtitle}
-        metaText={formatBikramSambatDate(locale)}
         actions={
           <TikNpButton
             size="sm"
@@ -516,41 +513,23 @@ export const WalletScreen: React.FC<{
         }
       />
 
-      {/* Wallet Section Tabs: Overview | Smart Scheduling | Autonomous Gift Analytics | Gift History */}
+      {/* Wallet Section Tabs: Overview | Gift History */}
       <TikNpTabs
         activeId={walletTab}
         onChange={setWalletTab}
         tabs={[
           { id: 'overview', label: t.walletTabOverview, icon: <Wallet size={14} /> },
           {
-            id: 'smart_scheduling',
-            label: t.catalogTabSmartScheduling,
-            icon: <Calendar size={14} />,
-          },
-          {
-            id: 'auto_analytics',
-            label: t.walletTabAutoAnalytics,
-            icon: <BarChart3 size={14} />,
-          },
-          {
             id: 'gift_history',
             label: t.walletTabGiftHistory,
             icon: <Gift size={14} />,
-            count: state.giftHistory.length + state.autonomousGiftLogs.length,
+            count: state.giftHistory.length,
           },
         ]}
       />
 
-      {walletTab === 'smart_scheduling' ? (
-        <SmartSchedulingPanel />
-      ) : walletTab === 'auto_analytics' ? (
-        <AutonomousGiftAnalyticsD3
-          onOpenSmartScheduling={() => setWalletTab('smart_scheduling')}
-        />
-      ) : walletTab === 'gift_history' ? (
+      {walletTab === 'gift_history' ? (
         <section className="space-y-5">
-          {/* Autonomous Gift History (Chronological Dispatched & Received + Pending/Processed Status) */}
-          <AutonomousGiftHistory onNavigate={onNavigate} />
 
           {/* Gift History Header & Summary Cards */}
           <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-4">
@@ -764,7 +743,7 @@ export const WalletScreen: React.FC<{
       <div className="relative rounded-3xl overflow-hidden border border-[#F23868]/30 bg-gradient-to-b from-[#1E1338] via-[#140F24] to-[#0E091A] p-6 text-white shadow-2xl space-y-5 card-3d scene-3d">
         <div className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-[#F23868]/20 blur-3xl" />
 
-        <div className="relative z-10 flex flex-col items-center text-center space-y-2">
+        <div className="relative z-[var(--z-stage)] flex flex-col items-center text-center space-y-2">
           <div className="flex items-center gap-3">
             <Coin3DBadge size={44} spin />
             <div className="text-left">
@@ -790,7 +769,7 @@ export const WalletScreen: React.FC<{
         </div>
 
         {/* 3 Quick Action Cards */}
-        <div className="relative z-10 grid grid-cols-3 gap-2.5 pt-1">
+        <div className="relative z-[var(--z-stage)] grid grid-cols-3 gap-2.5 pt-1">
           <button
             type="button"
             onClick={() => {
@@ -824,35 +803,6 @@ export const WalletScreen: React.FC<{
       <DailyGiftQuotaBanner
         onOpenNotifications={() => onNavigate({ name: 'Notifications' })}
       />
-
-      {/* Quick Launcher to Autonomous Gift History */}
-      <button
-        type="button"
-        onClick={() => setWalletTab('gift_history')}
-        className="w-full p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#9B5DE5]/60 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors card-3d"
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-[#9B5DE5]/15 text-[#9B5DE5] flex items-center justify-center shrink-0">
-            <Sparkles size={18} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-[var(--text-primary)] truncate">
-              {t.autoGiftHistoryTitle}
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)] truncate">
-              {state.autonomousGiftRules.filter((r) => r.status === 'active').length}{' '}
-              {t.autoGiftStatusPending} • {state.autonomousGiftLogs.length}{' '}
-              {t.autoGiftStatusProcessed}
-            </div>
-          </div>
-        </div>
-        <span className="text-xs font-bold text-[#9B5DE5] shrink-0">
-          {t.walletSeeAll} &gt;
-        </span>
-      </button>
-
-      {/* Batch Gifting Visual Summary & Multi-Creator Scheduler */}
-      <BatchGiftingPanel onOpenGiftHistory={() => setWalletTab('gift_history')} />
 
       {/* Gift Catalog Tiered Preview */}
       <section className="space-y-3">
@@ -1450,10 +1400,10 @@ export const WalletScreen: React.FC<{
                   key={f.id}
                   type="button"
                   onClick={() => setTxFilter(f.id)}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
                     txFilter === f.id
                       ? 'bg-[var(--accent)] text-white'
-                      : 'text-[var(--text-secondary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {f.label}
@@ -1461,7 +1411,7 @@ export const WalletScreen: React.FC<{
               ))}
             </div>
 
-            <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+            <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-x-auto no-scrollbar">
               {[
                 { id: 'all' as const, label: t.walletFilterAll },
                 { id: 'completed' as const, label: t.walletFilterCompleted },
@@ -1472,10 +1422,10 @@ export const WalletScreen: React.FC<{
                   key={st.id}
                   type="button"
                   onClick={() => setTxStatusFilter(st.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                  className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
                     txStatusFilter === st.id
                       ? 'bg-[#25F4EE] text-[#0B0C10]'
-                      : 'text-[var(--text-secondary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   {st.label}
@@ -1585,7 +1535,7 @@ export const WalletScreen: React.FC<{
 
 export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { preferences, isProcessingPayment, purchaseCoins } = useTikNp();
-  const { t, locale } = useTikNpI18n();
+  const { t } = useTikNpI18n();
   const [selectedPkg, setSelectedPkg] = useState<CoinPackage>(COIN_PACKAGES[1]);
   const [provider, setProvider] = useState<PaymentProvider>(PaymentProvider.KHALTI);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -1603,7 +1553,6 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         onBack={onBack}
         title={t.rechargeTitle}
         subtitle={`${t.walletBalancePrefix} ${preferences.coinBalance.toLocaleString()} ${t.coins}`}
-        metaText={formatBikramSambatDate(locale)}
       />
 
       {/* Top Gradient Promo Banner matching Reference Recharge Coins */}
@@ -1718,7 +1667,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         (() => {
           const checkoutModal = (
             <div
-              className="fixed inset-0 z-[85] flex items-center justify-center bg-black/65 p-4"
+              className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/65 p-4"
               onClick={() => !isProcessingPayment && setConfirmOpen(false)}
             >
               <div
@@ -1786,14 +1735,23 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
     sendGift,
     sendGiftPackage,
     armFestivalAutoGift,
+    scheduleFestiveBundleStaggered,
     simulateFestivalDateDispatch,
   } = useTikNp();
   const { t, locale, isNe } = useTikNpI18n();
-  const [tab, setTab] = useState<'catalog' | 'packages' | 'smart_scheduling' | 'history'>('catalog');
+  const [tab, setTab] = useState<'catalog' | 'festivals' | 'packages' | 'history'>('catalog');
   const [tierFilter, setTierFilter] = useState<'all' | 'short_feed' | 'live_premium'>('all');
   const [categoryFilter, setCategoryFilter] = useState<'All' | GiftCategory>('All');
   const [genderFilter, setGenderFilter] = useState<'all' | 'female' | 'male'>('all');
   const [rarityFilter, setRarityFilter] = useState<'All' | GiftRarity>('All');
+  const [festivalSpecialsOnly, setFestivalSpecialsOnly] = useState(false);
+  const [selectedBundleId, setSelectedBundleId] = useState<string>(
+    FESTIVE_GIFT_BUNDLES[0]?.id ?? 'bundle_dashain_blessings'
+  );
+  const [bundleCreatorId, setBundleCreatorId] = useState<string>(() => {
+    const eligible = state.creators.find((c) => !c.isBlocked && c.isFollowing) ?? state.creators[0];
+    return eligible?.id ?? '';
+  });
   const [historyFilter, setHistoryFilter] = useState<'received' | 'sent' | 'all'>('received');
   const [previewFestivalId, setPreviewFestivalId] = useState<string | null>(null);
   const [pickerGift, setPickerGift] = useState<GiftItem | null>(null);
@@ -1807,6 +1765,29 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
         previewFestivalId ? { festivalIdOverride: previewFestivalId } : undefined
       ),
     [previewFestivalId]
+  );
+
+  const festivalSpecialsList = useMemo(
+    () => festivalGiftEngine.getFestivalSpecialGifts(new Date()),
+    []
+  );
+  const festivalSpecialGiftIds = useMemo(
+    () => new Set(festivalSpecialsList.map((entry) => entry.gift.id)),
+    [festivalSpecialsList]
+  );
+
+  const eligibleCreators = useMemo(
+    () => state.creators.filter((c) => !c.isBlocked),
+    [state.creators]
+  );
+  const selectedBundleCreator = useMemo(
+    () =>
+      eligibleCreators.find((c) => c.id === bundleCreatorId) ?? eligibleCreators[0],
+    [bundleCreatorId, eligibleCreators]
+  );
+  const selectedBundleSchedule = useMemo(
+    () => festivalGiftEngine.computeStaggeredBundleSchedule(selectedBundleId, new Date()),
+    [selectedBundleId]
   );
 
   const isActiveFestivalArmed = useMemo(
@@ -1827,6 +1808,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
 
   const filteredGifts = useMemo(() => {
     return GIFT_CATALOG.filter((g) => {
+      if (festivalSpecialsOnly && !festivalSpecialGiftIds.has(g.id)) return false;
       if (tierFilter !== 'all' && g.tier !== tierFilter) return false;
       if (categoryFilter !== 'All' && g.category !== categoryFilter) return false;
       if (genderFilter !== 'all' && g.recommendedFor !== genderFilter && g.recommendedFor !== 'all') {
@@ -1835,7 +1817,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
       if (rarityFilter !== 'All' && g.rarity !== rarityFilter) return false;
       return true;
     });
-  }, [tierFilter, categoryFilter, genderFilter, rarityFilter]);
+  }, [festivalSpecialsOnly, festivalSpecialGiftIds, tierFilter, categoryFilter, genderFilter, rarityFilter]);
 
   const filteredPackages = useMemo(() => {
     if (genderFilter === 'all') return EXPENSE_GIFT_PACKAGES;
@@ -1854,10 +1836,10 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
         title={
           tab === 'catalog'
             ? t.catalogTitle
-            : tab === 'packages'
-              ? t.catalogTabPackages
-              : tab === 'smart_scheduling'
-                ? t.catalogTabSmartScheduling
+            : tab === 'festivals'
+              ? t.catalogTabFestivals
+              : tab === 'packages'
+                ? t.catalogTabPackages
                 : t.catalogTabHistory
         }
         subtitle={`${t.walletBalancePrefix} ${preferences.coinBalance.toLocaleString()} ${t.coins}`}
@@ -1867,15 +1849,22 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             onChange={setTab}
             tabs={[
               { id: 'catalog', label: t.catalogTabGifts },
+              { id: 'festivals', label: t.catalogTabFestivals, icon: <Calendar size={13} /> },
               { id: 'packages', label: t.catalogTabPackages },
-              { id: 'smart_scheduling', label: t.catalogTabSmartScheduling },
               { id: 'history', label: t.catalogTabHistory },
             ]}
           />
         }
       />
 
-      {tab === 'catalog' ? (
+      {tab === 'festivals' ? (
+        <FestivalsCalendar
+          onScheduleBundle={(bundleId) => {
+            setSelectedBundleId(bundleId);
+            setTab('packages');
+          }}
+        />
+      ) : tab === 'catalog' ? (
         <>
           <DailyGiftQuotaBanner compact />
 
@@ -1897,7 +1886,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     className="shrink-0"
                   />
                   <h2 className="font-display text-sm sm:text-base font-extrabold text-[var(--text-primary)]">
-                    {t.catalogSeasonalTitle}
+                    {t.catalogFestivalSpecialsTitle}
                   </h2>
                   <span
                     className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border"
@@ -2049,12 +2038,13 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         <button
                           type="button"
                           onClick={() => {
-                            giftScheduler.triggerFestiveGiftPreview({
+                            festivalGiftEngine.triggerFestivalGiftAnimationAndSound({
+                              festival: seasonalCollection.activeFestival,
                               gift: g,
-                              event: seasonalCollection.activeFestival,
                               senderUsername: preferences.myUsername,
                               recipientName: preferences.myDisplayName,
                               recipientUsername: preferences.myUsername,
+                              soundEnabled: preferences.soundEffectsEnabled,
                             });
                           }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-secondary)] border border-[#FFD166]/45 text-[#FFD166] text-[11px] font-bold hover:bg-[#FFD166]/15 cursor-pointer"
@@ -2091,6 +2081,30 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 );
               })}
             </div>
+
+            <div className="pt-2 border-t border-[var(--border-color)]/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="text-[var(--text-secondary)]">
+                {t.catalogFestivalSpecialsSub}
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setTab('festivals')}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-[11px] font-bold text-[#25F4EE] cursor-pointer"
+                >
+                  <Calendar size={12} />
+                  <span>{t.catalogTabFestivals}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTab('packages')}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-xl bg-[var(--bg-primary)] border border-[#FFD166]/45 hover:bg-[#FFD166]/10 text-[11px] font-bold text-[#FFD166] cursor-pointer"
+                >
+                  <Sparkles size={12} />
+                  <span>{t.catalogFestiveBundlesTitle}</span>
+                </button>
+              </div>
+            </div>
           </section>
 
           {/* Short Feed Small vs LIVE Premium Tier Selector */}
@@ -2115,8 +2129,23 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             ))}
           </div>
 
-          {/* Gifted Category Filter Chips */}
+          {/* Gifted Category Filter Chips + Festival Specials Filter */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+            <button
+              type="button"
+              onClick={() => setFestivalSpecialsOnly((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                festivalSpecialsOnly
+                  ? 'bg-gradient-to-r from-[#F23868] to-[#FFD166] text-[#090612] border-transparent'
+                  : 'bg-[var(--bg-secondary)] border-[#FFD166]/45 text-[#FFD166] hover:bg-[#FFD166]/10'
+              }`}
+            >
+              <Sparkles size={12} />
+              <span>{t.catalogFestivalSpecialsFilter}</span>
+              <span className="font-mono-num tabular-nums opacity-85">
+                ({festivalSpecialGiftIds.size})
+              </span>
+            </button>
             {(['All', ...GIFT_CATEGORIES] as const).map((cat) => (
               <button
                 key={cat}
@@ -2296,7 +2325,174 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           </div>
         </>
       ) : tab === 'packages' ? (
-        <div className="space-y-4">
+        <div className="space-y-5">
+          {/* Staggered Festive Gifting Bundles (Festival Packs) */}
+          <section className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#FFD166]">
+                  <Sparkles size={14} />
+                  <span>{t.catalogFestiveBundlesTitle}</span>
+                </div>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  {t.catalogFestiveBundlesSub}
+                </p>
+              </div>
+              {selectedBundleSchedule && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    festivalRitualEngine.triggerDeliverySoundscape(
+                      selectedBundleSchedule.festival.id,
+                      preferences.soundEffectsEnabled
+                    );
+                    festivalGiftEngine.triggerFestivalGiftAnimationAndSound({
+                      festival: selectedBundleSchedule.festival,
+                      gift: selectedBundleSchedule.items[0]?.gift,
+                      senderUsername: preferences.myUsername,
+                      recipientName:
+                        selectedBundleCreator?.displayName ?? preferences.myDisplayName,
+                      recipientUsername:
+                        selectedBundleCreator?.username ?? preferences.myUsername,
+                      soundEnabled: preferences.soundEffectsEnabled,
+                    });
+                  }}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--bg-primary)] border border-[#FFD166]/45 text-xs font-bold text-[#FFD166] cursor-pointer"
+                >
+                  <Play size={12} fill="currentColor" />
+                  <span>{t.catalogPackPreviewSoundBtn}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Bundle Selector Chips */}
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              {FESTIVE_GIFT_BUNDLES.map((b) => {
+                const active = b.id === selectedBundleId;
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => setSelectedBundleId(b.id)}
+                    className={`inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 rounded-2xl border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      active
+                        ? 'text-white border-transparent'
+                        : 'bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            background: `linear-gradient(135deg, ${b.accentHex}, #9B5DE5)`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <span>{isNe ? b.nameNe : b.nameEn}</span>
+                    <span className="font-mono-num tabular-nums text-[11px] opacity-85">
+                      {b.steps.length}d
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedBundleSchedule && (
+              <div className="space-y-3.5 pt-1">
+                <div className="text-xs text-[var(--text-secondary)]">
+                  {isNe
+                    ? selectedBundleSchedule.bundle.taglineNe
+                    : selectedBundleSchedule.bundle.taglineEn}
+                </div>
+
+                {/* Staggered Multi-Day Timeline Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  {selectedBundleSchedule.items.map((step) => (
+                    <div
+                      key={`${selectedBundleSchedule.bundle.id}-${step.stepIndex}`}
+                      className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span
+                          className="font-extrabold truncate"
+                          style={{ color: selectedBundleSchedule.bundle.accentHex }}
+                        >
+                          {isNe ? step.dayLabelNe : step.dayLabelEn}
+                        </span>
+                        <span className="font-mono-num tabular-nums text-[var(--text-secondary)] shrink-0">
+                          {step.sendTimeLocal}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl shrink-0">{step.gift.emoji}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                            {step.gift.name} ×{step.quantity}
+                          </div>
+                          <div className="text-[10px] font-mono-num tabular-nums text-[var(--text-secondary)] truncate">
+                            {isNe ? step.scheduledBsDateNe : step.scheduledBsDateEn} ·{' '}
+                            {step.scheduledAdDateIso}
+                          </div>
+                        </div>
+                        <span className="font-mono-num tabular-nums text-xs font-extrabold text-[#FFD166] shrink-0">
+                          {step.coinCost} 🪙
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Recipient Selector + Schedule Action */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--border-color)]">
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+                    <span className="text-[11px] font-semibold text-[var(--text-secondary)] whitespace-nowrap shrink-0">
+                      {t.catalogPackRecipientLabel}:
+                    </span>
+                    {eligibleCreators.slice(0, 6).map((c) => {
+                      const active = selectedBundleCreator?.id === c.id;
+                      return (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => setBundleCreatorId(c.id)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                            active
+                              ? 'bg-[#25F4EE]/15 border-[#25F4EE] text-[var(--text-primary)]'
+                              : 'bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-secondary)]'
+                          }`}
+                        >
+                          <CreatorAvatar displayName={c.displayName} size={18} genreKey={c.genreKey} />
+                          <span>@{c.username}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <span className="text-xs font-mono-num tabular-nums font-bold text-[#FFD166]">
+                      {formatT(t.catalogStaggeredDaysLabel, {
+                        days: selectedBundleSchedule.items.length,
+                        coins: selectedBundleSchedule.totalCoins.toLocaleString(),
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        scheduleFestiveBundleStaggered(
+                          selectedBundleSchedule.bundle.id,
+                          selectedBundleCreator
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer"
+                    >
+                      <Calendar size={13} />
+                      <span>{t.catalogSchedulePackBtn}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+
           <div className="flex items-center gap-2 flex-wrap">
             {[
               { id: 'all' as const, label: t.all },
@@ -2409,8 +2605,6 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             })}
           </div>
         </div>
-      ) : tab === 'smart_scheduling' ? (
-        <SmartSchedulingPanel />
       ) : (
         <div className="space-y-4">
           {/* Received | Sent Tabs matching Reference Gift History */}
@@ -2579,7 +2773,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             const split = computeGiftCoinSplit(detailGift.coinCost);
             return (
               <div
-                className="fixed inset-0 z-[88] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+                className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
                 onClick={() => setDetailGift(null)}
               >
                 <div
@@ -2689,7 +2883,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
 
 export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   const { preferences, showMessage } = useTikNp();
-  const { t, locale } = useTikNpI18n();
+  const { t } = useTikNpI18n();
   const [payoutMethod, setPayoutMethod] = useState<'esewa' | 'khalti' | 'bank'>('esewa');
   const threshold = 2000;
   const pct = Math.min(100, Math.round((preferences.creatorEarnedCoins / threshold) * 100));
@@ -2701,7 +2895,6 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
       <TikNpPageHeader
         onBack={onBack}
         title={t.earningsTitle}
-        metaText={formatBikramSambatDate(locale)}
       />
 
       <TikNpStatusBanner tone="warning" message={t.walletWithdrawPreviewNote} />
@@ -2779,7 +2972,6 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
           <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">
             {t.walletPayoutMethodTitle}
           </h2>
-          <span className="text-[11px] font-semibold text-[#F59E0B]">{t.previewOnlyLabel}</span>
         </div>
         <div className="grid grid-cols-3 gap-2.5">
           {[

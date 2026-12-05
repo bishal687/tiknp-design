@@ -21,7 +21,7 @@ export const TikNpPlayLogo: React.FC<{ size?: number; className?: string }> = ({
       viewBox="0 0 64 64"
       width={size}
       height={size}
-      className="relative z-10 float-3d drop-shadow-[0_8px_18px_rgba(242,56,104,0.68)]"
+      className="relative z-[var(--z-stage)] float-3d drop-shadow-[0_8px_18px_rgba(242,56,104,0.68)]"
       aria-hidden="true"
     >
       <defs>
@@ -460,26 +460,26 @@ export const TikNpVideoPlayer: React.FC<{
             }
             setVideoFailed(true);
           }}
-          className={`relative z-10 w-full h-full object-cover ${getFilterCssClass(filterPreset)}`}
+          className={`relative z-[var(--z-stage)] w-full h-full object-cover ${getFilterCssClass(filterPreset)}`}
         />
       )}
 
       {/* Optional creator text overlay */}
       {textOverlay && (
-        <div className="absolute inset-x-6 top-1/3 z-20 pointer-events-none flex justify-center">
+        <div className="absolute inset-x-6 top-1/3 z-[var(--z-fx)] pointer-events-none flex justify-center">
           <span className="px-4 py-2 rounded-xl bg-black/65 backdrop-blur-sm text-white font-display font-bold text-lg text-center shadow-lg border border-white/15">
             {textOverlay}
           </span>
         </div>
       )}
 
-      {/* Subtle top and bottom scrims for legible controls */}
-      <div className="absolute inset-0 z-15 pointer-events-none bg-gradient-to-b from-black/55 via-transparent to-black/85" />
+      {/* Subtle top and bottom scrims for legible controls without dulling video */}
+      <div className="absolute inset-0 z-[var(--z-scrim)] pointer-events-none bg-gradient-to-b from-black/26 via-transparent to-black/38" />
 
       {/* Center play indicator when paused */}
       {isPaused && (
-        <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
-          <div className="w-16 h-16 rounded-full bg-black/55 backdrop-blur-md flex items-center justify-center border border-white/25 text-white shadow-2xl">
+        <div className="absolute inset-0 z-[var(--z-fx)] flex items-center justify-center pointer-events-none">
+          <div className="w-16 h-16 rounded-full feed-glass-pill flex items-center justify-center text-white shadow-2xl">
             <Play size={30} fill="currentColor" className="ml-0.5" />
           </div>
         </div>
@@ -489,7 +489,7 @@ export const TikNpVideoPlayer: React.FC<{
       {burstHearts.map((heart) => (
         <div
           key={heart.id}
-          className="absolute z-30 pointer-events-none animate-heart-burst text-[#F23868]"
+          className="absolute z-[var(--z-controls)] pointer-events-none animate-heart-burst text-[#F23868]"
           style={{ left: heart.x - 36, top: heart.y - 36 }}
         >
           <Heart size={72} fill="#F23868" />
@@ -497,7 +497,7 @@ export const TikNpVideoPlayer: React.FC<{
       ))}
 
       {/* Mute / Unmute + Optional Speed Controls */}
-      <div className={`absolute ${muteClassName} z-30 flex items-center gap-1.5`}>
+      <div className={`absolute ${muteClassName} z-[var(--z-controls)] flex items-center gap-1.5`}>
         <button
           type="button"
           onClick={(e) => {
@@ -505,10 +505,10 @@ export const TikNpVideoPlayer: React.FC<{
             onToggleMute();
           }}
           aria-label={isMuted ? t.unmuteVideo : t.muteVideo}
-          className="inline-flex items-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-full bg-black/50 backdrop-blur-md border border-white/15 justify-center text-white shadow-lg hover:bg-black/75 active:scale-95 transition-all cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-full feed-glass-pill justify-center text-white feed-text-shadow active:scale-95 transition-all cursor-pointer"
         >
           {isMuted ? (
-            <VolumeX size={15} className="text-white/90" />
+            <VolumeX size={15} className="text-white/95" />
           ) : (
             <Volume2 size={15} className="text-[#25F4EE]" />
           )}
@@ -527,10 +527,10 @@ export const TikNpVideoPlayer: React.FC<{
               onCycleSpeed();
             }}
             aria-label={formatT(t.feedSpeedLabel, { speed: playbackRate })}
-            className={`inline-flex items-center justify-center min-h-[40px] min-w-[40px] px-2.5 rounded-full backdrop-blur-md border text-[11px] font-mono-num font-bold shadow-lg active:scale-95 transition-all cursor-pointer ${
+            className={`inline-flex items-center justify-center min-h-[40px] min-w-[40px] px-2.5 rounded-full text-[11px] font-mono-num font-bold active:scale-95 transition-all cursor-pointer ${
               playbackRate !== 1
-                ? 'bg-[#25F4EE] border-[#25F4EE] text-[#090612]'
-                : 'bg-black/50 border-white/15 text-white hover:bg-black/75'
+                ? 'bg-[#25F4EE] border border-[#25F4EE] text-[#090612] shadow-lg'
+                : 'feed-glass-pill text-white feed-text-shadow'
             }`}
           >
             {playbackRate}x

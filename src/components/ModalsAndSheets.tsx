@@ -50,7 +50,6 @@ import { triggerHaptic, triggerNepaliFolkHaptic } from '../services/tiknpEffects
 import { formatT, translateCategory, useTikNpI18n } from '../i18n/translations';
 import { GiftAnimationStage } from './GiftAnimationStage';
 import {
-  BackendHealthBadge,
   Coin3DBadge,
   CreatorAvatar,
   ThemeSelectorRow,
@@ -63,14 +62,15 @@ const SheetOverlay: React.FC<{
   title: string;
   subtitle?: string;
   footer?: React.ReactNode;
+  zIndexClass?: string;
   children: React.ReactNode;
-}> = ({ open, onClose, title, subtitle, footer, children }) => {
+}> = ({ open, onClose, title, subtitle, footer, zIndexClass = 'z-[var(--z-modal-base)]', children }) => {
   const { t } = useTikNpI18n();
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4"
+      className={`fixed inset-0 ${zIndexClass} flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4`}
       onClick={onClose}
     >
       <div
@@ -982,13 +982,13 @@ export const GiftCelebrationOverlay: React.FC<{
   return createPortal(
     <div
       onClick={onDismiss}
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/25 p-3 sm:p-6 cursor-pointer"
+      className="fixed inset-0 z-[var(--z-modal-top)] flex items-center justify-center bg-black/25 p-3 sm:p-6 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-xs sm:max-w-md lg:max-w-lg max-h-[94dvh] overflow-y-auto no-scrollbar p-2 sm:p-4 text-center text-white gift-pop-3d space-y-2.5 bg-transparent"
       >
-        <div className="relative z-10 flex items-center justify-center gap-1.5 flex-wrap">
+        <div className="relative z-[var(--z-stage)] flex items-center justify-center gap-1.5 flex-wrap">
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/55 border border-[#FFD166]/55 text-[#FFD166] text-[10px] font-extrabold uppercase tracking-wider whitespace-nowrap">
             <Sparkles size={11} />
             {badgeText}
@@ -1028,7 +1028,7 @@ export const GiftCelebrationOverlay: React.FC<{
         {/* Transparent Bespoke Three.js 3D Gift Choreography Stage (One gift animation design at once) */}
         <GiftAnimationStage celebration={celebration} />
 
-        <div className="relative z-10 space-y-1 px-2">
+        <div className="relative z-[var(--z-stage)] space-y-1 px-2">
           <div className="font-display font-extrabold text-sm sm:text-base drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
             {celebration.isPreview
               ? `${celebration.giftEmoji} ${celebration.giftName}`
@@ -1047,7 +1047,7 @@ export const GiftCelebrationOverlay: React.FC<{
         </div>
 
         {/* Double-entry Coin Settlement Banner or Preview Note */}
-        <div className="relative z-10 inline-flex flex-col items-center rounded-2xl bg-black/60 border border-white/15 px-3.5 sm:px-4 py-2 space-y-0.5">
+        <div className="relative z-[var(--z-stage)] inline-flex flex-col items-center rounded-2xl bg-black/60 border border-white/15 px-3.5 sm:px-4 py-2 space-y-0.5">
           {celebration.isPreview ? (
             <div className="text-xs font-semibold text-[#25F4EE]">{t.giftPreviewNote}</div>
           ) : (
@@ -1063,7 +1063,7 @@ export const GiftCelebrationOverlay: React.FC<{
           )}
         </div>
 
-        <div className="relative z-10 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div className="relative z-[var(--z-stage)] flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           {matchedCatalogGift && canSendCombo && (
             <button
               type="button"
@@ -1149,69 +1149,6 @@ export const CreateMenuBottomSheet: React.FC<{
             </div>
           </div>
         </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onNavigate({ name: 'Create', initialMode: 'duet' });
-          }}
-          className="flex items-center gap-3.5 p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#B388FF] text-left card-3d cursor-pointer"
-        >
-          <div className="w-10 h-10 rounded-xl bg-[#B388FF]/20 text-[#B388FF] flex items-center justify-center shrink-0">
-            <Users size={18} />
-          </div>
-          <div>
-            <div className="font-display font-bold text-xs text-[var(--text-primary)]">
-              {t.duetModeLabel}
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-              {t.duetLayoutSplitH} · {t.duetLayoutPip}
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onNavigate({ name: 'Create', initialMode: 'carousel' });
-          }}
-          className="flex items-center gap-3.5 p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[#FFD166] text-left card-3d cursor-pointer"
-        >
-          <div className="w-10 h-10 rounded-xl bg-[#FFD166]/20 text-[#FFD166] flex items-center justify-center shrink-0">
-            <Clapperboard size={18} />
-          </div>
-          <div>
-            <div className="font-display font-bold text-xs text-[var(--text-primary)]">
-              {t.carouselModeLabel}
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-              Multi-photo slideshow + music
-            </div>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onNavigate({ name: 'AiStudio', initialTab: 'auto-edit' });
-          }}
-          className="sm:col-span-2 flex items-center gap-3.5 p-4 rounded-2xl border border-[#25F4EE]/35 bg-gradient-to-r from-[#25F4EE]/10 via-[var(--bg-primary)] to-[#9B5DE5]/15 hover:border-[#25F4EE] text-left card-3d cursor-pointer"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#25F4EE] to-[#9B5DE5] text-[#090612] flex items-center justify-center shrink-0 tilt-badge-3d">
-            <Sparkles size={22} />
-          </div>
-          <div>
-            <div className="font-display font-bold text-sm text-[var(--text-primary)]">
-              {t.aiStudioTitle}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-              {t.aiStudioMenuDesc}
-            </div>
-          </div>
-        </button>
       </div>
     </SheetOverlay>
   );
@@ -1222,23 +1159,17 @@ export const MoreMenuBottomSheet: React.FC<{
   onClose: () => void;
   onNavigate: (route: AppRoute) => void;
 }> = ({ open, onClose, onNavigate }) => {
-  const { preferences, unreadNotificationsCount } = useTikNp();
+  const { preferences } = useTikNp();
   const { t } = useTikNpI18n();
 
-  const shortcuts: { label: string; route: AppRoute; icon: React.ReactNode; badge?: string }[] = [
-    { label: t.discover, route: { name: 'Discover' }, icon: <Compass size={18} /> },
+  const shortcuts: { label: string; route: AppRoute; icon: React.ReactNode }[] = [
     { label: t.quickLiveRooms, route: { name: 'LiveDiscovery' }, icon: <Radio size={18} className="text-[#F23868]" /> },
     { label: t.aiStudioNavLabel, route: { name: 'AiStudio' }, icon: <Sparkles size={18} className="text-[#25F4EE]" /> },
-    { label: t.quickNotifications, route: { name: 'Notifications' }, icon: <Bell size={18} />, badge: unreadNotificationsCount > 0 ? String(unreadNotificationsCount) : undefined },
     { label: t.quickCoinWallet, route: { name: 'Wallet' }, icon: <Wallet size={18} className="text-[#FFD166]" /> },
     { label: t.quickGiftCatalog, route: { name: 'GiftCatalog' }, icon: <Gift size={18} className="text-[#9B5DE5]" /> },
     { label: t.quickCreatorStudio, route: { name: 'Studio' }, icon: <Clapperboard size={18} className="text-[#25F4EE]" /> },
     { label: t.quickEarnings, route: { name: 'Earnings' }, icon: <TrendingUp size={18} className="text-[#22C55E]" /> },
-    { label: t.marketplaceTitle, route: { name: 'CreatorMarketplace' }, icon: <Award size={18} className="text-[#FF8FAB]" /> },
-    { label: t.wellbeingTitle, route: { name: 'DigitalWellbeing' }, icon: <ShieldCheck size={18} className="text-[#22C55E]" /> },
-    { label: t.creatorCareTitle, route: { name: 'CreatorSafety' }, icon: <Flag size={18} className="text-[#F59E0B]" /> },
     { label: t.settings, route: { name: 'Settings' }, icon: <Settings size={18} /> },
-    { label: t.backend, route: { name: 'BackendCenter' }, icon: <Activity size={18} /> },
   ];
 
   return (
@@ -1256,12 +1187,6 @@ export const MoreMenuBottomSheet: React.FC<{
               {preferences.hideBalance ? '••••••' : `${preferences.coinBalance.toLocaleString()} ${t.coins}`}
             </span>
           </div>
-          <BackendHealthBadge
-            onClick={() => {
-              onClose();
-              onNavigate({ name: 'BackendCenter' });
-            }}
-          />
         </div>
 
         <div className="space-y-2">
@@ -1282,11 +1207,6 @@ export const MoreMenuBottomSheet: React.FC<{
               }}
               className="relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--accent)] card-3d cursor-pointer"
             >
-              {item.badge && (
-                <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-[#F23868] text-white text-[10px] font-bold">
-                  {item.badge}
-                </span>
-              )}
               <div className="text-[var(--text-primary)]">{item.icon}</div>
               <span className="text-xs font-medium text-[var(--text-primary)] truncate w-full text-center">
                 {item.label}
@@ -1374,6 +1294,7 @@ export const ReportBottomSheet: React.FC<{
       onClose={onClose}
       title={t.reportTitle}
       subtitle={formatT(t.reportTarget, { label: targetLabel })}
+      zIndexClass="z-[var(--z-modal-elevated)]"
     >
       <div className="p-5 space-y-4">
         <div className="space-y-2">

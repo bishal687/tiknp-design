@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
+  ArrowLeft,
   Camera,
   Check,
   Clock,
@@ -88,7 +89,6 @@ const CREATOR_TEMPLATES = [
   { id: 'tpl4', titleKey: 'createTpl4' as const, genre: 'travel', filter: 'Original', soundId: 'm3', text: 'Upper Mustang' },
 ];
 
-const COVER_FRAME_LOOKS = ['Natural Frame', 'Bold Title', 'Neon Frame', 'Minimal Tag'] as const;
 
 export const CreateScreen: React.FC<{
   initialSoundId?: string;
@@ -166,7 +166,6 @@ export const CreateScreen: React.FC<{
   const [previewProgressPct, setPreviewProgressPct] = useState(0);
   const [aspectRatio, setAspectRatio] = useState<'9:16' | '1:1' | '16:9'>('9:16');
   const [compareOriginal, setCompareOriginal] = useState(false);
-  const [coverFrameLook, setCoverFrameLook] = useState<string>(COVER_FRAME_LOOKS[0]);
 
   // Duet & Remix state
   const [duetLayout, setDuetLayout] = useState<DuetLayoutMode>('split-h');
@@ -1027,7 +1026,7 @@ export const CreateScreen: React.FC<{
 
             {/* Live Text Overlay Preview */}
             {textOverlay && (
-              <div className="absolute inset-x-6 top-1/3 z-10 flex justify-center pointer-events-none">
+              <div className="absolute inset-x-6 top-1/3 z-[var(--z-stage)] flex justify-center pointer-events-none">
                 <span className="px-4 py-2 rounded-xl bg-black/65 text-white font-display font-bold text-lg text-center border border-white/20">
                   {textOverlay}
                 </span>
@@ -1036,7 +1035,7 @@ export const CreateScreen: React.FC<{
 
             {/* Countdown Overlay */}
             {countdown !== null && (
-              <div className="absolute inset-0 z-40 bg-black/55 flex items-center justify-center">
+              <div className="absolute inset-0 z-[var(--z-drawer)] bg-black/55 flex items-center justify-center">
                 <span className="font-display text-8xl font-extrabold text-white animate-ping">
                   {countdown}
                 </span>
@@ -1044,7 +1043,7 @@ export const CreateScreen: React.FC<{
             )}
 
             {/* Top Bar */}
-            <div className="absolute top-0 inset-x-0 z-30 flex items-center justify-between gap-2 px-4 pt-[max(14px,env(safe-area-inset-top))]">
+            <div className="absolute top-0 inset-x-0 z-[var(--z-controls)] flex items-center justify-between gap-2 px-4 pt-[max(14px,env(safe-area-inset-top))]">
               <button
                 type="button"
                 onClick={() => {
@@ -1054,7 +1053,7 @@ export const CreateScreen: React.FC<{
                   onNavigate({ name: 'Home' });
                 }}
                 aria-label={t.createCloseCamAria}
-                className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/75 cursor-pointer shrink-0"
+                className="w-10 h-10 rounded-full feed-glass-pill text-white flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X size={20} />
               </button>
@@ -1062,7 +1061,7 @@ export const CreateScreen: React.FC<{
               <button
                 type="button"
                 onClick={() => setActiveDrawer(activeDrawer === 'sound' ? 'none' : 'sound')}
-                className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white text-xs font-bold hover:border-[#25F4EE] transition-colors cursor-pointer max-w-[185px]"
+                className="inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-full feed-glass-pill text-white text-xs font-bold hover:border-[#25F4EE] transition-colors cursor-pointer max-w-[185px]"
               >
                 <Music
                   size={14}
@@ -1085,7 +1084,7 @@ export const CreateScreen: React.FC<{
             </div>
 
             {/* Camera & Mic Permission Banner / Mode Config / Recording Timer */}
-            <div className="absolute top-[64px] inset-x-3 z-25 flex flex-col gap-2 pointer-events-none">
+            <div className="absolute top-[64px] inset-x-3 z-[var(--z-fx-top)] flex flex-col gap-2 pointer-events-none">
               {/* Creation Mode Switcher: Short | Duet | Carousel | Story */}
               <div className="pointer-events-auto flex items-center gap-1 overflow-x-auto no-scrollbar pr-12">
                 {(
@@ -1105,7 +1104,7 @@ export const CreateScreen: React.FC<{
                     className={`min-h-[30px] px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer border ${
                       creationMode === modeOpt.id
                         ? 'bg-[#25F4EE] border-[#25F4EE] text-[#090612]'
-                        : 'bg-black/60 border-white/20 text-white/85'
+                        : 'feed-glass-pill text-white/90'
                     }`}
                   >
                     {modeOpt.icon}
@@ -1287,16 +1286,16 @@ export const CreateScreen: React.FC<{
             </div>
 
             {/* Right Floating Tool Rail (Cam/Flip, Mic, Speed, Filters, Timer, Grid, Text, My Videos) */}
-            <div className="absolute right-3 top-20 z-30 flex flex-col items-center gap-2.5 text-white max-h-[calc(100%-265px)] overflow-y-auto no-scrollbar py-1">
+            <div className="absolute right-3 top-20 z-[var(--z-controls)] flex flex-col items-center gap-2.5 text-white max-h-[calc(100%-265px)] overflow-y-auto no-scrollbar py-1">
               <button
                 type="button"
                 onClick={() => (cameraActive ? flipCamera() : startCamera())}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
                   {cameraActive ? <SwitchCamera size={18} className="text-[#25F4EE]" /> : <Camera size={18} />}
                 </span>
-                <span className="text-[10px] font-semibold drop-shadow">
+                <span className="text-[10px] font-semibold feed-text-shadow">
                   {cameraActive ? t.permFlipCam : t.createToolCam}
                 </span>
               </button>
@@ -1307,10 +1306,10 @@ export const CreateScreen: React.FC<{
                   onClick={() => setMirrored((m) => !m)}
                   className="flex flex-col items-center gap-0.5 cursor-pointer group"
                 >
-                  <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                  <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
                     <FlipHorizontal2 size={17} className={mirrored ? 'text-[#25F4EE]' : ''} />
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">{t.createToolFlip}</span>
+                  <span className="text-[10px] font-semibold feed-text-shadow">{t.createToolFlip}</span>
                 </button>
               )}
 
@@ -1319,14 +1318,14 @@ export const CreateScreen: React.FC<{
                 onClick={toggleMicMute}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
                   {micMuted || !hasAudioTrack ? (
-                    <MicOff size={17} className={micMuted ? 'text-[#EF4444]' : 'text-white/80'} />
+                    <MicOff size={17} className={micMuted ? 'text-[#EF4444]' : 'text-white/85'} />
                   ) : (
                     <Mic size={17} className="text-[#25F4EE]" />
                   )}
                 </span>
-                <span className="text-[10px] font-semibold drop-shadow">
+                <span className="text-[10px] font-semibold feed-text-shadow">
                   {micMuted ? t.permMicMuted : t.permMicOn}
                 </span>
               </button>
@@ -1336,10 +1335,10 @@ export const CreateScreen: React.FC<{
                 onClick={cycleSpeed}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
                   <Gauge size={17} className={speed !== 1 ? 'text-[#25F4EE]' : ''} />
                 </span>
-                <span className="text-[10px] font-semibold font-mono-num drop-shadow">{speed}x</span>
+                <span className="text-[10px] font-semibold font-mono-num feed-text-shadow">{speed}x</span>
               </button>
 
               <button
@@ -1347,10 +1346,10 @@ export const CreateScreen: React.FC<{
                 onClick={() => setActiveDrawer(activeDrawer === 'filters' ? 'none' : 'filters')}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
                   <Wand2 size={17} className={filterPreset !== 'Original' ? 'text-[#FFD166]' : ''} />
                 </span>
-                <span className="text-[10px] font-semibold drop-shadow">
+                <span className="text-[10px] font-semibold feed-text-shadow">
                   {t.createToolFilters}
                 </span>
               </button>
@@ -1360,10 +1359,10 @@ export const CreateScreen: React.FC<{
                 onClick={cycleTimer}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
                   <Timer size={17} className={timerSec > 0 ? 'text-[#F23868]' : ''} />
                 </span>
-                <span className="text-[10px] font-semibold font-mono-num drop-shadow">
+                <span className="text-[10px] font-semibold font-mono-num feed-text-shadow">
                   {timerSec === 0 ? t.createToolTimer : `${timerSec}s`}
                 </span>
               </button>
@@ -1373,10 +1372,10 @@ export const CreateScreen: React.FC<{
                 onClick={() => setShowGrid((g) => !g)}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
                   <Grid size={17} className={showGrid ? 'text-[#25F4EE]' : ''} />
                 </span>
-                <span className="text-[10px] font-semibold drop-shadow">
+                <span className="text-[10px] font-semibold feed-text-shadow">
                   {t.createToolGrid}
                 </span>
               </button>
@@ -1386,10 +1385,10 @@ export const CreateScreen: React.FC<{
                 onClick={() => setActiveDrawer(activeDrawer === 'text' ? 'none' : 'text')}
                 className="flex flex-col items-center gap-0.5 cursor-pointer group"
               >
-                <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center group-hover:bg-black/75">
+                <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
                   <Type size={17} className={textOverlay ? 'text-[#FFD166]' : ''} />
                 </span>
-                <span className="text-[10px] font-semibold drop-shadow">
+                <span className="text-[10px] font-semibold feed-text-shadow">
                   {t.createToolText}
                 </span>
               </button>
@@ -1400,10 +1399,10 @@ export const CreateScreen: React.FC<{
                   onClick={() => setActiveDrawer(activeDrawer === 'myVideos' ? 'none' : 'myVideos')}
                   className="flex flex-col items-center gap-0.5 cursor-pointer group"
                 >
-                  <span className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-[#25F4EE]/40 flex items-center justify-center group-hover:bg-black/75">
+                  <span className="w-10 h-10 rounded-full feed-glass-pill border-[#25F4EE]/45 flex items-center justify-center">
                     <Film size={17} className="text-[#25F4EE]" />
                   </span>
-                  <span className="text-[10px] font-semibold drop-shadow">
+                  <span className="text-[10px] font-semibold feed-text-shadow">
                     {t.editVideoBtn}
                   </span>
                 </button>
@@ -1412,7 +1411,7 @@ export const CreateScreen: React.FC<{
 
             {/* Template Overlay Grid when Template tab selected */}
             {captureTab === 'template' && (
-              <div className="absolute inset-x-4 top-20 bottom-44 z-20 rounded-2xl bg-black/80 backdrop-blur-md border border-white/15 p-4 flex flex-col justify-between overflow-y-auto">
+              <div className="absolute inset-x-4 top-20 bottom-44 z-[var(--z-fx)] rounded-2xl bg-black/80 backdrop-blur-md border border-white/15 p-4 flex flex-col justify-between overflow-y-auto">
                 <div>
                   <h3 className="font-display font-bold text-sm text-white">
                     {t.createQuickTemplatesTitle}
@@ -1453,7 +1452,7 @@ export const CreateScreen: React.FC<{
 
             {/* Quick Inline Drawers (Sound / Filters / Text / My Videos) */}
             {activeDrawer !== 'none' && (
-              <div className="absolute inset-x-3 bottom-44 z-40 rounded-2xl bg-[#14141C]/95 backdrop-blur-md border border-white/15 p-3.5 text-white space-y-2.5 shadow-2xl">
+              <div className="absolute inset-x-3 bottom-44 z-[var(--z-drawer)] rounded-2xl bg-[#14141C]/95 backdrop-blur-md border border-white/15 p-3.5 text-white space-y-2.5 shadow-2xl">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold">
                     {activeDrawer === 'sound' && t.createSelectSound}
@@ -1573,7 +1572,7 @@ export const CreateScreen: React.FC<{
             )}
 
             {/* Bottom Capture Deck */}
-            <div className="absolute bottom-0 inset-x-0 z-30 pb-[max(18px,env(safe-area-inset-bottom))] pt-4 px-5 flex flex-col items-center gap-3 text-white">
+            <div className="absolute bottom-0 inset-x-0 z-[var(--z-controls)] pb-[max(18px,env(safe-area-inset-bottom))] pt-4 px-5 flex flex-col items-center gap-3 text-white">
               {/* Duration Selector */}
               <div className="flex items-center gap-3 text-xs font-bold">
                 {([60, 30, 15] as const).map((d) => (
@@ -1756,9 +1755,10 @@ export const CreateScreen: React.FC<{
                     setIsSoundPreviewing(false);
                     setStep(1);
                   }}
-                  className="min-h-[40px] px-4 py-2 rounded-full glass-3d bg-white/10 border border-white/15 text-xs font-bold cursor-pointer btn-3d"
+                  aria-label={t.back}
+                  className="w-10 h-10 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer btn-3d"
                 >
-                  ← {t.createCameraBtn}
+                  <ArrowLeft size={17} />
                 </button>
                 <button
                   type="button"
@@ -2489,9 +2489,10 @@ export const CreateScreen: React.FC<{
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="min-h-[40px] px-4 py-2 rounded-full glass-3d bg-white/10 border border-white/15 text-xs font-bold cursor-pointer btn-3d"
+                  aria-label={t.back}
+                  className="w-10 h-10 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer btn-3d"
                 >
-                  ← {t.createStep2}
+                  <ArrowLeft size={17} />
                 </button>
                 <button
                   type="button"
@@ -2533,11 +2534,6 @@ export const CreateScreen: React.FC<{
                     24H
                   </span>
                 )}
-                {coverFrameLook !== 'Natural Frame' && (
-                  <span className="absolute bottom-1.5 inset-x-1 px-1 py-0.5 rounded bg-black/80 text-[8px] font-bold text-[#25F4EE] text-center truncate">
-                    {coverFrameLook}
-                  </span>
-                )}
               </div>
               <div className="flex-1 space-y-2 min-w-0">
                 <div className="text-xs font-semibold text-[#25F4EE] flex items-center gap-2 flex-wrap">
@@ -2552,29 +2548,6 @@ export const CreateScreen: React.FC<{
                   placeholder={t.createCaptionPlaceholder}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-black/55 border border-white/15 text-sm text-white focus:outline-none focus:border-[#F23868]"
                 />
-              </div>
-            </div>
-
-            {/* Cover Frame Look Selector */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-white/80">
-                {t.createCoverFrameLabel}
-              </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {COVER_FRAME_LOOKS.map((look) => (
-                  <button
-                    key={look}
-                    type="button"
-                    onClick={() => setCoverFrameLook(look)}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer ${
-                      coverFrameLook === look
-                        ? 'border-[#25F4EE] bg-[#25F4EE]/15 text-[#25F4EE]'
-                        : 'border-white/15 bg-black/40 text-white/75'
-                    }`}
-                  >
-                    {look}
-                  </button>
-                ))}
               </div>
             </div>
 
@@ -2747,7 +2720,7 @@ export const CreateScreen: React.FC<{
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/75 p-4"
+            className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/75 p-4"
             onClick={() => setShowDiscardConfirm(false)}
           >
             <div

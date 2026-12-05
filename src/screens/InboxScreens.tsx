@@ -33,12 +33,10 @@ import {
   TikNpButton,
   TikNpIconButton,
   TikNpPageHeader,
-  TikNpStatusBanner,
   TikNpTabs,
 } from '../components/DesignSystem';
 import { ReportBottomSheet } from '../components/ModalsAndSheets';
 import { CURATED_PHOTO_PRESETS } from '../data/previewFixtures';
-import { formatBikramSambatDate } from '../utils/nepaliCalendar';
 
 export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = ({
   onNavigate,
@@ -52,7 +50,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
     showMessage,
   } = useTikNp();
   const { messageRequests, acceptMessageRequest, declineMessageRequest } = useFrontendGaps();
-  const { t, locale } = useTikNpI18n();
+  const { t } = useTikNpI18n();
 
   const [sectionTab, setSectionTab] = useState<'messages' | 'requests'>('messages');
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
@@ -68,7 +66,6 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
       <TikNpPageHeader
         title={t.inbox}
         subtitle={t.inboxTitle}
-        metaText={formatBikramSambatDate(locale)}
         actions={
           <>
             <TikNpButton
@@ -90,8 +87,6 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
           </>
         }
       />
-
-      <TikNpStatusBanner tone="preview" message={t.inboxLocalNotice} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <TikNpTabs
@@ -277,7 +272,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[85] flex items-center justify-center bg-black/65 p-4"
+            className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/65 p-4"
             onClick={() => setShowNewChat(false)}
           >
             <div
@@ -494,7 +489,6 @@ export const ChatThreadScreen: React.FC<{
                       {att.kind === 'voice' ? <Mic size={13} className="text-[#25F4EE]" /> : <Film size={13} className="text-[#F23868]" />}
                       {att.label}
                     </span>
-                    <span className="text-[10px] text-[#25F4EE]">{t.previewOnlyLabel}</span>
                   </div>
                   {att.kind === 'voice' && (
                     <div className="flex items-center gap-1 pt-0.5">
@@ -526,7 +520,7 @@ export const ChatThreadScreen: React.FC<{
       {showMediaPicker && (
         <div className="px-3 py-2.5 bg-[var(--bg-secondary)] border-x border-t border-[var(--border-color)] space-y-2">
           <div className="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
-            <span>{t.inboxAttachMediaBtn} ({t.previewOnlyLabel})</span>
+            <span>{t.inboxAttachMediaBtn}</span>
             <button
               type="button"
               onClick={() => setShowMediaPicker(false)}

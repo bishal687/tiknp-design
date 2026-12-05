@@ -946,13 +946,262 @@ textarea:focus-visible {
 .gift-rangoli-spin { animation: gift-galaxy-orbit 7.5s linear infinite; }
 .gift-pack-parade { animation: gift-pack-parade 1.6s ease-in-out infinite; }
 
+/* ============================================================================
+   Nepali Festival Autonomous CSS Animations (Dashain & Tihar + Festive Aura)
+   ============================================================================ */
+
+@keyframes dashain-kite-soar {
+  0% {
+    transform: translate3d(-10px, 8px, 0) rotate(-14deg) scale(0.92);
+  }
+  28% {
+    transform: translate3d(8px, -10px, 0) rotate(9deg) scale(1.06);
+  }
+  58% {
+    transform: translate3d(-4px, -14px, 0) rotate(-6deg) scale(1.03);
+  }
+  82% {
+    transform: translate3d(10px, -4px, 0) rotate(11deg) scale(1.05);
+  }
+  100% {
+    transform: translate3d(-10px, 8px, 0) rotate(-14deg) scale(0.92);
+  }
+}
+
+@keyframes dashain-lingo-swing {
+  0%, 100% {
+    transform-origin: top center;
+    transform: rotate(-11deg) translateY(0px);
+  }
+  50% {
+    transform-origin: top center;
+    transform: rotate(11deg) translateY(-4px);
+  }
+}
+
+@keyframes tihar-diya-flicker {
+  0%, 100% {
+    transform: scale(1) translateY(0px);
+    filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.75));
+    opacity: 0.94;
+  }
+  35% {
+    transform: scale(1.08) translateY(-2px) rotate(-2deg);
+    filter: drop-shadow(0 0 16px rgba(245, 158, 11, 0.92));
+    opacity: 1;
+  }
+  70% {
+    transform: scale(0.98) translateY(1px) rotate(2deg);
+    filter: drop-shadow(0 0 11px rgba(255, 214, 102, 0.8));
+    opacity: 0.96;
+  }
+}
+
+@keyframes tihar-marigold-bloom {
+  0%, 100% {
+    transform: rotate(-4deg) scale(1);
+  }
+  50% {
+    transform: rotate(6deg) scale(1.09);
+  }
+}
+
+@keyframes festive-aura-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px var(--festive-aura-border, rgba(234, 179, 8, 0.55)),
+      0 12px 32px rgba(27, 7, 14, 0.55),
+      0 0 22px var(--festive-aura-glow, rgba(255, 209, 102, 0.45));
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--festive-aura-border, rgba(234, 179, 8, 0.85)),
+      0 16px 38px rgba(27, 7, 14, 0.62),
+      0 0 38px var(--festive-aura-glow, rgba(255, 209, 102, 0.72));
+  }
+}
+
+.gift-dashain-kite {
+  animation: dashain-kite-soar 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
+.gift-dashain-lingo {
+  animation: dashain-lingo-swing 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.gift-tihar-diya {
+  animation: tihar-diya-flicker 1.9s ease-in-out infinite;
+  will-change: transform, opacity, filter;
+}
+
+.gift-tihar-marigold {
+  animation: tihar-marigold-bloom 2.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.festive-gift-aura {
+  --festive-aura-glow: rgba(234, 179, 8, 0.5);
+  --festive-aura-border: rgba(234, 179, 8, 0.65);
+  animation: festive-aura-pulse 2.2s ease-in-out infinite;
+}
+
+.festive-gift-aura[data-festival="dashain"] {
+  --festive-aura-glow: rgba(242, 56, 104, 0.68);
+  --festive-aura-border: rgba(255, 123, 84, 0.82);
+}
+
+.festive-gift-aura[data-festival="tihar"] {
+  --festive-aura-glow: rgba(255, 209, 102, 0.76);
+  --festive-aura-border: rgba(245, 158, 11, 0.88);
+}
+
+.festive-gift-aura[data-festival="fagu_purnima"] {
+  --festive-aura-glow: rgba(255, 59, 127, 0.66);
+  --festive-aura-border: rgba(37, 244, 238, 0.78);
+}
+
+.festive-gift-aura[data-festival="chhath"] {
+  --festive-aura-glow: rgba(251, 191, 36, 0.72);
+  --festive-aura-border: rgba(245, 158, 11, 0.84);
+}
+
+.festive-gift-aura[data-festival="teej"] {
+  --festive-aura-glow: rgba(239, 68, 68, 0.66);
+  --festive-aura-border: rgba(34, 197, 94, 0.72);
+}
+
+.festive-gift-aura[data-festival="maha_shivaratri"] {
+  --festive-aura-glow: rgba(167, 139, 250, 0.68);
+  --festive-aura-border: rgba(196, 181, 253, 0.82);
+}
+
+.festive-gift-aura[data-festival="nepali_new_year"] {
+  --festive-aura-glow: rgba(245, 158, 11, 0.7);
+  --festive-aura-border: rgba(242, 56, 104, 0.78);
+}
+
+.festive-gift-aura[data-festival="maghe_sankranti"],
+.festive-gift-aura[data-festival="yomari_punhi"] {
+  --festive-aura-glow: rgba(37, 244, 238, 0.54);
+  --festive-aura-border: rgba(255, 209, 102, 0.76);
+}
+
+@keyframes ambient-diya-float {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.7);
+  }
+  25% {
+    opacity: 0.95;
+    transform: translate3d(4px, -4px, 0) scale(1.08);
+  }
+  70% {
+    opacity: 0.85;
+    transform: translate3d(-4px, -20px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(2px, -34px, 0) scale(0.75);
+  }
+}
+
+@keyframes ambient-kite-tail-flutter {
+  0% {
+    opacity: 0;
+    transform: translate3d(-16px, 10px, 0) rotate(-18deg) scaleX(0.8);
+  }
+  25% {
+    opacity: 0.9;
+    transform: translate3d(4px, -4px, 0) rotate(8deg) scaleX(1.1);
+  }
+  75% {
+    opacity: 0.82;
+    transform: translate3d(18px, -16px, 0) rotate(-10deg) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(30px, -26px, 0) rotate(12deg) scaleX(0.75);
+  }
+}
+
+@keyframes ambient-abir-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.6);
+  }
+  35% {
+    opacity: 0.82;
+    transform: translate3d(-6px, -8px, 0) scale(1.22);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(10px, -28px, 0) scale(1.45);
+  }
+}
+
+@keyframes ambient-sunray-shimmer {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.95) rotate(-6deg);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.12) rotate(6deg);
+  }
+}
+
+.festival-ambient-effects {
+  position: absolute;
+  inset: -14px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.festival-ambient-diya {
+  animation: ambient-diya-float 2.4s ease-in-out infinite;
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.85), 0 0 22px rgba(245, 158, 11, 0.55);
+  will-change: transform, opacity;
+}
+
+.festival-ambient-kite-tail {
+  animation: ambient-kite-tail-flutter 2.3s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  box-shadow: 0 0 10px rgba(242, 56, 104, 0.7);
+  will-change: transform, opacity;
+}
+
+.festival-ambient-abir {
+  animation: ambient-abir-drift 2.2s ease-out infinite;
+  filter: blur(0.4px);
+  will-change: transform, opacity;
+}
+
+.festival-ambient-sunray {
+  animation: ambient-sunray-shimmer 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.festival-ritual-progress-fill {
+  transition: width 140ms linear;
+}
+
 [data-power-save="true"] .gift-steam-rise,
 [data-power-save="true"] .gift-petal-fall,
 [data-power-save="true"] .gift-shockwave-ring,
 [data-power-save="true"] .gift-firework-burst,
 [data-power-save="true"] .gift-everest-snow,
 [data-power-save="true"] .gift-galaxy-orbit,
-[data-power-save="true"] .gift-rangoli-spin {
+[data-power-save="true"] .gift-rangoli-spin,
+[data-power-save="true"] .gift-dashain-kite,
+[data-power-save="true"] .gift-dashain-lingo,
+[data-power-save="true"] .gift-tihar-diya,
+[data-power-save="true"] .gift-tihar-marigold,
+[data-power-save="true"] .festive-gift-aura,
+[data-power-save="true"] .festival-ambient-diya,
+[data-power-save="true"] .festival-ambient-kite-tail,
+[data-power-save="true"] .festival-ambient-abir,
+[data-power-save="true"] .festival-ambient-sunray {
   animation-duration: 5s !important;
 }
 
@@ -980,7 +1229,423 @@ textarea:focus-visible {
   .gift-everest-snow,
   .gift-galaxy-orbit,
   .gift-rangoli-spin,
-  .gift-pack-parade {
+  .gift-pack-parade,
+  .gift-dashain-kite,
+  .gift-dashain-lingo,
+  .gift-tihar-diya,
+  .gift-tihar-marigold,
+  .festive-gift-aura,
+  .festival-ambient-diya,
+  .festival-ambient-kite-tail,
+  .festival-ambient-abir,
+  .festival-ambient-sunray,
+  .live-3d-like-pop,
+  .live-3d-streak-pop,
+  .pk-wing-surge-left,
+  .pk-wing-surge-right,
+  .pk-beam-sweep,
+  .pk-contrib-arc,
+  .pk-orb-clash-3d {
     animation: none !important;
   }
 }
+
+/* ============================================================================
+   LiveInteractionLayer & 3D-Animated PK Score-Tracking Overlay
+   ============================================================================ */
+
+@keyframes live-3d-like-pop {
+  0% {
+    opacity: 0;
+    transform: perspective(720px) translate3d(0, 18px, -24px) scale(0.6) rotateX(18deg) rotateY(-18deg);
+  }
+  18% {
+    opacity: 0.96;
+    transform: perspective(720px) translate3d(0, -10px, 12px) scale(1.06) rotateX(-4deg) rotateY(8deg);
+  }
+  72% {
+    opacity: 0.88;
+    transform: perspective(720px) translate3d(-4px, -68px, 6px) scale(0.98) rotateX(2deg) rotateY(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(720px) translate3d(4px, -112px, -16px) scale(0.84) rotateX(-8deg) rotateY(10deg);
+  }
+}
+
+.live-3d-like-pop {
+  animation: live-3d-like-pop 2.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+@keyframes live-3d-streak-pop {
+  0% {
+    opacity: 0;
+    transform: perspective(860px) translate3d(-24px, 12px, -32px) rotateX(22deg) rotateY(-14deg) scale(0.76);
+  }
+  18% {
+    opacity: 1;
+    transform: perspective(860px) translate3d(2px, -2px, 14px) rotateX(-3deg) rotateY(4deg) scale(1.04);
+  }
+  30% {
+    opacity: 1;
+    transform: perspective(860px) translate3d(0, 0, 8px) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+  82% {
+    opacity: 0.95;
+    transform: perspective(860px) translate3d(0, -4px, 4px) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(860px) translate3d(-12px, -18px, -20px) rotateX(-12deg) rotateY(8deg) scale(0.9);
+  }
+}
+
+.live-3d-streak-pop {
+  animation: live-3d-streak-pop 3.1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.pk-score-hud-3d {
+  perspective: 1100px;
+  transform-style: preserve-3d;
+}
+
+.pk-wing-3d-left {
+  transform: perspective(900px) rotateY(6deg) rotateX(2deg);
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms ease;
+  will-change: transform;
+}
+
+.pk-wing-3d-right {
+  transform: perspective(900px) rotateY(-6deg) rotateX(2deg);
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms ease;
+  will-change: transform;
+}
+
+@keyframes pk-wing-surge-left {
+  0% {
+    transform: perspective(900px) rotateY(6deg) rotateX(2deg) scale(1);
+  }
+  32% {
+    transform: perspective(900px) translate3d(4px, -3px, 24px) rotateY(1deg) rotateX(-3deg) scale(1.055);
+  }
+  100% {
+    transform: perspective(900px) rotateY(6deg) rotateX(2deg) scale(1);
+  }
+}
+
+@keyframes pk-wing-surge-right {
+  0% {
+    transform: perspective(900px) rotateY(-6deg) rotateX(2deg) scale(1);
+  }
+  32% {
+    transform: perspective(900px) translate3d(-4px, -3px, 24px) rotateY(-1deg) rotateX(-3deg) scale(1.055);
+  }
+  100% {
+    transform: perspective(900px) rotateY(-6deg) rotateX(2deg) scale(1);
+  }
+}
+
+.pk-wing-surge-left {
+  animation: pk-wing-surge-left 580ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pk-wing-surge-right {
+  animation: pk-wing-surge-right 580ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes pk-beam-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-110%) skewX(-22deg);
+  }
+  35% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(160%) skewX(-22deg);
+  }
+}
+
+.pk-beam-sweep {
+  animation: pk-beam-sweep 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes pk-contrib-arc {
+  0% {
+    opacity: 0;
+    transform: perspective(760px) translate3d(0, 18px, -24px) scale(0.72) rotateX(18deg);
+  }
+  20% {
+    opacity: 1;
+    transform: perspective(760px) translate3d(0, -3px, 16px) scale(1.08) rotateX(-4deg);
+  }
+  75% {
+    opacity: 1;
+    transform: perspective(760px) translate3d(0, 0, 8px) scale(1) rotateX(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(760px) translate3d(0, -14px, -12px) scale(0.92) rotateX(-10deg);
+  }
+}
+
+.pk-contrib-arc {
+  animation: pk-contrib-arc 2.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+@keyframes pk-orb-clash-spin {
+  0%, 100% {
+    transform: perspective(500px) rotateY(-12deg) scale(1);
+  }
+  50% {
+    transform: perspective(500px) rotateY(12deg) scale(1.12);
+  }
+}
+
+.pk-orb-clash-3d {
+  animation: pk-orb-clash-spin 2.4s ease-in-out infinite;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+[data-power-save="true"] .live-3d-like-pop,
+[data-power-save="true"] .live-3d-streak-pop,
+[data-power-save="true"] .live-3d-mega-streak-pop,
+[data-power-save="true"] .pk-orb-clash-3d,
+[data-power-save="true"] .pk-trophy-3d-float,
+[data-power-save="true"] .pk-trophy-aura-spin {
+  animation-duration: 4.5s !important;
+}
+
+@keyframes live-3d-mega-streak-pop {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) translate3d(-28px, 14px, -36px) rotateX(24deg) rotateY(-16deg) scale(0.72);
+  }
+  16% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(4px, -4px, 28px) rotateX(-5deg) rotateY(6deg) scale(1.1);
+  }
+  28% {
+    opacity: 1;
+    transform: perspective(900px) translate3d(0, 0, 14px) rotateX(0deg) rotateY(0deg) scale(1.03);
+  }
+  84% {
+    opacity: 0.96;
+    transform: perspective(900px) translate3d(0, -4px, 8px) rotateX(0deg) rotateY(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(900px) translate3d(-12px, -20px, -22px) rotateX(-10deg) rotateY(8deg) scale(0.9);
+  }
+}
+
+.live-3d-mega-streak-pop {
+  animation: live-3d-mega-streak-pop 3.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  box-shadow: 0 14px 32px -6px rgba(255, 209, 102, 0.45);
+}
+
+@keyframes pk-mega-shockwave {
+  0% {
+    opacity: 0.9;
+    transform: translateX(-110%) skewX(-20deg);
+    background: linear-gradient(90deg, transparent, rgba(255, 209, 102, 0.55), transparent);
+  }
+  65% {
+    opacity: 0.75;
+    transform: translateX(135%) skewX(-20deg);
+    background: linear-gradient(90deg, transparent, rgba(255, 209, 102, 0.4), transparent);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(160%) skewX(-20deg);
+  }
+}
+
+.pk-mega-shockwave {
+  animation: pk-mega-shockwave 920ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.pk-confetti-3d-stage {
+  perspective: 920px;
+  transform-style: preserve-3d;
+}
+
+@keyframes pk-confetti-3d-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -8%, 40px) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.92;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--confetti-drift-x, 18px), 110vh, -60px)
+      rotateX(var(--confetti-spin-x, 420deg))
+      rotateY(var(--confetti-spin-y, 320deg))
+      rotateZ(220deg);
+  }
+}
+
+.pk-confetti-3d-piece {
+  animation-name: pk-confetti-3d-fall;
+  animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+  animation-iteration-count: infinite;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+@keyframes pk-trophy-3d-float {
+  0%, 100% {
+    transform: perspective(760px) translate3d(0, 0, 12px) rotateY(-8deg) rotateX(4deg) scale(1);
+  }
+  50% {
+    transform: perspective(760px) translate3d(0, -8px, 24px) rotateY(8deg) rotateX(-4deg) scale(1.05);
+  }
+}
+
+.pk-trophy-3d-float {
+  animation: pk-trophy-3d-float 3.2s ease-in-out infinite;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+@keyframes pk-trophy-aura-spin {
+  from {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.06);
+  }
+  to {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+.pk-trophy-aura-spin {
+  animation: pk-trophy-aura-spin 9s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-3d-mega-streak-pop,
+  .pk-mega-shockwave,
+  .pk-confetti-3d-piece,
+  .pk-trophy-3d-float,
+  .pk-trophy-aura-spin {
+    animation: none !important;
+  }
+}
+
+/* ============================================================================
+   Semantic Global Z-Index Hierarchy & Translucent Feed Glass Controls
+   ============================================================================
+   Layer 10    : Video / split-PK stage media & card foregrounds (--z-stage)
+   Layer 15    : Subtle contrast gradient scrims (--z-scrim)
+   Layer 20-25 : Ambient FX, LiveInteractionLayer, PK tags (--z-fx), jump chips (--z-fx-top)
+   Layer 30    : Foreground stage controls, action rails, captions (--z-controls)
+   Layer 35    : Sticky FestiveHeader & section headers (--z-sticky)
+   Layer 40    : In-stage drawers (Feed drawers, Live studio drawers, hover tooltips) (--z-drawer)
+   Layer 45    : Page-level PK Winner celebration overlay (--z-celebration)
+   Layer 50-55 : Persistent App Chrome — Mobile nav (--z-nav), Offline (--z-offline), Banner (--z-banner)
+   Layer 85-96 : Portals & modals — Base (--z-modal-base), Sheet (--z-modal-sheet),
+                 Elevated (--z-modal-elevated), Top (--z-modal-top), Fullscreen (--z-modal-fullscreen)
+   Layer 110+  : Global Toast (--z-toast) & 3D GiftSendingAnimation portal (--z-gift-overlay)
+   ============================================================================ */
+
+:root {
+  --z-stage: 10;
+  --z-scrim: 15;
+  --z-fx: 20;
+  --z-fx-top: 25;
+  --z-controls: 30;
+  --z-sticky: 35;
+  --z-drawer: 40;
+  --z-celebration: 45;
+  --z-nav: 50;
+  --z-offline: 52;
+  --z-banner: 55;
+  --z-modal-base: 85;
+  --z-modal-sheet: 90;
+  --z-modal-elevated: 93;
+  --z-modal-top: 95;
+  --z-modal-fullscreen: 96;
+  --z-toast: 110;
+  --z-gift-overlay: 115;
+}
+
+.feed-glass-pill {
+  background-color: rgba(10, 10, 18, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.feed-glass-pill:hover {
+  background-color: rgba(10, 10, 18, 0.38);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.feed-glass-pill-gold {
+  background-color: rgba(18, 12, 28, 0.26);
+  border: 1px solid rgba(255, 209, 102, 0.52);
+  backdrop-filter: blur(12px) saturate(145%);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.feed-glass-pill-gold:hover {
+  background-color: rgba(18, 12, 28, 0.42);
+  border-color: rgba(255, 209, 102, 0.85);
+}
+
+.feed-glass-surface {
+  background-color: rgba(14, 12, 24, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.feed-text-shadow {
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.82), 0 0 2px rgba(0, 0, 0, 0.65);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .feed-glass-pill,
+  .feed-glass-pill-gold {
+    background-color: rgba(10, 10, 18, 0.72);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .feed-glass-surface {
+    background-color: rgba(14, 12, 24, 0.88);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+
+

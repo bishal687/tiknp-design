@@ -64,7 +64,7 @@ export const CreatorReportModal: React.FC<CreatorReportModalProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal-top)] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
       onClick={(e) => {
         e.stopPropagation();
         onClose();

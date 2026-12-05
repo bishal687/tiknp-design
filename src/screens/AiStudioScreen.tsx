@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
-  Calendar,
   Check,
   Columns,
   Film,
@@ -31,7 +30,6 @@ import {
 import { AiCaptionSegment, AiStyleDesignCard } from '../types/frontendGaps';
 import {
   AI_TEN_STYLE_DESIGNS,
-  DEFAULT_AI_CALENDAR,
   DEFAULT_CAPTION_SEGMENTS,
 } from '../data/previewFixtures';
 import { DEMO_VIDEO_URL, formatCompactCount, getGenreCoverUrl, MUSIC_TRACKS } from '../data/seedData';
@@ -44,7 +42,7 @@ import {
   getLiveHighlightBookmarks,
 } from '../services/aiStudioClient';
 import { CreatorAvatar, getFilterCssClass, LivePulseBadge } from '../components/CommonComponents';
-import { TikNpButton, TikNpPageHeader, TikNpStatusBanner, TikNpTabs } from '../components/DesignSystem';
+import { TikNpButton, TikNpPageHeader, TikNpTabs } from '../components/DesignSystem';
 import { triggerHaptic } from '../services/tiknpEffects';
 import {
   formatT,
@@ -52,7 +50,6 @@ import {
   translateGenre,
   useTikNpI18n,
 } from '../i18n/translations';
-import { formatBikramSambatDate } from '../utils/nepaliCalendar';
 
 const DESIGN_STYLE_FOCUS_OPTIONS = [
   'Auto Match',
@@ -106,7 +103,7 @@ export const AiStudioScreen: React.FC<{
   onNavigate: (route: AppRoute) => void;
 }> = ({ initialTab = 'auto-edit', prefillSessionId, prefillPostId, onBack, onNavigate }) => {
   const { state, preferences, getLiveChat, showMessage } = useTikNp();
-  const { t, locale } = useTikNpI18n();
+  const { t } = useTikNpI18n();
 
   const [activeTab, setActiveTab] = useState<AiStudioTabKey>(initialTab);
 
@@ -479,7 +476,6 @@ export const AiStudioScreen: React.FC<{
         onBack={onBack}
         title={t.aiStudioTitle}
         subtitle={t.aiStudioSubtitle}
-        metaText={formatBikramSambatDate(locale)}
         actions={
           <TikNpButton
             size="sm"
@@ -864,7 +860,7 @@ export const AiStudioScreen: React.FC<{
               <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#B388FF]">
-                    {t.aiCaptionsTitle} ({t.previewOnlyLabel})
+                    {t.aiCaptionsTitle}
                   </div>
                   <p className="text-xs text-[var(--text-primary)] mt-0.5 truncate">
                     “{analysisResult.recommendedTextOverlay || captionSegments[0]?.textEn}”
@@ -1115,8 +1111,6 @@ export const AiStudioScreen: React.FC<{
       {/* TAB 3: CAPTIONS & TRANSLATE */}
       {activeTab === 'captions' && (
         <div className="space-y-4">
-          <TikNpStatusBanner tone="preview" message={t.aiTranslateNote} />
-
           <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1297,8 +1291,6 @@ export const AiStudioScreen: React.FC<{
       {/* TAB 4: CREATOR ASSISTANT */}
       {activeTab === 'assistant' && (
         <div className="space-y-4">
-          <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
-
           {/* Hook & Concept Generator */}
           <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1379,47 +1371,6 @@ export const AiStudioScreen: React.FC<{
                   >
                     {t.aiStudioEditPublishShortBtn} →
                   </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Weekly Posting Calendar (NPT) */}
-          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-3.5">
-            <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-              <Calendar size={15} className="text-[#F23868]" />
-              {t.aiAssistantCalendarTitle}
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {DEFAULT_AI_CALENDAR.map((slot) => (
-                <div
-                  key={slot.id}
-                  className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2 flex flex-col justify-between"
-                >
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="px-2 py-0.5 rounded-md bg-[#F23868]/15 text-[#F23868] text-[10px] font-extrabold">
-                        {slot.dayLabel}
-                      </span>
-                      <span className="font-mono-num text-[10px] font-bold text-[#25F4EE]">
-                        {slot.bestTimeNpt}
-                      </span>
-                    </div>
-                    <div className="text-xs font-extrabold text-[var(--text-primary)]">
-                      {slot.topic}
-                    </div>
-                    <div className="text-[10px] font-semibold text-[#FFD166]">
-                      {slot.format} · {slot.estimatedReachBand}
-                    </div>
-                    <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
-                      {slot.hook}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-1 text-[10px] text-[#25F4EE]">
-                    {slot.hashtags.map((h) => (
-                      <span key={h}>{h}</span>
-                    ))}
-                  </div>
                 </div>
               ))}
             </div>

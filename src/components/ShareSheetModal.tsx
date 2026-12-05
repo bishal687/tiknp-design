@@ -1,15 +1,22 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  Bookmark,
   Check,
   Copy,
   ExternalLink,
   MessageSquare,
+  Repeat2,
+  Scissors,
   Send,
   Share2,
+  Users,
   X,
 } from 'lucide-react';
+import { AppRoute } from '../types/tiknp';
+import { MUSIC_TRACKS } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
+import { useFrontendGaps } from '../context/FrontendGapsContext';
 import { triggerHaptic } from '../services/tiknpEffects';
 import { formatT, useTikNpI18n } from '../i18n/translations';
 import { CreatorAvatar } from './CommonComponents';
@@ -28,13 +35,31 @@ export const ShareSheetModal: React.FC<{
   onClose: () => void;
   onShared?: () => void;
 }> = ({ target, onClose, onShared }) => {
-  const { state, preferences, sendDirectMediaShare, incrementShare, showMessage } = useTikNp();
+  const {
+    state,
+    preferences,
+    sendDirectMediaShare,
+    incrementShare,
+    toggleSave,
+    showMessage,
+  } = useTikNp();
+  const { repostedPostIds, toggleRepost } = useFrontendGaps();
   const { t } = useTikNpI18n();
   const [copied, setCopied] = useState(false);
   const [sentToIds, setSentToIds] = useState<Record<string, boolean>>({});
   const [friendFilter, setFriendFilter] = useState('');
 
   if (!target || typeof document === 'undefined') return null;
+
+  const targetPost =
+    target.kind === 'video' && target.postId
+      ? state.posts.find((p) => p.id === target.postId)
+      : undefined;
+  const isReposted = Boolean(targetPost && repostedPostIds.includes(targetPost.id));
+
+  const dispatchRoute = (route: AppRoute) => {
+    window.dispatchEvent(new CustomEvent<AppRoute>('tiknp:navigate', { detail: route }));
+  };
 
   const friends = state.creators.filter(
     (c) =>
@@ -127,7 +152,7 @@ export const ShareSheetModal: React.FC<{
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[85] flex items-end sm:items-center justify-center bg-black/70 p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal-sheet)] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
       onClick={onClose}
     >
       <div
@@ -232,6 +257,102 @@ export const ShareSheetModal: React.FC<{
             ))}
           </div>
         </div>
+
+        {/* TikTok-native Video Action Row: Duet, Remix, Save, Repost */}
+        {targetPost && (
+          <div className="grid grid-cols-4 gap-2 pt-1 border-t border-[var(--border-color)]">
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('button3d', preferences.hapticsEnabled);
+                onClose();
+                dispatchRoute({
+                  name: 'Create',
+                  initialMode: 'duet',
+                  duetSourcePostId: targetPost.id,
+                });
+              }}
+              className="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#B388FF] cursor-pointer"
+            >
+              <span className="w-9 h-9 rounded-full bg-[#B388FF]/15 text-[#B388FF] flex items-center justify-center">
+                <Users size={16} />
+              </span>
+              <span className="text-[10px] font-bold truncate w-full text-center">
+                {t.duetModeLabel.split('&')[0].trim()}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('button3d', preferences.hapticsEnabled);
+                const matchedTrack = MUSIC_TRACKS.find(
+                  (tr) => tr.title.toLowerCase() === targetPost.soundTitle.toLowerCase()
+                );
+                onClose();
+                dispatchRoute({
+                  name: 'Create',
+                  initialMode: 'short',
+                  initialSoundId: matchedTrack?.id,
+                  duetSourcePostId: targetPost.id,
+                });
+              }}
+              className="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] cursor-pointer"
+            >
+              <span className="w-9 h-9 rounded-full bg-[#25F4EE]/15 text-[#25F4EE] flex items-center justify-center">
+                <Scissors size={16} />
+              </span>
+              <span className="text-[10px] font-bold truncate w-full text-center">
+                Remix
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
+                toggleSave(targetPost.id);
+              }}
+              className="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#FFD166] cursor-pointer"
+            >
+              <span
+                className={`w-9 h-9 rounded-full flex items-center justify-center ${
+                  targetPost.isSaved
+                    ? 'bg-[#FFD166]/20 text-[#FFD166]'
+                    : 'bg-[var(--bg-tertiary)] text-[var(--text-primary)]'
+                }`}
+              >
+                <Bookmark size={16} fill={targetPost.isSaved ? '#FFD166' : 'none'} />
+              </span>
+              <span className="text-[10px] font-bold truncate w-full text-center">
+                {t.save}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('tap', preferences.hapticsEnabled);
+                const active = toggleRepost(targetPost.id);
+                showMessage(active ? t.feedRepostedLabel : 'Removed repost');
+              }}
+              className="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#22C55E] cursor-pointer"
+            >
+              <span
+                className={`w-9 h-9 rounded-full flex items-center justify-center ${
+                  isReposted
+                    ? 'bg-[#22C55E]/20 text-[#22C55E]'
+                    : 'bg-[var(--bg-tertiary)] text-[var(--text-primary)]'
+                }`}
+              >
+                <Repeat2 size={16} />
+              </span>
+              <span className="text-[10px] font-bold truncate w-full text-center">
+                {isReposted ? t.feedRepostedLabel : t.feedRepostBtn}
+              </span>
+            </button>
+          </div>
+        )}
 
         {/* Link + Copy + System Share */}
         <div className="flex items-center gap-2">

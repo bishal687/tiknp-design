@@ -20,7 +20,6 @@ import { MUSIC_TRACKS } from '../data/seedData';
 import { StoryAudience } from '../types/frontendGaps';
 import { useTikNpI18n } from '../i18n/translations';
 import { CreatorAvatar, VerifiedBadge } from './CommonComponents';
-import { TikNpStatusBanner } from './DesignSystem';
 
 export const StoriesTray: React.FC<{
   compact?: boolean;
@@ -135,7 +134,7 @@ export const StoryViewerModal: React.FC = () => {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[95] bg-black/95 flex items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal-fullscreen)] bg-black/95 flex items-center justify-center p-0 sm:p-4"
       onClick={closeStoryViewer}
     >
       <div
@@ -151,14 +150,14 @@ export const StoryViewerModal: React.FC = () => {
         ) : (
           <div className={`absolute inset-0 bg-gradient-to-br ${activeStory.gradientClass}`} />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/15 to-black/85 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/10 to-black/52 pointer-events-none" />
 
         {/* Tap Nav Zones */}
         <button
           type="button"
           onClick={goPrev}
           aria-label="Previous story"
-          className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 text-white items-center justify-center cursor-pointer"
+          className="hidden sm:flex absolute left-2 top-1/2 -translate-y-1/2 z-[var(--z-controls)] w-9 h-9 rounded-full feed-glass-pill text-white items-center justify-center cursor-pointer"
         >
           <ChevronLeft size={18} />
         </button>
@@ -166,13 +165,13 @@ export const StoryViewerModal: React.FC = () => {
           type="button"
           onClick={goNext}
           aria-label="Next story"
-          className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/45 text-white items-center justify-center cursor-pointer"
+          className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 z-[var(--z-controls)] w-9 h-9 rounded-full feed-glass-pill text-white items-center justify-center cursor-pointer"
         >
           <ChevronRight size={18} />
         </button>
 
         {/* Top Progress + Header */}
-        <div className="relative z-20 p-3.5 pt-[max(14px,env(safe-area-inset-top))] space-y-2.5">
+        <div className="relative z-[var(--z-controls)] p-3.5 pt-[max(14px,env(safe-area-inset-top))] space-y-2.5">
           <div className="flex items-center gap-1">
             {visibleStories.map((st, idx) => (
               <div key={st.id} className="h-1 flex-1 rounded-full bg-white/25 overflow-hidden">
@@ -208,7 +207,7 @@ export const StoryViewerModal: React.FC = () => {
                   );
                 }}
                 className={`w-9 h-9 rounded-full flex items-center justify-center cursor-pointer ${
-                  activeStory.isHighlighted ? 'bg-[#FFD166] text-[#0B0C10]' : 'bg-black/45 text-white'
+                  activeStory.isHighlighted ? 'bg-[#FFD166] text-[#0B0C10]' : 'feed-glass-pill text-white'
                 }`}
                 title={t.storiesSaveHighlight}
               >
@@ -221,7 +220,7 @@ export const StoryViewerModal: React.FC = () => {
                   showMessage(t.storiesArchived);
                   closeStoryViewer();
                 }}
-                className="w-9 h-9 rounded-full bg-black/45 text-white flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full feed-glass-pill text-white flex items-center justify-center cursor-pointer"
                 title={t.storiesArchive}
               >
                 <Archive size={15} />
@@ -230,7 +229,7 @@ export const StoryViewerModal: React.FC = () => {
                 type="button"
                 onClick={closeStoryViewer}
                 aria-label={t.modalCloseAria}
-                className="w-9 h-9 rounded-full bg-black/45 text-white flex items-center justify-center cursor-pointer"
+                className="w-9 h-9 rounded-full feed-glass-pill text-white flex items-center justify-center cursor-pointer"
               >
                 <X size={16} />
               </button>
@@ -241,21 +240,21 @@ export const StoryViewerModal: React.FC = () => {
         {/* Center Sticker & Metadata */}
         <div
           onClick={goNext}
-          className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center cursor-pointer"
+          className="relative z-[var(--z-stage)] flex-1 flex flex-col items-center justify-center px-6 text-center cursor-pointer"
         >
           {activeStory.textSticker && (
-            <div className="px-4 py-2.5 rounded-2xl bg-black/65 backdrop-blur-md border border-white/20 text-white font-display font-bold text-base shadow-xl">
+            <div className="px-4 py-2.5 rounded-2xl feed-glass-surface text-white font-display font-bold text-base shadow-xl feed-text-shadow">
               {activeStory.textSticker}
             </div>
           )}
-          <div className="mt-3 flex items-center justify-center gap-2 flex-wrap text-[11px] text-white/85">
+          <div className="mt-3 flex items-center justify-center gap-2 flex-wrap text-[11px] text-white/95 feed-text-shadow">
             {activeStory.locationTag && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/50">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full feed-glass-pill">
                 <MapPin size={11} className="text-[#25F4EE]" /> {activeStory.locationTag}
               </span>
             )}
             {activeStory.musicTag && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/50">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full feed-glass-pill">
                 <Music2 size={11} className="text-[#F23868]" /> {activeStory.musicTag}
               </span>
             )}
@@ -263,7 +262,7 @@ export const StoryViewerModal: React.FC = () => {
         </div>
 
         {/* Bottom Reactions + Viewers + Reply */}
-        <div className="relative z-20 p-3.5 pb-[max(14px,env(safe-area-inset-bottom))] space-y-2.5">
+        <div className="relative z-[var(--z-controls)] p-3.5 pb-[max(14px,env(safe-area-inset-bottom))] space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               {['❤️', '🔥', '👏', '🏔️', '🥟'].map((emoji) => (
@@ -274,7 +273,7 @@ export const StoryViewerModal: React.FC = () => {
                   className={`w-9 h-9 rounded-full flex items-center justify-center text-base transition-transform hover:scale-110 cursor-pointer ${
                     activeStory.myReaction === emoji
                       ? 'bg-[#F23868] scale-110 shadow'
-                      : 'bg-black/50 border border-white/15'
+                      : 'feed-glass-pill'
                   }`}
                 >
                   {emoji}
@@ -284,7 +283,7 @@ export const StoryViewerModal: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowViewersDrawer((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/55 border border-white/20 text-white text-[11px] font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full feed-glass-pill text-white text-[11px] font-bold feed-text-shadow cursor-pointer"
             >
               <Eye size={13} />
               <span className="font-mono-num">{activeStory.viewersPreview.length}</span>
@@ -295,7 +294,6 @@ export const StoryViewerModal: React.FC = () => {
             <div className="p-3 rounded-2xl bg-[#14161C]/95 border border-white/15 space-y-2 max-h-40 overflow-y-auto">
               <div className="text-[11px] font-bold text-white/80 flex items-center justify-between">
                 <span>{t.storiesViewersTitle}</span>
-                <span className="text-[10px] text-[#25F4EE]">{t.previewOnlyLabel}</span>
               </div>
               {activeStory.viewersPreview.length === 0 ? (
                 <div className="text-[11px] text-white/60">{t.storiesViewersEmpty}</div>
@@ -318,7 +316,7 @@ export const StoryViewerModal: React.FC = () => {
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               placeholder={t.storiesViewerReplyPlaceholder}
-              className="flex-1 min-h-[40px] px-4 rounded-full bg-black/55 border border-white/25 text-xs text-white placeholder:text-white/60 focus:outline-none focus:border-[#25F4EE]"
+              className="flex-1 min-h-[40px] px-4 rounded-full feed-glass-pill text-xs text-white placeholder:text-white/70 focus:outline-none focus:border-[#25F4EE]"
             />
             <button
               type="submit"
@@ -368,7 +366,7 @@ export const StoryCreatorModal: React.FC = () => {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[94] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal-elevated)] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4"
       onClick={closeStoryCreator}
     >
       <div
@@ -393,8 +391,6 @@ export const StoryCreatorModal: React.FC = () => {
         </div>
 
         <div className="overflow-y-auto p-5 space-y-4">
-          <TikNpStatusBanner tone="preview" message={t.localPreviewNotice} />
-
           {/* Preview Canvas */}
           <div className="relative h-52 rounded-2xl overflow-hidden border border-[var(--border-color)] flex items-center justify-center">
             {selectedPhoto ? (
@@ -403,7 +399,7 @@ export const StoryCreatorModal: React.FC = () => {
               <div className={`absolute inset-0 bg-gradient-to-br ${gradientClass}`} />
             )}
             <div className="absolute inset-0 bg-black/30" />
-            <div className="relative z-10 px-4 py-2 rounded-2xl bg-black/60 border border-white/20 text-white font-display font-bold text-sm text-center max-w-[85%]">
+            <div className="relative z-[var(--z-stage)] px-4 py-2 rounded-2xl bg-black/60 border border-white/20 text-white font-display font-bold text-sm text-center max-w-[85%]">
               {sticker || 'TikNP Story'}
             </div>
           </div>
