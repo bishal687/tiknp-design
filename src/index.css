@@ -946,6 +946,38 @@ textarea:focus-visible {
 .gift-rangoli-spin { animation: gift-galaxy-orbit 7.5s linear infinite; }
 .gift-pack-parade { animation: gift-pack-parade 1.6s ease-in-out infinite; }
 
+@keyframes gift-heart-pulse {
+  0%, 100% { transform: scale(1); }
+  25% { transform: scale(1.18); }
+  45% { transform: scale(1.04); }
+  65% { transform: scale(1.14); }
+}
+@keyframes gift-kiss-pop {
+  0% { opacity: 0; transform: perspective(600px) scale(0.5) translateY(20px) rotate(-8deg); }
+  45% { opacity: 1; transform: perspective(600px) scale(1.2) translateY(-6px) rotate(6deg); }
+  100% { opacity: 1; transform: perspective(600px) scale(1) translateY(0) rotate(0deg); }
+}
+@keyframes gift-letter-open {
+  0% { opacity: 0; transform: perspective(700px) translateY(26px) rotateX(18deg) scale(0.82); }
+  60% { opacity: 1; transform: perspective(700px) translateY(-6px) rotateX(-6deg) scale(1.06); }
+  100% { opacity: 1; transform: perspective(700px) translateY(0) rotateX(0deg) scale(1); }
+}
+@keyframes gift-ring-shine {
+  0% { opacity: 0; transform: scale(0.65) rotateY(-45deg); }
+  55% { opacity: 1; transform: scale(1.12) rotateY(15deg); }
+  100% { opacity: 1; transform: scale(1) rotateY(0deg); }
+}
+@keyframes gift-wings-soar {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-10px) scale(1.08); }
+}
+
+.gift-heart-pulse { animation: gift-heart-pulse 1.2s ease-in-out infinite; }
+.gift-kiss-pop { animation: gift-kiss-pop 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.gift-letter-open { animation: gift-letter-open 820ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.gift-ring-shine { animation: gift-ring-shine 920ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.gift-wings-soar { animation: gift-wings-soar 1.8s ease-in-out infinite; }
+
 /* ============================================================================
    Nepali Festival Autonomous CSS Animations (Dashain & Tihar + Festive Aura)
    ============================================================================ */
@@ -1230,6 +1262,11 @@ textarea:focus-visible {
   .gift-galaxy-orbit,
   .gift-rangoli-spin,
   .gift-pack-parade,
+  .gift-heart-pulse,
+  .gift-kiss-pop,
+  .gift-letter-open,
+  .gift-ring-shine,
+  .gift-wings-soar,
   .gift-dashain-kite,
   .gift-dashain-lingo,
   .gift-tihar-diya,
@@ -1646,6 +1683,212 @@ textarea:focus-visible {
     -webkit-backdrop-filter: none;
   }
 }
+
+/* ============================================================================
+   TIKNP — LIQUID GLASS 3D DESIGN SYSTEM (All Themes & Motion Preferences)
+   ============================================================================ */
+
+:root {
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-slow: 380ms;
+
+  --lg-primary-bg: linear-gradient(145deg, rgba(30, 22, 54, 0.72) 0%, rgba(16, 11, 32, 0.62) 100%);
+  --lg-primary-border: rgba(255, 255, 255, 0.14);
+  --lg-primary-shadow: 0 18px 42px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+
+  --lg-frosted-bg: rgba(22, 16, 40, 0.8);
+  --lg-frosted-border: rgba(255, 255, 255, 0.16);
+  --lg-frosted-shadow: 0 24px 56px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+
+  --lg-floating-bg: rgba(18, 13, 34, 0.72);
+  --lg-floating-border: rgba(255, 255, 255, 0.22);
+
+  --lg-crystal-bg: linear-gradient(
+    135deg,
+    rgba(242, 56, 104, 0.14) 0%,
+    rgba(179, 136, 255, 0.12) 48%,
+    rgba(37, 244, 238, 0.12) 100%
+  ), rgba(18, 13, 34, 0.76);
+  --lg-crystal-border: rgba(255, 255, 255, 0.24);
+
+  --lg-dark-bg: rgba(11, 8, 22, 0.72);
+  --lg-dark-border: rgba(255, 255, 255, 0.15);
+}
+
+[data-theme="light"] {
+  --lg-primary-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 244, 248, 0.76) 100%);
+  --lg-primary-border: rgba(232, 106, 146, 0.26);
+  --lg-primary-shadow: 0 16px 36px -14px rgba(33, 19, 26, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+
+  --lg-frosted-bg: rgba(255, 255, 255, 0.9);
+  --lg-frosted-border: rgba(232, 106, 146, 0.28);
+  --lg-frosted-shadow: 0 22px 48px -14px rgba(33, 19, 26, 0.18), inset 0 1px 0 rgba(255, 255, 255, 1);
+
+  --lg-floating-bg: rgba(255, 255, 255, 0.88);
+  --lg-floating-border: rgba(232, 106, 146, 0.3);
+
+  --lg-crystal-bg: linear-gradient(
+    135deg,
+    rgba(242, 56, 104, 0.08) 0%,
+    rgba(179, 136, 255, 0.08) 50%,
+    rgba(14, 165, 164, 0.08) 100%
+  ), rgba(255, 255, 255, 0.92);
+  --lg-crystal-border: rgba(232, 106, 146, 0.34);
+}
+
+[data-theme="pink"] {
+  --lg-primary-bg: linear-gradient(145deg, rgba(255, 250, 243, 0.88) 0%, rgba(248, 236, 222, 0.78) 100%);
+  --lg-primary-border: rgba(192, 138, 94, 0.28);
+  --lg-primary-shadow: 0 16px 36px -14px rgba(66, 39, 29, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+
+  --lg-frosted-bg: rgba(255, 249, 241, 0.92);
+  --lg-frosted-border: rgba(192, 138, 94, 0.3);
+  --lg-frosted-shadow: 0 22px 48px -14px rgba(66, 39, 29, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
+
+  --lg-floating-bg: rgba(255, 249, 241, 0.9);
+  --lg-floating-border: rgba(192, 138, 94, 0.34);
+
+  --lg-crystal-bg: linear-gradient(
+    135deg,
+    rgba(232, 185, 140, 0.18) 0%,
+    rgba(192, 138, 94, 0.12) 100%
+  ), rgba(255, 250, 244, 0.94);
+  --lg-crystal-border: rgba(192, 138, 94, 0.36);
+}
+
+[data-theme="nepali-festive"] {
+  --lg-primary-bg: linear-gradient(145deg, rgba(52, 16, 28, 0.78) 0%, rgba(30, 8, 16, 0.7) 100%);
+  --lg-primary-border: rgba(234, 179, 8, 0.28);
+  --lg-primary-shadow: 0 18px 42px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(234, 179, 8, 0.2);
+
+  --lg-frosted-bg: rgba(42, 13, 23, 0.86);
+  --lg-frosted-border: rgba(234, 179, 8, 0.3);
+  --lg-frosted-shadow: 0 24px 56px -14px rgba(0, 0, 0, 0.76), inset 0 1px 0 rgba(234, 179, 8, 0.2);
+
+  --lg-floating-bg: rgba(39, 12, 21, 0.8);
+  --lg-floating-border: rgba(234, 179, 8, 0.35);
+
+  --lg-crystal-bg: linear-gradient(
+    135deg,
+    rgba(185, 28, 60, 0.22) 0%,
+    rgba(234, 179, 8, 0.16) 52%,
+    rgba(24, 140, 72, 0.18) 100%
+  ), rgba(34, 10, 18, 0.84);
+  --lg-crystal-border: rgba(234, 179, 8, 0.42);
+}
+
+.lg-primary {
+  background: var(--lg-primary-bg);
+  border: 1px solid var(--lg-primary-border);
+  box-shadow: var(--lg-primary-shadow);
+  backdrop-filter: blur(22px) saturate(155%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-base) var(--ease-spring), border-color var(--dur-fast) ease;
+}
+
+.lg-frosted {
+  background: var(--lg-frosted-bg);
+  border: 1px solid var(--lg-frosted-border);
+  box-shadow: var(--lg-frosted-shadow);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  transition: transform var(--dur-base) var(--ease-spring), border-color var(--dur-fast) ease;
+}
+
+.lg-floating {
+  background: var(--lg-floating-bg);
+  border: 1px solid var(--lg-floating-border);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform var(--dur-fast) var(--ease-spring), box-shadow var(--dur-fast) var(--ease-spring), border-color var(--dur-fast) ease;
+}
+
+.lg-floating:active {
+  transform: scale(0.96);
+}
+
+.lg-crystal {
+  position: relative;
+  background: var(--lg-crystal-bg);
+  border: 1px solid var(--lg-crystal-border);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  box-shadow:
+    0 20px 44px -14px rgba(242, 56, 104, 0.22),
+    0 10px 24px -10px rgba(37, 244, 238, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform var(--dur-base) var(--ease-spring), box-shadow var(--dur-base) var(--ease-spring), border-color var(--dur-fast) ease;
+}
+
+.lg-crystal:hover {
+  border-color: rgba(255, 209, 102, 0.55);
+  box-shadow:
+    0 24px 48px -12px rgba(242, 56, 104, 0.28),
+    0 12px 28px -10px rgba(179, 136, 255, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+}
+
+.lg-dark {
+  background: var(--lg-dark-bg);
+  border: 1px solid var(--lg-dark-border);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: 0 20px 46px -14px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.lg-dock-mobile {
+  background: var(--lg-frosted-bg);
+  border: 1px solid var(--lg-primary-border);
+  backdrop-filter: blur(26px) saturate(165%);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  box-shadow:
+    0 18px 42px -10px rgba(0, 0, 0, 0.45),
+    0 0 24px -8px rgba(242, 56, 104, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.lg-ambient-canvas {
+  background-image:
+    radial-gradient(640px circle at 12% 8%, rgba(242, 56, 104, 0.09), transparent 55%),
+    radial-gradient(580px circle at 88% 14%, rgba(179, 136, 255, 0.08), transparent 55%),
+    radial-gradient(520px circle at 50% 94%, rgba(37, 244, 238, 0.06), transparent 60%);
+}
+
+[data-theme="light"] .lg-ambient-canvas {
+  background-image:
+    radial-gradient(640px circle at 12% 8%, rgba(232, 106, 146, 0.12), transparent 55%),
+    radial-gradient(580px circle at 88% 14%, rgba(179, 136, 255, 0.1), transparent 55%),
+    radial-gradient(520px circle at 50% 94%, rgba(14, 165, 164, 0.08), transparent 60%);
+}
+
+[data-power-save="true"] .lg-primary,
+[data-power-save="true"] .lg-frosted,
+[data-power-save="true"] .lg-floating,
+[data-power-save="true"] .lg-crystal,
+[data-power-save="true"] .lg-dark,
+[data-power-save="true"] .lg-dock-mobile {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-primary,
+  .lg-frosted,
+  .lg-floating,
+  .lg-crystal,
+  .card-3d,
+  .btn-3d {
+    transition: none !important;
+  }
+  .card-3d:hover {
+    transform: none !important;
+  }
+}
+
 
 
 

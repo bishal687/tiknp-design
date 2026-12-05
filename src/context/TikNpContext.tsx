@@ -58,6 +58,7 @@ import {
   SEED_CREATORS,
   SEED_LIVE_SESSIONS,
 } from '../data/seedData';
+import { computeCoinPurchaseBreakdown } from '../engine/businessRules';
 import {
   computeGiftCoinSplit,
   computePkPoints,
@@ -570,13 +571,27 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [state]);
 
-  // Apply user theme + Festive Theme Engine automatic major-festival CSS variable & data-theme overrides
+  // Apply user theme + Festive Theme Engine + watch system color scheme when themeKey is SYSTEM
   useEffect(() => {
-    festiveThemeEngine.applyThemeToDocument(state.preferences.themeKey, {
-      date: new Date(),
-      festivalOverrideId: festiveThemeOverrideId,
-      autoFestiveThemeEnabled: true,
-    });
+    const apply = () =>
+      festiveThemeEngine.applyThemeToDocument(state.preferences.themeKey, {
+        date: new Date(),
+        festivalOverrideId: festiveThemeOverrideId,
+        autoFestiveThemeEnabled: true,
+      });
+    apply();
+
+    if (
+      state.preferences.themeKey === TikNpThemeMode.SYSTEM &&
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function'
+    ) {
+      const mq = window.matchMedia('(prefers-color-scheme: light)');
+      const onChange = () => apply();
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    return undefined;
   }, [state.preferences.themeKey, festiveThemeOverrideId]);
 
   // 1-second PK Battle live countdown & light ambient battle momentum
@@ -1600,10 +1615,15 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const totalCredited = pkg.coins + pkg.bonusCoins;
       const now = Date.now();
       const bonusLabel = pkg.bonusCoins > 0 ? ` + ${pkg.bonusCoins} Bonus` : '';
+      const feeBreakdown = computeCoinPurchaseBreakdown(pkg.priceNpr, {
+        baseCoins: pkg.coins,
+        bonusCoins: pkg.bonusCoins,
+        providerName: provider,
+      });
       const tx: WalletTransaction = {
         id: `tx_${now}`,
         title: `Coin Recharge (${pkg.coins.toLocaleString()}${bonusLabel})`,
-        subtitle: `Paid via ${provider} • NPR ${pkg.priceNpr.toLocaleString()} (incl. 10% fee notice)`,
+        subtitle: `Paid via ${provider} • NPR ${pkg.priceNpr.toLocaleString()} (10% fee: NPR ${feeBreakdown.platformFeeNpr.toLocaleString()})`,
         coinDelta: totalCredited,
         amountNpr: pkg.priceNpr,
         provider,
@@ -1611,6 +1631,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         status: 'Completed',
         createdAtLabel: 'Just now',
         timestamp: now,
+        platformFeeNpr: feeBreakdown.platformFeeNpr,
+        netCoinValueNpr: feeBreakdown.remainingCoinValueNpr,
       };
       setState((prev) => ({
         ...prev,

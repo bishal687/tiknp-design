@@ -140,9 +140,9 @@ export const AuthScreen: React.FC<{
           </p>
         </div>
 
-        <div className="rounded-3xl glass-3d gift-pop-3d p-6 shadow-[0_24px_60px_rgba(0,0,0,0.65)] space-y-5">
+        <div className="rounded-3xl lg-frosted gift-pop-3d p-6 space-y-5">
           {mode === 'signIn' || mode === 'signUp' ? (
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/25 border border-white/10">
               <button
                 type="button"
                 onClick={() => switchMode('signIn')}
@@ -442,7 +442,7 @@ export const AuthScreen: React.FC<{
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl glass-3d gift-pop-3d p-6 space-y-4 shadow-2xl"
+              className="w-full max-w-md rounded-3xl lg-frosted gift-pop-3d p-6 space-y-4"
             >
               <div className="flex items-center gap-2.5">
                 <ShieldCheck size={20} className="text-[#22C55E]" />

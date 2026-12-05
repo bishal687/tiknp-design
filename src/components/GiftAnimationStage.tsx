@@ -2,10 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { GiftCelebrationEvent } from '../types/tiknp';
-import { getRarityColor } from '../data/seedData';
 import { resolveGiftAnimationSpec } from '../engine/GiftAnimationEngine';
 import { buildGift3DScene } from '../engine/Gift3DModels';
-import { formatT, translateRarity, useTikNpI18n } from '../i18n/translations';
+import { formatT, useTikNpI18n } from '../i18n/translations';
 
 interface StageVisualProfile {
   gradient: string;
@@ -15,6 +14,36 @@ interface StageVisualProfile {
 }
 
 const STAGE_PROFILES: Record<string, StageVisualProfile> = {
+  g_love_heart: {
+    gradient: 'from-[#4E0B28] via-[#280818] to-[#0E050B]',
+    borderGlow: 'rgba(255, 46, 110, 0.78)',
+    accentHex: '#FF2E6E',
+    particleEmojis: ['💖', '💗', '✨', '💕'],
+  },
+  g_flying_kiss: {
+    gradient: 'from-[#520A2A] via-[#2B081B] to-[#0E050C]',
+    borderGlow: 'rgba(242, 56, 104, 0.84)',
+    accentHex: '#F23868',
+    particleEmojis: ['💋', '💖', '✨', '💘'],
+  },
+  g_love_letter: {
+    gradient: 'from-[#4A0D2B] via-[#26091B] to-[#0D050B]',
+    borderGlow: 'rgba(255, 77, 136, 0.82)',
+    accentHex: '#FF4D88',
+    particleEmojis: ['💌', '💖', '✨', '🌸'],
+  },
+  g_promise_ring: {
+    gradient: 'from-[#1F123E] via-[#1B0928] to-[#090512]',
+    borderGlow: 'rgba(56, 189, 248, 0.88)',
+    accentHex: '#38BDF8',
+    particleEmojis: ['💍', '💎', '✨', '💖'],
+  },
+  g_love_wings: {
+    gradient: 'from-[#481238] via-[#240B28] to-[#0C0512]',
+    borderGlow: 'rgba(255, 209, 102, 0.9)',
+    accentHex: '#FFD166',
+    particleEmojis: ['🪽', '💖', '👑', '✨'],
+  },
   g_chiya: {
     gradient: 'from-[#3B1E0E] via-[#1E110B] to-[#0D0807]',
     borderGlow: 'rgba(245, 158, 11, 0.65)',
@@ -181,14 +210,6 @@ export const GiftAnimationStage: React.FC<{
   const { t } = useTikNpI18n();
   const profile = getStageProfile(celebration.giftId);
   const spec = resolveGiftAnimationSpec(celebration);
-  const rarityLabel = celebration.rarity
-    ? translateRarity(celebration.rarity, t)
-    : celebration.isPremium
-      ? t.rarityEpic
-      : t.rarityCommon;
-  const rarityColor = celebration.rarity
-    ? getRarityColor(celebration.rarity)
-    : profile.accentHex;
 
   const mountRef = useRef<HTMLDivElement | null>(null);
   const pointerTiltRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -556,68 +577,38 @@ export const GiftAnimationStage: React.FC<{
         </div>
       )}
 
-      {/* Top-left Quantity, Festive Trigger & Live Combo HUD */}
-      <div className="pointer-events-none absolute top-2.5 left-2.5 z-[var(--z-stage)] flex items-center gap-1.5 flex-wrap max-w-[70%]">
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-black/45 border border-white/15 text-white whitespace-nowrap">
-          {celebration.giftEmoji} {celebration.quantity > 1 ? `×${celebration.quantity}` : '3D'}
-        </span>
-        {celebration.festiveEventName && (
-          <span
-            className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(15, 7, 26, 0.72)',
-              borderColor: `${celebration.festiveAccentHex ?? '#FFD166'}99`,
-              color: celebration.festiveAccentHex ?? '#FFD166',
-            }}
-          >
-            🪔 {celebration.festiveEventName}
-          </span>
-        )}
-        {comboCount >= 2 && (
-          <span
-            key={comboCount}
-            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border whitespace-nowrap gift-pop-3d ${
-              comboCount >= 4
-                ? 'bg-[#F23868]/85 border-[#FFD166] text-white'
-                : 'bg-[#FFD166]/90 border-white/50 text-[#090612]'
-            }`}
-          >
-            🔥{' '}
-            {formatT(comboCount >= 4 ? t.giftComboSuper : t.giftComboBadge, {
-              count: comboCount,
-            })}
-          </span>
-        )}
-      </div>
-
-      {/* Top-right Rarity Pill */}
-      <span
-        className="pointer-events-none absolute top-2.5 right-2.5 z-[var(--z-stage)] px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border whitespace-nowrap"
-        style={{
-          backgroundColor: 'rgba(0, 0, 0, 0.45)',
-          borderColor: `${rarityColor}88`,
-          color: rarityColor,
-        }}
-      >
-        {rarityLabel}
-      </span>
-
-      {/* Bottom-left Choreography Effect Label */}
-      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-[var(--z-stage)] flex items-center justify-between gap-2">
-        <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/45 border border-white/15 text-white/95 truncate">
-          {spec.stageEffectLabel}
-        </span>
-
-        {celebration.isPackage && celebration.packageEmojis && celebration.packageEmojis.length > 0 && (
-          <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/45 border border-[#FFD166]/35 shrink-0">
-            {celebration.packageEmojis.map((em, idx) => (
-              <span key={`${em}-${idx}`} className="text-xs">
-                {em}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* Minimal Combo / Festival HUD when active (never crowds the 3D scene) */}
+      {(comboCount >= 2 || celebration.festiveEventName) && (
+        <div className="pointer-events-none absolute top-2.5 left-2.5 z-[var(--z-stage)] flex items-center gap-1.5 flex-wrap">
+          {celebration.festiveEventName && (
+            <span
+              className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap"
+              style={{
+                backgroundColor: 'rgba(15, 7, 26, 0.72)',
+                borderColor: `${celebration.festiveAccentHex ?? '#FFD166'}99`,
+                color: celebration.festiveAccentHex ?? '#FFD166',
+              }}
+            >
+              🪔 {celebration.festiveEventName}
+            </span>
+          )}
+          {comboCount >= 2 && (
+            <span
+              key={comboCount}
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border whitespace-nowrap gift-pop-3d ${
+                comboCount >= 4
+                  ? 'bg-[#F23868]/85 border-[#FFD166] text-white'
+                  : 'bg-[#FFD166]/90 border-white/50 text-[#090612]'
+              }`}
+            >
+              🔥{' '}
+              {formatT(comboCount >= 4 ? t.giftComboSuper : t.giftComboBadge, {
+                count: comboCount,
+              })}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 };

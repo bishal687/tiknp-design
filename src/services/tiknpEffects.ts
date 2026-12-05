@@ -860,6 +860,22 @@ export function playGiftCelebrationSfx(
     } else if (giftId === 'g_momo') {
       playNote(329.63, 493.88, 0, 0.12, 'triangle', 0.075);
       playNote(523.25, 659.25, 0.12, 0.2, 'triangle', 0.075);
+    } else if (giftId === 'g_love_heart') {
+      playNote(523.25, 659.25, 0, 0.14, 'sine', 0.068);
+      playNote(659.25, 783.99, 0.1, 0.22, 'triangle', 0.065);
+    } else if (giftId === 'g_flying_kiss') {
+      playNote(659.25, 987.77, 0, 0.16, 'sine', 0.07);
+      playNote(987.77, 1318.5, 0.12, 0.22, 'sine', 0.065);
+    } else if (giftId === 'g_love_letter') {
+      playNote(440, 587.33, 0, 0.18, 'sine', 0.068);
+      playNote(659.25, 880, 0.14, 0.28, 'triangle', 0.072);
+    } else if (giftId === 'g_promise_ring') {
+      playNote(783.99, 1046.5, 0, 0.2, 'sine', 0.075);
+      playNote(1046.5, 1567.98, 0.14, 0.34, 'sine', 0.08);
+    } else if (giftId === 'g_love_wings') {
+      playNote(392, 587.33, 0, 0.24, 'sine', 0.075);
+      playNote(587.33, 880, 0.14, 0.3, 'triangle', 0.08);
+      playNote(880, 1318.5, 0.28, 0.38, 'sine', 0.085);
     } else if (giftId === 'g_rose' || giftId === 'g_marigold') {
       playNote(523.25, 659.25, 0, 0.18, 'sine', 0.065);
       playNote(659.25, 783.99, 0.12, 0.24, 'sine', 0.065);
@@ -981,6 +997,11 @@ export type GiftTriggerCue =
   | 'pack_bounce'
   | 'pack_open'
   | 'pack_coins'
+  | 'heart_pulse'
+  | 'kiss_pop'
+  | 'letter_unseal'
+  | 'ring_sparkle'
+  | 'wings_flutter'
   | 'combo_surge'
   | 'default_chime';
 
@@ -1319,6 +1340,28 @@ export function playGiftTriggerCue(
         tone(1174.66, 1174.66, 0, 0.12, 'sine', 0.06);
         tone(1567.98, 1567.98, 0.09, 0.14, 'sine', 0.06);
         tone(2093, 2093, 0.18, 0.22, 'sine', 0.065);
+        break;
+
+      // Love Collection cues
+      case 'heart_pulse':
+        tone(145, 72, 0, 0.12, 'sine', 0.085);
+        tone(659.25, 880, 0.09, 0.2, 'sine', 0.06);
+        break;
+      case 'kiss_pop':
+        tone(520, 1180, 0, 0.12, 'sine', 0.065);
+        tone(1046.5, 1318.5, 0.1, 0.22, 'triangle', 0.055);
+        break;
+      case 'letter_unseal':
+        noise(0, 0.26, 'bandpass', 1600, 3200, 1.8, 0.035);
+        tone(587.33, 880, 0.06, 0.26, 'sine', 0.065);
+        break;
+      case 'ring_sparkle':
+        tone(1318.51, 1567.98, 0, 0.18, 'sine', 0.068);
+        tone(1975.53, 2093, 0.1, 0.28, 'sine', 0.058);
+        break;
+      case 'wings_flutter':
+        noise(0, 0.42, 'bandpass', 600, 2200, 1.4, 0.042);
+        tone(523.25, 1046.5, 0.08, 0.34, 'triangle', 0.065);
         break;
 
       case 'default_chime':

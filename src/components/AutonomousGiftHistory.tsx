@@ -70,35 +70,28 @@ export const DailyGiftQuotaBanner: React.FC<{
 
   return (
     <div
-      className={`rounded-2xl border p-4 space-y-3 transition-colors ${
+      className={`rounded-2xl border p-3.5 sm:p-4 space-y-2.5 transition-colors ${
         quota.isLimitReached
-          ? 'bg-[#F23868]/10 border-[#F23868]/45'
+          ? 'bg-[#F23868]/10 border-[#F23868]/40'
           : quota.isNearLimit
-            ? 'bg-[#FFD166]/10 border-[#FFD166]/45'
-            : 'bg-[var(--bg-primary)] border-[var(--border-color)]'
+            ? 'bg-[#FFD166]/10 border-[#FFD166]/40'
+            : 'bg-[var(--bg-secondary)] border-[var(--border-color)]'
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <div
-            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-            style={{ backgroundColor: `${barColor}20`, color: barColor }}
-          >
-            {quota.isLimitReached ? (
-              <ShieldAlert size={16} />
-            ) : (
-              <ShieldCheck size={16} />
-            )}
-          </div>
+          {quota.isLimitReached ? (
+            <ShieldAlert size={16} style={{ color: barColor }} className="shrink-0" />
+          ) : (
+            <ShieldCheck size={16} style={{ color: barColor }} className="shrink-0" />
+          )}
           <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-xs font-extrabold text-[var(--text-primary)]">
                 {t.autoQuotaTitle}
               </span>
-              <span
-                className="px-2 py-0.5 rounded-full text-[10px] font-extrabold"
-                style={{ backgroundColor: `${barColor}22`, color: barColor }}
-              >
+              <span className="text-[11px] font-bold" style={{ color: barColor }}>
+                ·{' '}
                 {quota.isLimitReached
                   ? t.autoQuotaStatusReached
                   : quota.isNearLimit
@@ -117,7 +110,7 @@ export const DailyGiftQuotaBanner: React.FC<{
         <button
           type="button"
           onClick={() => setEditing((v) => !v)}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer shrink-0"
         >
           <SlidersHorizontal size={11} className="text-[#25F4EE]" />
           <span>{editing ? t.close : t.autoQuotaAdjustBtn}</span>
@@ -126,7 +119,7 @@ export const DailyGiftQuotaBanner: React.FC<{
 
       {/* Progress meter */}
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="font-mono-num font-bold text-[var(--text-primary)]">
             {quota.usedCoins.toLocaleString()} / {quota.dailyLimitCoins.toLocaleString()} 🪙
           </span>
@@ -138,7 +131,7 @@ export const DailyGiftQuotaBanner: React.FC<{
           </span>
         </div>
 
-        <div className="h-2.5 rounded-full bg-[var(--bg-secondary)] overflow-hidden border border-[var(--border-color)]/60">
+        <div className="h-2 rounded-full bg-[var(--bg-primary)] overflow-hidden">
           <div
             className="h-full rounded-full transition-all duration-300"
             style={{
@@ -151,7 +144,7 @@ export const DailyGiftQuotaBanner: React.FC<{
 
       {/* Alert notice when daily limit reached */}
       {quota.isLimitReached && (
-        <div className="p-2.5 rounded-xl bg-[#F23868]/15 border border-[#F23868]/35 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="pt-2 border-t border-[#F23868]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 text-[#F23868] font-semibold min-w-0">
             <BellRing size={14} className="shrink-0" />
             <span>
@@ -164,7 +157,7 @@ export const DailyGiftQuotaBanner: React.FC<{
             <button
               type="button"
               onClick={onOpenNotifications}
-              className="px-2.5 py-1 rounded-full bg-[#F23868] text-white text-[10px] font-extrabold cursor-pointer shrink-0"
+              className="px-3 py-1 rounded-full bg-[#F23868] text-white text-[11px] font-extrabold cursor-pointer shrink-0"
             >
               {t.alerts}
             </button>
@@ -174,24 +167,24 @@ export const DailyGiftQuotaBanner: React.FC<{
 
       {/* Inline Daily Quota Limit Adjuster */}
       {editing && (
-        <div className="pt-2 border-t border-[var(--border-color)] space-y-2.5">
+        <div className="pt-2.5 border-t border-[var(--border-color)] space-y-2.5">
           <div className="flex items-center gap-1.5 flex-wrap">
             {QUOTA_PRESETS.map((preset) => (
               <button
                 key={preset}
                 type="button"
                 onClick={() => handleApplyLimit(preset)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-mono-num font-bold cursor-pointer border ${
+                className={`min-h-[34px] px-3 py-1 rounded-full text-[11px] font-mono-num font-bold cursor-pointer border ${
                   quota.dailyLimitCoins === preset
                     ? 'bg-[#25F4EE] text-[#090612] border-transparent'
-                    : 'bg-[var(--bg-secondary)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    : 'bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {preset.toLocaleString()} 🪙
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="number"
               min={MIN_DAILY_GIFT_QUOTA_COINS}
@@ -200,7 +193,7 @@ export const DailyGiftQuotaBanner: React.FC<{
               value={customLimit}
               onChange={(e) => setCustomLimit(e.target.value)}
               aria-label={t.autoQuotaCustomLabel}
-              className="w-32 px-3 py-1.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-mono-num text-[var(--text-primary)]"
+              className="w-32 min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-mono-num text-[var(--text-primary)]"
             />
             <button
               type="button"
@@ -210,7 +203,7 @@ export const DailyGiftQuotaBanner: React.FC<{
                   handleApplyLimit(parsed);
                 }
               }}
-              className="px-3.5 py-1.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
+              className="min-h-[38px] px-4 py-1.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
             >
               {t.save}
             </button>

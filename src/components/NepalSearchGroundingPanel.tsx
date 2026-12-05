@@ -457,7 +457,7 @@ export const NepalSearchGroundingPanel: React.FC<{
           )}
 
           {/* Grounding Web Search Queries */}
-          {result.searchQueries.length > 0 && (
+          {Array.isArray(result.searchQueries) && result.searchQueries.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                 {t.discoverLiveRelatedQueries}:
@@ -479,7 +479,7 @@ export const NepalSearchGroundingPanel: React.FC<{
           )}
 
           {/* Grounding Sources (Google Search groundingChunks) */}
-          {result.sources.length > 0 && (
+          {Array.isArray(result.sources) && result.sources.length > 0 && (
             <div className="space-y-2 pt-2 border-t border-[var(--border-color)]/70">
               <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
                 <Globe2 size={12} className="text-[#25F4EE]" />

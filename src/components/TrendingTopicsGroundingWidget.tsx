@@ -53,8 +53,9 @@ export const TrendingTopicsGroundingWidget: React.FC<{
           languageHint: isNe ? 'ne' : 'en',
         });
         setData(res);
-        if (onTopicsLoaded && res.topics.length > 0) {
-          onTopicsLoaded(res.topics);
+        const safeTopics = Array.isArray(res?.topics) ? res.topics : [];
+        if (onTopicsLoaded && safeTopics.length > 0) {
+          onTopicsLoaded(safeTopics);
         }
       } catch (err) {
         setError(
@@ -184,7 +185,7 @@ export const TrendingTopicsGroundingWidget: React.FC<{
       {/* Grounded Trending Hashtags List */}
       {!loading && !error && data && (
         <div className="space-y-3">
-          {data.topics.length > 0 ? (
+          {Array.isArray(data.topics) && data.topics.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {data.topics.map((topic, idx) => (
                 <div
@@ -245,7 +246,7 @@ export const TrendingTopicsGroundingWidget: React.FC<{
             </div>
           )}
 
-          {data.sources.length > 0 && (
+          {Array.isArray(data.sources) && data.sources.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)] inline-flex items-center gap-1">
                 <Globe2 size={11} className="text-[#25F4EE]" />

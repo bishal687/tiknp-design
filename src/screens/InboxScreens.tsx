@@ -108,7 +108,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                 className={`min-h-[40px] px-4 py-1.5 rounded-full text-xs font-bold capitalize transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   filter === tab
                     ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow-[0_0_12px_rgba(242,56,104,0.45)]'
-                    : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
+                    : 'lg-floating text-[var(--text-secondary)]'
                 }`}
               >
                 {tab === 'all' ? t.all : t.inboxUnreadOnly}
@@ -125,11 +125,11 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
             subtitle={t.inboxEmptySubtitle}
           />
         ) : (
-          <div className="space-y-2.5">
+          <div className="rounded-3xl lg-primary divide-y divide-[var(--border-color)]/60 overflow-hidden">
             {messageRequests.map((req) => (
               <div
                 key={req.id}
-                className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-start gap-3 min-w-0">
                   <CreatorAvatar displayName={req.displayName} size={44} />
@@ -146,14 +146,14 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                     <p className="text-xs text-[var(--text-secondary)]">{req.previewText}</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => {
                       declineMessageRequest(req.id);
                       showMessage(`${t.inboxDeclineRequest}: @${req.username}`);
                     }}
-                    className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-secondary)] cursor-pointer"
+                    className="min-h-[40px] px-4 py-1.5 rounded-full lg-floating text-xs font-bold text-[var(--text-secondary)] cursor-pointer"
                   >
                     {t.inboxDeclineRequest}
                   </button>
@@ -186,7 +186,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                       }
                       onNavigate({ name: 'ChatThread', conversationId: conv.id });
                     }}
-                    className="min-h-[38px] px-4 py-1.5 rounded-full bg-[#22C55E] text-[#0B0C10] text-xs font-extrabold cursor-pointer"
+                    className="min-h-[40px] px-4 py-1.5 rounded-full bg-[#22C55E] text-[#0B0C10] text-xs font-extrabold cursor-pointer"
                   >
                     {t.inboxAcceptRequest}
                   </button>
@@ -203,18 +203,18 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
           onAction={() => setShowNewChat(true)}
         />
       ) : (
-        <div className="space-y-2.5">
+        <div className="rounded-3xl lg-primary divide-y divide-[var(--border-color)]/60 overflow-hidden">
           {visibleConversations.map((conv) => (
             <div
               key={conv.id}
-              className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[var(--accent)] flex items-center justify-between gap-3 transition-colors"
+              className="px-3.5 py-3 hover:bg-white/5 flex items-center justify-between gap-3 transition-colors"
             >
               <button
                 type="button"
                 onClick={() => onNavigate({ name: 'ChatThread', conversationId: conv.id })}
                 className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
               >
-                <div className="relative">
+                <div className="relative shrink-0">
                   <CreatorAvatar displayName={conv.peerName} size={46} />
                   {conv.isOnline && (
                     <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#22C55E] border-2 border-[var(--bg-secondary)]" />
@@ -277,9 +277,9 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md max-h-[80vh] flex flex-col rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-hidden shadow-2xl"
+              className="w-full max-w-md max-h-[80vh] flex flex-col rounded-3xl lg-frosted overflow-hidden shadow-2xl"
             >
-              <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between">
+              <div className="px-5 py-4 border-b border-[var(--border-color)]/60 flex items-center justify-between">
                 <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
                   {t.inboxMsgCreator}
                 </h3>
@@ -304,7 +304,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                         setShowNewChat(false);
                         onNavigate({ name: 'ChatThread', conversationId: conv.id });
                       }}
-                      className="w-full p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[var(--accent)] flex items-center gap-3 text-left cursor-pointer"
+                      className="w-full p-3 rounded-2xl lg-primary hover:border-[var(--accent)] flex items-center gap-3 text-left cursor-pointer"
                     >
                       <CreatorAvatar displayName={c.displayName} size={38} />
                       <div className="min-w-0 flex-1">
@@ -313,7 +313,7 @@ export const InboxScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> = 
                           {c.verified && <VerifiedBadge size={13} />}
                         </div>
                         <div className="text-xs text-[var(--text-secondary)] truncate">
-                          @{c.username} • {c.location}
+                          @{c.username}
                         </div>
                       </div>
                     </button>
@@ -396,7 +396,7 @@ export const ChatThreadScreen: React.FC<{
 
   return (
     <div className="max-w-4xl mx-auto px-2 sm:px-6 py-2 sm:py-4 pb-[calc(16px+env(safe-area-inset-bottom))] md:pb-6 flex flex-col h-[calc(100dvh-16px)]">
-      <div className="p-3.5 rounded-t-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3">
+      <div className="p-3.5 rounded-t-3xl lg-frosted flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <TikNpIconButton size="sm" variant="surface" onClick={onBack} aria-label={t.back}>
             <ArrowLeft size={16} />
@@ -445,24 +445,24 @@ export const ChatThreadScreen: React.FC<{
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[var(--bg-primary)] border-x border-[var(--border-color)]">
+      <div className="flex-1 overflow-y-auto p-4 space-y-3 lg-primary !rounded-none border-y-0">
         {messages.map((msg, idx) => {
           const showGroup = idx === 0 || messages[idx - 1].dayGroup !== msg.dayGroup;
           return (
             <React.Fragment key={msg.id}>
               {showGroup && (
                 <div className="text-center">
-                  <span className="px-3 py-1 rounded-full bg-[var(--bg-secondary)] text-[10px] font-semibold text-[var(--text-secondary)]">
+                  <span className="px-3 py-1 rounded-full lg-floating text-[10px] font-semibold text-[var(--text-secondary)]">
                     {msg.dayGroup}
                   </span>
                 </div>
               )}
               <div className={`flex ${msg.senderIsMe ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[78%] px-4 py-2.5 rounded-2xl text-sm ${
+                  className={`max-w-[85%] sm:max-w-[75%] px-4 py-2.5 rounded-2xl text-sm ${
                     msg.senderIsMe
-                      ? 'bg-[var(--accent)] text-white rounded-br-sm'
-                      : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] rounded-bl-sm'
+                      ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white rounded-br-sm shadow-[0_4px_16px_rgba(242,56,104,0.28)]'
+                      : 'lg-frosted text-[var(--text-primary)] rounded-bl-sm'
                   }`}
                 >
                   <p className="break-words">{msg.text}</p>
@@ -483,7 +483,7 @@ export const ChatThreadScreen: React.FC<{
           <div className="space-y-2 pt-2">
             {attachments.map((att, index) => (
               <div key={`${att.label}-${index}`} className="flex justify-end">
-                <div className="max-w-[78%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-xs text-[var(--text-primary)] space-y-1">
+                <div className="max-w-[85%] sm:max-w-[75%] px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-xs text-[var(--text-primary)] space-y-1">
                   <div className="flex items-center justify-between gap-2 font-bold">
                     <span className="flex items-center gap-1.5">
                       {att.kind === 'voice' ? <Mic size={13} className="text-[#25F4EE]" /> : <Film size={13} className="text-[#F23868]" />}
@@ -518,7 +518,7 @@ export const ChatThreadScreen: React.FC<{
       </div>
 
       {showMediaPicker && (
-        <div className="px-3 py-2.5 bg-[var(--bg-secondary)] border-x border-t border-[var(--border-color)] space-y-2">
+        <div className="px-3 py-2.5 lg-frosted !rounded-none space-y-2">
           <div className="flex items-center justify-between text-xs font-bold text-[var(--text-primary)]">
             <span>{t.inboxAttachMediaBtn}</span>
             <button
@@ -542,7 +542,7 @@ export const ChatThreadScreen: React.FC<{
                   });
                   setShowMediaPicker(false);
                 }}
-                className="px-3 py-1.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl lg-floating hover:border-[#25F4EE] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 🎬 {post.caption.slice(0, 24)}...
               </button>
@@ -558,7 +558,7 @@ export const ChatThreadScreen: React.FC<{
                   });
                   setShowMediaPicker(false);
                 }}
-                className="px-3 py-1.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#F23868] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl lg-floating hover:border-[#F23868] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 🖼️ {p.title}
               </button>
@@ -569,13 +569,13 @@ export const ChatThreadScreen: React.FC<{
 
       <form
         onSubmit={handleSend}
-        className="p-3 rounded-b-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center gap-2"
+        className="p-3 rounded-b-3xl lg-frosted flex items-center gap-2"
       >
         <button
           type="button"
           onClick={() => setShowMediaPicker((s) => !s)}
           title={t.inboxAttachMediaBtn}
-          className="w-10 h-10 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[#25F4EE] flex items-center justify-center cursor-pointer shrink-0"
+          className="w-10 h-10 rounded-full lg-floating text-[var(--text-secondary)] hover:text-[#25F4EE] flex items-center justify-center cursor-pointer shrink-0"
         >
           <Paperclip size={16} />
         </button>
@@ -583,10 +583,10 @@ export const ChatThreadScreen: React.FC<{
           type="button"
           onClick={handleToggleVoiceNote}
           title={t.inboxVoiceNoteBtn}
-          className={`w-10 h-10 rounded-full border flex items-center justify-center cursor-pointer shrink-0 ${
+          className={`w-10 h-10 rounded-full flex items-center justify-center cursor-pointer shrink-0 ${
             isRecordingVoice
-              ? 'bg-[#EF4444] border-[#EF4444] text-white animate-pulse'
-              : 'bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[#F23868]'
+              ? 'bg-[#EF4444] border border-[#EF4444] text-white animate-pulse'
+              : 'lg-floating text-[var(--text-secondary)] hover:text-[#F23868]'
           }`}
         >
           {isRecordingVoice ? <Square size={14} /> : <Mic size={16} />}
@@ -596,7 +596,7 @@ export const ChatThreadScreen: React.FC<{
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={formatT(t.chatMessageTo, { username: conv.peerUsername })}
-          className="flex-1 min-w-0 px-4 py-2.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+          className="flex-1 min-w-0 px-4 py-2.5 rounded-full lg-primary text-sm text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
         />
         <button
           type="submit"
@@ -680,7 +680,7 @@ export const NotificationsScreen: React.FC<{
             className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               filterMode === cat
                 ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white shadow-[0_0_12px_rgba(242,56,104,0.45)]'
-                : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
+                : 'lg-floating text-[var(--text-secondary)]'
             }`}
           >
             {translateNotificationCategory(cat, t)}
@@ -692,7 +692,7 @@ export const NotificationsScreen: React.FC<{
           className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
             filterMode === 'gifts'
               ? 'bg-[#FFD166] text-[#0B0C10]'
-              : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
+              : 'lg-floating text-[var(--text-secondary)]'
           }`}
         >
           <Gift size={12} /> {t.notifTabGifts}
@@ -703,7 +703,7 @@ export const NotificationsScreen: React.FC<{
           className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
             filterMode === 'live_invites'
               ? 'bg-[#25F4EE] text-[#0B0C10]'
-              : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
+              : 'lg-floating text-[var(--text-secondary)]'
           }`}
         >
           <Radio size={12} /> {t.notifTabLiveInvites}
@@ -716,22 +716,20 @@ export const NotificationsScreen: React.FC<{
           subtitle={t.notifEmptySubtitle}
         />
       ) : (
-        <div className="space-y-2.5">
+        <div className="rounded-3xl lg-primary divide-y divide-[var(--border-color)]/60 overflow-hidden">
           {filtered.map((item) => {
             const creator = state.creators.find((c) => c.id === item.actorId);
             return (
               <div
                 key={item.id}
                 onClick={() => markNotificationRead(item.id)}
-                className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                  item.isRead
-                    ? 'bg-[var(--bg-secondary)] border-[var(--border-color)]'
-                    : 'bg-[var(--accent)]/10 border-[var(--accent)]/45'
+                className={`px-3.5 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 transition-colors cursor-pointer ${
+                  item.isRead ? 'hover:bg-white/5' : 'bg-[var(--accent)]/10'
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <CreatorAvatar displayName={item.actorName} size={42} />
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="text-sm text-[var(--text-primary)]">
                       <button
                         type="button"
@@ -751,7 +749,7 @@ export const NotificationsScreen: React.FC<{
                       </p>
                     )}
                     <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                      {item.timeLabel} • {translateNotificationCategory(item.category, t)}
+                      {item.timeLabel} · {translateNotificationCategory(item.category, t)}
                     </div>
                   </div>
                 </div>
@@ -763,7 +761,7 @@ export const NotificationsScreen: React.FC<{
                       e.stopPropagation();
                       toggleFollow(creator.id);
                     }}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 cursor-pointer ${
+                    className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 cursor-pointer ${
                       creator.isFollowing
                         ? 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)]'
                         : 'bg-[var(--accent)] text-white'

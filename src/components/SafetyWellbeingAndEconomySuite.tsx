@@ -38,6 +38,7 @@ import {
 import { CreatorAvatar } from './CommonComponents';
 import { CreatorCard } from './creator/CreatorCard';
 import { TikNpButton, TikNpCard, TikNpIconButton, TikNpMetricTile, TikNpPageHeader } from './DesignSystem';
+import { UsageLimitCard } from './BusinessRuleCards';
 
 const ALL_TOPICS = ['travel', 'food', 'music', 'comedy', 'technology', 'gaming', 'sports', 'fashion', 'lifestyle'];
 
@@ -66,7 +67,7 @@ export const FeedPersonalizationModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl tiknp-surface-5 overflow-hidden gift-pop-3d"
+        className="w-full sm:max-w-lg max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl lg-frosted overflow-hidden gift-pop-3d"
       >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-[var(--border-color)]">
           <div className="flex items-center gap-2">
@@ -146,7 +147,7 @@ export const FeedPersonalizationModal: React.FC<{
                 value={kwInput}
                 onChange={(e) => setKwInput(e.target.value)}
                 placeholder="Mute keyword in captions/hashtags..."
-                className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
+                className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
               />
               <TikNpButton type="submit" size="sm">
                 <Plus size={14} /> Add
@@ -208,7 +209,7 @@ export const WhySeeingThisModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl tiknp-surface-5 p-5 space-y-4 gift-pop-3d"
+        className="w-full max-w-sm rounded-3xl lg-frosted p-5 space-y-4 gift-pop-3d"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-[#25F4EE]">
@@ -270,6 +271,14 @@ export const DigitalWellbeingScreen: React.FC<{ onBack: () => void }> = ({ onBac
         <TikNpMetricTile label={t.wellbeingDailyGoal} value={`${wellbeing.dailyGoalMin}m`} accentColor="#FFD166" />
         <TikNpMetricTile label={t.wellbeingBreakReminder} value={wellbeing.breakIntervalMin ? `${wellbeing.breakIntervalMin}m` : 'Off'} accentColor="#B388FF" />
       </div>
+
+      <UsageLimitCard
+        title={t.wellbeingTitle}
+        subtitle={t.settingsScreenTimeSub}
+        limitLabel={`${wellbeing.dailyGoalMin} min limit`}
+        currentValueLabel={`${wellbeing.todayUsageMin} min used today (${progressPct}%)`}
+        progressPct={progressPct}
+      />
 
       <TikNpCard level={2} className="p-5 space-y-4">
         <div className="flex items-center justify-between text-xs font-bold">
@@ -404,7 +413,7 @@ export const CreatorSafetyCenterScreen: React.FC<{ onBack: () => void }> = ({ on
               value={kw}
               onChange={(e) => setKw(e.target.value)}
               placeholder="Add blocked word..."
-              className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
+              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
             />
             <TikNpButton type="submit" size="sm">
               <Plus size={14} /> Add
@@ -444,7 +453,7 @@ export const CreatorSafetyCenterScreen: React.FC<{ onBack: () => void }> = ({ on
               value={modUser}
               onChange={(e) => setModUser(e.target.value)}
               placeholder="@username..."
-              className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
+              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
             />
             <TikNpButton type="submit" size="sm" variant="cyan">
               Assign
@@ -508,7 +517,7 @@ export const CreatorSafetyCenterScreen: React.FC<{ onBack: () => void }> = ({ on
               value={muteUser}
               onChange={(e) => setMuteUser(e.target.value)}
               placeholder="Mute @username from comments & LIVE chat..."
-              className="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
+              className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
             />
             <TikNpButton type="submit" size="sm" variant="secondary">
               <UserMinus size={14} /> Mute
@@ -575,13 +584,13 @@ export const ContentAppealsScreen: React.FC<{ onBack: () => void }> = ({ onBack 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <TikNpCard level={2} className="p-5 space-y-3">
           <h2 className="font-display text-sm font-extrabold">{t.appealsSubmitTitle}</h2>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <select
               value={targetType}
               onChange={(e) =>
                 setTargetType(e.target.value as 'Short Video' | 'LIVE Stream' | 'Comment')
               }
-              className="px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
             >
               <option value="Short Video">Short Video</option>
               <option value="LIVE Stream">LIVE Stream</option>
@@ -590,7 +599,7 @@ export const ContentAppealsScreen: React.FC<{ onBack: () => void }> = ({ onBack 
             <select
               value={policyArea}
               onChange={(e) => setPolicyArea(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
+              className="w-full px-3 py-2 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
             >
               <option value="Audio Attribution Check">Audio Attribution Check</option>
               <option value="Safety Misclassification">Safety Misclassification</option>
@@ -630,7 +639,7 @@ export const ContentAppealsScreen: React.FC<{ onBack: () => void }> = ({ onBack 
             {appeals.map((ap) => (
               <div
                 key={ap.id}
-                className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1"
+                className="p-3 rounded-2xl lg-primary space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[var(--text-primary)] truncate">
@@ -831,7 +840,7 @@ export const OnboardingWizardScreen: React.FC<{
       </div>
 
       {/* Step Indicator */}
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {steps.map((label, idx) => (
           <button
             key={label}
@@ -955,7 +964,7 @@ export const OnboardingWizardScreen: React.FC<{
             <p className="text-xs text-[var(--text-secondary)]">
               TikNP requests Camera and Microphone access only when you open Create Short or Go LIVE Studio. You can always upload local videos or use Demo Clips without granting device hardware access.
             </p>
-            <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center gap-3 text-xs">
+            <div className="p-3.5 rounded-2xl lg-primary flex items-center gap-3 text-xs">
               <Award size={18} className="text-[#FFD166] shrink-0" />
               <span>Ready to explore Nepal Shorts, 3D Gifts, LIVE PK Battles & TikNP AI Studio.</span>
             </div>

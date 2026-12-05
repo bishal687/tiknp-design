@@ -199,7 +199,7 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
       </div>
 
       {/* Main Split-Screen PK Battle Arena */}
-      <div className="relative flex-1 min-h-0 mx-1.5 sm:mx-2.5 rounded-xl overflow-hidden border border-white/15 bg-[#090612] flex flex-col">
+      <div className="relative flex-1 min-h-0 mx-1.5 sm:mx-2.5 rounded-2xl overflow-hidden lg-dark border border-white/18 bg-[#090612] flex flex-col">
         {/* Top PK Score Tug-of-War Progress Bar */}
         <div className="relative h-7 shrink-0 flex items-center overflow-hidden bg-black">
           <div
@@ -529,7 +529,7 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
             type="button"
             onClick={() => spawnHeartCheer('host')}
             aria-label={t.feedPkCheerHeartAria}
-            className="w-11 h-11 rounded-full feed-glass-pill hover:bg-[#F23868]/30 flex items-center justify-center text-[#FF5E7E] cursor-pointer active:scale-90 transition-transform"
+            className="w-11 h-11 rounded-full lg-floating feed-glass-pill hover:bg-[#F23868]/30 flex items-center justify-center text-[#FF5E7E] cursor-pointer active:scale-90 transition-transform"
           >
             <Heart size={19} fill="#FF5E7E" />
           </button>
@@ -538,7 +538,7 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
             type="button"
             onClick={() => onShareBattle(session)}
             aria-label={t.feedShare}
-            className="w-11 h-11 rounded-full feed-glass-pill flex items-center justify-center text-[#25F4EE] cursor-pointer active:scale-90 transition-transform"
+            className="w-11 h-11 rounded-full lg-floating feed-glass-pill flex items-center justify-center text-[#25F4EE] cursor-pointer active:scale-90 transition-transform"
           >
             <Share2 size={18} />
           </button>

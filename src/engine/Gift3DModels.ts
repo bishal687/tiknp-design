@@ -3077,6 +3077,519 @@ function buildPackageScene(tr: ResourceTracker, accentHex = '#F23868'): Gift3DIn
   };
 }
 
+// ============================================================================
+// LOVE COLLECTION (5 BESPOKE 3D ANIMATED SCENES)
+// ============================================================================
+
+function createHeartShapeGeometry(tr: ResourceTracker, scale = 1, depth = 0.28): THREE.ExtrudeGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.25 * scale);
+  shape.bezierCurveTo(0, 0.25 * scale, -0.05 * scale, 0.65 * scale, -0.5 * scale, 0.65 * scale);
+  shape.bezierCurveTo(-0.98 * scale, 0.65 * scale, -0.98 * scale, 0.05 * scale, -0.98 * scale, 0.05 * scale);
+  shape.bezierCurveTo(-0.98 * scale, -0.35 * scale, -0.52 * scale, -0.78 * scale, 0, -1.05 * scale);
+  shape.bezierCurveTo(0.52 * scale, -0.78 * scale, 0.98 * scale, -0.35 * scale, 0.98 * scale, 0.05 * scale);
+  shape.bezierCurveTo(0.98 * scale, 0.05 * scale, 0.98 * scale, 0.65 * scale, 0.5 * scale, 0.65 * scale);
+  shape.bezierCurveTo(0.05 * scale, 0.65 * scale, 0, 0.25 * scale, 0, 0.25 * scale);
+
+  const geo = tr.geo(
+    new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: true,
+      bevelSegments: 5,
+      steps: 1,
+      bevelSize: 0.1 * scale,
+      bevelThickness: 0.1 * scale,
+    })
+  );
+  geo.center();
+  return geo;
+}
+
+// Love 1: Heart Pulse (g_love_heart)
+function buildLoveHeartScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.95, 1.35);
+
+  const stage = new THREE.Group();
+  root.add(stage);
+
+  const rubyHeartMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xff2e6e,
+      emissive: 0x550824,
+      emissiveIntensity: 0.65,
+      roughness: 0.1,
+      metalness: 0.12,
+      clearcoat: 1,
+      clearcoatRoughness: 0.05,
+    })
+  );
+  const goldMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.2, metalness: 0.92 })
+  );
+
+  const mainHeart = new THREE.Mesh(createHeartShapeGeometry(tr, 0.85, 0.26), rubyHeartMat);
+  mainHeart.position.y = 0.08;
+  stage.add(mainHeart);
+
+  const pulseRing = new THREE.Mesh(
+    tr.geo(new THREE.TorusGeometry(0.92, 0.024, 12, 48)),
+    goldMat
+  );
+  pulseRing.rotation.x = Math.PI / 2.2;
+  stage.add(pulseRing);
+
+  const miniHeartGeo = createHeartShapeGeometry(tr, 0.18, 0.07);
+  const miniHearts: THREE.Mesh[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const mh = new THREE.Mesh(
+      miniHeartGeo,
+      tr.mat(new THREE.MeshPhysicalMaterial({ color: i % 2 === 0 ? 0xff6b9d : 0xffd166, roughness: 0.18, clearcoat: 0.9 }))
+    );
+    root.add(mh);
+    miniHearts.push(mh);
+  }
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.15, 0.45, 3.35),
+    cameraTarget: new THREE.Vector3(0, 0.05, 0),
+    fogColor: 0x260618,
+    fogDensity: 0.045,
+    keyLightColor: 0xffd1dc,
+    keyLightIntensity: 3.1,
+    rimLightColor: 0xff2e6e,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.52);
+      const beat = 1 + Math.pow(Math.max(0, Math.sin(elapsed * Math.PI * 2.1)), 4) * 0.16;
+      mainHeart.scale.setScalar(Math.max(0.01, easeOutBack(enter)) * beat);
+      mainHeart.rotation.y = Math.sin(elapsed * 1.4) * 0.42;
+
+      pulseRing.rotation.z = elapsed * 1.25;
+      pulseRing.scale.setScalar(0.94 + Math.sin(elapsed * 3.5) * 0.08);
+
+      miniHearts.forEach((mh, idx) => {
+        const a = elapsed * 1.65 + (idx / miniHearts.length) * Math.PI * 2;
+        mh.position.set(
+          Math.cos(a) * 1.15,
+          Math.sin(elapsed * 2.4 + idx) * 0.45 + 0.1,
+          Math.sin(a) * 0.95
+        );
+        mh.rotation.y = -a + Math.PI / 2;
+      });
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// Love 2: Flying Kiss (g_flying_kiss)
+function buildFlyingKissScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.95, 1.35);
+
+  const stage = new THREE.Group();
+  root.add(stage);
+
+  const lipMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe11d48,
+      emissive: 0x450618,
+      emissiveIntensity: 0.5,
+      roughness: 0.12,
+      metalness: 0.08,
+      clearcoat: 1,
+      clearcoatRoughness: 0.04,
+    })
+  );
+  const goldMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.18, metalness: 0.94 })
+  );
+
+  // Sculpted upper lip curve (two cupid bow lobes)
+  const upperCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.78, -0.02, 0.06),
+    new THREE.Vector3(-0.34, 0.25, 0.22),
+    new THREE.Vector3(0, 0.14, 0.24),
+    new THREE.Vector3(0.34, 0.25, 0.22),
+    new THREE.Vector3(0.78, -0.02, 0.06),
+  ]);
+  const upperLip = new THREE.Mesh(tr.geo(new THREE.TubeGeometry(upperCurve, 32, 0.14, 16, false)), lipMat);
+
+  // Fuller lower lip curve
+  const lowerCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.74, -0.06, 0.06),
+    new THREE.Vector3(-0.3, -0.32, 0.22),
+    new THREE.Vector3(0, -0.36, 0.24),
+    new THREE.Vector3(0.3, -0.32, 0.22),
+    new THREE.Vector3(0.74, -0.06, 0.06),
+  ]);
+  const lowerLip = new THREE.Mesh(tr.geo(new THREE.TubeGeometry(lowerCurve, 32, 0.175, 16, false)), lipMat);
+  stage.add(upperLip, lowerLip);
+
+  const cupidRing = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.95, 0.022, 12, 48)), goldMat);
+  cupidRing.rotation.x = Math.PI / 2.4;
+  cupidRing.position.y = 0.42;
+  stage.add(cupidRing);
+
+  const heartGeo = createHeartShapeGeometry(tr, 0.19, 0.07);
+  const kissHearts: THREE.Mesh[] = [];
+  for (let i = 0; i < 7; i += 1) {
+    const h = new THREE.Mesh(
+      heartGeo,
+      tr.mat(new THREE.MeshPhysicalMaterial({ color: i % 2 === 0 ? 0xff4d88 : 0xffd166, roughness: 0.16, clearcoat: 0.9 }))
+    );
+    root.add(h);
+    kissHearts.push(h);
+  }
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.18, 0.4, 3.25),
+    cameraTarget: new THREE.Vector3(0, 0.05, 0),
+    fogColor: 0x26061a,
+    fogDensity: 0.045,
+    keyLightColor: 0xffd6e6,
+    keyLightIntensity: 3.1,
+    rimLightColor: 0xf23868,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.5);
+      const kissZoom = 1 + Math.sin(elapsed * 3.8) * 0.09;
+      stage.scale.setScalar(Math.max(0.01, easeOutBack(enter)) * kissZoom);
+      stage.rotation.y = Math.sin(elapsed * 1.6) * 0.35;
+      stage.position.z = Math.sin(elapsed * 2.2) * 0.22;
+
+      cupidRing.rotation.z = elapsed * 1.8;
+
+      kissHearts.forEach((h, i) => {
+        const cyc = (elapsed * 0.55 + i / kissHearts.length) % 1;
+        h.position.set(
+          Math.sin(cyc * Math.PI * 2 + i) * (0.38 + cyc * 0.55),
+          -0.25 + cyc * 1.75,
+          0.25 + Math.cos(cyc * 4 + i) * 0.35
+        );
+        const s = Math.sin(cyc * Math.PI) * 1.1;
+        h.scale.setScalar(Math.max(0.01, s));
+        h.rotation.y = elapsed * 2.2 + i;
+      });
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// Love 3: Love Letter (g_love_letter)
+function buildLoveLetterScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.95, 1.45);
+
+  const envGroup = new THREE.Group();
+  envGroup.position.set(0, -0.25, 0);
+  root.add(envGroup);
+
+  const silkMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfff3f6,
+      roughness: 0.32,
+      metalness: 0.04,
+      clearcoat: 0.4,
+    })
+  );
+  const goldTrimMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.22, metalness: 0.9 })
+  );
+  const crimsonSealMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({ color: 0xe11d48, roughness: 0.16, clearcoat: 0.95 })
+  );
+
+  // Envelope body
+  const pocket = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.5, 0.96, 0.14)), silkMat);
+  pocket.castShadow = true;
+  envGroup.add(pocket);
+
+  const borderFrame = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.54, 0.04, 0.16)), goldTrimMat);
+  borderFrame.position.y = -0.46;
+  envGroup.add(borderFrame);
+
+  // Hinged top triangular flap
+  const flapPivot = new THREE.Group();
+  flapPivot.position.set(0, 0.48, 0.06);
+  const flapShape = new THREE.Shape();
+  flapShape.moveTo(-0.74, 0);
+  flapShape.lineTo(0.74, 0);
+  flapShape.lineTo(0, -0.46);
+  flapShape.closePath();
+  const flapGeo = tr.geo(
+    new THREE.ExtrudeGeometry(flapShape, { depth: 0.025, bevelEnabled: false })
+  );
+  const flap = new THREE.Mesh(flapGeo, silkMat);
+  flapPivot.add(flap);
+
+  const waxSeal = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.14, 0.14, 0.05, 24)), crimsonSealMat);
+  waxSeal.rotation.x = Math.PI / 2;
+  waxSeal.position.set(0, -0.4, 0.04);
+  flapPivot.add(waxSeal);
+  envGroup.add(flapPivot);
+
+  // Rising folded card + heart emblem emerging from inside envelope
+  const card = new THREE.Mesh(
+    tr.geo(new THREE.BoxGeometry(1.26, 0.88, 0.05)),
+    tr.mat(new THREE.MeshPhysicalMaterial({ color: 0xffe4ec, roughness: 0.25, clearcoat: 0.5 }))
+  );
+  const cardHeart = new THREE.Mesh(createHeartShapeGeometry(tr, 0.26, 0.06), crimsonSealMat);
+  cardHeart.position.set(0, 0.08, 0.05);
+  const cardGroup = new THREE.Group();
+  cardGroup.add(card, cardHeart);
+  envGroup.add(cardGroup);
+
+  const miniGeo = createHeartShapeGeometry(tr, 0.14, 0.05);
+  const floatingHearts: THREE.Mesh[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const fh = new THREE.Mesh(miniGeo, crimsonSealMat);
+    root.add(fh);
+    floatingHearts.push(fh);
+  }
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.25, 0.55, 3.4),
+    cameraTarget: new THREE.Vector3(0, 0.1, 0),
+    fogColor: 0x240919,
+    fogDensity: 0.045,
+    keyLightColor: 0xffeef4,
+    keyLightIntensity: 3.0,
+    rimLightColor: 0xff4d88,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.52);
+      envGroup.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      envGroup.rotation.y = Math.sin(elapsed * 0.9) * 0.26;
+
+      const openT = Math.min(1, Math.max(0, (elapsed - 0.35) / 0.6));
+      flapPivot.rotation.x = -easeOutBack(openT) * 2.15;
+
+      const riseT = Math.min(1, Math.max(0, (elapsed - 0.55) / 0.7));
+      cardGroup.position.y = 0.05 + easeOutBack(riseT) * 0.72 + Math.sin(elapsed * 2.5) * 0.04;
+
+      floatingHearts.forEach((fh, idx) => {
+        const cyc = (elapsed * 0.45 + idx / floatingHearts.length) % 1;
+        fh.position.set(
+          Math.sin(cyc * 5 + idx) * 0.65,
+          0.15 + cyc * 1.45,
+          0.15 + Math.cos(cyc * 4 + idx) * 0.3
+        );
+        fh.scale.setScalar(Math.max(0.01, Math.sin(cyc * Math.PI)));
+        fh.rotation.y = elapsed * 2 + idx;
+      });
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// Love 4: Promise Ring (g_promise_ring)
+function buildPromiseRingScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.98, 1.45);
+
+  const stage = new THREE.Group();
+  stage.position.set(0, -0.35, 0);
+  root.add(stage);
+
+  const velvetMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0x4c0519, roughness: 0.85, metalness: 0.05 })
+  );
+  const platinumMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({ color: 0xf1f5f9, roughness: 0.08, metalness: 0.98, clearcoat: 0.8 })
+  );
+  const goldTrimMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.18, metalness: 0.95 })
+  );
+  const diamondMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xe0f7ff,
+      emissive: 0x1e40af,
+      emissiveIntensity: 0.22,
+      roughness: 0.02,
+      metalness: 0.08,
+      transmission: 0.78,
+      ior: 2.4,
+      clearcoat: 1,
+    })
+  );
+
+  // Velvet box base & cushion
+  const boxBase = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.18, 0.45, 1.12)), velvetMat);
+  boxBase.position.y = -0.22;
+  const trim = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.22, 0.04, 1.16)), goldTrimMat);
+  trim.position.y = 0;
+  stage.add(boxBase, trim);
+
+  // Hinged Velvet Lid
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 0.02, -0.56);
+  const lid = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.18, 0.36, 1.12)), velvetMat);
+  lid.position.set(0, 0.18, 0.56);
+  lidPivot.add(lid);
+  stage.add(lidPivot);
+
+  // Platinum Solitaire Ring floating out of velvet box
+  const ringGroup = new THREE.Group();
+  ringGroup.position.set(0, 0.45, 0);
+  const band = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.42, 0.062, 18, 48)), platinumMat);
+  band.rotation.x = Math.PI / 6;
+  ringGroup.add(band);
+
+  // Crown setting + Faceted Octahedron Diamond
+  const prongs = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.16, 0.09, 0.14, 6)), platinumMat);
+  prongs.position.set(0, 0.46, 0.06);
+  const diamond = new THREE.Mesh(tr.geo(new THREE.OctahedronGeometry(0.24, 0)), diamondMat);
+  diamond.position.set(0, 0.62, 0.08);
+  diamond.scale.set(1, 0.85, 1);
+  ringGroup.add(prongs, diamond);
+  stage.add(ringGroup);
+
+  // Specular sparkle glints
+  const glintGeo = tr.geo(new THREE.OctahedronGeometry(0.06, 0));
+  const glints: THREE.Mesh[] = [];
+  for (let i = 0; i < 8; i += 1) {
+    const g = new THREE.Mesh(glintGeo, goldTrimMat);
+    root.add(g);
+    glints.push(g);
+  }
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.45, 0.95, 3.35),
+    cameraTarget: new THREE.Vector3(0, 0.25, 0),
+    fogColor: 0x1c0618,
+    fogDensity: 0.045,
+    keyLightColor: 0xffffff,
+    keyLightIntensity: 3.3,
+    rimLightColor: 0x38bdf8,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.58);
+      stage.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+
+      const openT = Math.min(1, Math.max(0, (elapsed - 0.25) / 0.55));
+      lidPivot.rotation.x = -easeOutBack(openT) * 1.48;
+
+      const liftT = Math.min(1, Math.max(0, (elapsed - 0.4) / 0.65));
+      ringGroup.position.y = 0.22 + easeOutBack(liftT) * 0.44 + Math.sin(elapsed * 2.2) * 0.04;
+      ringGroup.rotation.y = elapsed * 0.9;
+      diamond.rotation.y = elapsed * 1.6;
+
+      glints.forEach((g, idx) => {
+        const a = elapsed * 1.8 + (idx / glints.length) * Math.PI * 2;
+        g.position.set(
+          Math.cos(a) * 0.85,
+          0.45 + Math.sin(elapsed * 3.2 + idx) * 0.35,
+          Math.sin(a) * 0.85
+        );
+        g.scale.setScalar(0.4 + Math.abs(Math.sin(elapsed * 4 + idx)) * 0.9);
+      });
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// Love 5: Love Wings (g_love_wings)
+function buildLoveWingsScene(tr: ResourceTracker): Gift3DInstance {
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.98, 1.6);
+
+  const stage = new THREE.Group();
+  root.add(stage);
+
+  const crystalHeartMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xf43f5e,
+      emissive: 0x6b082c,
+      emissiveIntensity: 0.55,
+      roughness: 0.08,
+      metalness: 0.15,
+      clearcoat: 1,
+    })
+  );
+  const goldMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.18, metalness: 0.94 })
+  );
+  const featherMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xfff7ed,
+      emissive: 0x3b1e2d,
+      emissiveIntensity: 0.2,
+      roughness: 0.22,
+      clearcoat: 0.7,
+    })
+  );
+
+  // Center Heart Crown
+  const centerHeart = new THREE.Mesh(createHeartShapeGeometry(tr, 0.58, 0.22), crystalHeartMat);
+  centerHeart.position.y = 0.05;
+  stage.add(centerHeart);
+
+  const crownHalo = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.45, 0.025, 12, 40)), goldMat);
+  crownHalo.rotation.x = Math.PI / 2;
+  crownHalo.position.y = 0.78;
+  stage.add(crownHalo);
+
+  // Articulated Left & Right Feathered Wings
+  const buildWing = (dir: -1 | 1) => {
+    const wing = new THREE.Group();
+    wing.position.set(dir * 0.36, 0.12, -0.05);
+    for (let i = 0; i < 6; i += 1) {
+      const featherLen = 1.15 - i * 0.12;
+      const feather = new THREE.Mesh(
+        tr.geo(new THREE.CapsuleGeometry(0.085, featherLen, 6, 12)),
+        i % 2 === 0 ? featherMat : goldMat
+      );
+      feather.rotation.z = dir * (-0.52 - i * 0.19);
+      feather.position.set(
+        dir * (0.45 + i * 0.09),
+        0.34 - i * 0.16,
+        -0.06 * (i % 2)
+      );
+      wing.add(feather);
+    }
+    return wing;
+  };
+
+  const leftWing = buildWing(-1);
+  const rightWing = buildWing(1);
+  stage.add(leftWing, rightWing);
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0, 0.5, 3.85),
+    cameraTarget: new THREE.Vector3(0, 0.08, 0),
+    fogColor: 0x24081c,
+    fogDensity: 0.04,
+    keyLightColor: 0xfff1e6,
+    keyLightIntensity: 3.2,
+    rimLightColor: 0xffd166,
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.58);
+      stage.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      stage.position.y = Math.sin(elapsed * 2.2) * 0.1;
+      stage.rotation.y = Math.sin(elapsed * 0.85) * 0.3;
+
+      const flap = Math.sin(elapsed * 4.4) * 0.32;
+      leftWing.rotation.y = flap;
+      rightWing.rotation.y = -flap;
+      crownHalo.rotation.z = elapsed * 1.4;
+      centerHeart.scale.setScalar(1 + Math.sin(elapsed * 5) * 0.05);
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
 export function buildGift3DScene(
   giftId: string | undefined,
   options: { accentHex: string; isPackage?: boolean }
@@ -3088,6 +3601,16 @@ export function buildGift3DScene(
   }
 
   switch (giftId) {
+    case 'g_love_heart':
+      return buildLoveHeartScene(tr);
+    case 'g_flying_kiss':
+      return buildFlyingKissScene(tr);
+    case 'g_love_letter':
+      return buildLoveLetterScene(tr);
+    case 'g_promise_ring':
+      return buildPromiseRingScene(tr);
+    case 'g_love_wings':
+      return buildLoveWingsScene(tr);
     case 'g_chiya':
       return buildChiyaScene(tr);
     case 'g_momo':

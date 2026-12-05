@@ -91,6 +91,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferencesState = {
   myFacebookUrl: 'https://facebook.com/aarav.ktm',
   myYoutubeUrl: 'https://youtube.com/@aarav_ktm',
   myWebsiteUrl: 'https://tiknp.np/@aarav_ktm',
+  myFollowersCount: 4200,
   coinBalance: 2500,
   totalPurchasedCoins: 3500,
   totalSpentCoins: 1000,
@@ -912,6 +913,7 @@ export const COIN_PACKAGES: CoinPackage[] = [
 ];
 
 export const GIFT_CATEGORIES: GiftCategory[] = [
+  'Love',
   'Nepali Snacks',
   'Floral & Love',
   'Culture & Music',
@@ -920,6 +922,13 @@ export const GIFT_CATEGORIES: GiftCategory[] = [
 ];
 
 export const GIFT_CATALOG: GiftItem[] = [
+  // Love Collection (Short Feed & LIVE Animated)
+  { id: 'g_love_heart', name: 'Heart Pulse', emoji: '💖', coinCost: 10, category: 'Love', tier: 'short_feed', recommendedFor: 'all', animated: true, rarity: GiftRarity.COMMON, description: 'Glowing 3D crystal heart pulsing with warm sparkles.' },
+  { id: 'g_flying_kiss', name: 'Flying Kiss', emoji: '💋', coinCost: 50, category: 'Love', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.RARE, description: 'Sculpted flying kiss with golden Cupid halo & rising hearts.' },
+  { id: 'g_love_letter', name: 'Love Letter', emoji: '💌', coinCost: 99, category: 'Love', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.EPIC, description: 'Unsealing silk love letter releasing a rising ribbon of hearts.' },
+  { id: 'g_promise_ring', name: 'Promise Ring', emoji: '💍', coinCost: 520, category: 'Love', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.LEGENDARY, description: 'Velvet ring box opening to reveal a sparkling solitaire diamond.' },
+  { id: 'g_love_wings', name: 'Love Wings', emoji: '🪽', coinCost: 1314, category: 'Love', tier: 'live_premium', recommendedFor: 'all', animated: true, rarity: GiftRarity.EXCLUSIVE, description: 'Golden feathered angel wings soaring around a crystal heart crown.' },
+
   // Short Feed Small Packages (1 - 30 coins)
   { id: 'g_chiya', name: 'Himalayan Chiya', emoji: '☕', coinCost: 1, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'all', rarity: GiftRarity.COMMON, description: 'Steaming cup of spiced Nepali masala chiya for quick cheers.' },
   { id: 'g_momo', name: 'Chicken Momo', emoji: '🥟', coinCost: 5, category: 'Nepali Snacks', tier: 'short_feed', recommendedFor: 'male', rarity: GiftRarity.COMMON, description: 'Hot plate of Kathmandu steamed chicken momo with jhol achar.' },
@@ -1062,6 +1071,9 @@ export function resolveGiftCategory(giftName: string, coinCost: number): GiftCat
   const clean = giftName.toLowerCase().replace(/\s*×\d+$/, '').trim();
   const found = GIFT_CATALOG.find((g) => g.name.toLowerCase() === clean);
   if (found) return found.category;
+  if (clean.includes('heart') || clean.includes('kiss') || clean.includes('love') || clean.includes('ring') || clean.includes('wings')) {
+    return 'Love';
+  }
   if (clean.includes('momo') || clean.includes('chiya') || clean.includes('laphing') || clean.includes('roti') || clean.includes('yomari')) {
     return 'Nepali Snacks';
   }
@@ -1082,7 +1094,7 @@ export function createSeedWalletTransactions(now = Date.now()): WalletTransactio
     {
       id: 'tx1',
       title: 'Coin Recharge (2,000 + 350 Bonus)',
-      subtitle: 'Paid via Khalti • NPR 1,500 (incl. 10% fee notice)',
+      subtitle: 'Paid via Khalti • NPR 1,500',
       coinDelta: 2350,
       amountNpr: 1500,
       provider: 'Khalti',

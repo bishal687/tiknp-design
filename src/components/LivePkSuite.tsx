@@ -499,7 +499,7 @@ export const PkDesktopScoreboardCard: React.FC<{
   const oppLeading = pk.opponentScore > pk.hostScore;
 
   return (
-    <div className="px-5 py-3.5 border-b border-white/10 bg-gradient-to-r from-[#F23868]/12 via-[#140F24] to-[#25F4EE]/12 space-y-2.5">
+    <div className="px-5 py-3.5 border-b border-white/10 lg-dark bg-gradient-to-r from-[#F23868]/12 via-[#140F24] to-[#25F4EE]/12 space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#FFD166]">
           <Swords size={12} className="text-[#F23868]" /> {t.pkLiveScoreboard}
@@ -610,7 +610,7 @@ export const PkLeaderboardCard: React.FC<{
   }
 
   return (
-    <div className="rounded-2xl glass-3d border border-[#FFD166]/35 bg-black/55 px-2.5 py-2 text-white space-y-1">
+    <div className="rounded-2xl lg-crystal border border-[#FFD166]/35 bg-black/55 px-2.5 py-2 text-white space-y-1">
       <div className="flex items-center justify-between text-[10px] font-extrabold text-[#FFD166]">
         <span className="flex items-center gap-1">
           <Crown size={11} /> {t.pkTopGifters}
@@ -647,7 +647,7 @@ export const PkBattleChatOverlay: React.FC<{ messages: LiveChatMessage[] }> = ({
       {highlights.map((msg) => (
         <div
           key={msg.id}
-          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-2xl glass-3d border border-[#FFD166]/60 bg-gradient-to-r from-[#F23868]/45 to-[#9B5DE5]/45 text-[11px] text-white shadow-lg gift-pop-3d max-w-full"
+          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-2xl lg-crystal border border-[#FFD166]/60 bg-gradient-to-r from-[#F23868]/45 to-[#9B5DE5]/45 text-[11px] text-white shadow-lg gift-pop-3d max-w-full"
         >
           <span className="text-sm">{msg.giftEmoji ?? '⚡'}</span>
           <span className="font-extrabold text-[#FFD166] shrink-0">@{msg.senderName}</span>
@@ -665,7 +665,7 @@ export const PkReactionPanel: React.FC<{
 }> = ({ onSendReaction }) => {
   const { t } = useTikNpI18n();
   return (
-    <div className="flex items-center gap-1 px-2 py-1 rounded-full glass-3d border border-white/20 bg-black/60 w-fit max-w-full overflow-x-auto no-scrollbar">
+    <div className="flex items-center gap-1 px-2 py-1 rounded-full lg-floating border border-white/20 bg-black/60 w-fit max-w-full overflow-x-auto no-scrollbar">
       <span className="text-[9px] font-extrabold uppercase tracking-wider text-white/65 px-1 shrink-0">
         {t.pkReactLabel}
       </span>
@@ -767,7 +767,7 @@ export const PkTutorialOverlay: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl bg-[#140F24] glass-3d border border-[#25F4EE]/45 p-5 space-y-4 text-white shadow-2xl gift-pop-3d"
+        className="w-full max-w-sm rounded-3xl lg-frosted bg-[#140F24]/90 border border-[#25F4EE]/45 p-5 space-y-4 text-white shadow-2xl gift-pop-3d"
       >
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-sm font-display font-extrabold text-[#25F4EE]">
@@ -827,7 +827,7 @@ export const PkBattleInvitationModal: React.FC<{
 
   return createPortal(
     <div className="fixed inset-0 z-[var(--z-modal-sheet)] flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-sm rounded-3xl bg-[#140F24] glass-3d border border-[#F23868]/60 p-6 space-y-4 text-white text-center shadow-[0_24px_60px_rgba(242,56,104,0.45)] gift-pop-3d">
+      <div className="w-full max-w-sm rounded-3xl lg-crystal lg-dark bg-[#140F24]/92 border border-[#F23868]/60 p-6 space-y-4 text-white text-center shadow-[0_24px_60px_rgba(242,56,104,0.45)] gift-pop-3d">
         <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-[#F23868] to-[#9B5DE5] flex items-center justify-center shadow-xl float-3d">
           <Swords size={26} />
         </div>
@@ -888,7 +888,7 @@ export const PkPostMortemCard: React.FC<{
         : t.pkDrawExcl;
 
   return (
-    <div className="mx-3 p-3.5 rounded-3xl glass-3d border border-[#FFD166]/60 bg-black/80 text-white space-y-2.5 shadow-2xl gift-pop-3d">
+    <div className="mx-3 p-3.5 rounded-3xl lg-crystal lg-dark border border-[#FFD166]/60 bg-black/80 text-white space-y-2.5 shadow-2xl gift-pop-3d">
       <div className="flex items-center justify-between">
         <div>
           <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#FFD166]">
@@ -990,7 +990,7 @@ export const PkBattleRecapModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl bg-[#140F24] glass-3d border border-[#FFD166]/45 p-6 space-y-4 text-white shadow-2xl gift-pop-3d"
+        className="w-full max-w-md rounded-3xl lg-frosted bg-[#140F24]/92 border border-[#FFD166]/45 p-6 space-y-4 text-white shadow-2xl gift-pop-3d"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">

@@ -1,7 +1,140 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ArrowLeft, Info, RefreshCw, Sparkles, WifiOff, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Info,
+  RefreshCw,
+  Search,
+  Sparkles,
+  WifiOff,
+  X,
+} from 'lucide-react';
 import { useTikNpI18n } from '../i18n/translations';
+
+export type GlassVariant = 'primary' | 'frosted' | 'floating' | 'crystal' | 'dark';
+
+function getGlassClass(variant: GlassVariant): string {
+  switch (variant) {
+    case 'frosted':
+      return 'lg-frosted';
+    case 'floating':
+      return 'lg-floating';
+    case 'crystal':
+      return 'lg-crystal';
+    case 'dark':
+      return 'lg-dark';
+    default:
+      return 'lg-primary';
+  }
+}
+
+export const LiquidGlassCard: React.FC<{
+  variant?: GlassVariant;
+  interactive?: boolean;
+  className?: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+}> = ({ variant = 'primary', interactive = false, className = '', onClick, children }) => (
+  <div
+    onClick={onClick}
+    role={onClick ? 'button' : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    onKeyDown={onClick ? (e) => e.key === 'Enter' && onClick() : undefined}
+    className={`rounded-3xl ${getGlassClass(variant)} ${
+      interactive ? 'card-3d cursor-pointer hover:border-[var(--accent)]/60' : ''
+    } ${className}`}
+  >
+    {children}
+  </div>
+);
+
+export const FrostedGlassPanel: React.FC<{
+  className?: string;
+  children: React.ReactNode;
+}> = ({ className = '', children }) => (
+  <div className={`rounded-3xl lg-frosted ${className}`}>{children}</div>
+);
+
+export const CrystalGlassCard: React.FC<{
+  interactive?: boolean;
+  className?: string;
+  onClick?: () => void;
+  children: React.ReactNode;
+}> = ({ interactive = false, className = '', onClick, children }) => (
+  <div
+    onClick={onClick}
+    role={onClick ? 'button' : undefined}
+    tabIndex={onClick ? 0 : undefined}
+    onKeyDown={onClick ? (e) => e.key === 'Enter' && onClick() : undefined}
+    className={`rounded-3xl lg-crystal ${interactive ? 'card-3d cursor-pointer' : ''} ${className}`}
+  >
+    {children}
+  </div>
+);
+
+export const FloatingGlassButton: React.FC<
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    active?: boolean;
+    size?: 'sm' | 'md';
+  }
+> = ({ active = false, size = 'md', className = '', children, ...rest }) => (
+  <button
+    type="button"
+    className={`inline-flex items-center justify-center gap-1.5 rounded-full lg-floating font-semibold cursor-pointer transition-all ${
+      size === 'sm' ? 'min-h-[38px] px-3 py-1.5 text-xs' : 'min-h-[44px] px-4 py-2 text-xs'
+    } ${
+      active
+        ? 'border-[var(--accent)] text-[var(--accent)] shadow-[0_0_20px_rgba(242,56,104,0.28)]'
+        : 'text-[var(--text-primary)] hover:border-[var(--secondary-accent)]/60'
+    } ${className}`}
+    {...rest}
+  >
+    {children}
+  </button>
+);
+
+export const GlassSearchBar: React.FC<{
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  onClear?: () => void;
+  rightSlot?: React.ReactNode;
+  className?: string;
+}> = ({ value, onChange, placeholder = 'Search...', onClear, rightSlot, className = '' }) => (
+  <div
+    className={`flex items-center gap-2 rounded-2xl lg-frosted px-3.5 py-2 focus-within:border-[var(--secondary-accent)] transition-colors ${className}`}
+  >
+    <Search size={16} className="text-[var(--text-secondary)] shrink-0" />
+    <input
+      type="text"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="flex-1 min-w-0 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"
+    />
+    {value && onClear && (
+      <button
+        type="button"
+        onClick={onClear}
+        aria-label="Clear search"
+        className="w-7 h-7 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)] flex items-center justify-center cursor-pointer"
+      >
+        <X size={13} />
+      </button>
+    )}
+    {rightSlot}
+  </div>
+);
+
+export const GlassToolbar: React.FC<{
+  className?: string;
+  children: React.ReactNode;
+}> = ({ className = '', children }) => (
+  <div className={`rounded-2xl lg-primary px-3.5 py-2.5 flex flex-wrap items-center gap-2.5 ${className}`}>
+    {children}
+  </div>
+);
 
 export const TikNpCard: React.FC<{
   level?: 1 | 2 | 3 | 4 | 5;
@@ -10,7 +143,14 @@ export const TikNpCard: React.FC<{
   onClick?: () => void;
   children: React.ReactNode;
 }> = ({ level = 1, interactive = false, className = '', onClick, children }) => {
-  const surfaceClass = `tiknp-surface-${level}`;
+  const surfaceClass =
+    level >= 4
+      ? 'lg-frosted'
+      : level === 3
+        ? 'lg-crystal'
+        : level === 2
+          ? 'lg-primary'
+          : 'lg-primary';
   return (
     <div
       onClick={onClick}
@@ -39,10 +179,10 @@ export const TikNpIconButton: React.FC<
 
   const variantCls =
     variant === 'accent'
-      ? 'bg-gradient-to-r from-[#F23868] to-[#FF3158] text-white btn-3d border border-transparent'
+      ? 'bg-gradient-to-r from-[#F23868] to-[#FF3158] text-white btn-3d border border-white/20'
       : variant === 'ghost'
         ? 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]'
-        : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent)]/60';
+        : 'lg-floating text-[var(--text-primary)] hover:border-[var(--accent)]/60';
 
   return (
     <button
@@ -70,16 +210,16 @@ export const TikNpButton: React.FC<
 
   const variantCls =
     variant === 'primary'
-      ? 'bg-gradient-to-r from-[#F23868] to-[#FF3158] text-white btn-3d font-bold'
+      ? 'bg-gradient-to-r from-[#F23868] to-[#FF3158] text-white border border-white/20 btn-3d font-bold'
       : variant === 'cyan'
         ? 'bg-[#25F4EE] text-[#0B0C10] font-extrabold hover:opacity-90'
         : variant === 'gold'
-          ? 'bg-[#FFD166]/15 border border-[#FFD166]/40 text-[#FFD166] font-bold hover:bg-[#FFD166]/25'
+          ? 'bg-[#FFD166]/15 border border-[#FFD166]/45 text-[#FFD166] font-bold hover:bg-[#FFD166]/25'
           : variant === 'danger'
             ? 'bg-[#EF4444] text-white font-bold hover:opacity-90'
             : variant === 'ghost'
               ? 'bg-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)] font-semibold'
-              : 'bg-[var(--bg-tertiary)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent)]/60 font-semibold';
+              : 'lg-floating text-[var(--text-primary)] hover:border-[var(--accent)]/60 font-semibold';
 
   return (
     <button
@@ -143,7 +283,7 @@ export function TikNpTabs<T extends string = string>({
 }) {
   return (
     <div
-      className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] ${className}`}
+      className={`flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1.5 rounded-2xl lg-primary ${className}`}
       role="tablist"
     >
       {tabs.map((tab) => {
@@ -158,8 +298,8 @@ export function TikNpTabs<T extends string = string>({
             onClick={() => onChange(tab.id)}
             className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               active
-                ? 'bg-gradient-to-r from-[#F23868] to-[#B388FF] text-white shadow-sm'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-tertiary)]'
+                ? 'bg-gradient-to-r from-[#F23868] to-[#B388FF] text-white shadow-[0_6px_18px_rgba(242,56,104,0.32)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/5'
             }`}
           >
             {tab.icon}
@@ -217,11 +357,11 @@ export const TikNpStatusBanner: React.FC<{
 }> = ({ tone, message, onRetry, retryLabel, className = '' }) => {
   const { t } = useTikNpI18n();
   const styles: Record<typeof tone, string> = {
-    preview: 'border-[#B388FF]/40 bg-[#B388FF]/10 text-[var(--text-primary)]',
+    preview: 'border-[#B388FF]/45 bg-[#B388FF]/12 text-[var(--text-primary)]',
     offline: 'border-[#F59E0B]/45 bg-[#F59E0B]/12 text-[var(--text-primary)]',
     error: 'border-[#EF4444]/45 bg-[#EF4444]/12 text-[var(--text-primary)]',
     warning: 'border-[#FFD166]/45 bg-[#FFD166]/12 text-[var(--text-primary)]',
-    info: 'border-[#25F4EE]/40 bg-[#25F4EE]/10 text-[var(--text-primary)]',
+    info: 'border-[#25F4EE]/45 bg-[#25F4EE]/12 text-[var(--text-primary)]',
   };
 
   const Icon =
@@ -235,9 +375,9 @@ export const TikNpStatusBanner: React.FC<{
 
   return (
     <div
-      className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border text-xs ${styles[tone]} ${className}`}
+      className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border lg-frosted text-xs ${styles[tone]} ${className}`}
     >
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-2.5 min-w-0">
         <Icon size={15} className="shrink-0 opacity-90" />
         <span className="font-medium leading-snug">{message}</span>
       </div>
@@ -245,7 +385,7 @@ export const TikNpStatusBanner: React.FC<{
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[11px] font-bold shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full lg-floating text-[11px] font-bold shrink-0 cursor-pointer"
         >
           <RefreshCw size={12} />
           <span>{retryLabel ?? t.retryBtn}</span>
@@ -287,12 +427,12 @@ export const TikNpConfirmDialog: React.FC<{
   if (!open || typeof document === 'undefined') return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-[var(--z-modal-elevated)] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-[var(--z-modal-elevated)] flex items-center justify-center bg-black/65 backdrop-blur-md p-4"
       onClick={onCancel}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl tiknp-surface-5 p-5 space-y-4 gift-pop-3d"
+        className="w-full max-w-sm rounded-3xl lg-frosted p-5 space-y-4 gift-pop-3d"
       >
         <div className="flex items-start justify-between gap-2">
           <h3 className="font-display text-base font-extrabold text-[var(--text-primary)]">{title}</h3>
@@ -300,7 +440,7 @@ export const TikNpConfirmDialog: React.FC<{
             type="button"
             onClick={onCancel}
             aria-label={t.modalCloseAria}
-            className="w-8 h-8 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-secondary)] flex items-center justify-center cursor-pointer"
+            className="w-8 h-8 rounded-full lg-floating text-[var(--text-secondary)] flex items-center justify-center cursor-pointer"
           >
             <X size={15} />
           </button>

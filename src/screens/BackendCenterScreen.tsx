@@ -56,7 +56,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
       />
 
       {/* Summary Banner */}
-      <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-start gap-3">
+      <div className="p-4 rounded-2xl lg-frosted flex items-start gap-3">
         {backendHealth.apiReachable ? (
           <CheckCircle2 size={20} className="text-[#22C55E] shrink-0 mt-0.5" />
         ) : (
@@ -115,7 +115,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
                   setHlsPort('443');
                 }
               }}
-              className="px-3.5 py-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
+              className="px-3.5 py-2 rounded-xl lg-floating hover:border-[var(--accent)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer"
             >
               {preset.label}
             </button>
@@ -126,7 +126,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
       {/* Host & Port Form */}
       <form
         onSubmit={saveConfig}
-        className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4"
+        className="p-5 rounded-3xl lg-primary space-y-4"
       >
         <div className="flex items-center justify-between">
           <h2 className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-2">
@@ -229,7 +229,7 @@ export const BackendCenterScreen: React.FC<{ onBack: () => void }> = ({ onBack }
           {backendHealth.ports.map((p) => (
             <div
               key={p.service}
-              className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-1.5"
+              className="p-3.5 rounded-2xl lg-crystal space-y-1.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display font-bold text-xs text-[var(--text-primary)]">

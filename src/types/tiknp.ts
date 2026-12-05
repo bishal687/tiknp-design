@@ -1,6 +1,7 @@
 export enum TikNpThemeMode {
   DARK = 'dark',
   LIGHT = 'light',
+  SYSTEM = 'system',
   PINK = 'pink',
   NEPALI_FESTIVE = 'nepali-festive',
 }
@@ -30,6 +31,7 @@ export enum NotificationCategory {
 export type CreatorGender = 'female' | 'male' | 'duo';
 
 export type GiftCategory =
+  | 'Love'
   | 'Nepali Snacks'
   | 'Floral & Love'
   | 'Culture & Music'
@@ -342,6 +344,8 @@ export interface WalletTransaction {
   receiverCreditedCoins?: number;
   platformFeeCoins?: number;
   senderBalanceAfter?: number;
+  platformFeeNpr?: number | null;
+  netCoinValueNpr?: number | null;
 }
 
 export interface GiftHistoryRecord {
@@ -528,6 +532,7 @@ export interface UserPreferencesState {
   myFacebookUrl?: string;
   myYoutubeUrl?: string;
   myWebsiteUrl?: string;
+  myFollowersCount?: number;
   coinBalance: number;
   totalPurchasedCoins: number;
   totalSpentCoins: number;
@@ -621,9 +626,11 @@ export type AppRoute =
   | { name: 'Inbox' }
   | { name: 'Profile' }
   | { name: 'LiveDiscovery' }
+  | { name: 'GamingDiscovery'; initialGame?: string }
   | { name: 'LiveFeed'; initialSessionId?: string }
   | { name: 'LiveRoom'; sessionId: string }
-  | { name: 'GoLivePreview' }
+  | { name: 'GoLivePreview'; initialMode?: 'studio' | 'gaming' | 'obs' }
+  | { name: 'Recordings' }
   | { name: 'Notifications' }
   | { name: 'ChatThread'; conversationId: string }
   | { name: 'Wallet' }
@@ -648,5 +655,6 @@ export type AppRoute =
   | { name: 'ContentAppeals' }
   | { name: 'CreatorMemberships' }
   | { name: 'CreatorMarketplace' }
-  | { name: 'BackendCenter' };
+  | { name: 'BackendCenter' }
+  | { name: 'AdminConsole' };
 

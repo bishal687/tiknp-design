@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Activity,
-  Bell,
   CheckCircle2,
+  Clapperboard,
   Compass,
+  Film,
+  Gamepad2,
   Gift,
   Home,
   MessageSquare,
@@ -52,6 +53,9 @@ import {
 } from './screens/ProfileAndSettingsScreens';
 import { BackendCenterScreen } from './screens/BackendCenterScreen';
 import { AiStudioScreen } from './screens/AiStudioScreen';
+import { GamingDiscoveryScreen } from './screens/GamingDiscoveryScreen';
+import { RecordingsScreen } from './screens/RecordingsScreen';
+import { AdminConsoleScreen } from './screens/AdminConsoleScreen';
 import { FrontendGapsProvider } from './context/FrontendGapsContext';
 import { StoryCreatorModal, StoryViewerModal } from './components/StoriesSuite';
 import { PlaylistDetailScreen } from './components/PlaylistSuite';
@@ -80,7 +84,6 @@ const AppShell: React.FC = () => {
     updatePrivacyAndPrefs,
     showMessage,
     unreadTotalCount,
-    unreadNotificationsCount,
     latestGiftCelebration,
     clearGiftCelebration,
     latestAutonomousGiftSend,
@@ -213,6 +216,13 @@ const AppShell: React.FC = () => {
         return <ProfileScreen onNavigate={navigate} />;
       case 'LiveDiscovery':
         return <LiveDiscoveryScreen onNavigate={navigate} />;
+      case 'GamingDiscovery':
+        return (
+          <GamingDiscoveryScreen
+            initialGame={currentRoute.initialGame}
+            onNavigate={navigate}
+          />
+        );
       case 'LiveFeed':
         return (
           <LiveFeedScreen
@@ -229,7 +239,15 @@ const AppShell: React.FC = () => {
           />
         );
       case 'GoLivePreview':
-        return <GoLivePreviewScreen onBack={goBack} onNavigate={navigate} />;
+        return (
+          <GoLivePreviewScreen
+            initialMode={currentRoute.initialMode}
+            onBack={goBack}
+            onNavigate={navigate}
+          />
+        );
+      case 'Recordings':
+        return <RecordingsScreen onBack={goBack} onNavigate={navigate} />;
       case 'Notifications':
         return <NotificationsScreen onBack={goBack} onNavigate={navigate} />;
       case 'ChatThread':
@@ -245,6 +263,7 @@ const AppShell: React.FC = () => {
       case 'CoinRecharge':
         return <CoinRechargeScreen onBack={goBack} />;
       case 'GiftCatalog':
+      case 'AutonomousGifts':
         return <GiftCatalogScreen onBack={goBack} />;
       case 'Earnings':
         return <EarningsScreen onBack={goBack} />;
@@ -304,6 +323,8 @@ const AppShell: React.FC = () => {
         return <CreatorMarketplaceScreen onBack={goBack} />;
       case 'BackendCenter':
         return <BackendCenterScreen onBack={goBack} />;
+      case 'AdminConsole':
+        return <AdminConsoleScreen onBack={goBack} />;
     }
   };
 
@@ -316,18 +337,22 @@ const AppShell: React.FC = () => {
   ];
 
   const secondaryNav: { route: AppRoute; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { route: { name: 'LiveDiscovery' }, label: tCopy.liveHub, icon: <Radio size={17} className="text-[#F23868]" /> },
-    { route: { name: 'AiStudio' }, label: tCopy.aiStudioNavLabel, icon: <Sparkles size={17} className="text-[#25F4EE]" /> },
+    { route: { name: 'LiveDiscovery' }, label: tCopy.live, icon: <Radio size={17} className="text-[#FF3158]" /> },
+    { route: { name: 'GamingDiscovery' }, label: tCopy.navGaming, icon: <Gamepad2 size={17} className="text-[#25F4EE]" /> },
+    { route: { name: 'GoLivePreview', initialMode: 'gaming' }, label: 'LIVE Studio', icon: <Clapperboard size={17} className="text-[#B388FF]" /> },
+    { route: { name: 'Recordings' }, label: tCopy.navRecordings, icon: <Film size={17} className="text-[#38BDF8]" /> },
+    { route: { name: 'AiStudio', initialTab: 'auto-edit' }, label: tCopy.aiStudioTitle, icon: <Sparkles size={17} className="text-[#25F4EE]" /> },
+    { route: { name: 'Studio' }, label: tCopy.studioTitle, icon: <Clapperboard size={17} className="text-[#B388FF]" /> },
     { route: { name: 'Wallet' }, label: tCopy.wallet, icon: <Wallet size={17} className="text-[#FFD166]" /> },
-    { route: { name: 'GiftCatalog' }, label: tCopy.gifts, icon: <Gift size={17} className="text-[#9B5DE5]" /> },
+    { route: { name: 'GiftCatalog' }, label: tCopy.gifts, icon: <Gift size={17} className="text-[#F23868]" /> },
     { route: { name: 'Settings' }, label: tCopy.settings, icon: <Settings size={17} /> },
   ];
 
   return (
-    <div className="h-dvh w-full overflow-hidden flex bg-[var(--bg-primary)] text-[var(--text-primary)]">
-      {/* Desktop Left Navigation Rail */}
+    <div className="h-dvh w-full overflow-hidden flex bg-[var(--bg-primary)] text-[var(--text-primary)] lg-ambient-canvas">
+      {/* Desktop Floating Liquid Glass Sidebar */}
       {showDesktopRail && (
-        <aside className="hidden md:flex flex-col md:w-52 lg:w-64 shrink-0 border-r border-[var(--border-color)] bg-[var(--bg-secondary)] p-3 lg:p-4 justify-between">
+        <aside className="hidden md:flex flex-col md:w-56 lg:w-64 shrink-0 m-2.5 mr-0 rounded-3xl lg-primary p-3.5 lg:p-4 justify-between">
           <div className="space-y-5 overflow-y-auto no-scrollbar">
             <button
               type="button"
@@ -450,9 +475,9 @@ const AppShell: React.FC = () => {
         {renderScreen()}
       </main>
 
-      {/* Mobile Fixed Bottom Navigation Bar */}
+      {/* Mobile Floating Rounded Liquid Glass Bottom Dock */}
       {showMobileBottomNav && (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-nav)] min-h-[62px] pb-[env(safe-area-inset-bottom)] bg-[var(--bg-secondary)]/92 backdrop-blur-xl border-t border-[var(--border-color)] px-2 py-1 flex items-center justify-around shadow-[0_-8px_28px_rgba(0,0,0,0.35)]">
+        <nav className="md:hidden fixed bottom-[max(10px,env(safe-area-inset-bottom))] inset-x-3 z-[var(--z-nav)] min-h-[64px] rounded-[28px] lg-dock-mobile px-2 py-1.5 flex items-center justify-around">
           {primaryNav.map((item) => {
             const active = currentRoute.name === item.name;
             if (item.name === 'Create') {
@@ -465,11 +490,11 @@ const AppShell: React.FC = () => {
                     setShowCreateMenu(true);
                   }}
                   aria-label={tCopy.navCreateAria}
-                  className="w-12 min-h-[44px] flex items-center justify-center cursor-pointer"
+                  className="w-13 min-h-[46px] flex items-center justify-center cursor-pointer"
                 >
-                  <span className="w-11 h-8 rounded-xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#FF7B54] p-[2px] shadow-[0_0_16px_rgba(242,56,104,0.45)] btn-3d block">
-                    <span className="w-full h-full rounded-[10px] bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-primary)]">
-                      <Plus size={17} strokeWidth={3} />
+                  <span className="w-12 h-9 rounded-2xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#B388FF] p-[2px] shadow-[0_6px_22px_rgba(242,56,104,0.48)] btn-3d block">
+                    <span className="w-full h-full rounded-[14px] bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-primary)]">
+                      <Plus size={18} strokeWidth={3} />
                     </span>
                   </span>
                 </button>
@@ -480,12 +505,17 @@ const AppShell: React.FC = () => {
                 key={item.name}
                 type="button"
                 onClick={() => navigate({ name: item.name } as AppRoute)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-3 py-1 cursor-pointer ${
-                  active ? 'text-[var(--accent)]' : 'text-[var(--text-secondary)]'
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-3 py-1 rounded-2xl transition-colors cursor-pointer ${
+                  active
+                    ? 'text-[var(--accent)] bg-[var(--accent)]/12'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {item.icon}
                 <span className="text-[10px] font-semibold leading-none">{item.label}</span>
+                {active && (
+                  <span className="w-1.5 h-1 rounded-full bg-[var(--accent)] mt-0.5" aria-hidden="true" />
+                )}
                 {item.badge !== undefined && item.badge > 0 && (
                   <span className="absolute top-0.5 right-1.5 px-1.5 py-[1px] rounded-full bg-[#F23868] text-white font-mono-num text-[9px] font-bold">
                     {item.badge}
@@ -503,7 +533,7 @@ const AppShell: React.FC = () => {
           role="status"
           aria-live="polite"
           onClick={clearToast}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[var(--z-toast)] max-w-[calc(100vw-24px)] inline-flex items-center gap-2 px-4 py-2.5 rounded-full glass-3d gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[var(--z-toast)] max-w-[calc(100vw-24px)] inline-flex items-center gap-2 px-4 py-2.5 rounded-full lg-frosted gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
         >
           <CheckCircle2 size={15} className="text-[#25F4EE] shrink-0" />
           <span className="truncate">{toast.text}</span>

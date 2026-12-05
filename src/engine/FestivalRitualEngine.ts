@@ -593,6 +593,16 @@ export const festiveThemeEngine = {
       };
     }
 
+    // Resolve system theme mode dynamically against OS color scheme
+    const resolvedTheme: TikNpThemeMode =
+      userThemeKey === TikNpThemeMode.SYSTEM
+        ? typeof window !== 'undefined' &&
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: light)').matches
+          ? TikNpThemeMode.LIGHT
+          : TikNpThemeMode.DARK
+        : userThemeKey;
+
     // Clear dynamic festival CSS variable overrides and restore user theme
     root.removeAttribute('data-festival-theme');
     root.style.removeProperty('--accent');
@@ -600,20 +610,21 @@ export const festiveThemeEngine = {
     root.style.removeProperty('--dhaka-maroon');
     root.style.removeProperty('--dhaka-mustard');
     root.style.removeProperty('--dhaka-green');
-    root.setAttribute('data-theme', userThemeKey);
-    applyDhakaSurfacePatterns(userThemeKey);
+    root.setAttribute('data-theme', resolvedTheme);
+    applyDhakaSurfacePatterns(resolvedTheme);
 
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       const colorMap: Record<TikNpThemeMode, string> = {
         [TikNpThemeMode.DARK]: '#090612',
         [TikNpThemeMode.LIGHT]: '#fff8fa',
+        [TikNpThemeMode.SYSTEM]: resolvedTheme === TikNpThemeMode.LIGHT ? '#fff8fa' : '#090612',
         [TikNpThemeMode.PINK]: '#fdf8f1',
         [TikNpThemeMode.NEPALI_FESTIVE]: '#1b070e',
       };
-      metaTheme.setAttribute('content', colorMap[userThemeKey] ?? '#090612');
+      metaTheme.setAttribute('content', colorMap[resolvedTheme] ?? '#090612');
     }
 
-    return { appliedTheme: userThemeKey, activeFestivalId: null };
+    return { appliedTheme: resolvedTheme, activeFestivalId: null };
   },
 };

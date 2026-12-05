@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Activity,
   Award,
   BarChart3,
   BatteryCharging,
@@ -22,20 +21,16 @@ import {
   ListVideo,
   Lock,
   LogOut,
-  MapPin,
-  Moon,
   PauseCircle,
   Play,
   Radio,
   Repeat2,
   RotateCcw,
-  Search,
   Send,
   Settings,
   Share2,
   ShieldBan,
   ShieldCheck,
-  Sliders,
   Sparkles,
   Swords,
   Trash2,
@@ -48,7 +43,6 @@ import {
   X,
   Youtube,
   Briefcase,
-  Compass,
 } from 'lucide-react';
 import { AppRoute } from '../types/tiknp';
 import {
@@ -76,19 +70,17 @@ import { ShareSheetModal, ShareTargetPayload } from '../components/ShareSheetMod
 import { CreatorInsightsD3 } from '../components/CreatorInsightsD3';
 import { PWAInstallButton } from '../components/PWAComponents';
 import { PlaylistsGridSection } from '../components/PlaylistSuite';
-import { FeedPersonalizationModal } from '../components/SafetyWellbeingAndEconomySuite';
 import { TikNpButton, TikNpIconButton, TikNpPageHeader, TikNpTabs } from '../components/DesignSystem';
+import {
+  GiftEligibilityNotice,
+  LiveEligibilityNotice,
+  MilestoneProgressCard,
+  UsageLimitCard,
+} from '../components/BusinessRuleCards';
 import { triggerHaptic, usePowerEfficiency } from '../services/tiknpEffects';
 import { formatT, translateCategory, useTikNpI18n } from '../i18n/translations';
 import { useI18n } from '../i18n/I18nContext';
-import {
-  ENGLISH_LANGUAGE_OPTION,
-  NEPAL_LOCAL_LANGUAGES,
-  REGISTERED_I18N_LOCALES,
-  findLanguageByCode,
-  formatLanguageLabel,
-  formatSpeakerCount,
-} from '../i18n/nepalLanguages';
+import { findLanguageByCode, formatLanguageLabel } from '../i18n/nepalLanguages';
 
 function ensureSafeHttpUrl(url?: string): string | null {
   const clean = url?.trim();
@@ -241,8 +233,8 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
               <h2 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
                 {preferences.myDisplayName}
               </h2>
-              <div className="inline-flex items-center gap-1 text-xs text-[var(--text-secondary)] mt-0.5">
-                <MapPin size={12} /> @{preferences.myUsername} · {preferences.myLocation}
+              <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+                @{preferences.myUsername} · {preferences.myLocation}
               </div>
             </div>
             <p className="text-sm text-[var(--text-secondary)] max-w-md">{preferences.myBio}</p>
@@ -301,7 +293,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                 className="text-center cursor-pointer px-2"
               >
                 <div className="font-display font-mono-num text-lg font-extrabold text-[var(--accent)]">
-                  4.2K
+                  {formatCompactCount(preferences.myFollowersCount ?? 4200)}
                 </div>
                 <div className="text-[11px] text-[var(--text-secondary)]">{t.followers}</div>
               </button>
@@ -313,11 +305,11 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
               </div>
             </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <button
             type="button"
             onClick={openEdit}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer btn-3d"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full lg-floating text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer"
           >
             <Edit3 size={13} /> {t.profileEdit}
           </button>
@@ -333,14 +325,21 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                 shareUrl: `https://tiknp.app/@${preferences.myUsername}`,
               });
             }}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] cursor-pointer btn-3d"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full lg-floating text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] cursor-pointer"
           >
             <Share2 size={13} className="text-[#25F4EE]" /> {t.profileShareProfile}
           </button>
           <button
             type="button"
+            onClick={() => onNavigate({ name: 'AiStudio', initialTab: 'auto-edit' })}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full lg-crystal border border-[#25F4EE]/45 text-xs font-bold text-[#25F4EE] cursor-pointer"
+          >
+            <Sparkles size={13} /> {t.aiStudioTitle}
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate({ name: 'Create' })}
-            className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 px-5 py-2 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer btn-3d"
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3158] text-white text-xs font-bold cursor-pointer shadow-[0_8px_20px_rgba(242,56,104,0.35)]"
           >
             <Video size={13} /> {t.createShortTitle}
           </button>
@@ -349,8 +348,20 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
         </div>
       </div>
 
+      {/* Follower Milestone & LIVE Access Standing (distinct from Verified Identity) */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-3 items-stretch">
+        <MilestoneProgressCard
+          followersCount={preferences.myFollowersCount ?? 4200}
+          verified={false}
+        />
+        <LiveEligibilityNotice
+          followersCount={preferences.myFollowersCount ?? 4200}
+          accountStatus={preferences.accountStatus}
+        />
+      </div>
+
       {/* Profile Navigation Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1.5 rounded-2xl lg-frosted">
         {[
           { id: 'videos' as const, label: `${t.profilePostsTab} (${myPublishedPosts.length})`, icon: <Film size={13} /> },
           { id: 'drafts' as const, label: `${t.profileDraftsTab} (${draftPosts.length})`, icon: <Edit3 size={13} /> },
@@ -385,8 +396,8 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
           onNavigate={onNavigate}
         />
       ) : tab === 'live_history' ? (
-        <div className="space-y-5">
-          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
+        <div className="space-y-6">
+          <section className="space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <Swords size={16} className="text-[#F23868]" />
@@ -396,10 +407,10 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
               </div>
               <button
                 type="button"
-                onClick={() => onNavigate({ name: 'AiStudio', initialTab: 'live-to-short' })}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold cursor-pointer"
+                onClick={() => onNavigate({ name: 'Create' })}
+                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold cursor-pointer"
               >
-                <Sparkles size={12} /> {t.aiLiveToShortCta}
+                <Sparkles size={12} /> {t.createShortTitle}
               </button>
             </div>
 
@@ -407,8 +418,8 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
               <TikNpEmptyState
                 title={t.profileTabLiveHistory}
                 subtitle={t.profilePostsEmptySub}
-                actionLabel={t.liveHub}
-                onAction={() => onNavigate({ name: 'LiveDiscovery' })}
+                actionLabel={t.live}
+                onAction={() => onNavigate({ name: 'LiveFeed' })}
               />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -417,7 +428,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                   return (
                     <div
                       key={pk.id}
-                      className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2"
+                      className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
                         <span className="font-bold text-[var(--text-primary)] truncate">
@@ -448,14 +459,12 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                 })}
               </div>
             )}
-          </div>
+          </section>
 
-          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
-                {t.storiesHighlightsTitle} ({highlightAndArchivedStories.length})
-              </h3>
-            </div>
+          <section className="space-y-3 pt-2 border-t border-[var(--border-color)]">
+            <h3 className="font-display text-sm font-bold text-[var(--text-primary)]">
+              {t.storiesHighlightsTitle} ({highlightAndArchivedStories.length})
+            </h3>
             {highlightAndArchivedStories.length === 0 ? (
               <p className="text-xs text-[var(--text-secondary)]">{t.storiesViewersEmpty}</p>
             ) : (
@@ -480,7 +489,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </div>
       ) : tab === 'badges' ? (
         <div className="space-y-5">
@@ -678,12 +687,12 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/65 p-4"
+            className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/65 backdrop-blur-md p-4"
             onClick={() => setShowEditModal(false)}
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] p-6 space-y-4 shadow-2xl gift-pop-3d"
+              className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl lg-frosted p-6 space-y-4 shadow-2xl gift-pop-3d"
             >
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-base text-[var(--text-primary)]">
@@ -968,6 +977,18 @@ export const UserProfileScreen: React.FC<{
         }
       />
 
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch">
+        <MilestoneProgressCard
+          followersCount={creator.followersCount}
+          verified={creator.verified}
+        />
+        <GiftEligibilityNotice
+          surface="short_feed"
+          recipientName={creator.displayName}
+          recipientFollowersCount={creator.followersCount}
+        />
+      </div>
+
       <TikNpTabs
         activeId={profileTab}
         onChange={(id) => setProfileTab(id as 'videos' | 'playlists' | 'gifts')}
@@ -1050,7 +1071,7 @@ export const UserProfileScreen: React.FC<{
             {creatorGiftStats.packages.map((pkg) => (
               <div
                 key={pkg.id}
-                className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col justify-between gap-3 card-3d"
+                className="p-4 rounded-2xl lg-crystal flex flex-col justify-between gap-3 card-3d"
               >
                 <div>
                   <div className="flex items-center justify-between gap-1">
@@ -1223,6 +1244,14 @@ export const CreatorStudioScreen: React.FC<{
         }
       />
 
+      <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-3 items-stretch">
+        <MilestoneProgressCard followersCount={preferences.myFollowersCount ?? 4200} />
+        <LiveEligibilityNotice
+          followersCount={preferences.myFollowersCount ?? 4200}
+          accountStatus={preferences.accountStatus}
+        />
+      </div>
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: t.profileTotalViews, value: formatCompactCount(totalViews), icon: <Eye size={16} className="text-[#25F4EE]" /> },
@@ -1232,13 +1261,13 @@ export const CreatorStudioScreen: React.FC<{
         ].map((kpi) => (
           <div
             key={kpi.label}
-            className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] card-3d"
+            className="p-4 rounded-2xl lg-primary"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-[var(--text-secondary)]">{kpi.label}</span>
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs text-[var(--text-secondary)] truncate">{kpi.label}</span>
               {kpi.icon}
             </div>
-            <div className="font-display font-mono-num text-2xl font-extrabold text-[var(--text-primary)] mt-1.5">
+            <div className="font-display font-mono-num text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] mt-1.5">
               {kpi.value}
             </div>
           </div>
@@ -1247,16 +1276,17 @@ export const CreatorStudioScreen: React.FC<{
 
       {/* Views Bar Chart & Audience Retention */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-              <BarChart3 size={16} className="text-[#25F4EE]" /> {t.profile7DayReach} ({range})
+        <div className="p-4 sm:p-5 rounded-3xl lg-primary space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2 min-w-0 truncate">
+              <BarChart3 size={16} className="text-[#25F4EE] shrink-0" />
+              <span className="truncate">{t.profile7DayReach} ({range})</span>
             </h2>
-            <span className="text-xs font-mono-num text-[#22C55E] font-bold">
+            <span className="text-xs font-mono-num text-[#22C55E] font-bold shrink-0">
               {t.profileReachDelta}
             </span>
           </div>
-          <div className="grid grid-cols-7 gap-2 items-end h-40 pt-4">
+          <div className="grid grid-cols-7 gap-1.5 sm:gap-2 items-end h-40 pt-4">
             {weeklyBars.map((b) => {
               const hPct = Math.max(12, Math.round((b.views / maxVal) * 100));
               return (
@@ -1275,12 +1305,10 @@ export const CreatorStudioScreen: React.FC<{
           </div>
         </div>
 
-        <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-              {t.analyticsRetentionTitle}
-            </h2>
-          </div>
+        <div className="p-4 sm:p-5 rounded-3xl lg-primary space-y-4">
+          <h2 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">
+            {t.analyticsRetentionTitle}
+          </h2>
           <div className="space-y-3">
             {retentionCurve.map((step) => (
               <div key={step.stage} className="space-y-1">
@@ -1301,11 +1329,36 @@ export const CreatorStudioScreen: React.FC<{
       </div>
 
       {/* Video Performance Breakdown */}
-      <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3">
-        <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+      <div className="p-4 sm:p-5 rounded-3xl lg-primary space-y-3">
+        <h2 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">
           {t.analyticsVideoBreakdown}
         </h2>
-        <div className="overflow-x-auto">
+
+        {/* Mobile stacked rows */}
+        <div className="sm:hidden divide-y divide-[var(--border-color)]">
+          {myPublishedPosts.map((post) => (
+            <div key={post.id} className="py-3 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                  {post.caption}
+                </div>
+                <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
+                  {formatCompactCount(post.viewsCount)} views · {formatCompactCount(post.likesCount)} likes · {post.commentsCount} comments
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
+                className="text-xs text-[#25F4EE] font-bold shrink-0 cursor-pointer min-h-[36px] px-2"
+              >
+                Open
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop table */}
+        <div className="hidden sm:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-[var(--border-color)] text-[var(--text-secondary)]">
@@ -1353,7 +1406,7 @@ export const CreatorStudioScreen: React.FC<{
         <button
           type="button"
           onClick={() => onNavigate({ name: 'CreatorMemberships' })}
-          className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#FFD166] flex items-center justify-between gap-2 text-left cursor-pointer"
+          className="p-4 rounded-2xl lg-crystal hover:border-[#FFD166] flex items-center justify-between gap-2 text-left cursor-pointer"
         >
           <div className="min-w-0">
             <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
@@ -1369,7 +1422,7 @@ export const CreatorStudioScreen: React.FC<{
         <button
           type="button"
           onClick={() => onNavigate({ name: 'CreatorMarketplace' })}
-          className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#25F4EE] flex items-center justify-between gap-2 text-left cursor-pointer"
+          className="p-4 rounded-2xl lg-crystal hover:border-[#25F4EE] flex items-center justify-between gap-2 text-left cursor-pointer"
         >
           <div className="min-w-0">
             <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
@@ -1385,14 +1438,14 @@ export const CreatorStudioScreen: React.FC<{
         <button
           type="button"
           onClick={() => onNavigate({ name: 'AiStudio', initialTab: 'assistant' })}
-          className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#F23868] flex items-center justify-between gap-2 text-left cursor-pointer"
+          className="p-4 rounded-2xl lg-crystal hover:border-[#F23868] flex items-center justify-between gap-2 text-left cursor-pointer"
         >
           <div className="min-w-0">
             <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
-              <Sparkles size={14} className="text-[#F23868]" /> {t.aiTabAssistant}
+              <Sparkles size={14} className="text-[#F23868]" /> {t.aiStudioTitle}
             </div>
             <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-              {t.aiAssistantCalendarTitle}
+              {t.aiAssistantInsightsTitle}
             </div>
           </div>
           <ChevronRight size={15} className="shrink-0 text-[var(--text-secondary)]" />
@@ -1418,31 +1471,12 @@ export const SettingsScreen: React.FC<{
     permanentlyDeleteAccount,
     showMessage,
   } = useTikNp();
-  const { t, locale, languageCode, activeLanguageOption, setLanguageCode } = useI18n();
+  const { t, locale, languageCode, setLanguageCode } = useI18n();
   const [showHelp, setShowHelp] = useState(false);
-  const [showPersonalization, setShowPersonalization] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [clearingMediaCache, setClearingMediaCache] = useState(false);
   const [mediaCacheCount, setMediaCacheCount] = useState<number | null>(null);
-  const [showLanguageDirectory, setShowLanguageDirectory] = useState(false);
-  const [languageSearch, setLanguageSearch] = useState('');
-
-  const registeredLanguageOptions = useMemo(
-    () => REGISTERED_I18N_LOCALES.map((code) => findLanguageByCode(code)),
-    []
-  );
-
-  const filteredNepalLanguages = useMemo(() => {
-    const q = languageSearch.trim().toLowerCase();
-    if (!q) return NEPAL_LOCAL_LANGUAGES;
-    return NEPAL_LOCAL_LANGUAGES.filter(
-      (lang) =>
-        lang.name.toLowerCase().includes(q) ||
-        lang.nativeName.toLowerCase().includes(q) ||
-        lang.code.toLowerCase().includes(q) ||
-        lang.family.toLowerCase().includes(q)
-    );
-  }, [languageSearch]);
+  const isNepaliSelected = languageCode !== 'en';
 
   useEffect(() => {
     let cancelled = false;
@@ -1517,259 +1551,112 @@ export const SettingsScreen: React.FC<{
       <TikNpPageHeader
         onBack={onBack}
         title={t.settingsTitle}
-        subtitle={
-          activeLanguageOption.code === 'en'
-            ? t.settingsLanguageActiveEn
-            : `${activeLanguageOption.nativeName} · ${activeLanguageOption.greeting}`
+        subtitle={isNepaliSelected ? 'नेपाली (Nepali)' : 'English'}
+      />
+
+      {/* Account Summary Strip */}
+      <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl lg-frosted">
+        <div className="min-w-0">
+          <div className="text-xs font-bold text-[var(--text-primary)]">{t.settingsAccountSection}</div>
+          <div className="text-xs text-[var(--text-secondary)] truncate">
+            {preferences.accountStatus === 'deactivated_temp'
+              ? t.deactivatedBanner
+              : preferences.isGuest
+                ? t.guestPreview
+                : `${t.signedIn}: ${preferences.authEmail || `@${preferences.myUsername}`}`}
+          </div>
+        </div>
+        <UserCheck size={17} className="text-[#25F4EE] shrink-0" />
+      </div>
+
+      {/* Screen Time & Wellbeing Guardrail Summary */}
+      <UsageLimitCard
+        title={t.settingsScreenTimeLabel}
+        subtitle={t.settingsScreenTimeSub}
+        limitLabel={
+          preferences.screenTimeLimitMin > 0
+            ? formatT(t.settingsScreenTimeMin, { min: preferences.screenTimeLimitMin })
+            : t.settingsScreenTimeOff
+        }
+        currentValueLabel={
+          isPowerSaving ? t.settingsPowerEcoBadge : t.settingsPowerFullBadge
+        }
+        progressPct={
+          preferences.screenTimeLimitMin > 0
+            ? Math.min(100, Math.round((25 / preferences.screenTimeLimitMin) * 100))
+            : undefined
         }
       />
 
       {/* Theme Appearance */}
-      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
-        <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+      <section className="space-y-2.5">
+        <h2 className="font-display font-bold text-sm text-[var(--text-primary)] px-0.5">
           {t.themeAppearance}
-        </div>
+        </h2>
         <ThemeSelectorRow />
-      </div>
+      </section>
 
-      {/* Visually Prominent Language & Localization Card */}
-      <div className="p-5 rounded-3xl glass-3d bg-gradient-to-br from-[var(--surface-2)] via-[var(--bg-secondary)] to-[var(--surface-1)] border-2 border-[#25F4EE]/35 space-y-4 card-3d">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-[#25F4EE]/15 border border-[#25F4EE]/40 text-[#25F4EE] flex items-center justify-center shrink-0">
-              <Languages size={20} />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="font-display text-base font-extrabold text-[var(--text-primary)]">
-                  {t.settingsLanguageSection}
-                </h2>
-                <span className="font-mono-num text-[11px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#FFD166]/15 border border-[#FFD166]/40 text-[#FFD166]">
-                  {locale.toUpperCase()}
-                </span>
-              </div>
-              <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                {t.settingsLanguageHint}
-              </p>
-            </div>
+      {/* Language (Nepali & English Only) */}
+      <section className="p-4 sm:p-5 rounded-3xl lg-frosted space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Languages size={17} className="text-[#25F4EE] shrink-0" />
+            <h2 className="font-display text-sm sm:text-base font-extrabold text-[var(--text-primary)] truncate">
+              {t.settingsLanguageSection}
+            </h2>
           </div>
-
-          <div className="text-xs font-bold text-[#25F4EE] sm:text-right shrink-0">
-            {activeLanguageOption.code === 'en'
-              ? t.settingsLanguageActiveEn
-              : `${activeLanguageOption.nativeName} (${activeLanguageOption.name}) · ${activeLanguageOption.greeting}`}
-          </div>
+          <span className="font-mono-num text-[11px] font-bold uppercase text-[#FFD166] shrink-0">
+            {locale.toUpperCase()}
+          </span>
         </div>
 
-        {/* Prominent Select Dropdown */}
-        <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <label
-            htmlFor="settings-language-select"
-            className="text-xs font-extrabold uppercase tracking-wider text-[var(--text-primary)] shrink-0"
-          >
-            {t.languageLabel}
-          </label>
-
-          <select
-            id="settings-language-select"
-            aria-label={t.languageLabel}
-            value={languageCode}
-            onChange={(e) => handleLanguageCodeChange(e.target.value)}
-            className="w-full sm:w-auto sm:min-w-[320px] min-h-[48px] px-4 py-2.5 rounded-2xl bg-[var(--surface-2)] border-2 border-[#25F4EE]/45 text-sm font-bold text-[var(--text-primary)] hover:border-[#25F4EE] focus:border-[#25F4EE] cursor-pointer shadow-md"
-          >
-            <optgroup label={t.settingsLanguageNepalOptGroup}>
-              {NEPAL_LOCAL_LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  #{lang.censusRank} {lang.nativeName} — {lang.name} ({lang.sharePct} ·{' '}
-                  {formatSpeakerCount(lang.speakers2021)})
-                </option>
-              ))}
-            </optgroup>
-            <option value={ENGLISH_LANGUAGE_OPTION.code}>
-              🇬🇧 {t.settingsLanguageEnglish}
-            </option>
-          </select>
-        </div>
-
-        {/* Primary Registered Locales Ordered by Prevalence */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {registeredLanguageOptions.map((opt) => {
-            const active = languageCode === opt.code;
+        <div className="grid grid-cols-2 gap-2.5">
+          {[
+            { code: 'en' as const, label: 'English', sub: 'English' },
+            { code: 'ne' as const, label: 'नेपाली', sub: 'Nepali' },
+          ].map((opt) => {
+            const active =
+              opt.code === 'en' ? languageCode === 'en' : languageCode !== 'en';
             return (
               <button
                 key={opt.code}
                 type="button"
+                aria-pressed={active}
                 onClick={() => handleLanguageCodeChange(opt.code)}
-                className={`min-h-[48px] px-3 py-2 rounded-2xl border text-left cursor-pointer transition-all ${
+                className={`min-h-[48px] px-3.5 py-2.5 rounded-xl border text-left cursor-pointer transition-colors ${
                   active
-                    ? 'border-[#25F4EE] bg-[#25F4EE]/15 text-[var(--text-primary)] shadow-[0_0_16px_rgba(37,244,238,0.18)]'
-                    : 'border-[var(--border-color)] bg-[var(--bg-primary)] hover:border-[var(--secondary-accent)]/60 text-[var(--text-primary)]'
+                    ? 'border-[#25F4EE] bg-[#25F4EE]/12 text-[var(--text-primary)]'
+                    : 'border-[var(--border-color)] bg-[var(--bg-primary)]/40 hover:border-[var(--accent)]/60 text-[var(--text-primary)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-xs font-extrabold truncate">
-                    {opt.code === 'en' ? 'English' : opt.nativeName}
-                  </span>
+                  <span className="text-sm font-extrabold truncate">{opt.label}</span>
                   <span className="font-mono-num text-[10px] font-bold uppercase text-[#FFD166] shrink-0">
                     {opt.code}
                   </span>
                 </div>
-                <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-                  {opt.code === 'en'
-                    ? 'English (Nepal)'
-                    : `${opt.name} · ${opt.sharePct}`}
-                </div>
+                <div className="text-[11px] text-[var(--text-secondary)] truncate">{opt.sub}</div>
               </button>
             );
           })}
         </div>
-
-        <div className="flex items-center justify-between gap-2 px-1">
-          <span className="text-[11px] text-[var(--text-secondary)]">
-            {t.settingsLanguageCensusNote}
-          </span>
-          <button
-            type="button"
-            onClick={() => setShowLanguageDirectory((prev) => !prev)}
-            className="text-[11px] font-bold text-[#25F4EE] hover:underline whitespace-nowrap cursor-pointer min-h-[32px] px-1"
-          >
-            {showLanguageDirectory
-              ? t.settingsLanguageDirectoryClose
-              : formatT(t.settingsLanguageDirectoryToggle, {
-                  count: NEPAL_LOCAL_LANGUAGES.length + 1,
-                })}
-          </button>
-        </div>
-
-        {showLanguageDirectory && (
-          <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
-            <div className="relative">
-              <Search
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none"
-              />
-              <input
-                type="text"
-                value={languageSearch}
-                onChange={(e) => setLanguageSearch(e.target.value)}
-                placeholder={t.settingsLanguageSearchPlaceholder}
-                aria-label={t.settingsLanguageSearchPlaceholder}
-                className="w-full min-h-[40px] pl-9 pr-3 py-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70"
-              />
-            </div>
-
-            <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
-              {!languageSearch.trim() && (
-                <button
-                  type="button"
-                  onClick={() => handleLanguageCodeChange(ENGLISH_LANGUAGE_OPTION.code)}
-                  className={`w-full min-h-[44px] flex items-center justify-between gap-3 px-3 py-2 rounded-xl border text-left cursor-pointer transition-colors ${
-                    languageCode === ENGLISH_LANGUAGE_OPTION.code
-                      ? 'border-[#25F4EE] bg-[#25F4EE]/12 text-[var(--text-primary)]'
-                      : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--secondary-accent)]/60 text-[var(--text-primary)]'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold truncate">
-                      🇬🇧 {ENGLISH_LANGUAGE_OPTION.nativeName}
-                    </div>
-                    <div className="text-[11px] text-[var(--text-secondary)] truncate">
-                      {ENGLISH_LANGUAGE_OPTION.family} · {ENGLISH_LANGUAGE_OPTION.greeting}
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-mono-num text-[var(--secondary-accent)] shrink-0">
-                    {ENGLISH_LANGUAGE_OPTION.sharePct}
-                  </span>
-                </button>
-              )}
-
-              {filteredNepalLanguages.length === 0 ? (
-                <div className="py-4 text-center text-xs text-[var(--text-secondary)]">
-                  {t.settingsLanguageNoResults}
-                </div>
-              ) : (
-                filteredNepalLanguages.map((lang) => {
-                  const active = languageCode === lang.code;
-                  return (
-                    <button
-                      key={lang.code}
-                      type="button"
-                      onClick={() => handleLanguageCodeChange(lang.code)}
-                      className={`w-full min-h-[44px] flex items-center justify-between gap-3 px-3 py-2 rounded-xl border text-left cursor-pointer transition-colors ${
-                        active
-                          ? 'border-[#25F4EE] bg-[#25F4EE]/12 text-[var(--text-primary)]'
-                          : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--secondary-accent)]/60 text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="font-mono-num text-[11px] font-bold text-[#FFD166] w-7 shrink-0">
-                          {formatT(t.settingsLanguageRankLabel, { rank: lang.censusRank ?? 0 })}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold truncate">
-                            {lang.nativeName}{' '}
-                            <span className="font-normal text-[var(--text-secondary)]">
-                              · {lang.name}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-[var(--text-secondary)] truncate">
-                            {lang.family} · {lang.greeting}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="font-mono-num text-[11px] text-[var(--secondary-accent)] whitespace-nowrap shrink-0">
-                        {formatT(t.settingsLanguageSpeakersLabel, {
-                          count: formatSpeakerCount(lang.speakers2021),
-                          pct: lang.sharePct,
-                        })}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Account Status */}
-      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="text-sm font-bold text-[var(--text-primary)]">
-              {t.settingsAccountSection}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)]">
-              {preferences.accountStatus === 'deactivated_temp'
-                ? t.deactivatedBanner
-                : preferences.isGuest
-                  ? t.guestPreview
-                  : `${t.signedIn}: ${preferences.authEmail || `@${preferences.myUsername}`}`}
-            </div>
-          </div>
-          <UserCheck size={18} className="text-[#25F4EE]" />
-        </div>
-      </div>
+      </section>
 
       {/* App & Offline PWA Install + Cached Media Control */}
-      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-4 card-3d">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
-              <Download size={15} className="text-[#25F4EE]" /> {t.settingsPwaTitle}
-            </div>
-            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-              {t.settingsPwaDesc}
-            </p>
+      <section className="p-4 sm:p-5 rounded-3xl lg-frosted space-y-3">
+        <div>
+          <div className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
+            <Download size={15} className="text-[#25F4EE]" /> {t.settingsPwaTitle}
           </div>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">{t.settingsPwaDesc}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <PWAInstallButton />
           <button
             type="button"
             onClick={handleClearCachedMedia}
             disabled={clearingMediaCache}
-            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#F23868]/60 text-xs font-bold text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-full lg-floating hover:border-[#F23868]/60 text-xs font-bold text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <Trash2 size={14} className="text-[#F23868] shrink-0" />
             <span>
@@ -1788,19 +1675,17 @@ export const SettingsScreen: React.FC<{
             </>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* Power-Efficiency Mode, Haptics & Spatial Audio */}
-      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
-        <div className="flex items-center justify-between">
+      {/* Power-Efficiency Mode, Haptics & Spatial Audio — flat divided list */}
+      <section className="rounded-3xl lg-frosted overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-color)] flex items-center justify-between gap-2">
           <div className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
             <BatteryCharging size={16} className="text-[#22C55E]" /> {t.settingsPowerSection}
           </div>
           <span
-            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold font-mono-num ${
-              isPowerSaving
-                ? 'bg-[#FFD166]/20 text-[#FFD166]'
-                : 'bg-[#22C55E]/20 text-[#22C55E]'
+            className={`text-[11px] font-extrabold font-mono-num ${
+              isPowerSaving ? 'text-[#FFD166]' : 'text-[#22C55E]'
             }`}
           >
             {isPowerSaving ? t.settingsPowerEcoBadge : t.settingsPowerFullBadge}
@@ -1808,100 +1693,83 @@ export const SettingsScreen: React.FC<{
           </span>
         </div>
         {lowBatteryTriggered && (
-          <div className="text-[11px] text-[#FFD166]">{t.settingsLowBatteryThrottle}</div>
+          <div className="px-4 sm:px-5 pt-2.5 text-[11px] text-[#FFD166]">
+            {t.settingsLowBatteryThrottle}
+          </div>
         )}
 
-        <div className="space-y-2">
-          <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] cursor-pointer">
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">
-                {t.settingsPowerAuto}
-              </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                {t.settingsPowerAutoDesc}
-              </div>
+        <div className="divide-y divide-[var(--border-color)] px-4 sm:px-5">
+          <label className="flex items-center justify-between gap-3 py-3 cursor-pointer">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[var(--text-primary)]">{t.settingsPowerAuto}</div>
+              <div className="text-[11px] text-[var(--text-secondary)]">{t.settingsPowerAutoDesc}</div>
             </div>
             <input
               type="checkbox"
               checked={preferences.powerEfficiencyAuto}
               onChange={(e) => updatePrivacyAndPrefs({ powerEfficiencyAuto: e.target.checked })}
-              className="w-4 h-4 accent-[#22C55E]"
+              className="w-4 h-4 accent-[#22C55E] shrink-0"
             />
           </label>
 
-          <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] cursor-pointer">
-            <div>
-              <div className="text-xs font-bold text-[var(--text-primary)]">
-                {t.settingsPowerManual}
-              </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                {t.settingsPowerManualDesc}
-              </div>
+          <label className="flex items-center justify-between gap-3 py-3 cursor-pointer">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-[var(--text-primary)]">{t.settingsPowerManual}</div>
+              <div className="text-[11px] text-[var(--text-secondary)]">{t.settingsPowerManualDesc}</div>
             </div>
             <input
               type="checkbox"
               checked={preferences.powerEfficiencyForced}
               onChange={(e) => updatePrivacyAndPrefs({ powerEfficiencyForced: e.target.checked })}
-              className="w-4 h-4 accent-[#FFD166]"
+              className="w-4 h-4 accent-[#FFD166] shrink-0"
             />
           </label>
 
-          <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] cursor-pointer">
-            <div className="flex items-center gap-2">
+          <label className="flex items-center justify-between gap-3 py-3 cursor-pointer">
+            <div className="flex items-center gap-2 min-w-0">
               <Vibrate size={15} className="text-[#F23868] shrink-0" />
-              <div>
-                <div className="text-xs font-bold text-[var(--text-primary)]">
-                  {t.settingsHapticsToggle}
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)]">
-                  {t.settingsHapticsDesc}
-                </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[var(--text-primary)]">{t.settingsHapticsToggle}</div>
+                <div className="text-[11px] text-[var(--text-secondary)]">{t.settingsHapticsDesc}</div>
               </div>
             </div>
             <input
               type="checkbox"
               checked={preferences.hapticsEnabled}
               onChange={(e) => updatePrivacyAndPrefs({ hapticsEnabled: e.target.checked })}
-              className="w-4 h-4 accent-[#F23868]"
+              className="w-4 h-4 accent-[#F23868] shrink-0"
             />
           </label>
 
-          <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] cursor-pointer">
-            <div className="flex items-center gap-2">
+          <label className="flex items-center justify-between gap-3 py-3 cursor-pointer">
+            <div className="flex items-center gap-2 min-w-0">
               <Volume2 size={15} className="text-[#25F4EE] shrink-0" />
-              <div>
-                <div className="text-xs font-bold text-[var(--text-primary)]">
-                  {t.settingsAudioToggle}
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)]">
-                  {t.settingsAudioDesc}
-                </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[var(--text-primary)]">{t.settingsAudioToggle}</div>
+                <div className="text-[11px] text-[var(--text-secondary)]">{t.settingsAudioDesc}</div>
               </div>
             </div>
             <input
               type="checkbox"
               checked={preferences.soundEffectsEnabled}
               onChange={(e) => updatePrivacyAndPrefs({ soundEffectsEnabled: e.target.checked })}
-              className="w-4 h-4 accent-[#25F4EE]"
+              className="w-4 h-4 accent-[#25F4EE] shrink-0"
             />
           </label>
         </div>
-      </div>
+      </section>
 
-      {/* Privacy & TikTok Settings Toggles */}
-      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
-        <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+      {/* Privacy & TikTok Settings Toggles — flat divided list */}
+      <section className="rounded-3xl lg-frosted overflow-hidden">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-color)] font-display font-bold text-sm text-[var(--text-primary)]">
           {t.settingsPrivacySection}
         </div>
-        <div className="space-y-2.5">
+        <div className="divide-y divide-[var(--border-color)] px-4 sm:px-5">
           {toggleItems.map((item) => {
             const checked = Boolean(preferences[item.key]);
             return (
-              <label
-                key={item.key}
-                className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] cursor-pointer"
-              >
-                <div>
+              <label key={item.key} className="flex items-center justify-between gap-3 py-3 cursor-pointer">
+                <div className="min-w-0">
                   <div className="text-xs font-bold text-[var(--text-primary)]">{item.label}</div>
                   <div className="text-[11px] text-[var(--text-secondary)]">{item.desc}</div>
                 </div>
@@ -1911,29 +1779,25 @@ export const SettingsScreen: React.FC<{
                   onChange={(e) =>
                     updatePrivacyAndPrefs({ [item.key]: e.target.checked } as Partial<typeof preferences>)
                   }
-                  className="w-4 h-4 accent-[#F23868]"
+                  className="w-4 h-4 accent-[#F23868] shrink-0"
                 />
               </label>
             );
           })}
 
           {/* Screen Time Reminder Limit */}
-          <div className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between gap-3 py-3">
+            <div className="flex items-center gap-2 min-w-0">
               <Clock size={15} className="text-[#9B5DE5] shrink-0" />
-              <div>
-                <div className="text-xs font-bold text-[var(--text-primary)]">
-                  {t.settingsScreenTimeLabel}
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)]">
-                  {t.settingsScreenTimeSub}
-                </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-[var(--text-primary)]">{t.settingsScreenTimeLabel}</div>
+                <div className="text-[11px] text-[var(--text-secondary)]">{t.settingsScreenTimeSub}</div>
               </div>
             </div>
             <select
               value={preferences.screenTimeLimitMin}
               onChange={(e) => updatePrivacyAndPrefs({ screenTimeLimitMin: Number(e.target.value) })}
-              className="px-2.5 py-1.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold"
+              className="px-2.5 py-1.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold shrink-0"
             >
               <option value={0}>{t.settingsScreenTimeOff}</option>
               <option value={30}>{formatT(t.settingsScreenTimeMin, { min: 30 })}</option>
@@ -1943,20 +1807,22 @@ export const SettingsScreen: React.FC<{
             </select>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Account Lifecycle: Temporary Deactivate vs Permanent Delete */}
-      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[#EF4444]/30 space-y-3 card-3d">
-        <div className="font-display font-bold text-sm text-[var(--text-primary)]">
-          {t.settingsSafetySection}
+      <section className="p-4 sm:p-5 rounded-3xl lg-frosted border border-[#EF4444]/35 space-y-3">
+        <div>
+          <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+            {t.settingsSafetySection}
+          </div>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">{t.settingsSafetySub}</p>
         </div>
-        <p className="text-xs text-[var(--text-secondary)]">{t.settingsSafetySub}</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {preferences.accountStatus === 'deactivated_temp' ? (
             <button
               type="button"
               onClick={() => updatePrivacyAndPrefs({ accountStatus: 'active' })}
-              className="flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-[#22C55E]/15 border border-[#22C55E]/40 text-xs font-bold text-[#22C55E] cursor-pointer"
+              className="flex items-center justify-center gap-2 min-h-[40px] py-2 rounded-full bg-[#22C55E]/15 border border-[#22C55E]/40 text-xs font-bold text-[#22C55E] cursor-pointer"
             >
               <UserCheck size={14} /> {t.settingsReactivate}
             </button>
@@ -1964,7 +1830,7 @@ export const SettingsScreen: React.FC<{
             <button
               type="button"
               onClick={deactivateAccountTemporarily}
-              className="flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-[#FFD166]/15 border border-[#FFD166]/40 text-xs font-bold text-[#FFD166] cursor-pointer"
+              className="flex items-center justify-center gap-2 min-h-[40px] py-2 rounded-full bg-[#FFD166]/15 border border-[#FFD166]/40 text-xs font-bold text-[#FFD166] cursor-pointer"
             >
               <PauseCircle size={14} /> {t.settingsDeactivate}
             </button>
@@ -1972,22 +1838,20 @@ export const SettingsScreen: React.FC<{
           <button
             type="button"
             onClick={() => setConfirmDeleteOpen(true)}
-            className="flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs font-bold text-[#EF4444] cursor-pointer"
+            className="flex items-center justify-center gap-2 min-h-[40px] py-2 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs font-bold text-[#EF4444] cursor-pointer"
           >
             <Trash2 size={14} /> {t.settingsDeletePerm}
           </button>
         </div>
 
         {confirmDeleteOpen && (
-          <div className="p-3.5 rounded-2xl bg-[#EF4444]/10 border border-[#EF4444]/40 space-y-2.5">
-            <div className="text-xs font-bold text-[#EF4444]">
-              {t.settingsDeleteConfirmFull}
-            </div>
-            <div className="flex items-center justify-end gap-2">
+          <div className="pt-2 border-t border-[#EF4444]/30 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#EF4444]">{t.settingsDeleteConfirmFull}</span>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmDeleteOpen(false)}
-                className="px-3.5 py-1.5 rounded-full bg-[var(--bg-primary)] text-xs font-bold cursor-pointer"
+                className="min-h-[34px] px-3.5 py-1.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
               >
                 {t.cancel}
               </button>
@@ -1998,84 +1862,28 @@ export const SettingsScreen: React.FC<{
                   permanentlyDeleteAccount();
                   onNavigate({ name: 'Auth' });
                 }}
-                className="px-3.5 py-1.5 rounded-full bg-[#EF4444] text-white text-xs font-extrabold cursor-pointer"
+                className="min-h-[34px] px-3.5 py-1.5 rounded-full bg-[#EF4444] text-white text-xs font-extrabold cursor-pointer"
               >
                 {t.settingsDeleteForever}
               </button>
             </div>
           </div>
         )}
-      </div>
-
-      {/* TikNP Wellbeing, Safety, Personalization & Onboarding Hub */}
-      <div className="p-5 rounded-3xl glass-3d bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
-        <div className="font-display font-bold text-sm text-[var(--text-primary)]">
-          {t.wellbeingTitle} · {t.creatorCareTitle}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'DigitalWellbeing' })}
-            className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <span className="flex items-center gap-2"><Moon size={15} className="text-[#25F4EE]" /> {t.wellbeingTitle}</span>
-            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'CreatorSafety' })}
-            className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#22C55E] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <span className="flex items-center gap-2"><ShieldCheck size={15} className="text-[#22C55E]" /> {t.creatorCareTitle}</span>
-            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'ContentAppeals' })}
-            className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#FFD166] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <span className="flex items-center gap-2"><Award size={15} className="text-[#FFD166]" /> {t.appealsTitle}</span>
-            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowPersonalization(true)}
-            className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#F23868] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <span className="flex items-center gap-2"><Sliders size={15} className="text-[#F23868]" /> {t.feedManageTopicsTitle}</span>
-            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'Onboarding' })}
-            className="sm:col-span-2 flex items-center justify-between gap-2 p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#B388FF] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
-          >
-            <span className="flex items-center gap-2"><Compass size={15} className="text-[#B388FF]" /> {t.onboardingReplayBtn}</span>
-            <ChevronRight size={14} className="text-[var(--text-secondary)]" />
-          </button>
-        </div>
-      </div>
+      </section>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate({ name: 'BackendCenter' })}
-          className="flex items-center justify-center gap-2 py-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#25F4EE] cursor-pointer"
-        >
-          <Activity size={15} className="text-[#25F4EE]" /> {t.backendTitle}
-        </button>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <button
           type="button"
           onClick={() => setShowHelp(true)}
-          className="flex items-center justify-center gap-2 py-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer"
+          className="flex items-center justify-center gap-2 min-h-[42px] py-2.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer"
         >
           <HelpCircle size={15} className="text-[#FFD166]" /> {t.settingsGuidelines}
         </button>
         <button
           type="button"
           onClick={resetDemoData}
-          className="flex items-center justify-center gap-2 py-3 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+          className="flex items-center justify-center gap-2 min-h-[42px] py-2.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] cursor-pointer"
         >
           <RotateCcw size={15} /> {t.settingsResetDemo}
         </button>
@@ -2085,17 +1893,31 @@ export const SettingsScreen: React.FC<{
             signOut();
             onNavigate({ name: 'Auth' });
           }}
-          className="flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs font-bold text-[#EF4444] cursor-pointer"
+          className="flex items-center justify-center gap-2 min-h-[42px] py-2.5 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs font-bold text-[#EF4444] cursor-pointer"
         >
           <LogOut size={15} /> {t.settingsSignOut}
         </button>
       </div>
 
+      {/* Operational & Infrastructure Access (Isolated from consumer nav) */}
+      <div className="pt-2 border-t border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <button
+          type="button"
+          onClick={() => onNavigate({ name: 'BackendCenter' })}
+          className="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer py-1"
+        >
+          <RotateCcw size={12} /> {t.backendTitle}
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate({ name: 'AdminConsole' })}
+          className="inline-flex items-center gap-1.5 text-[#25F4EE] hover:underline font-bold cursor-pointer py-1"
+        >
+          <ShieldCheck size={13} /> {t.navAdmin}
+        </button>
+      </div>
+
       <HelpGuidelinesDialog open={showHelp} onClose={() => setShowHelp(false)} />
-      <FeedPersonalizationModal
-        open={showPersonalization}
-        onClose={() => setShowPersonalization(false)}
-      />
     </div>
   );
 };

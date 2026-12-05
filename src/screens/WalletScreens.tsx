@@ -7,7 +7,6 @@ import {
   BarChart3,
   Calendar,
   Check,
-  Clock,
   Coins,
   CreditCard,
   Eye,
@@ -16,10 +15,8 @@ import {
   Info,
   Play,
   Send,
-  ShieldAlert,
   Sparkles,
   TrendingUp,
-  Users,
   Wallet,
   X,
   Zap,
@@ -45,8 +42,7 @@ import {
 } from '../data/seedData';
 import { useTikNp } from '../context/TikNpContext';
 import { Coin3DBadge, CreatorAvatar, TikNpEmptyState, VerifiedBadge } from '../components/CommonComponents';
-import { TikNpButton, TikNpIconButton, TikNpPageHeader, TikNpStatusBanner, TikNpTabs } from '../components/DesignSystem';
-import { computeGiftCoinSplit } from '../engine/tiknpAlgorithms';
+import { TikNpButton, TikNpIconButton, TikNpPageHeader, TikNpTabs } from '../components/DesignSystem';
 import { giftAnimationEngine } from '../engine/GiftAnimationEngine';
 import { formatT, translateCategory, translateRarity, useTikNpI18n } from '../i18n/translations';
 import { formatBikramSambatDate } from '../utils/nepaliCalendar';
@@ -58,6 +54,18 @@ import {
   festivalGiftEngine,
 } from '../engine/FestivalGiftEngine';
 import { festivalRitualEngine } from '../engine/FestivalRitualEngine';
+import { isGiftEligibleForSurface } from '../engine/businessRules';
+import {
+  CoinBalanceCard,
+  EarningsBreakdown,
+  FeeBreakdownCard,
+  PaymentConfirmationSheet,
+  PolicyDisclosure,
+  PurchaseReceiptData,
+  PurchaseSummary,
+  TransactionStatusCard,
+  WithdrawalBreakdown,
+} from '../components/BusinessRuleCards';
 
 const CreatorPackagePickerModal: React.FC<{
   open: boolean;
@@ -80,7 +88,8 @@ const CreatorPackagePickerModal: React.FC<{
 }) => {
   const { t } = useTikNpI18n();
   const [genderTab, setGenderTab] = useState<'all' | 'female' | 'male'>(
-    pkg?.targetGender ?? (gift?.recommendedFor === 'female' ? 'female' : gift?.recommendedFor === 'male' ? 'male' : 'all')
+    pkg?.targetGender ??
+      (gift?.recommendedFor === 'female' ? 'female' : gift?.recommendedFor === 'male' ? 'male' : 'all')
   );
 
   React.useEffect(() => {
@@ -109,9 +118,9 @@ const CreatorPackagePickerModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-md max-h-[85vh] flex flex-col rounded-t-3xl sm:rounded-3xl lg-frosted shadow-2xl overflow-hidden"
       >
-        <div className="shrink-0 flex items-center justify-between px-5 py-4 border-b border-[var(--border-color)]">
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--border-color)]/60">
           <div className="min-w-0">
             <h3 className="font-display text-base font-bold text-[var(--text-primary)] truncate">
               {formatT(t.walletSendItemTitle, {
@@ -119,21 +128,21 @@ const CreatorPackagePickerModal: React.FC<{
               })}
             </h3>
             <p className="text-xs text-[var(--text-secondary)] truncate">
-              {cost.toLocaleString()} {t.coins} • {t.catalogChooseCreator}
+              {cost.toLocaleString()} {t.coins} · {t.catalogChooseCreator}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.close}
-            className="w-8 h-8 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 rounded-full lg-floating flex items-center justify-center cursor-pointer shrink-0"
           >
             <X size={15} />
           </button>
         </div>
 
         <div className="flex-1 min-h-0 p-4 space-y-3 overflow-y-auto">
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl lg-primary">
             {[
               { id: 'all' as const, label: t.catalogAllCreators },
               { id: 'female' as const, label: t.catalogFemale },
@@ -143,9 +152,9 @@ const CreatorPackagePickerModal: React.FC<{
                 key={tabOpt.id}
                 type="button"
                 onClick={() => setGenderTab(tabOpt.id)}
-                className={`py-1.5 rounded-xl text-xs font-bold cursor-pointer ${
+                className={`min-h-[36px] py-1.5 rounded-xl text-xs font-bold cursor-pointer truncate px-1 ${
                   genderTab === tabOpt.id
-                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
+                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white shadow-sm'
                     : 'text-[var(--text-secondary)]'
                 }`}
               >
@@ -161,7 +170,7 @@ const CreatorPackagePickerModal: React.FC<{
                 type="button"
                 disabled={!canAfford}
                 onClick={() => onSelectCreator(c)}
-                className="w-full p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#F23868] disabled:opacity-50 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors"
+                className="w-full p-3 rounded-2xl lg-primary hover:border-[#F23868] disabled:opacity-50 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <CreatorAvatar
@@ -178,26 +187,25 @@ const CreatorPackagePickerModal: React.FC<{
                       {c.verified && <VerifiedBadge size={13} />}
                     </div>
                     <div className="text-[11px] text-[var(--text-secondary)] truncate">
-                      @{c.username} •{' '}
+                      @{c.username} ·{' '}
                       {c.gender === 'female'
                         ? t.catalogFemale
                         : c.gender === 'male'
                           ? t.catalogMale
                           : t.sendGiftGenderDuo}{' '}
-                      • {c.genreKey}
+                      · {c.genreKey}
                     </div>
                   </div>
                 </div>
-                <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-extrabold">
-                  <Send size={11} /> {t.send} • {cost}🪙
+                <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-extrabold whitespace-nowrap">
+                  <Send size={11} /> {t.send} · {cost}🪙
                 </span>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Sticky Footer so Balance & Recharge CTA are never hidden on scroll */}
-        <div className="shrink-0 border-t border-[var(--border-color)] bg-[var(--bg-secondary)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
+        <div className="shrink-0 border-t border-[var(--border-color)]/60 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="text-[11px] text-[var(--text-secondary)]">{t.sendGiftBalance}</div>
             <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
@@ -211,7 +219,7 @@ const CreatorPackagePickerModal: React.FC<{
                 onClose();
                 onGoRecharge();
               }}
-              className="min-h-[44px] px-4 py-2 rounded-full bg-[#FFD166] text-[#090612] text-xs font-extrabold shadow-lg cursor-pointer shrink-0 btn-3d"
+              className="min-h-[44px] px-4 py-2 rounded-full bg-[#FFD166] text-[#090612] text-xs font-extrabold shadow-lg cursor-pointer shrink-0"
             >
               {formatT(t.sendGiftNeedCoins, { amount: (cost - coinBalance).toLocaleString() })}
             </button>
@@ -297,12 +305,11 @@ export const WalletScreen: React.FC<{
     });
   };
 
-  const shortFeedGifts = useMemo(
-    () => GIFT_CATALOG.filter((g) => g.tier === 'short_feed'),
-    []
-  );
-  const livePremiumGifts = useMemo(
-    () => GIFT_CATALOG.filter((g) => g.tier === 'live_premium'),
+  const previewGifts = useMemo(
+    () => [
+      ...GIFT_CATALOG.filter((g) => g.tier === 'short_feed').slice(0, 3),
+      ...GIFT_CATALOG.filter((g) => g.tier === 'live_premium').slice(0, 3),
+    ],
     []
   );
 
@@ -334,34 +341,19 @@ export const WalletScreen: React.FC<{
     let livePremiumCoins = 0;
     let livePremiumCount = 0;
 
-    let femaleCoins = 0;
-    let femaleCount = 0;
-    let maleCoins = 0;
-    let maleCount = 0;
-    let duoCoins = 0;
-
-    const categoryMap: Record<
-      GiftCategory,
-      { coins: number; count: number; femaleCoins: number; maleCoins: number }
-    > = {
-      'Nepali Snacks': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
-      'Floral & Love': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
-      'Culture & Music': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
-      'Luxury & Rides': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
-      'Himalayan VIP': { coins: 0, count: 0, femaleCoins: 0, maleCoins: 0 },
+    const categoryMap: Record<GiftCategory, { coins: number; count: number }> = {
+      Love: { coins: 0, count: 0 },
+      'Nepali Snacks': { coins: 0, count: 0 },
+      'Floral & Love': { coins: 0, count: 0 },
+      'Culture & Music': { coins: 0, count: 0 },
+      'Luxury & Rides': { coins: 0, count: 0 },
+      'Himalayan VIP': { coins: 0, count: 0 },
     };
-
-    const femaleCatCoins: Record<string, number> = {};
-    const maleCatCoins: Record<string, number> = {};
 
     for (const gh of sentGifts) {
       const cleanName = gh.giftName.replace(/\s*×\d+$/, '').toLowerCase();
-      const catalogItem = GIFT_CATALOG.find(
-        (c) => c.name.toLowerCase() === cleanName
-      );
-      const isShortFeed = catalogItem
-        ? catalogItem.tier === 'short_feed'
-        : gh.coinCost <= 30;
+      const catalogItem = GIFT_CATALOG.find((c) => c.name.toLowerCase() === cleanName);
+      const isShortFeed = catalogItem ? catalogItem.tier === 'short_feed' : gh.coinCost <= 30;
       if (isShortFeed) {
         shortFeedCoins += gh.coinCost;
         shortFeedCount += 1;
@@ -370,36 +362,10 @@ export const WalletScreen: React.FC<{
         livePremiumCount += 1;
       }
 
-      const category =
-        gh.giftCategory ?? resolveGiftCategory(gh.giftName, gh.coinCost);
-      const gender =
-        gh.recipientGender ?? resolveCreatorGender(gh.peerUsername, state.creators);
-
+      const category = gh.giftCategory ?? resolveGiftCategory(gh.giftName, gh.coinCost);
       categoryMap[category].coins += gh.coinCost;
       categoryMap[category].count += 1;
-
-      if (gender === 'female') {
-        femaleCoins += gh.coinCost;
-        femaleCount += 1;
-        categoryMap[category].femaleCoins += gh.coinCost;
-        femaleCatCoins[category] = (femaleCatCoins[category] ?? 0) + gh.coinCost;
-      } else if (gender === 'male') {
-        maleCoins += gh.coinCost;
-        maleCount += 1;
-        categoryMap[category].maleCoins += gh.coinCost;
-        maleCatCoins[category] = (maleCatCoins[category] ?? 0) + gh.coinCost;
-      } else {
-        duoCoins += gh.coinCost;
-      }
     }
-
-    const totalGenderCoins = Math.max(1, femaleCoins + maleCoins);
-    const femalePct = Math.round((femaleCoins / totalGenderCoins) * 100);
-    const malePct = femaleCoins + maleCoins === 0 ? 0 : 100 - femalePct;
-    const femaleTopCat =
-      Object.entries(femaleCatCoins).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Floral & Love';
-    const maleTopCat =
-      Object.entries(maleCatCoins).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Nepali Snacks';
 
     const categoriesSorted = GIFT_CATEGORIES.map((cat) => ({
       category: cat,
@@ -428,15 +394,6 @@ export const WalletScreen: React.FC<{
 
     const maxBar = Math.max(100, ...last7Days.map((d) => d.coins));
 
-    const chiyaCount = Math.floor(preferences.coinBalance / 1);
-    const momoCount = Math.floor(preferences.coinBalance / 5);
-    const roseCount = Math.floor(preferences.coinBalance / 10);
-    const crownCount = Math.floor(preferences.coinBalance / 50);
-    const supercarCount = Math.floor(preferences.coinBalance / 500);
-
-    const femaleCreatorCount = state.creators.filter((c) => c.gender === 'female').length;
-    const maleCreatorCount = state.creators.filter((c) => c.gender === 'male').length;
-
     return {
       spentCoins,
       spentNprEst: Math.round(spentCoins * 0.9),
@@ -450,37 +407,12 @@ export const WalletScreen: React.FC<{
       otherDebitCoins,
       serviceFeeNpr,
       sentGiftCount: sentGifts.length,
-      femaleCoins,
-      femaleCount,
-      femalePct,
-      femaleAvg: femaleCount > 0 ? Math.round(femaleCoins / femaleCount) : 0,
-      femaleTopCat,
-      femaleCreatorCount,
-      maleCoins,
-      maleCount,
-      malePct,
-      maleAvg: maleCount > 0 ? Math.round(maleCoins / maleCount) : 0,
-      maleTopCat,
-      maleCreatorCount,
-      duoCoins,
       categoriesSorted,
       totalCatCoins,
       last7Days,
       maxBar,
-      chiyaCount,
-      momoCount,
-      roseCount,
-      crownCount,
-      supercarCount,
     };
-  }, [
-    expensePeriod,
-    preferences.coinBalance,
-    state.creators,
-    state.giftHistory,
-    state.walletTransactions,
-    t,
-  ]);
+  }, [expensePeriod, state.giftHistory, state.walletTransactions, t]);
 
   const totalBreakdownCoins = Math.max(
     1,
@@ -499,7 +431,6 @@ export const WalletScreen: React.FC<{
       <TikNpPageHeader
         onBack={onBack}
         title={t.walletTitle}
-        subtitle={t.walletSubtitle}
         actions={
           <TikNpButton
             size="sm"
@@ -513,7 +444,6 @@ export const WalletScreen: React.FC<{
         }
       />
 
-      {/* Wallet Section Tabs: Overview | Gift History */}
       <TikNpTabs
         activeId={walletTab}
         onChange={setWalletTab}
@@ -530,75 +460,66 @@ export const WalletScreen: React.FC<{
 
       {walletTab === 'gift_history' ? (
         <section className="space-y-5">
+          {/* Header + Filter */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
+                {t.walletGiftHistoryTitle}
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">{t.walletGiftHistorySub}</p>
+            </div>
 
-          {/* Gift History Header & Summary Cards */}
-          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#F23868]/15 text-[#F23868] flex items-center justify-center">
-                  <Gift size={18} />
-                </div>
-                <div>
-                  <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-                    {t.walletGiftHistoryTitle}
-                  </h2>
-                  <p className="text-[11px] text-[var(--text-secondary)]">
-                    {t.walletGiftHistorySub}
-                  </p>
-                </div>
+            <div className="flex gap-1 p-1 rounded-xl lg-frosted">
+              {[
+                { id: 'all' as const, label: t.all },
+                { id: 'sent' as const, label: t.catalogSent },
+                { id: 'received' as const, label: t.catalogReceived },
+              ].map((dir) => (
+                <button
+                  key={dir.id}
+                  type="button"
+                  onClick={() => setGiftDirFilter(dir.id)}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    giftDirFilter === dir.id
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {dir.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Flat Summary KPIs */}
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
+            <div className="p-4 rounded-2xl lg-crystal space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                <ArrowUpRight size={13} className="text-[#F23868]" />
+                <span>{t.walletTotalSentLabel}</span>
               </div>
-
-              <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-                {[
-                  { id: 'all' as const, label: t.all },
-                  { id: 'sent' as const, label: t.catalogSent },
-                  { id: 'received' as const, label: t.catalogReceived },
-                ].map((dir) => (
-                  <button
-                    key={dir.id}
-                    type="button"
-                    onClick={() => setGiftDirFilter(dir.id)}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                      giftDirFilter === dir.id
-                        ? 'bg-[var(--accent)] text-white'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    {dir.label}
-                  </button>
-                ))}
+              <div className="font-display font-mono-num text-xl font-extrabold text-[#F23868]">
+                {preferences.hideBalance
+                  ? '••••'
+                  : `${giftHistoryTotals.sentCoins.toLocaleString()} 🪙`}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+                {formatT(t.walletGiftsCount, { count: giftHistoryTotals.sentCount })}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                  <ArrowUpRight size={13} className="text-[#F23868]" />
-                  <span>{t.walletTotalSentLabel}</span>
-                </div>
-                <div className="font-display font-mono-num text-lg font-extrabold text-[#F23868]">
-                  {preferences.hideBalance
-                    ? '••••'
-                    : `${giftHistoryTotals.sentCoins.toLocaleString()} 🪙`}
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
-                  {formatT(t.walletGiftsCount, { count: giftHistoryTotals.sentCount })}
-                </div>
+            <div className="p-4 rounded-2xl lg-crystal space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
+                <ArrowDownLeft size={13} className="text-[#22C55E]" />
+                <span>{t.walletTotalReceivedLabel}</span>
               </div>
-
-              <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)]">
-                  <ArrowDownLeft size={13} className="text-[#22C55E]" />
-                  <span>{t.walletTotalReceivedLabel}</span>
-                </div>
-                <div className="font-display font-mono-num text-lg font-extrabold text-[#22C55E]">
-                  {preferences.hideBalance
-                    ? '••••'
-                    : `+${giftHistoryTotals.receivedCoins.toLocaleString()} 🪙`}
-                </div>
-                <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
-                  {formatT(t.walletGiftsCount, { count: giftHistoryTotals.receivedCount })}
-                </div>
+              <div className="font-display font-mono-num text-xl font-extrabold text-[#22C55E]">
+                {preferences.hideBalance
+                  ? '••••'
+                  : `+${giftHistoryTotals.receivedCoins.toLocaleString()} 🪙`}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+                {formatT(t.walletGiftsCount, { count: giftHistoryTotals.receivedCount })}
               </div>
             </div>
           </div>
@@ -616,14 +537,13 @@ export const WalletScreen: React.FC<{
               subtitle={t.catalogNoHistorySub}
             />
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-[var(--border-color)]/60 rounded-2xl lg-primary overflow-hidden">
               {filteredGiftHistory.map((gh) => {
                 const isSent = gh.direction === 'sent';
                 const cat = gh.giftCategory ?? resolveGiftCategory(gh.giftName, gh.coinCost);
                 const senderHandle = isSent ? preferences.myUsername : gh.peerUsername;
                 const receiverHandle = isSent ? gh.peerUsername : preferences.myUsername;
                 const formattedDate = new Date(gh.timestamp).toLocaleDateString(undefined, {
-                  year: 'numeric',
                   month: 'short',
                   day: 'numeric',
                 });
@@ -634,46 +554,30 @@ export const WalletScreen: React.FC<{
                 return (
                   <div
                     key={gh.id}
-                    className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 card-3d"
+                    className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      <div
-                        className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border ${
-                          isSent
-                            ? 'bg-[#F23868]/10 border-[#F23868]/30'
-                            : 'bg-[#22C55E]/10 border-[#22C55E]/30'
-                        }`}
-                      >
-                        {gh.giftEmoji}
-                      </div>
-
-                      <div className="min-w-0 space-y-1">
-                        {/* Gift Item Name & Unboxed Direction / Category Metadata */}
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-sm font-extrabold text-[var(--text-primary)]">
+                      <span className="text-2xl shrink-0 mt-0.5">{gh.giftEmoji}</span>
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-bold text-[var(--text-primary)]">
                             {gh.giftName}
                           </span>
                           <span
-                            className={`inline-flex items-center gap-0.5 text-[11px] font-bold ${
+                            className={`text-[11px] font-bold ${
                               isSent ? 'text-[#F23868]' : 'text-[#22C55E]'
                             }`}
                           >
-                            {isSent ? <ArrowUpRight size={11} /> : <ArrowDownLeft size={11} />}
-                            {isSent ? t.walletDirectionSent : t.walletDirectionReceived}
+                            · {isSent ? t.walletDirectionSent : t.walletDirectionReceived}
                           </span>
-                          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                          <span className="text-[11px] text-[var(--text-secondary)]">
                             · {translateCategory(cat, t)}
                           </span>
                         </div>
 
-                        {/* Sender -> Receiver */}
-                        <div className="flex items-center gap-1.5 flex-wrap text-xs text-[var(--text-primary)]">
-                          <span className="text-[var(--text-secondary)]">{t.walletFromToLabel}:</span>
-                          <span className="font-semibold">
-                            @{senderHandle}
-                            {isSent ? ` (${t.walletYouTag})` : ''}
-                          </span>
-                          <span className="text-[var(--text-secondary)]">→</span>
+                        <div className="flex items-center gap-1.5 flex-wrap text-xs text-[var(--text-secondary)]">
+                          <span>@{senderHandle}</span>
+                          <span>→</span>
                           {matchedCreator && isSent ? (
                             <button
                               type="button"
@@ -685,24 +589,16 @@ export const WalletScreen: React.FC<{
                               @{receiverHandle}
                             </button>
                           ) : (
-                            <span className="font-semibold">
+                            <span className="font-semibold text-[var(--text-primary)]">
                               @{receiverHandle}
-                              {!isSent ? ` (${t.walletYouTag})` : ''}
                             </span>
                           )}
-                        </div>
-
-                        {/* Date */}
-                        <div className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                          <Calendar size={11} />
-                          <span>
-                            {t.walletDateLabel}: {formattedDate} • {gh.createdAtLabel}
-                          </span>
+                          <span>· {formattedDate} ({gh.createdAtLabel})</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pl-0">
+                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0">
                       <div className="text-left sm:text-right">
                         <div
                           className={`font-mono-num text-sm font-extrabold ${
@@ -714,9 +610,7 @@ export const WalletScreen: React.FC<{
                         </div>
                         {gh.receiverCreditedCoins !== undefined && (
                           <div className="text-[10px] font-mono-num text-[var(--text-secondary)]">
-                            {isSent
-                              ? `@${gh.peerUsername} +${gh.receiverCreditedCoins.toLocaleString()} 🪙`
-                              : `${t.earningsCreatorLabel} +${gh.receiverCreditedCoins.toLocaleString()} 🪙`}
+                            @{gh.peerUsername} +{gh.receiverCreditedCoins.toLocaleString()}
                           </div>
                         )}
                       </div>
@@ -724,7 +618,7 @@ export const WalletScreen: React.FC<{
                       <button
                         type="button"
                         onClick={() => replayGift3D(gh.giftName, gh.giftEmoji, gh.coinCost)}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-xs font-bold text-[#25F4EE] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full lg-floating hover:border-[#25F4EE] text-xs font-bold text-[#25F4EE] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         <Play size={12} />
                         <span>{t.walletPreviewBtn}</span>
@@ -738,775 +632,523 @@ export const WalletScreen: React.FC<{
         </section>
       ) : (
         <>
+          {/* Crystal Glass Coin Balance Hero */}
+          <CoinBalanceCard
+            balance={preferences.coinBalance}
+            purchasedCoins={preferences.totalPurchasedCoins}
+            spentCoins={preferences.totalSpentCoins}
+            earnedCoins={preferences.creatorEarnedCoins}
+            hideBalance={preferences.hideBalance}
+            onRecharge={() => onNavigate({ name: 'CoinRecharge' })}
+            onViewEarnings={() => onNavigate({ name: 'Earnings' })}
+          />
 
-      {/* Centered Balance Hero matching Reference Wallet */}
-      <div className="relative rounded-3xl overflow-hidden border border-[#F23868]/30 bg-gradient-to-b from-[#1E1338] via-[#140F24] to-[#0E091A] p-6 text-white shadow-2xl space-y-5 card-3d scene-3d">
-        <div className="pointer-events-none absolute -top-16 left-1/2 -translate-x-1/2 w-56 h-56 rounded-full bg-[#F23868]/20 blur-3xl" />
-
-        <div className="relative z-[var(--z-stage)] flex flex-col items-center text-center space-y-2">
-          <div className="flex items-center gap-3">
-            <Coin3DBadge size={44} spin />
-            <div className="text-left">
-              <div className="font-display font-mono-num text-4xl font-extrabold tracking-tight">
-                {preferences.hideBalance ? '••••••' : preferences.coinBalance.toLocaleString()}
-              </div>
-              <div className="text-xs text-[#A89EC4] font-mono-num">
-                ≈ NPR{' '}
-                {preferences.hideBalance
-                  ? '••••'
-                  : (preferences.coinBalance * 0.9).toLocaleString()}
-              </div>
-            </div>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                document.getElementById('wallet-ledger')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+              className="min-h-[56px] p-2.5 rounded-2xl lg-floating hover:border-[#25F4EE]/50 flex flex-col items-center justify-center gap-1 cursor-pointer min-w-0"
+            >
+              <CreditCard size={17} className="text-[#25F4EE] shrink-0" />
+              <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] truncate max-w-full">
+                {t.walletLedgerTitle}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'GiftCatalog' })}
+              className="min-h-[56px] p-2.5 rounded-2xl lg-floating hover:border-[#F23868]/50 flex flex-col items-center justify-center gap-1 cursor-pointer min-w-0"
+            >
+              <Gift size={17} className="text-[#F23868] shrink-0" />
+              <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] truncate max-w-full">
+                {t.gifts}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'Earnings' })}
+              className="min-h-[56px] p-2.5 rounded-2xl lg-floating hover:border-[#22C55E]/50 flex flex-col items-center justify-center gap-1 cursor-pointer min-w-0"
+            >
+              <TrendingUp size={17} className="text-[#22C55E] shrink-0" />
+              <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] truncate max-w-full">
+                {t.quickEarnings}
+              </span>
+            </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'CoinRecharge' })}
-            className="w-full max-w-sm mt-2 py-3 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer btn-3d"
-          >
-            {t.walletRechargeBtn}
-          </button>
-        </div>
+          <DailyGiftQuotaBanner
+            compact
+            onOpenNotifications={() => onNavigate({ name: 'Notifications' })}
+          />
 
-        {/* 3 Quick Action Cards */}
-        <div className="relative z-[var(--z-stage)] grid grid-cols-3 gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              document.getElementById('wallet-ledger')?.scrollIntoView({ behavior: 'smooth' });
-            }}
-            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#25F4EE]/50 flex flex-col items-center gap-1.5 cursor-pointer card-3d"
-          >
-            <CreditCard size={18} className="text-[#25F4EE]" />
-            <span className="text-xs font-semibold text-white">{t.walletLedgerTitle}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'GiftCatalog' })}
-            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#F23868]/50 flex flex-col items-center gap-1.5 cursor-pointer card-3d"
-          >
-            <Gift size={18} className="text-[#F23868]" />
-            <span className="text-xs font-semibold text-white">{t.gifts}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'Earnings' })}
-            className="p-3 rounded-2xl bg-[#1F1735]/90 border border-[#2D2248] hover:border-[#22C55E]/50 flex flex-col items-center gap-1.5 cursor-pointer card-3d"
-          >
-            <TrendingUp size={18} className="text-[#22C55E]" />
-            <span className="text-xs font-semibold text-white">{t.quickEarnings}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Daily Responsible Gifting Quota Card */}
-      <DailyGiftQuotaBanner
-        onOpenNotifications={() => onNavigate({ name: 'Notifications' })}
-      />
-
-      {/* Gift Catalog Tiered Preview */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-            {t.walletGiftCatalogBtn} • {t.walletPackagesTitle}
-          </h2>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'GiftCatalog' })}
-            className="text-xs font-bold text-[var(--accent)] hover:underline cursor-pointer"
-          >
-            {t.walletSeeAll} &gt;
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5 card-3d">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#25F4EE] uppercase tracking-wider">
-                {t.sendGiftTabShort}
-              </span>
-              <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
-                1 – 30 {t.coins}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {shortFeedGifts.slice(0, 3).map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => onNavigate({ name: 'GiftCatalog' })}
-                  className="p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-center hover:border-[var(--accent)] cursor-pointer card-3d"
-                >
-                  <div className="text-2xl">{g.emoji}</div>
-                  <div className="text-[11px] font-semibold text-[var(--text-primary)] truncate mt-1">
-                    {g.name}
-                  </div>
-                  <div className="font-mono-num text-[11px] font-extrabold text-[#FFD166]">
-                    🪙 {g.coinCost}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-2.5 card-3d">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#F23868] uppercase tracking-wider">
-                {t.sendGiftTabLive}
-              </span>
-              <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
-                50 – 5,000 {t.coins}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {livePremiumGifts.slice(0, 3).map((g) => (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => onNavigate({ name: 'GiftCatalog' })}
-                  className="p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-center hover:border-[#F23868] cursor-pointer card-3d"
-                >
-                  <div className="text-2xl">{g.emoji}</div>
-                  <div className="text-[11px] font-semibold text-[var(--text-primary)] truncate mt-1">
-                    {g.name}
-                  </div>
-                  <div className="font-mono-num text-[11px] font-extrabold text-[#FFD166]">
-                    🪙 {g.coinCost}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Daily & Monthly Expense & Gift Package Analyzer */}
-      <section className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#F23868]/15 text-[#F23868] flex items-center justify-center">
-              <BarChart3 size={17} />
-            </div>
-            <div>
-              <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-                {t.walletExpenseTitle}
+          {/* Flat Gift Catalog Preview Strip (no nested boxes) */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                {t.walletGiftCatalogBtn}
               </h2>
-              <p className="text-[11px] text-[var(--text-secondary)]">
-                {t.walletExpenseSub}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-            <button
-              type="button"
-              onClick={() => setExpensePeriod('daily')}
-              className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                expensePeriod === 'daily'
-                  ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              <Calendar size={12} /> {t.walletDaily24h}
-            </button>
-            <button
-              type="button"
-              onClick={() => setExpensePeriod('monthly')}
-              className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                expensePeriod === 'monthly'
-                  ? 'bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white'
-                  : 'text-[var(--text-secondary)]'
-              }`}
-            >
-              {t.walletMonthly30d}
-            </button>
-          </div>
-        </div>
-
-        {/* 3 Period Summary KPIs */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
-            <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-              {expensePeriod === 'daily' ? t.walletTodayGiftSpend : t.walletMonthlyGiftSpend}
-            </div>
-            <div className="font-display font-mono-num text-xl font-extrabold text-[#F23868]">
-              {preferences.hideBalance
-                ? '••••'
-                : `${expenseAnalytics.spentCoins.toLocaleString()} ${t.coins}`}
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
-              ≈ NPR {preferences.hideBalance ? '••••' : expenseAnalytics.spentNprEst.toLocaleString()} •{' '}
-              {formatT(t.walletGiftsCount, { count: expenseAnalytics.sentGiftCount })}
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
-            <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-              {expensePeriod === 'daily' ? t.walletTodayRecharged : t.walletMonthlyRecharged}
-            </div>
-            <div className="font-display font-mono-num text-xl font-extrabold text-[#FFD166]">
-              NPR {preferences.hideBalance ? '••••' : expenseAnalytics.rechargedNpr.toLocaleString()}
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
-              {formatT(t.walletFeeEst, {
-                coins: expenseAnalytics.rechargedCoins.toLocaleString(),
-                fee: expenseAnalytics.serviceFeeNpr,
-              })}
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
-            <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
-              {expensePeriod === 'daily' ? t.walletTodayGiftsReceived : t.walletMonthlyGiftsReceived}
-            </div>
-            <div className="font-display font-mono-num text-xl font-extrabold text-[#25F4EE]">
-              +{preferences.hideBalance ? '••••' : expenseAnalytics.receivedCoins.toLocaleString()}
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)]">
-              {t.walletCreatorInflow}
-            </div>
-          </div>
-        </div>
-
-        {/* Package Tier Expense Split + 7-Day Trend */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-          <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
-            <div className="text-xs font-bold text-[var(--text-primary)]">
-              {t.walletSpendByTier}
+              <button
+                type="button"
+                onClick={() => onNavigate({ name: 'GiftCatalog' })}
+                className="text-xs font-bold text-[var(--accent)] hover:underline cursor-pointer whitespace-nowrap"
+              >
+                {t.walletSeeAll} &gt;
+              </button>
             </div>
 
-            {[
-              {
-                label: t.walletTierShortLabel,
-                coins: expenseAnalytics.shortFeedCoins,
-                sub: formatT(t.walletShortSub, { count: expenseAnalytics.shortFeedCount }),
-                color: '#25F4EE',
-              },
-              {
-                label: t.walletTierLiveLabel,
-                coins: expenseAnalytics.livePremiumCoins,
-                sub: formatT(t.walletLiveSub, { count: expenseAnalytics.livePremiumCount }),
-                color: '#F23868',
-              },
-              {
-                label: t.walletTierOtherLabel,
-                coins: expenseAnalytics.otherDebitCoins,
-                sub: t.walletOtherSub,
-                color: '#FFD166',
-              },
-            ].map((row) => {
-              const pct = Math.round((row.coins / totalBreakdownCoins) * 100);
-              return (
-                <div key={row.label} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[var(--text-primary)] truncate">
-                      {row.label}
-                    </span>
-                    <span className="font-mono-num font-bold shrink-0" style={{ color: row.color }}>
-                      {row.coins.toLocaleString()} ({pct}%)
-                    </span>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+              {previewGifts.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => onNavigate({ name: 'GiftCatalog' })}
+                  className="p-2.5 rounded-2xl lg-crystal hover:border-[var(--accent)] text-center cursor-pointer transition-colors"
+                >
+                  <div className="text-2xl">{g.emoji}</div>
+                  <div className="text-[11px] font-semibold text-[var(--text-primary)] truncate mt-1">
+                    {g.name}
                   </div>
-                  <div className="h-2 rounded-full bg-[var(--bg-secondary)] overflow-hidden">
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${Math.max(row.coins > 0 ? 6 : 0, pct)}%`,
-                        backgroundColor: row.color,
-                      }}
-                    />
+                  <div className="font-mono-num text-[11px] font-extrabold text-[#FFD166]">
+                    🪙 {g.coinCost}
                   </div>
-                  <div className="text-[10px] text-[var(--text-secondary)]">{row.sub}</div>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Streamlined Single-Level Expense Summary */}
+          <section className="rounded-2xl lg-primary p-4 sm:p-5 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <BarChart3 size={17} className="text-[#F23868] shrink-0" />
+                <h2 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
+                  {t.walletExpenseTitle}
+                </h2>
+              </div>
+
+              <div className="flex p-1 rounded-xl lg-frosted">
+                <button
+                  type="button"
+                  onClick={() => setExpensePeriod('daily')}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    expensePeriod === 'daily'
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {t.walletDaily24h}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExpensePeriod('monthly')}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                    expensePeriod === 'monthly'
+                      ? 'bg-[var(--accent)] text-white'
+                      : 'text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {t.walletMonthly30d}
+                </button>
+              </div>
+            </div>
+
+            {/* KPI Strip separated by hairline dividers */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-[var(--border-color)]">
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                  {expensePeriod === 'daily' ? t.walletTodayGiftSpend : t.walletMonthlyGiftSpend}
                 </div>
-              );
-            })}
-          </div>
+                <div className="font-display font-mono-num text-xl font-extrabold text-[#F23868]">
+                  {preferences.hideBalance
+                    ? '••••'
+                    : `${expenseAnalytics.spentCoins.toLocaleString()} ${t.coins}`}
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+                  ≈ NPR {preferences.hideBalance ? '••••' : expenseAnalytics.spentNprEst.toLocaleString()} ·{' '}
+                  {formatT(t.walletGiftsCount, { count: expenseAnalytics.sentGiftCount })}
+                </div>
+              </div>
 
-          {/* 7-Day Daily Expense Bars + What You Can Gift */}
-          <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {t.wallet7DayTrend}
-              </span>
-              <span className="text-[10px] font-mono-num text-[var(--text-secondary)]">
-                {t.walletCoinsPerDay}
-              </span>
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                  {expensePeriod === 'daily' ? t.walletTodayRecharged : t.walletMonthlyRecharged}
+                </div>
+                <div className="font-display font-mono-num text-xl font-extrabold text-[#FFD166]">
+                  NPR {preferences.hideBalance ? '••••' : expenseAnalytics.rechargedNpr.toLocaleString()}
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)] font-mono-num">
+                  {formatT(t.walletFeeEst, {
+                    coins: expenseAnalytics.rechargedCoins.toLocaleString(),
+                    fee: expenseAnalytics.serviceFeeNpr,
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-0.5">
+                <div className="text-[11px] font-semibold text-[var(--text-secondary)]">
+                  {expensePeriod === 'daily' ? t.walletTodayGiftsReceived : t.walletMonthlyGiftsReceived}
+                </div>
+                <div className="font-display font-mono-num text-xl font-extrabold text-[#25F4EE]">
+                  +{preferences.hideBalance ? '••••' : expenseAnalytics.receivedCoins.toLocaleString()}
+                </div>
+                <div className="text-[11px] text-[var(--text-secondary)]">{t.walletCreatorInflow}</div>
+              </div>
             </div>
 
-            <div className="grid grid-cols-7 gap-1.5 items-end h-24 pt-2">
-              {expenseAnalytics.last7Days.map((d) => {
-                const hPct =
-                  d.coins === 0
-                    ? 8
-                    : Math.max(16, Math.round((d.coins / expenseAnalytics.maxBar) * 100));
+            {/* Tier Split & 7-Day Trend */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-4 border-t border-[var(--border-color)]">
+              <div className="space-y-2.5">
+                <div className="text-xs font-bold text-[var(--text-primary)]">{t.walletSpendByTier}</div>
+                {[
+                  {
+                    label: t.walletTierShortLabel,
+                    coins: expenseAnalytics.shortFeedCoins,
+                    color: '#25F4EE',
+                  },
+                  {
+                    label: t.walletTierLiveLabel,
+                    coins: expenseAnalytics.livePremiumCoins,
+                    color: '#F23868',
+                  },
+                  {
+                    label: t.walletTierOtherLabel,
+                    coins: expenseAnalytics.otherDebitCoins,
+                    color: '#FFD166',
+                  },
+                ].map((row) => {
+                  const pct = Math.round((row.coins / totalBreakdownCoins) * 100);
+                  return (
+                    <div key={row.label} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[var(--text-primary)] truncate">
+                          {row.label}
+                        </span>
+                        <span className="font-mono-num font-bold shrink-0" style={{ color: row.color }}>
+                          {row.coins.toLocaleString()} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-[var(--bg-primary)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{
+                            width: `${Math.max(row.coins > 0 ? 6 : 0, pct)}%`,
+                            backgroundColor: row.color,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-[var(--text-primary)]">{t.wallet7DayTrend}</span>
+                  <span className="text-[10px] font-mono-num text-[var(--text-secondary)]">
+                    {t.walletCoinsPerDay}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-7 gap-1.5 items-end h-24 pt-2">
+                  {expenseAnalytics.last7Days.map((d) => {
+                    const hPct =
+                      d.coins === 0
+                        ? 8
+                        : Math.max(16, Math.round((d.coins / expenseAnalytics.maxBar) * 100));
+                    return (
+                      <div key={d.label} className="flex flex-col items-center justify-end gap-1 h-full">
+                        <span className="font-mono-num text-[9px] text-[var(--text-secondary)]">
+                          {d.coins > 0 ? d.coins : ''}
+                        </span>
+                        <div
+                          className={`w-full max-w-[24px] rounded-t-lg transition-all ${
+                            d.coins > 0
+                              ? 'bg-gradient-to-t from-[#F23868] to-[#9B5DE5]'
+                              : 'bg-[var(--bg-primary)]'
+                          }`}
+                          style={{ height: `${hPct}%` }}
+                        />
+                        <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
+                          {d.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Top Gift Categories */}
+            <div className="space-y-2.5 pt-4 border-t border-[var(--border-color)]">
+              <div className="text-xs font-bold text-[var(--text-primary)]">
+                {t.walletCatsGiftedTitle} ({expensePeriod === 'daily' ? '24h' : '30d'})
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5">
+                {expenseAnalytics.categoriesSorted.slice(0, 4).map((row) => {
+                  const pct = Math.round((row.coins / expenseAnalytics.totalCatCoins) * 100);
+                  return (
+                    <div key={row.category} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[var(--text-primary)] truncate">
+                          {translateCategory(row.category, t)}
+                        </span>
+                        <span className="font-mono-num font-bold text-[#FFD166] shrink-0">
+                          {row.coins} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-[var(--bg-primary)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE]"
+                          style={{ width: `${Math.max(row.coins > 0 ? 5 : 0, pct)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* Gift Packages (Single-level cards, no outer wrapper box) */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                {t.walletPackagesTitle}
+              </h2>
+              <div className="flex p-1 rounded-xl lg-frosted">
+                {[
+                  { id: 'female' as const, label: t.sendGiftGenderFemale },
+                  { id: 'male' as const, label: t.sendGiftGenderMale },
+                ].map((genderOpt) => (
+                  <button
+                    key={genderOpt.id}
+                    type="button"
+                    onClick={() => setPackageGenderTab(genderOpt.id)}
+                    className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                      packageGenderTab === genderOpt.id
+                        ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
+                        : 'text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {genderOpt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {visibleExpensePackages.map((pkg) => {
+                const packItems = pkg.giftIds
+                  .map((id) => GIFT_CATALOG.find((g) => g.id === id))
+                  .filter((g): g is GiftItem => Boolean(g));
                 return (
-                  <div key={d.label} className="flex flex-col items-center justify-end gap-1 h-full">
-                    <span className="font-mono-num text-[9px] text-[var(--text-secondary)]">
-                      {d.coins > 0 ? d.coins : ''}
-                    </span>
-                    <div
-                      className={`w-full max-w-[24px] rounded-t-lg transition-all ${
-                        d.coins > 0
-                          ? 'bg-gradient-to-t from-[#F23868] to-[#9B5DE5]'
-                          : 'bg-[var(--bg-secondary)]'
-                      }`}
-                      style={{ height: `${hPct}%` }}
-                    />
-                    <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                      {d.label}
-                    </span>
+                  <div
+                    key={pkg.id}
+                    className="p-4 rounded-2xl lg-crystal flex flex-col justify-between gap-3"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-extrabold" style={{ color: pkg.accentColor }}>
+                          {pkg.expenseBand}
+                        </span>
+                        <span className="text-[var(--text-secondary)]">
+                          {translateCategory(pkg.dominantCategory, t)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-2xl py-0.5">
+                        {packItems.map((it) => (
+                          <span key={it.id} title={`${it.name} (${it.coinCost} ${t.coins})`}>
+                            {it.emoji}
+                          </span>
+                        ))}
+                      </div>
+
+                      <div>
+                        <div className="font-display font-bold text-sm text-[var(--text-primary)]">
+                          {pkg.name}
+                        </div>
+                        <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">{pkg.reason}</p>
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
+                          🪙 {pkg.totalCoins.toLocaleString()}
+                        </div>
+                        <div className="text-[10px] font-mono-num text-[var(--text-secondary)]">
+                          ≈ NPR {pkg.priceNprEst.toLocaleString()}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPickerPkg(pkg)}
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold hover:opacity-95 cursor-pointer"
+                      >
+                        <Send size={12} /> {t.sendGiftSendPack}
+                      </button>
+                    </div>
                   </div>
                 );
               })}
             </div>
+          </section>
 
-            <div className="pt-2 border-t border-[var(--border-color)] space-y-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#FFD166]">
-                <Sparkles size={12} /> {t.walletBalancePower}
-              </div>
-              <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold">
-                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  ☕ {expenseAnalytics.chiyaCount.toLocaleString()}× {t.walletGiftChiya}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  🥟 {expenseAnalytics.momoCount.toLocaleString()}× {t.walletGiftMomo}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  🌹 {expenseAnalytics.roseCount.toLocaleString()}× {t.walletGiftRose}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  👑 {expenseAnalytics.crownCount.toLocaleString()}× {t.walletGiftCrown}
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)]">
-                  🏎️ {expenseAnalytics.supercarCount.toLocaleString()}× {t.walletGiftSupercar}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Male vs Female Expense Split (Analyzed from Creator Details) */}
-        <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Users size={15} className="text-[#25F4EE]" />
-              <span className="text-xs font-bold text-[var(--text-primary)]">
-                {t.walletGenderAnalysisTitle}
+          {/* Creator Coin Accounts Leaderboard (single-level list) */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                {t.walletCreatorAccountsTitle}
+              </h2>
+              <span className="font-mono-num text-xs font-bold text-[#22C55E]">
+                {Object.keys(state.creatorCoinAccounts).length} {t.walletActiveLedgers}
               </span>
             </div>
-            <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-              {formatT(t.walletGenderSplitCount, {
-                female: expenseAnalytics.femaleCreatorCount,
-                male: expenseAnalytics.maleCreatorCount,
-              })}
-            </span>
-          </div>
 
-          {/* Visual Male vs Female Share Bar */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-bold">
-              <span className="text-[#FF7AA2]">
-                ♀ {t.walletFemaleCreators} ({expenseAnalytics.femalePct}%)
-              </span>
-              <span className="text-[#25F4EE]">
-                ♂ {t.walletMaleCreators} ({expenseAnalytics.malePct}%)
-              </span>
-            </div>
-            <div className="h-3 rounded-full bg-[var(--bg-secondary)] overflow-hidden flex">
-              <div
-                className="h-full bg-gradient-to-r from-[#F23868] to-[#FF7AA2] transition-all"
-                style={{ width: `${Math.max(expenseAnalytics.femaleCoins > 0 ? 8 : 0, expenseAnalytics.femalePct)}%` }}
-              />
-              <div
-                className="h-full bg-gradient-to-r from-[#38BDF8] to-[#25F4EE] transition-all"
-                style={{ width: `${Math.max(expenseAnalytics.maleCoins > 0 ? 8 : 0, expenseAnalytics.malePct)}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[#F23868]/30 space-y-1">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-[#FF7AA2]">♀ {t.walletFemaleSpend}</span>
-                <span className="font-mono-num text-white">
-                  {expenseAnalytics.femaleCoins.toLocaleString()} {t.coins}
-                </span>
-              </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                {formatT(t.walletGenderStatLine, {
-                  count: expenseAnalytics.femaleCount,
-                  avg: expenseAnalytics.femaleAvg,
-                  npr: Math.round(expenseAnalytics.femaleCoins * 0.9).toLocaleString(),
-                })}
-              </div>
-              <div className="text-[11px] text-[#FFD166] font-semibold">
-                {t.walletTopCategory}: {translateCategory(expenseAnalytics.femaleTopCat, t)}
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[#25F4EE]/30 space-y-1">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-[#25F4EE]">♂ {t.walletMaleSpend}</span>
-                <span className="font-mono-num text-white">
-                  {expenseAnalytics.maleCoins.toLocaleString()} {t.coins}
-                </span>
-              </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                {formatT(t.walletGenderStatLine, {
-                  count: expenseAnalytics.maleCount,
-                  avg: expenseAnalytics.maleAvg,
-                  npr: Math.round(expenseAnalytics.maleCoins * 0.9).toLocaleString(),
-                })}
-              </div>
-              <div className="text-[11px] text-[#FFD166] font-semibold">
-                {t.walletTopCategory}: {translateCategory(expenseAnalytics.maleTopCat, t)}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Categories Gifted Analysis */}
-        <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[var(--text-primary)]">
-              {t.walletCatsGiftedTitle} ({expensePeriod === 'daily' ? '24h' : '30d'})
-            </span>
-            <span className="text-[10px] text-[var(--text-secondary)]">
-              {t.walletCatsGenderSplitSub}
-            </span>
-          </div>
-          <div className="space-y-2.5">
-            {expenseAnalytics.categoriesSorted.map((row) => {
-              const pct = Math.round((row.coins / expenseAnalytics.totalCatCoins) * 100);
-              return (
-                <div key={row.category} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-semibold text-[var(--text-primary)] truncate">
-                        {translateCategory(row.category, t)}
-                      </span>
-                      <span className="text-[10px] text-[var(--text-secondary)] shrink-0">
-                        ({formatT(t.walletGiftsCount, { count: row.count })})
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0 font-mono-num text-[11px]">
-                      <span className="text-[#FF7AA2]">♀ {row.femaleCoins}</span>
-                      <span className="text-[#25F4EE]">♂ {row.maleCoins}</span>
-                      <span className="font-extrabold text-[#FFD166]">
-                        {row.coins} ({pct}%)
-                      </span>
-                    </div>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-[var(--bg-secondary)] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#F23868] via-[#9B5DE5] to-[#25F4EE]"
-                      style={{ width: `${Math.max(row.coins > 0 ? 5 : 0, pct)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Expense-Based Packages for Female & Male Creators */}
-      <section className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-              {t.walletPackagesTitle}
-            </h2>
-            <p className="text-[11px] text-[var(--text-secondary)]">
-              {t.walletPackagesBundleSub}
-            </p>
-          </div>
-          <div className="flex p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]">
-            {[
-              { id: 'female' as const, label: t.sendGiftGenderFemale },
-              { id: 'male' as const, label: t.sendGiftGenderMale },
-            ].map((genderOpt) => (
-              <button
-                key={genderOpt.id}
-                type="button"
-                onClick={() => setPackageGenderTab(genderOpt.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                  packageGenderTab === genderOpt.id
-                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
-                    : 'text-[var(--text-secondary)]'
-                }`}
-              >
-                {genderOpt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {visibleExpensePackages.map((pkg) => {
-            const packItems = pkg.giftIds
-              .map((id) => GIFT_CATALOG.find((g) => g.id === id))
-              .filter((g): g is GiftItem => Boolean(g));
-            return (
-              <div
-                key={pkg.id}
-                className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-3 card-3d"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="px-2 py-0.5 rounded-full text-[10px] font-extrabold"
-                      style={{
-                        backgroundColor: `${pkg.accentColor}22`,
-                        color: pkg.accentColor,
-                      }}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {Object.values(state.creatorCoinAccounts)
+                .sort((a, b) => b.netEarnedCoins - a.netEarnedCoins)
+                .slice(0, 6)
+                .map((acc) => {
+                  const matchedCreator = state.creators.find(
+                    (c) => c.username.toLowerCase() === acc.username.toLowerCase()
+                  );
+                  return (
+                    <button
+                      key={acc.username}
+                      type="button"
+                      onClick={() =>
+                        matchedCreator && onNavigate({ name: 'UserProfile', creatorId: matchedCreator.id })
+                      }
+                      className="p-3 rounded-2xl lg-primary hover:border-[#25F4EE]/50 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors"
                     >
-                      {pkg.expenseBand}
-                    </span>
-                    <span className="text-[10px] font-semibold text-[var(--text-secondary)]">
-                      {translateCategory(pkg.dominantCategory, t)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 py-1">
-                    {packItems.map((it) => (
-                      <span
-                        key={it.id}
-                        title={`${it.name} (${it.coinCost} ${t.coins})`}
-                        className="w-9 h-9 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-center text-xl"
-                      >
-                        {it.emoji}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div>
-                    <div className="font-display font-bold text-sm text-[var(--text-primary)]">
-                      {pkg.name}
-                    </div>
-                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                      {pkg.reason}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-2 border-t border-[var(--border-color)] flex items-center justify-between gap-2">
-                  <div>
-                    <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
-                      🪙 {pkg.totalCoins.toLocaleString()}
-                    </div>
-                    <div className="text-[10px] font-mono-num text-[var(--text-secondary)]">
-                      ≈ NPR {pkg.priceNprEst.toLocaleString()}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setPickerPkg(pkg)}
-                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold hover:opacity-95 cursor-pointer btn-3d"
-                  >
-                    <Send size={12} /> {t.sendGiftSendPack}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Creator Coin Accounts Leaderboard (Double-Entry Receiver Balances) */}
-      <section className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-5 space-y-3 card-3d">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-              {t.walletCreatorAccountsTitle}
-            </h2>
-            <p className="text-[11px] text-[var(--text-secondary)]">
-              {t.walletAccountsSub}
-            </p>
-          </div>
-          <span className="font-mono-num text-xs font-bold text-[#22C55E]">
-            {Object.keys(state.creatorCoinAccounts).length} {t.walletActiveLedgers}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          {Object.values(state.creatorCoinAccounts)
-            .sort((a, b) => b.netEarnedCoins - a.netEarnedCoins)
-            .slice(0, 6)
-            .map((acc) => {
-              const matchedCreator = state.creators.find(
-                (c) => c.username.toLowerCase() === acc.username.toLowerCase()
-              );
-              return (
-                <button
-                  key={acc.username}
-                  type="button"
-                  onClick={() =>
-                    matchedCreator && onNavigate({ name: 'UserProfile', creatorId: matchedCreator.id })
-                  }
-                  className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-between gap-3 text-left cursor-pointer card-3d"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <CreatorAvatar
-                      displayName={acc.displayName}
-                      size={38}
-                      isLive={matchedCreator?.isLiveNow}
-                      genreKey={matchedCreator?.genreKey}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-[var(--text-primary)] truncate">
-                        {acc.lastGiftEmoji ? `${acc.lastGiftEmoji} ` : ''}@{acc.username}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <CreatorAvatar
+                          displayName={acc.displayName}
+                          size={38}
+                          isLive={matchedCreator?.isLiveNow}
+                          genreKey={matchedCreator?.genreKey}
+                        />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                            {acc.lastGiftEmoji ? `${acc.lastGiftEmoji} ` : ''}@{acc.username}
+                          </div>
+                          <div className="text-[10px] text-[var(--text-secondary)] font-mono-num truncate">
+                            {acc.giftsReceivedCount} {t.walletGrossLabel} {acc.grossGiftedCoins.toLocaleString()} 🪙
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-[10px] text-[var(--text-secondary)] font-mono-num truncate">
-                        {acc.giftsReceivedCount} {t.walletGrossLabel} {acc.grossGiftedCoins.toLocaleString()} 🪙
+                      <div className="text-right shrink-0">
+                        <div className="font-mono-num text-xs font-extrabold text-[#22C55E]">
+                          +{acc.netEarnedCoins.toLocaleString()} 🪙
+                        </div>
+                        <div className="font-mono-num text-[10px] text-[var(--text-secondary)]">
+                          ≈ NPR {Math.round(acc.netEarnedCoins * 0.9).toLocaleString()}
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className="font-mono-num text-xs font-extrabold text-[#22C55E]">
-                      +{acc.netEarnedCoins.toLocaleString()} 🪙
-                    </div>
-                    <div className="font-mono-num text-[10px] text-[var(--text-secondary)]">
-                      ≈ NPR {Math.round(acc.netEarnedCoins * 0.9).toLocaleString()}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-        </div>
-      </section>
-
-      {/* Policy Notice */}
-      <div className="p-4 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/35 flex items-start gap-3 text-xs text-[var(--text-primary)]">
-        <Info size={18} className="text-[#F59E0B] shrink-0 mt-0.5" />
-        <div>
-          <span className="font-bold">{t.walletPolicyTitle}</span> {t.walletPolicyBody}
-        </div>
-      </div>
-
-      {/* Transaction Ledger */}
-      <section id="wallet-ledger" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-base font-bold text-[var(--text-primary)]">
-            {t.walletLedgerTitle}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
-              {[
-                { id: 'all' as const, label: t.walletAll },
-                { id: 'credit' as const, label: t.walletCoinsIn },
-                { id: 'debit' as const, label: t.walletCoinsOut },
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setTxFilter(f.id)}
-                  className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                    txFilter === f.id
-                      ? 'bg-[var(--accent)] text-white'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
+                    </button>
+                  );
+                })}
             </div>
+          </section>
 
-            <div className="flex gap-1 p-1 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] overflow-x-auto no-scrollbar">
-              {[
-                { id: 'all' as const, label: t.walletFilterAll },
-                { id: 'completed' as const, label: t.walletFilterCompleted },
-                { id: 'pending' as const, label: t.walletFilterPending },
-                { id: 'failed' as const, label: t.walletFilterFailed },
-              ].map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => setTxStatusFilter(st.id)}
-                  className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                    txStatusFilter === st.id
-                      ? 'bg-[#25F4EE] text-[#0B0C10]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {st.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {filteredTx.length === 0 ? (
-          <TikNpEmptyState
-            title={t.walletNoTxTitle}
-            subtitle={t.walletNoTxSub}
-          />
-        ) : (
-          <div className="space-y-2.5">
-            {filteredTx.map((tx) => {
-              const isCredit = tx.txType === 'credit';
-              return (
-                <div
-                  key={tx.id}
-                  className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-center justify-between gap-3 card-3d"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                        isCredit
-                          ? 'bg-[#22C55E]/15 text-[#22C55E]'
-                          : 'bg-[#F23868]/15 text-[#F23868]'
+          {/* Transaction Ledger */}
+          <section id="wallet-ledger" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                {t.walletLedgerTitle}
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex gap-1 p-1 rounded-xl lg-frosted">
+                  {[
+                    { id: 'all' as const, label: t.walletAll },
+                    { id: 'credit' as const, label: t.walletCoinsIn },
+                    { id: 'debit' as const, label: t.walletCoinsOut },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setTxFilter(f.id)}
+                      className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                        txFilter === f.id
+                          ? 'bg-[var(--accent)] text-white'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                       }`}
                     >
-                      {isCredit ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[var(--text-primary)] truncate">
-                        {tx.title}
-                      </div>
-                      <div className="text-xs text-[var(--text-secondary)] truncate">
-                        {tx.subtitle}
-                      </div>
-                      {tx.receiverUsername && tx.receiverCreditedCoins !== undefined && (
-                        <div className="text-[11px] font-mono-num text-[#25F4EE] mt-0.5 truncate">
-                          {formatT(t.walletLedgerRowDetail, {
-                            debit: Math.abs(tx.coinDelta).toLocaleString(),
-                            receiver: tx.receiverUsername,
-                            credit: tx.receiverCreditedCoins.toLocaleString(),
-                            fee: (tx.platformFeeCoins ?? 0).toLocaleString(),
-                          })}
-                        </div>
-                      )}
-                      <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
-                        {tx.createdAtLabel} •{' '}
-                        <span
-                          className={
-                            tx.status === 'Completed' ? 'text-[#22C55E]' : 'text-[#F59E0B]'
-                          }
-                        >
-                          {tx.status}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  <div
-                    className={`font-mono-num text-sm font-extrabold shrink-0 ${
-                      tx.coinDelta > 0
-                        ? 'text-[#22C55E]'
-                        : tx.coinDelta < 0
-                          ? 'text-[#F23868]'
-                          : 'text-[#F59E0B]'
-                    }`}
-                  >
-                    {formatT(t.walletCoinsDelta, {
-                      delta: tx.coinDelta > 0 ? `+${tx.coinDelta}` : tx.coinDelta,
-                    })}
-                  </div>
+                      {f.label}
+                    </button>
+                  ))}
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+
+                <div className="flex gap-1 p-1 rounded-xl lg-frosted overflow-x-auto no-scrollbar">
+                  {[
+                    { id: 'all' as const, label: t.walletFilterAll },
+                    { id: 'completed' as const, label: t.walletFilterCompleted },
+                    { id: 'pending' as const, label: t.walletFilterPending },
+                    { id: 'failed' as const, label: t.walletFilterFailed },
+                  ].map((st) => (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setTxStatusFilter(st.id)}
+                      className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                        txStatusFilter === st.id
+                          ? 'bg-[#25F4EE] text-[#0B0C10]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {filteredTx.length === 0 ? (
+              <TikNpEmptyState title={t.walletNoTxTitle} subtitle={t.walletNoTxSub} />
+            ) : (
+              <div className="space-y-2.5">
+                {filteredTx.map((tx) => {
+                  const statusLower = tx.status.toLowerCase();
+                  const cardStatus: 'Completed' | 'Pending Policy' | 'Pending' | 'Failed' =
+                    tx.status === 'Completed'
+                      ? 'Completed'
+                      : statusLower.includes('fail')
+                        ? 'Failed'
+                        : statusLower.includes('policy')
+                          ? 'Pending Policy'
+                          : 'Pending';
+
+                  const feeDetail =
+                    typeof tx.platformFeeNpr === 'number'
+                      ? `10% Platform Fee: NPR ${tx.platformFeeNpr.toLocaleString()}${
+                          typeof tx.netCoinValueNpr === 'number'
+                            ? ` · Net Coin Value: NPR ${tx.netCoinValueNpr.toLocaleString()}`
+                            : ''
+                        }`
+                      : null;
+
+                  return (
+                    <TransactionStatusCard
+                      key={tx.id}
+                      title={tx.title}
+                      subtitle={`${tx.subtitle} · ${tx.createdAtLabel}`}
+                      amountLabel={formatT(t.walletCoinsDelta, {
+                        delta: tx.coinDelta > 0 ? `+${tx.coinDelta}` : tx.coinDelta,
+                      })}
+                      status={cardStatus}
+                      feeDetail={feeDetail}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <PolicyDisclosure />
         </>
       )}
 
@@ -1539,11 +1181,22 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
   const [selectedPkg, setSelectedPkg] = useState<CoinPackage>(COIN_PACKAGES[1]);
   const [provider, setProvider] = useState<PaymentProvider>(PaymentProvider.KHALTI);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [lastReceipt, setLastReceipt] = useState<PurchaseReceiptData | null>(null);
 
   const handleCheckout = async () => {
     const ok = await purchaseCoins(selectedPkg, provider);
     if (ok) {
       setConfirmOpen(false);
+      setLastReceipt({
+        txId: `TX-${Date.now().toString().slice(-6)}`,
+        packageName: selectedPkg.name ?? `${selectedPkg.coins.toLocaleString()} Coins`,
+        providerName: provider,
+        amountNpr: selectedPkg.priceNpr,
+        baseCoins: selectedPkg.coins,
+        bonusCoins: selectedPkg.bonusCoins,
+        status: 'Completed',
+        timestampLabel: 'Just now',
+      });
     }
   };
 
@@ -1555,23 +1208,25 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         subtitle={`${t.walletBalancePrefix} ${preferences.coinBalance.toLocaleString()} ${t.coins}`}
       />
 
-      {/* Top Gradient Promo Banner matching Reference Recharge Coins */}
-      <div className="relative rounded-3xl overflow-hidden bg-gradient-to-r from-[#5B21B6] via-[#7C3AED] to-[#9333EA] p-5 text-white flex items-center justify-between gap-4 shadow-xl card-3d scene-3d">
-        <div className="space-y-1">
-          <div className="font-display text-lg font-extrabold">{t.rechargePromoTitle}</div>
-          <p className="text-xs text-white/85">
-            {t.rechargePromoSub}
-          </p>
+      {lastReceipt && (
+        <PurchaseSummary receipt={lastReceipt} onDismiss={() => setLastReceipt(null)} />
+      )}
+
+      <div className="relative rounded-3xl overflow-hidden lg-crystal p-4 sm:p-5 flex items-center justify-between gap-4">
+        <div className="space-y-0.5 min-w-0">
+          <div className="font-display text-base sm:text-lg font-extrabold text-[var(--text-primary)]">
+            {t.rechargePromoTitle}
+          </div>
+          <p className="text-xs text-[var(--text-secondary)]">{t.rechargePromoSub}</p>
         </div>
-        <Coin3DBadge size={50} spin />
+        <Coin3DBadge size={46} spin />
       </div>
 
-      {/* 6-Card Package Grid matching Reference */}
       <div className="space-y-2.5">
         <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
           {t.rechargePackagesLabel}
         </label>
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
           {COIN_PACKAGES.map((pkg) => {
             const active = selectedPkg.id === pkg.id;
             return (
@@ -1579,37 +1234,35 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
                 key={pkg.id}
                 type="button"
                 onClick={() => setSelectedPkg(pkg)}
-                className={`relative p-4 rounded-2xl border text-center flex flex-col items-center justify-center gap-1 transition-all cursor-pointer card-3d ${
+                className={`relative p-3.5 sm:p-4 rounded-2xl lg-crystal text-center flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
                   active
-                    ? 'border-[#FFD166] bg-gradient-to-b from-[#2A1942] to-[#1A102B] shadow-[0_0_24px_rgba(255,209,102,0.22)]'
-                    : 'border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[#9B5DE5]'
+                    ? '!border-[#FFD166] shadow-[0_0_20px_rgba(255,209,102,0.22)] ring-1 ring-[#FFD166]/45'
+                    : 'hover:!border-[#9B5DE5]'
                 }`}
               >
                 {pkg.badge && (
                   <span
-                    className={`absolute -top-2.5 px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider shadow ${
+                    className={`absolute -top-2.5 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider shadow whitespace-nowrap ${
                       pkg.isPopular
                         ? 'bg-gradient-to-r from-[#FF7B54] to-[#F23868] text-white'
-                        : 'bg-[#25F4EE]/20 text-[#25F4EE] border border-[#25F4EE]/40'
+                        : 'bg-[#25F4EE] text-[#090612]'
                     }`}
                   >
                     {pkg.badge}
                   </span>
                 )}
 
-                <div className="w-8 h-8 rounded-full bg-[#FFD166]/20 text-[#FFD166] flex items-center justify-center mt-1">
-                  <Coins size={17} />
-                </div>
-                <div className="font-display font-mono-num text-xl font-extrabold text-[var(--text-primary)]">
+                <Coins size={18} className="text-[#FFD166] mt-1" />
+                <div className="font-display font-mono-num text-lg sm:text-xl font-extrabold text-[var(--text-primary)]">
                   {pkg.coins.toLocaleString()}
                 </div>
                 {pkg.name && (
-                  <div className="text-[11px] font-semibold text-[#A89EC4] truncate w-full">
+                  <div className="text-[11px] font-semibold text-[var(--text-secondary)] truncate w-full">
                     {pkg.name}
                   </div>
                 )}
                 {pkg.bonusCoins > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-[#22C55E]/15 text-[#22C55E] font-mono-num text-[10px] font-bold">
+                  <span className="font-mono-num text-[10px] font-bold text-[#22C55E]">
                     {formatT(t.walletBonusSuffix, { bonus: pkg.bonusCoins })}
                   </span>
                 )}
@@ -1622,108 +1275,60 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         </div>
       </div>
 
-      {/* Khalti & eSewa Payment Gateway Pills matching Reference */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
         <button
           type="button"
           onClick={() => setProvider(PaymentProvider.KHALTI)}
-          className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer card-3d ${
+          className={`min-h-[52px] p-3.5 rounded-2xl lg-primary flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
             provider === PaymentProvider.KHALTI
-              ? 'border-[#6C5CE7] bg-[#6C5CE7]/20 shadow-lg'
-              : 'border-[var(--border-color)] bg-[var(--bg-secondary)]'
+              ? '!border-[#6C5CE7] shadow-[0_0_16px_rgba(108,92,231,0.25)]'
+              : ''
           }`}
         >
           <CreditCard size={18} className="text-[#6C5CE7]" />
-          <span className="font-display font-extrabold text-sm text-[var(--text-primary)]">
-            Khalti
-          </span>
+          <span className="font-display font-extrabold text-sm text-[var(--text-primary)]">Khalti</span>
         </button>
 
         <button
           type="button"
           onClick={() => setProvider(PaymentProvider.ESEWA)}
-          className={`p-3.5 rounded-2xl border flex items-center justify-center gap-2.5 transition-all cursor-pointer card-3d ${
+          className={`min-h-[52px] p-3.5 rounded-2xl lg-primary flex items-center justify-center gap-2.5 transition-all cursor-pointer ${
             provider === PaymentProvider.ESEWA
-              ? 'border-[#1ABC9C] bg-[#1ABC9C]/20 shadow-lg'
-              : 'border-[var(--border-color)] bg-[var(--bg-secondary)]'
+              ? '!border-[#1ABC9C] shadow-[0_0_16px_rgba(26,188,156,0.25)]'
+              : ''
           }`}
         >
           <Wallet size={18} className="text-[#1ABC9C]" />
-          <span className="font-display font-extrabold text-sm text-[var(--text-primary)]">
-            eSewa
-          </span>
+          <span className="font-display font-extrabold text-sm text-[var(--text-primary)]">eSewa</span>
         </button>
       </div>
+
+      <FeeBreakdownCard
+        amountNpr={selectedPkg.priceNpr}
+        baseCoins={selectedPkg.coins}
+        bonusCoins={selectedPkg.bonusCoins}
+        providerName={provider}
+      />
 
       <button
         type="button"
         onClick={() => setConfirmOpen(true)}
-        className="w-full min-h-[44px] py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer btn-3d"
+        className="w-full min-h-[48px] py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white font-display font-extrabold text-sm shadow-[0_6px_22px_rgba(242,56,104,0.45)] hover:opacity-95 cursor-pointer"
       >
         {formatT(t.rechargeContinue, { price: selectedPkg.priceNpr.toLocaleString(), provider })}
       </button>
 
-      {confirmOpen &&
-        (() => {
-          const checkoutModal = (
-            <div
-              className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/65 p-4"
-              onClick={() => !isProcessingPayment && setConfirmOpen(false)}
-            >
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-md rounded-3xl glass-3d gift-pop-3d p-6 space-y-4 shadow-2xl"
-              >
-                <h3 className="font-display text-lg font-bold text-[var(--text-primary)]">
-                  {formatT(t.rechargeConfirmTitle, { provider })}
-                </h3>
-                <div className="p-4 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-2 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-secondary)]">{t.rechargePackageRow}</span>
-                    <span className="font-bold font-mono-num">
-                      {selectedPkg.coins.toLocaleString()} + {selectedPkg.bonusCoins} {t.coins}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-secondary)]">{t.rechargeGatewayRow}</span>
-                    <span className="font-bold">{provider}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--text-secondary)]">{t.rechargeFeeRow}</span>
-                    <span>{t.rechargeFeeVal}</span>
-                  </div>
-                  <div className="flex justify-between pt-2 border-t border-[var(--border-color)] text-sm font-bold">
-                    <span>{t.rechargeTotalRow}</span>
-                    <span className="font-mono-num text-[#FFD166]">
-                      NPR {selectedPkg.priceNpr.toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex gap-2.5">
-                  <button
-                    type="button"
-                    disabled={isProcessingPayment}
-                    onClick={() => setConfirmOpen(false)}
-                    className="flex-1 py-2.5 rounded-full border border-[var(--border-color)] text-xs font-bold cursor-pointer"
-                  >
-                    {t.cancel}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isProcessingPayment}
-                    onClick={handleCheckout}
-                    className="flex-1 py-2.5 rounded-full bg-[var(--accent)] text-white text-xs font-bold cursor-pointer"
-                  >
-                    {isProcessingPayment ? t.rechargeProcessing : t.rechargeCompleteBtn}
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-          return typeof document !== 'undefined'
-            ? createPortal(checkoutModal, document.body)
-            : checkoutModal;
-        })()}
+      <PaymentConfirmationSheet
+        open={confirmOpen}
+        providerName={provider}
+        packageName={selectedPkg.name ?? `${selectedPkg.coins.toLocaleString()} Coins`}
+        baseCoins={selectedPkg.coins}
+        bonusCoins={selectedPkg.bonusCoins}
+        amountNpr={selectedPkg.priceNpr}
+        isProcessing={isProcessingPayment}
+        onConfirm={handleCheckout}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   );
 };
@@ -1781,8 +1386,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
     [state.creators]
   );
   const selectedBundleCreator = useMemo(
-    () =>
-      eligibleCreators.find((c) => c.id === bundleCreatorId) ?? eligibleCreators[0],
+    () => eligibleCreators.find((c) => c.id === bundleCreatorId) ?? eligibleCreators[0],
     [bundleCreatorId, eligibleCreators]
   );
   const selectedBundleSchedule = useMemo(
@@ -1843,18 +1447,17 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 : t.catalogTabHistory
         }
         subtitle={`${t.walletBalancePrefix} ${preferences.coinBalance.toLocaleString()} ${t.coins}`}
-        actions={
-          <TikNpTabs
-            activeId={tab}
-            onChange={setTab}
-            tabs={[
-              { id: 'catalog', label: t.catalogTabGifts },
-              { id: 'festivals', label: t.catalogTabFestivals, icon: <Calendar size={13} /> },
-              { id: 'packages', label: t.catalogTabPackages },
-              { id: 'history', label: t.catalogTabHistory },
-            ]}
-          />
-        }
+      />
+
+      <TikNpTabs
+        activeId={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'catalog', label: t.catalogTabGifts },
+          { id: 'festivals', label: t.catalogTabFestivals },
+          { id: 'packages', label: t.catalogTabPackages },
+          { id: 'history', label: t.catalogTabHistory },
+        ]}
       />
 
       {tab === 'festivals' ? (
@@ -1868,20 +1471,13 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
         <>
           <DailyGiftQuotaBanner compact />
 
-          {/* Seasonal Collection — Dynamically Date-Filtered & Connected to GiftAnimationEngine Festive Triggers */}
-          <section
-            aria-label={t.catalogSeasonalTitle}
-            className="p-4 sm:p-5 rounded-3xl border space-y-3.5 glass-3d card-3d"
-            style={{
-              borderColor: `${seasonalCollection.activeSeasonAccentHex}44`,
-              background: `linear-gradient(135deg, ${seasonalCollection.activeSeasonAccentHex}18 0%, rgba(18, 12, 32, 0.72) 55%, rgba(37, 244, 238, 0.08) 100%)`,
-            }}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2.5">
-              <div className="min-w-0 space-y-0.5">
+          {/* Streamlined Seasonal Highlights */}
+          <section aria-label={t.catalogSeasonalTitle} className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Sparkles
-                    size={16}
+                    size={15}
                     style={{ color: seasonalCollection.activeSeasonAccentHex }}
                     className="shrink-0"
                   />
@@ -1889,22 +1485,14 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     {t.catalogFestivalSpecialsTitle}
                   </h2>
                   <span
-                    className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border"
-                    style={{
-                      backgroundColor: `${seasonalCollection.activeSeasonAccentHex}20`,
-                      borderColor: `${seasonalCollection.activeSeasonAccentHex}55`,
-                      color: seasonalCollection.activeSeasonAccentHex,
-                    }}
+                    className="text-xs font-bold"
+                    style={{ color: seasonalCollection.activeSeasonAccentHex }}
                   >
+                    ·{' '}
                     {isNe
                       ? seasonalCollection.activeSeasonNameNe
                       : seasonalCollection.activeSeasonNameEn}
                   </span>
-                  {seasonalCollection.isFestivalPreviewOverride && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#25F4EE]/15 text-[#25F4EE] border border-[#25F4EE]/35">
-                      {t.catalogSeasonalPreviewBadge}
-                    </span>
-                  )}
                 </div>
                 <p className="text-xs text-[var(--text-secondary)]">
                   {t.catalogSeasonalSub} · {formatBikramSambatDate(locale)}
@@ -1912,23 +1500,16 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-primary)]/85 border border-[var(--border-color)] text-[10px] font-mono-num text-[var(--text-secondary)]">
-                  <Clock size={11} className="text-[#25F4EE]" />
-                  <span>
-                    {t.catalogSeasonalCronLabel}: {seasonalCollection.cronScheduleSummary}
-                  </span>
-                </div>
-
                 <button
                   type="button"
                   onClick={() => armFestivalAutoGift(seasonalCollection.activeFestival)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1 min-h-[36px] px-3 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${
                     isActiveFestivalArmed
                       ? 'bg-[#22C55E]/15 border-[#22C55E]/45 text-[#4ADE80]'
-                      : 'bg-[var(--bg-primary)]/85 border-[#FFD166]/45 text-[#FFD166] hover:bg-[#FFD166]/15'
+                      : 'bg-[var(--bg-secondary)] border-[#FFD166]/45 text-[#FFD166]'
                   }`}
                 >
-                  {isActiveFestivalArmed ? <Check size={11} /> : <Calendar size={11} />}
+                  {isActiveFestivalArmed ? <Check size={11} /> : <Zap size={11} />}
                   <span>
                     {isActiveFestivalArmed
                       ? t.catalogFestivalArmedBtn
@@ -1939,7 +1520,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 <button
                   type="button"
                   onClick={() => simulateFestivalDateDispatch(seasonalCollection.activeFestival)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-[11px] font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-[11px] font-bold cursor-pointer"
                 >
                   <Zap size={11} />
                   <span>{t.catalogTestDateDispatchBtn}</span>
@@ -1947,18 +1528,16 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
               </div>
             </div>
 
-            {/* Upcoming Event Preview Selector (Live Today + Upcoming BS Festivals) */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               <button
                 type="button"
                 onClick={() => setPreviewFestivalId(null)}
-                className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                className={`min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                   previewFestivalId === null
                     ? 'bg-[#25F4EE] text-[#090612] border-transparent'
-                    : 'bg-[var(--bg-primary)]/85 border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    : 'bg-[var(--bg-secondary)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <Calendar size={11} />
                 {t.catalogSeasonalLiveToday}
               </button>
 
@@ -1972,25 +1551,22 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     key={up.event.id}
                     type="button"
                     onClick={() => setPreviewFestivalId(up.event.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                    className={`inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                       active
                         ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white border-transparent'
-                        : 'bg-[var(--bg-primary)]/85 border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        : 'bg-[var(--bg-secondary)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                   >
                     <span>{up.primaryGift.emoji}</span>
                     <span>{label}</span>
                     <span className="font-mono-num text-[10px] opacity-80">
-                      {up.event.daysUntil === 0
-                        ? t.festiveTodayBadge
-                        : `${up.event.daysUntil}d`}
+                      {up.event.daysUntil === 0 ? t.festiveTodayBadge : `${up.event.daysUntil}d`}
                     </span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Dynamically Filtered Seasonal Gifts */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {seasonalCollection.gifts.map((entry) => {
                 const g = entry.gift;
@@ -1998,43 +1574,32 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 return (
                   <div
                     key={g.id}
-                    className="p-3.5 rounded-2xl bg-[var(--bg-primary)]/90 border border-[var(--border-color)] hover:border-[#FFD166]/65 transition-colors flex flex-col justify-between gap-2.5"
+                    className="p-3.5 rounded-2xl lg-crystal flex flex-col justify-between gap-2.5"
                   >
                     <div className="flex items-start gap-3">
-                      <div
-                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 border"
-                        style={{
-                          backgroundColor: `${seasonalCollection.activeSeasonAccentHex}18`,
-                          borderColor: `${seasonalCollection.activeSeasonAccentHex}45`,
-                        }}
-                      >
-                        {g.emoji}
-                      </div>
+                      <span className="text-3xl shrink-0">{g.emoji}</span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1.5">
                           <span className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
                             {g.name}
                           </span>
                           {entry.isSignaturePick && (
-                            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-[#FFD166]/20 text-[#FFD166] shrink-0">
-                              {t.catalogSeasonalSignatureBadge}
+                            <span className="text-[10px] font-extrabold text-[#FFD166] shrink-0">
+                              ★ {t.catalogSeasonalSignatureBadge}
                             </span>
                           )}
                         </div>
                         <div className="text-[11px] font-semibold mt-0.5 truncate" style={{ color }}>
                           {isNe ? entry.matchReasonNe : entry.matchReasonEn}
                         </div>
-                        <div className="text-[10px] text-[var(--text-secondary)] truncate mt-0.5">
-                          ✨ {entry.festiveAnimationLabel}
-                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-color)]/60">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border-color)]/60">
                       <span className="font-mono-num text-xs font-extrabold text-[#FFD166]">
                         🪙 {g.coinCost.toLocaleString()}
                       </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => {
@@ -2047,31 +1612,15 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                               soundEnabled: preferences.soundEffectsEnabled,
                             });
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-secondary)] border border-[#FFD166]/45 text-[#FFD166] text-[11px] font-bold hover:bg-[#FFD166]/15 cursor-pointer"
+                          className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-full lg-floating !border-[#FFD166]/45 text-[#FFD166] text-[11px] font-bold cursor-pointer"
                           title={entry.festiveAnimationLabel}
                         >
                           <Sparkles size={10} /> {t.catalogSeasonalFestive3dBtn}
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            const availability = giftScheduler.getGiftFestivalAvailability(g);
-                            armFestivalAutoGift(
-                              seasonalCollection.activeFestival,
-                              undefined,
-                              g,
-                              availability.recommendedTimeLocal
-                            );
-                          }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-secondary)] border border-[#25F4EE]/45 text-[#25F4EE] text-[11px] font-bold hover:bg-[#25F4EE]/15 cursor-pointer"
-                          title={t.catalogAutoArmFestivalBtn}
-                        >
-                          <Calendar size={10} /> {t.catalogAutoArmGiftBtn}
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => setPickerGift(g)}
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 min-h-[34px] px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-bold cursor-pointer"
                         >
                           <Send size={10} /> {t.send}
                         </button>
@@ -2081,34 +1630,10 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 );
               })}
             </div>
-
-            <div className="pt-2 border-t border-[var(--border-color)]/60 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="text-[var(--text-secondary)]">
-                {t.catalogFestivalSpecialsSub}
-              </span>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setTab('festivals')}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-[11px] font-bold text-[#25F4EE] cursor-pointer"
-                >
-                  <Calendar size={12} />
-                  <span>{t.catalogTabFestivals}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('packages')}
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1 rounded-xl bg-[var(--bg-primary)] border border-[#FFD166]/45 hover:bg-[#FFD166]/10 text-[11px] font-bold text-[#FFD166] cursor-pointer"
-                >
-                  <Sparkles size={12} />
-                  <span>{t.catalogFestiveBundlesTitle}</span>
-                </button>
-              </div>
-            </div>
           </section>
 
-          {/* Short Feed Small vs LIVE Premium Tier Selector */}
-          <div className="grid grid-cols-3 gap-2 p-1 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+          {/* Tier Selector */}
+          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl lg-frosted">
             {[
               { id: 'all' as const, label: t.sendGiftTabAll },
               { id: 'short_feed' as const, label: t.sendGiftTabShort },
@@ -2118,7 +1643,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 key={tierOpt.id}
                 type="button"
                 onClick={() => setTierFilter(tierOpt.id)}
-                className={`py-2 rounded-xl text-xs font-bold cursor-pointer ${
+                className={`min-h-[38px] py-1.5 px-1 rounded-xl text-xs font-bold cursor-pointer truncate ${
                   tierFilter === tierOpt.id
                     ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -2129,29 +1654,27 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             ))}
           </div>
 
-          {/* Gifted Category Filter Chips + Festival Specials Filter */}
+          {/* Category Filter Chips */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
             <button
               type="button"
               onClick={() => setFestivalSpecialsOnly((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+              className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                 festivalSpecialsOnly
                   ? 'bg-gradient-to-r from-[#F23868] to-[#FFD166] text-[#090612] border-transparent'
-                  : 'bg-[var(--bg-secondary)] border-[#FFD166]/45 text-[#FFD166] hover:bg-[#FFD166]/10'
+                  : 'bg-[var(--bg-secondary)] border-[#FFD166]/45 text-[#FFD166]'
               }`}
             >
               <Sparkles size={12} />
               <span>{t.catalogFestivalSpecialsFilter}</span>
-              <span className="font-mono-num tabular-nums opacity-85">
-                ({festivalSpecialGiftIds.size})
-              </span>
+              <span className="font-mono-num opacity-85">({festivalSpecialGiftIds.size})</span>
             </button>
             {(['All', ...GIFT_CATEGORIES] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                   categoryFilter === cat
                     ? 'bg-[#25F4EE] text-[#090612]'
                     : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
@@ -2162,9 +1685,9 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             ))}
           </div>
 
-          {/* Gender Recommendation + Rarity Filter Row */}
+          {/* Gender + Rarity Filters */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {[
                 { id: 'all' as const, label: t.catalogAllCreators },
                 { id: 'female' as const, label: t.sendGiftGenderMatchF },
@@ -2174,7 +1697,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                   key={g.id}
                   type="button"
                   onClick={() => setGenderFilter(g.id)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
+                  className={`min-h-[34px] px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer ${
                     genderFilter === g.id
                       ? 'bg-[#F23868] text-white'
                       : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
@@ -2185,13 +1708,13 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
               ))}
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
               {(['All', ...Object.values(GiftRarity)] as const).map((r) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() => setRarityFilter(r)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`min-h-[34px] px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                     rarityFilter === r
                       ? 'bg-[var(--accent)] text-white'
                       : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
@@ -2203,6 +1726,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             </div>
           </div>
 
+          {/* Responsive Gift Cards Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {filteredGifts.map((g) => {
               const color = getRarityColor(g.rarity);
@@ -2218,53 +1742,54 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                   ? festMatch.bsDateFormattedNe
                   : festMatch.bsDateFormattedEn
                 : '';
+              const shortDefaultOk = isGiftEligibleForSurface(g.coinCost, 'short_feed', 0).allowed;
+              const shortExtendedOk = isGiftEligibleForSurface(g.coinCost, 'short_feed', 100_001).allowed;
+              const surfaceLabel = shortDefaultOk
+                ? 'Short Feed & LIVE'
+                : shortExtendedOk
+                  ? 'Short Feed (>100K) & LIVE'
+                  : 'LIVE Exclusive (>500)';
               return (
                 <div
                   key={g.id}
-                  className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-start gap-3.5"
+                  className="p-4 rounded-2xl lg-crystal flex items-start gap-3.5"
                 >
-                  <div className="w-14 h-14 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center text-3xl shrink-0">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl lg-floating flex items-center justify-center text-2xl sm:text-3xl shrink-0">
                     {g.emoji}
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
                         {g.name}
                       </span>
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0"
-                        style={{ backgroundColor: `${color}22`, color }}
-                      >
+                      <span className="text-[11px] font-bold shrink-0" style={{ color }}>
                         {translateCategory(g.category, t)}
                       </span>
                     </div>
-                    <p className="text-xs text-[var(--text-secondary)] mt-1">{g.description}</p>
+                    <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{g.description}</p>
+                    <div className="text-[10px] font-mono-num font-bold text-[#25F4EE]">
+                      {surfaceLabel}
+                    </div>
                     {availability.isFestivalTied && festMatch && (
-                      <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-mono-num text-[#25F4EE] truncate">
-                        <Calendar size={11} className="shrink-0" />
-                        <span className="truncate">
-                          {availability.isActiveToday
-                            ? formatT(t.catalogFestivalActiveToday, { bsDate: bsDateLabel })
-                            : formatT(t.catalogFestivalUnlockOn, {
-                                festival: festLabel,
-                                bsDate: bsDateLabel,
-                              })}
-                        </span>
+                      <div className="text-[11px] font-mono-num text-[#FFD166] truncate">
+                        {availability.isActiveToday
+                          ? formatT(t.catalogFestivalActiveToday, { bsDate: bsDateLabel })
+                          : formatT(t.catalogFestivalUnlockOn, {
+                              festival: festLabel,
+                              bsDate: bsDateLabel,
+                            })}
                       </div>
                     )}
-                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <div className="pt-1.5 flex flex-wrap items-center justify-between gap-2">
                       <span className="font-mono-num text-xs font-extrabold text-[#FFD166]">
                         🪙 {g.coinCost.toLocaleString()} {t.coins}
-                        {g.recommendedFor && g.recommendedFor !== 'all'
-                          ? ` • ${g.recommendedFor === 'female' ? t.catalogFemale : t.catalogMale}`
-                          : ''}
                       </span>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => setDetailGift(g)}
                           aria-label={g.name}
-                          className="w-8 h-8 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#B388FF] text-[var(--text-secondary)] hover:text-[#B388FF] flex items-center justify-center cursor-pointer"
+                          className="w-9 h-9 rounded-full lg-floating hover:border-[#B388FF] text-[var(--text-secondary)] hover:text-[#B388FF] flex items-center justify-center cursor-pointer"
                         >
                           <Info size={13} />
                         </button>
@@ -2279,10 +1804,10 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                                 availability.recommendedTimeLocal
                               )
                             }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[#FFD166]/45 text-[#FFD166] text-[11px] font-bold hover:bg-[#FFD166]/15 cursor-pointer"
+                            className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-full lg-floating !border-[#FFD166]/45 text-[#FFD166] text-[11px] font-bold cursor-pointer"
                             title={t.catalogAutoArmFestivalBtn}
                           >
-                            <Calendar size={10} /> {t.catalogAutoArmGiftBtn}
+                            {t.catalogAutoArmGiftBtn}
                           </button>
                         )}
                         <button
@@ -2304,7 +1829,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                               isPreview: true,
                             });
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[#25F4EE]/45 text-[#25F4EE] text-[11px] font-bold hover:bg-[#25F4EE]/15 cursor-pointer"
+                          className="inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-full lg-floating !border-[#25F4EE]/45 text-[#25F4EE] text-[11px] font-bold cursor-pointer"
                           title={t.preview3d}
                         >
                           <Play size={10} fill="currentColor" /> 3D
@@ -2312,7 +1837,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         <button
                           type="button"
                           onClick={() => setPickerGift(g)}
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-bold cursor-pointer"
+                          className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-bold cursor-pointer"
                         >
                           <Send size={11} /> {t.send}
                         </button>
@@ -2326,17 +1851,15 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
         </>
       ) : tab === 'packages' ? (
         <div className="space-y-5">
-          {/* Staggered Festive Gifting Bundles (Festival Packs) */}
-          <section className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+          {/* Staggered Festive Gifting Bundles */}
+          <section className="rounded-2xl lg-primary p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-0.5">
+              <div className="space-y-0.5 min-w-0">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#FFD166]">
                   <Sparkles size={14} />
                   <span>{t.catalogFestiveBundlesTitle}</span>
                 </div>
-                <p className="text-xs text-[var(--text-secondary)]">
-                  {t.catalogFestiveBundlesSub}
-                </p>
+                <p className="text-xs text-[var(--text-secondary)]">{t.catalogFestiveBundlesSub}</p>
               </div>
               {selectedBundleSchedule && (
                 <button
@@ -2365,7 +1888,6 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
               )}
             </div>
 
-            {/* Bundle Selector Chips */}
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
               {FESTIVE_GIFT_BUNDLES.map((b) => {
                 const active = b.id === selectedBundleId;
@@ -2374,23 +1896,19 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     key={b.id}
                     type="button"
                     onClick={() => setSelectedBundleId(b.id)}
-                    className={`inline-flex items-center gap-2 min-h-[42px] px-3.5 py-2 rounded-2xl border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-2 min-h-[40px] px-3.5 py-2 rounded-2xl border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
                         ? 'text-white border-transparent'
                         : 'bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                     style={
                       active
-                        ? {
-                            background: `linear-gradient(135deg, ${b.accentHex}, #9B5DE5)`,
-                          }
+                        ? { background: `linear-gradient(135deg, ${b.accentHex}, #9B5DE5)` }
                         : undefined
                     }
                   >
                     <span>{isNe ? b.nameNe : b.nameEn}</span>
-                    <span className="font-mono-num tabular-nums text-[11px] opacity-85">
-                      {b.steps.length}d
-                    </span>
+                    <span className="font-mono-num text-[11px] opacity-85">{b.steps.length}d</span>
                   </button>
                 );
               })}
@@ -2404,12 +1922,11 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     : selectedBundleSchedule.bundle.taglineEn}
                 </div>
 
-                {/* Staggered Multi-Day Timeline Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 divide-y md:divide-y-0 md:divide-x divide-[var(--border-color)]">
                   {selectedBundleSchedule.items.map((step) => (
                     <div
                       key={`${selectedBundleSchedule.bundle.id}-${step.stepIndex}`}
-                      className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1.5"
+                      className="pt-2.5 md:pt-0 md:pl-3 first:pt-0 first:pl-0 space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2 text-[11px]">
                         <span
@@ -2418,7 +1935,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         >
                           {isNe ? step.dayLabelNe : step.dayLabelEn}
                         </span>
-                        <span className="font-mono-num tabular-nums text-[var(--text-secondary)] shrink-0">
+                        <span className="font-mono-num text-[var(--text-secondary)] shrink-0">
                           {step.sendTimeLocal}
                         </span>
                       </div>
@@ -2428,12 +1945,11 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                           <div className="text-xs font-bold text-[var(--text-primary)] truncate">
                             {step.gift.name} ×{step.quantity}
                           </div>
-                          <div className="text-[10px] font-mono-num tabular-nums text-[var(--text-secondary)] truncate">
-                            {isNe ? step.scheduledBsDateNe : step.scheduledBsDateEn} ·{' '}
-                            {step.scheduledAdDateIso}
+                          <div className="text-[10px] font-mono-num text-[var(--text-secondary)] truncate">
+                            {isNe ? step.scheduledBsDateNe : step.scheduledBsDateEn}
                           </div>
                         </div>
-                        <span className="font-mono-num tabular-nums text-xs font-extrabold text-[#FFD166] shrink-0">
+                        <span className="font-mono-num text-xs font-extrabold text-[#FFD166] shrink-0">
                           {step.coinCost} 🪙
                         </span>
                       </div>
@@ -2441,8 +1957,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                   ))}
                 </div>
 
-                {/* Recipient Selector + Schedule Action */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[var(--border-color)]">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[var(--border-color)]">
                   <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
                     <span className="text-[11px] font-semibold text-[var(--text-secondary)] whitespace-nowrap shrink-0">
                       {t.catalogPackRecipientLabel}:
@@ -2454,7 +1969,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                           key={c.id}
                           type="button"
                           onClick={() => setBundleCreatorId(c.id)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-xl border text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
                             active
                               ? 'bg-[#25F4EE]/15 border-[#25F4EE] text-[var(--text-primary)]'
                               : 'bg-[var(--bg-primary)] border-[var(--border-color)] text-[var(--text-secondary)]'
@@ -2467,8 +1982,8 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                    <span className="text-xs font-mono-num tabular-nums font-bold text-[#FFD166]">
+                  <div className="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0">
+                    <span className="text-xs font-mono-num font-bold text-[#FFD166]">
                       {formatT(t.catalogStaggeredDaysLabel, {
                         days: selectedBundleSchedule.items.length,
                         coins: selectedBundleSchedule.totalCoins.toLocaleString(),
@@ -2482,7 +1997,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                           selectedBundleCreator
                         )
                       }
-                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer"
                     >
                       <Calendar size={13} />
                       <span>{t.catalogSchedulePackBtn}</span>
@@ -2503,7 +2018,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 key={g.id}
                 type="button"
                 onClick={() => setGenderFilter(g.id)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
                   genderFilter === g.id
                     ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
                     : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
@@ -2522,16 +2037,13 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
               return (
                 <div
                   key={pkg.id}
-                  className="p-4 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3"
+                  className="p-4 rounded-2xl lg-crystal space-y-3"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold"
-                      style={{ backgroundColor: `${pkg.accentColor}22`, color: pkg.accentColor }}
-                    >
-                      {pkg.badge} • {pkg.expenseBand}
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-extrabold" style={{ color: pkg.accentColor }}>
+                      {pkg.badge} · {pkg.expenseBand}
                     </span>
-                    <span className="text-[11px] font-semibold text-[#25F4EE]">
+                    <span className="font-semibold text-[#25F4EE]">
                       {translateCategory(pkg.dominantCategory, t)}
                     </span>
                   </div>
@@ -2543,22 +2055,17 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     <p className="text-xs text-[var(--text-secondary)] mt-0.5">{pkg.reason}</p>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 text-xs text-[var(--text-secondary)]">
                     {items.map((it) => (
-                      <span
-                        key={it.id}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs"
-                      >
+                      <span key={it.id} className="inline-flex items-center gap-1">
                         <span>{it.emoji}</span>
                         <span className="font-semibold text-[var(--text-primary)]">{it.name}</span>
-                        <span className="font-mono-num text-[#FFD166] font-bold">
-                          {it.coinCost}
-                        </span>
+                        <span className="font-mono-num text-[#FFD166]">({it.coinCost})</span>
                       </span>
                     ))}
                   </div>
 
-                  <div className="pt-2 border-t border-[var(--border-color)] flex items-center justify-between">
+                  <div className="pt-2.5 border-t border-[var(--border-color)] flex flex-wrap items-center justify-between gap-2">
                     <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
                       🪙 {pkg.totalCoins.toLocaleString()} {t.coins}{' '}
                       <span className="text-xs text-[var(--text-secondary)] font-normal">
@@ -2587,14 +2094,14 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                             isPreview: true,
                           });
                         }}
-                        className="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-[var(--bg-primary)] border border-[#25F4EE]/45 text-[#25F4EE] text-xs font-extrabold hover:bg-[#25F4EE]/15 cursor-pointer"
+                        className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-full bg-[var(--bg-primary)] border border-[#25F4EE]/45 text-[#25F4EE] text-xs font-extrabold cursor-pointer"
                       >
                         <Play size={11} fill="currentColor" /> 3D
                       </button>
                       <button
                         type="button"
                         onClick={() => setPickerPkg(pkg)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold cursor-pointer"
+                        className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold cursor-pointer"
                       >
                         <Send size={12} /> {t.sendGiftSendPack}
                       </button>
@@ -2607,7 +2114,6 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Received | Sent Tabs matching Reference Gift History */}
           <div className="grid grid-cols-3 gap-2 border-b border-[var(--border-color)] pb-1">
             {([
               { id: 'received' as const, label: t.catalogReceived },
@@ -2642,7 +2148,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
               subtitle={t.catalogNoHistorySub}
             />
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-[var(--border-color)]/60 rounded-2xl lg-primary overflow-hidden">
               {filteredHistory.map((gh) => {
                 const isSent = gh.direction === 'sent';
                 const cat = gh.giftCategory ?? resolveGiftCategory(gh.giftName, gh.coinCost);
@@ -2651,7 +2157,6 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 const senderHandle = isSent ? preferences.myUsername : gh.peerUsername;
                 const receiverHandle = isSent ? gh.peerUsername : preferences.myUsername;
                 const formattedDate = new Date(gh.timestamp).toLocaleDateString(undefined, {
-                  year: 'numeric',
                   month: 'short',
                   day: 'numeric',
                 });
@@ -2663,7 +2168,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 return (
                   <div
                     key={gh.id}
-                    className="p-3.5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="text-2xl shrink-0">{gh.giftEmoji}</span>
@@ -2677,13 +2182,14 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                               gender === 'female' ? 'text-[#FF7AA2]' : 'text-[#25F4EE]'
                             }`}
                           >
+                            ·{' '}
                             {gender === 'female'
                               ? t.catalogFemale
                               : gender === 'male'
                                 ? t.catalogMale
                                 : t.catalogDuo}
                           </span>
-                          <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                          <span className="text-[11px] text-[var(--text-secondary)]">
                             · {translateCategory(cat, t)}
                           </span>
                         </div>
@@ -2713,12 +2219,14 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                             totalCoins: gh.coinCost,
                             senderUsername: preferences.myUsername,
                             recipientName: preferences.myUsername,
-                            isPremium: matchedGift ? matchedGift.tier === 'live_premium' : gh.coinCost >= 50,
+                            isPremium: matchedGift
+                              ? matchedGift.tier === 'live_premium'
+                              : gh.coinCost >= 50,
                             rarity: matchedGift?.rarity,
                             isPreview: true,
                           });
                         }}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-xs font-bold text-[#25F4EE] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] text-xs font-bold text-[#25F4EE] whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Play size={12} />
                         <span>{t.walletPreviewBtn}</span>
@@ -2764,13 +2272,18 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
         }}
       />
 
-      {/* Gift Rarity & Coin-Split Detail Modal */}
       {detailGift &&
         typeof document !== 'undefined' &&
         createPortal(
           (() => {
             const rarityColor = getRarityColor(detailGift.rarity);
-            const split = computeGiftCoinSplit(detailGift.coinCost);
+            const detailShortDefaultOk = isGiftEligibleForSurface(detailGift.coinCost, 'short_feed', 0).allowed;
+            const detailShortExtOk = isGiftEligibleForSurface(detailGift.coinCost, 'short_feed', 100_001).allowed;
+            const detailSurfaceRule = detailShortDefaultOk
+              ? 'Available on Short Feed (all creators) & LIVE rooms'
+              : detailShortExtOk
+                ? 'Unlocked on Short Feed for creators with >100,000 followers & all LIVE rooms'
+                : 'LIVE Exclusive (gifts > 500 coins are restricted to LIVE rooms)';
             return (
               <div
                 className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
@@ -2778,15 +2291,15 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-md rounded-3xl tiknp-surface-5 p-6 space-y-4 shadow-2xl gift-pop-3d"
+                  className="w-full max-w-md rounded-3xl lg-frosted p-5 sm:p-6 space-y-4 shadow-2xl"
                 >
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-14 h-14 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-center text-3xl">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-14 h-14 rounded-2xl lg-floating flex items-center justify-center text-3xl shrink-0">
                         {detailGift.emoji}
                       </div>
-                      <div>
-                        <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)]">
+                      <div className="min-w-0">
+                        <h3 className="font-display text-lg font-extrabold text-[var(--text-primary)] truncate">
                           {detailGift.name}
                         </h3>
                         <div className="flex items-center gap-2 text-xs font-bold mt-0.5">
@@ -2814,25 +2327,15 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                     {detailGift.description}
                   </p>
 
-                  <div className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[var(--text-secondary)]">{t.coins}</span>
-                      <span className="font-mono-num font-extrabold text-[#FFD166]">
-                        🪙 {split.senderDebitCoins.toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[var(--text-secondary)]">{t.earningsCreatorLabel}</span>
-                      <span className="font-mono-num font-bold text-[#22C55E]">
-                        +{split.receiverCreditCoins.toLocaleString()} ({split.creatorSharePct}%)
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[var(--text-secondary)]">{t.rechargeFeeRow}</span>
-                      <span className="font-mono-num font-bold text-[#25F4EE]">
-                        +{split.platformFeeCoins.toLocaleString()} 🪙
-                      </span>
-                    </div>
+                  <div className="px-3.5 py-2 rounded-2xl lg-primary text-[11px] font-semibold text-[#25F4EE]">
+                    {detailSurfaceRule}
+                  </div>
+
+                  <div className="flex items-center justify-between px-3.5 py-2.5 rounded-2xl lg-primary text-xs">
+                    <span className="text-[var(--text-secondary)]">{t.coins}</span>
+                    <span className="font-mono-num font-extrabold text-[#FFD166]">
+                      🪙 {detailGift.coinCost.toLocaleString()}
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -2885,95 +2388,24 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
   const { preferences, showMessage } = useTikNp();
   const { t } = useTikNpI18n();
   const [payoutMethod, setPayoutMethod] = useState<'esewa' | 'khalti' | 'bank'>('esewa');
-  const threshold = 2000;
-  const pct = Math.min(100, Math.round((preferences.creatorEarnedCoins / threshold) * 100));
-  const sampleSplit100 = computeGiftCoinSplit(100);
-  const sampleMicro1 = computeGiftCoinSplit(1);
 
   return (
     <div className="tiknp-page-container space-y-5">
-      <TikNpPageHeader
-        onBack={onBack}
-        title={t.earningsTitle}
+      <TikNpPageHeader onBack={onBack} title={t.earningsTitle} />
+
+      <EarningsBreakdown earnedCoins={preferences.creatorEarnedCoins} />
+
+      <WithdrawalBreakdown
+        earnedCoins={preferences.creatorEarnedCoins}
+        payoutMethod={payoutMethod}
       />
 
-      <TikNpStatusBanner tone="warning" message={t.walletWithdrawPreviewNote} />
-
-      <div className="p-6 rounded-3xl glass-3d card-3d space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-              {t.earningsNetCoins}
-            </div>
-            <div className="font-display font-mono-num text-3xl font-extrabold text-[#25F4EE] mt-1">
-              {preferences.creatorEarnedCoins.toLocaleString()} {t.coins}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-              {t.earningsEstNpr}: NPR {(preferences.creatorEarnedCoins * 0.9).toLocaleString()}
-            </div>
-          </div>
-          <Coin3DBadge size={46} spin />
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-xs">
-            <span className="text-[var(--text-secondary)]">
-              {t.earningsThresholdTitle}
-            </span>
-            <span className="font-mono-num font-bold text-[#22C55E]">
-              {preferences.creatorEarnedCoins.toLocaleString()} / {threshold.toLocaleString()} {t.coins} ({pct}%)
-            </span>
-          </div>
-          <div className="h-2.5 rounded-full bg-[var(--bg-primary)] overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#25F4EE] to-[#22C55E]"
-              style={{ width: `${pct}%` }}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Double-Entry Creator Share Rule Explainer */}
-      <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
-        <div className="flex items-center justify-between gap-2">
-          <div className="font-display text-sm font-bold text-[var(--text-primary)]">
-            {t.earningsRuleTitle}
-          </div>
-          <span className="font-mono-num text-[11px] font-bold text-[#22C55E]">
-            {formatT(t.earningsShareRuleRatio, {
-              creator: sampleSplit100.creatorSharePct,
-              pool: 100 - sampleSplit100.creatorSharePct,
-            })}
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
-            <div className="font-bold text-[var(--text-primary)]">
-              {t.earningsStandardTitle}
-            </div>
-            <div className="font-mono-num text-[11px] text-[#25F4EE]">
-              -{sampleSplit100.senderDebitCoins} 🪙 → +{sampleSplit100.receiverCreditCoins} 🪙 · {formatT(t.sendGiftPoolSplit, { amount: sampleSplit100.platformFeeCoins })}
-            </div>
-          </div>
-          <div className="p-3 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] space-y-1">
-            <div className="font-bold text-[var(--text-primary)]">
-              {t.earningsRuleMicro}
-            </div>
-            <div className="font-mono-num text-[11px] text-[#FFD166]">
-              -{sampleMicro1.senderDebitCoins} 🪙 → +{sampleMicro1.receiverCreditCoins} 🪙 ({sampleMicro1.creatorSharePct}%)
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Payout Method Selector (Policy Locked Preview) */}
-      <div className="p-5 rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] space-y-3 card-3d">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">
-            {t.walletPayoutMethodTitle}
-          </h2>
-        </div>
-        <div className="grid grid-cols-3 gap-2.5">
+      {/* Payout Method Selector */}
+      <div className="p-4 sm:p-5 rounded-3xl lg-primary space-y-3">
+        <h2 className="font-display text-sm font-bold text-[var(--text-primary)]">
+          {t.walletPayoutMethodTitle}
+        </h2>
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-3 gap-2.5">
           {[
             { id: 'esewa' as const, label: 'eSewa Wallet', sub: 'Instant NPR' },
             { id: 'khalti' as const, label: 'Khalti Pay', sub: 'Verified ID' },
@@ -2983,10 +2415,8 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
               key={opt.id}
               type="button"
               onClick={() => setPayoutMethod(opt.id)}
-              className={`p-3 rounded-2xl border text-left cursor-pointer ${
-                payoutMethod === opt.id
-                  ? 'border-[#F59E0B] bg-[#F59E0B]/10'
-                  : 'border-[var(--border-color)] bg-[var(--bg-primary)]'
+              className={`min-h-[54px] p-3 rounded-2xl lg-floating text-left cursor-pointer transition-colors ${
+                payoutMethod === opt.id ? '!border-[#F59E0B] bg-[#F59E0B]/10' : ''
               }`}
             >
               <div className="text-xs font-extrabold text-[var(--text-primary)]">{opt.label}</div>
@@ -2994,34 +2424,17 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
             </button>
           ))}
         </div>
-
-        <div className="pt-2 border-t border-[var(--border-color)] space-y-2 text-xs">
-          <div className="flex items-center justify-between text-[var(--text-secondary)]">
-            <span>Selected Method: <strong className="text-[var(--text-primary)] uppercase">{payoutMethod}</strong></span>
-            <span>Policy Locked</span>
-          </div>
-        </div>
       </div>
 
-      <div className="p-4 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/40 flex items-start gap-3 text-xs text-[var(--text-primary)]">
-        <ShieldAlert size={20} className="text-[#F59E0B] shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <div className="font-bold text-sm">
-            {t.earningsPausedTitle}
-          </div>
-          <p className="text-[var(--text-secondary)]">
-            {t.earningsCashoutNotice}
-          </p>
-        </div>
-      </div>
+      <PolicyDisclosure />
 
       <button
         type="button"
         onClick={() => showMessage(t.earningsPayoutToast)}
-        className="w-full py-3 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)] hover:border-[#F59E0B] flex items-center justify-center gap-2 cursor-pointer btn-3d"
+        className="w-full min-h-[44px] py-3 rounded-full lg-floating text-xs font-bold text-[var(--text-primary)] hover:!border-[#F59E0B] flex items-center justify-center gap-2 cursor-pointer"
       >
-        <AlertCircle size={15} className="text-[#F59E0B]" />{' '}
-        {t.earningsRequestBtn}
+        <AlertCircle size={15} className="text-[#F59E0B]" />
+        <span>{t.earningsRequestBtn}</span>
       </button>
     </div>
   );

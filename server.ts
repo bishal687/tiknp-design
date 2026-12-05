@@ -5,6 +5,8 @@ import { createServer as createViteServer } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createPlatformRouter } from './server/modules/platformRoutes.ts';
+import { createAdminRouter } from './server/modules/adminRoutes.ts';
 
 try {
   if (fs.existsSync('.env') && typeof process.loadEnvFile === 'function') {
@@ -1297,6 +1299,9 @@ async function createApp() {
 
     res.json({ ok: true, evaluations });
   });
+
+  app.use('/api/v1/admin', createAdminRouter());
+  app.use('/api/v1', createPlatformRouter());
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

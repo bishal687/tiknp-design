@@ -29,6 +29,71 @@ export interface GiftAnimationSpec {
 }
 
 export const GIFT_ANIMATION_SPECS: Record<string, GiftAnimationSpec> = {
+  g_love_heart: {
+    id: 'g_love_heart',
+    primaryClass: 'gift-heart-pulse',
+    secondaryClass: 'gift-petal-fall',
+    ringClass: 'gift-shockwave-ring',
+    baseDurationMs: 3400,
+    priority: 2,
+    stageEffectLabel: '3D Crystal Heartbeat',
+    audioTriggers: [
+      { delayMs: 0, cue: 'heart_pulse' },
+      { delayMs: 520, cue: 'heart_pulse' },
+    ],
+  },
+  g_flying_kiss: {
+    id: 'g_flying_kiss',
+    primaryClass: 'gift-kiss-pop',
+    secondaryClass: 'gift-petal-fall',
+    baseDurationMs: 3700,
+    priority: 3,
+    stageEffectLabel: '3D Flying Kiss & Cupid Halo',
+    audioTriggers: [
+      { delayMs: 40, cue: 'kiss_pop' },
+      { delayMs: 650, cue: 'rose_bloom_2' },
+    ],
+  },
+  g_love_letter: {
+    id: 'g_love_letter',
+    primaryClass: 'gift-letter-open',
+    secondaryClass: 'gift-note-float',
+    baseDurationMs: 4100,
+    priority: 3,
+    stageEffectLabel: '3D Silk Love Letter Unseal',
+    audioTriggers: [
+      { delayMs: 50, cue: 'letter_unseal' },
+      { delayMs: 750, cue: 'heart_pulse' },
+    ],
+  },
+  g_promise_ring: {
+    id: 'g_promise_ring',
+    primaryClass: 'gift-ring-shine',
+    secondaryClass: 'gift-firework-burst',
+    ringClass: 'gift-shockwave-ring',
+    baseDurationMs: 4600,
+    priority: 4,
+    stageEffectLabel: '3D Velvet Solitaire Promise Ring',
+    audioTriggers: [
+      { delayMs: 0, cue: 'pack_open' },
+      { delayMs: 420, cue: 'ring_sparkle' },
+      { delayMs: 1150, cue: 'ring_sparkle' },
+    ],
+  },
+  g_love_wings: {
+    id: 'g_love_wings',
+    primaryClass: 'gift-wings-soar',
+    secondaryClass: 'gift-galaxy-orbit',
+    ringClass: 'gift-shockwave-ring',
+    baseDurationMs: 5000,
+    priority: 5,
+    stageEffectLabel: '3D Golden Angel Wings',
+    audioTriggers: [
+      { delayMs: 0, cue: 'wings_flutter' },
+      { delayMs: 650, cue: 'ring_sparkle' },
+      { delayMs: 1450, cue: 'wings_flutter' },
+    ],
+  },
   g_chiya: {
     id: 'g_chiya',
     primaryClass: 'gift-chiya-cup',

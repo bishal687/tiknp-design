@@ -21,12 +21,11 @@ import {
   Plus,
   Radio,
   RefreshCw,
-  Repeat2,
   Search,
   Share2,
   Sliders,
+  Sparkles,
   Swords,
-  Users,
   WifiOff,
 } from 'lucide-react';
 import { AppRoute, LiveSession, VideoPost } from '../types/tiknp';
@@ -93,8 +92,6 @@ export const FeedScreen: React.FC<{
     feedPersonalization,
     markNotInterested,
     restoreHiddenPosts,
-    repostedPostIds,
-    toggleRepost,
     duetMetaByPostId,
     carouselMetaByPostId,
   } = useFrontendGaps();
@@ -134,10 +131,16 @@ export const FeedScreen: React.FC<{
   const [pullOffset, setPullOffset] = useState(0);
   const touchStartYRef = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const refreshTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIsInitialLoading(false), 360);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -237,10 +240,14 @@ export const FeedScreen: React.FC<{
     triggerHaptic('button3d', preferences.hapticsEnabled);
     setIsRefreshing(true);
     setPullOffset(56);
-    window.setTimeout(() => {
+    if (refreshTimerRef.current !== null) {
+      window.clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = window.setTimeout(() => {
       setIsRefreshing(false);
       setPullOffset(0);
       showMessage(isOnline ? t.feedForYouRefreshed : t.feedOfflineLoaded);
+      refreshTimerRef.current = null;
     }, 850);
   };
 
@@ -303,7 +310,7 @@ export const FeedScreen: React.FC<{
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  }, [activeIndex, feedSlides.length]);
 
   const cyclePlaybackSpeed = () => {
     const speeds: (1 | 1.25 | 1.5 | 2)[] = [1, 1.25, 1.5, 2];
@@ -363,7 +370,7 @@ export const FeedScreen: React.FC<{
               triggerHaptic('tap', preferences.hapticsEnabled);
               onNavigate({ name: 'LiveFeed' });
             }}
-            className="pointer-events-auto inline-flex items-center gap-1.5 h-10 px-3 rounded-full feed-glass-pill text-white text-xs font-bold feed-text-shadow active:scale-95 transition-all cursor-pointer whitespace-nowrap shrink-0"
+            className="pointer-events-auto inline-flex items-center gap-1.5 h-10 px-3 rounded-full lg-floating bg-black/45 text-white text-xs font-bold feed-text-shadow active:scale-95 transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
             <Radio size={14} className="text-[#F23868]" />
             <span>{t.live}</span>
@@ -775,7 +782,7 @@ export const FeedScreen: React.FC<{
                       }}
                       className="flex flex-col items-center gap-0.5 text-white cursor-pointer group active:scale-90 transition-transform"
                     >
-                      <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#F23868]/75 to-[#9B5DE5]/75 backdrop-blur-md border border-[#FFD166]/70 flex items-center justify-center group-hover:scale-105 transition-transform tilt-badge-3d">
+                      <div className="w-11 h-11 rounded-full lg-crystal bg-gradient-to-br from-[#F23868]/80 to-[#9B5DE5]/80 border border-[#FFD166]/75 flex items-center justify-center group-hover:scale-105 transition-transform tilt-badge-3d shadow-[0_8px_22px_rgba(242,56,104,0.45)]">
                         <Gift size={19} className="text-[#FFD166]" />
                       </div>
                       <span className="text-[10px] font-bold leading-tight feed-text-shadow">{t.feedSendGift}</span>
@@ -951,7 +958,7 @@ export const FeedScreen: React.FC<{
       {/* Clean Desktop Up Next Queue Rail */}
       <aside
         aria-label={t.feedUpNextTab}
-        className="hidden lg:flex flex-col w-[320px] xl:w-[350px] max-h-[calc(100%-16px)] shrink-0 rounded-3xl tiknp-surface-1 glass-3d p-4 space-y-3 overflow-y-auto no-scrollbar"
+        className="hidden lg:flex flex-col w-[320px] xl:w-[350px] max-h-[calc(100%-16px)] shrink-0 rounded-3xl lg-primary p-4 space-y-3 overflow-y-auto no-scrollbar"
       >
         <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--border-color)]">
           <div className="flex items-center gap-2 min-w-0">
@@ -1107,12 +1114,12 @@ export const FeedScreen: React.FC<{
       {/* Video Options Sheet (Playlist, Why Seeing This, Manage Topics, Report, Not Interested) */}
       {actionsPost && (
         <div
-          className="fixed inset-0 z-[var(--z-modal-sheet)] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
+          className="fixed inset-0 z-[var(--z-modal-sheet)] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-md p-0 sm:p-4"
           onClick={() => setActionsPost(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl tiknp-surface-5 p-4 space-y-2 gift-pop-3d"
+            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl lg-frosted p-4 space-y-2 gift-pop-3d"
           >
             <div className="text-xs font-extrabold text-[var(--text-secondary)] px-2 pb-1 truncate">
               @{actionsPost.creatorUsername} · {actionsPost.caption}
@@ -1123,9 +1130,25 @@ export const FeedScreen: React.FC<{
               onClick={() => {
                 const target = actionsPost;
                 setActionsPost(null);
+                onNavigate({
+                  name: 'AiStudio',
+                  initialTab: 'auto-edit',
+                  prefillPostId: target.id,
+                });
+              }}
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl lg-crystal border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-extrabold cursor-pointer"
+            >
+              <Sparkles size={15} className="shrink-0" /> {t.aiStudioTitle} · {t.aiAutoEditBtn}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const target = actionsPost;
+                setActionsPost(null);
                 setPlaylistPost(target);
               }}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl lg-floating text-xs font-bold text-[var(--text-primary)] cursor-pointer"
             >
               <ListVideo size={15} className="text-[#25F4EE]" /> {t.playlistsAddBtn}
             </button>
@@ -1137,7 +1160,7 @@ export const FeedScreen: React.FC<{
                 setActionsPost(null);
                 setWhyPost(target);
               }}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl lg-floating text-xs font-bold text-[var(--text-primary)] cursor-pointer"
             >
               <Info size={15} className="text-[#FFD166]" /> {t.feedWhySeeingThis}
             </button>
@@ -1148,7 +1171,7 @@ export const FeedScreen: React.FC<{
                 setActionsPost(null);
                 setShowManageTopics(true);
               }}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl lg-floating text-xs font-bold text-[var(--text-primary)] cursor-pointer"
             >
               <Sliders size={15} className="text-[#25F4EE]" /> {t.feedManageTopicsTitle}
             </button>
@@ -1160,7 +1183,7 @@ export const FeedScreen: React.FC<{
                 setActionsPost(null);
                 setReportTarget(`@${target.creatorUsername}`);
               }}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold cursor-pointer"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl lg-floating text-xs font-bold text-[var(--text-primary)] cursor-pointer"
             >
               <Flag size={15} className="text-[#F59E0B]" /> {t.feedAriaReport}
             </button>
@@ -1172,7 +1195,7 @@ export const FeedScreen: React.FC<{
                 showMessage('We will show fewer clips like this');
                 setActionsPost(null);
               }}
-              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/35 text-[#EF4444] text-xs font-bold cursor-pointer"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#EF4444]/12 border border-[#EF4444]/35 text-[#EF4444] text-xs font-bold cursor-pointer"
             >
               <EyeOff size={15} /> {t.feedNotInterested}
             </button>

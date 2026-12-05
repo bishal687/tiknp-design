@@ -278,7 +278,7 @@ export const PKBattleWinnerCelebration: React.FC<PKBattleWinnerCelebrationProps>
       <div
         className={`pointer-events-auto relative w-full ${
           compact ? 'max-w-[332px] p-4' : 'max-w-[366px] p-5'
-        } rounded-3xl bg-[#0F0A1C]/92 backdrop-blur-xl border ${accentBorder} text-white text-center space-y-3 gift-pop-3d overflow-hidden`}
+        } rounded-3xl lg-dark lg-crystal bg-[#0F0A1C]/90 border ${accentBorder} text-white text-center space-y-3 gift-pop-3d overflow-hidden`}
         style={{
           boxShadow: `0 26px 68px rgba(0,0,0,0.85), 0 0 42px ${teamAura}, inset 0 1px 0 rgba(255,255,255,0.22)`,
         }}

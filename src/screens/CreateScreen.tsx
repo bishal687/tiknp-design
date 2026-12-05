@@ -227,6 +227,7 @@ export const CreateScreen: React.FC<{
   const streamRef = useRef<MediaStream | null>(null);
   const micMonitorStopRef = useRef<(() => void) | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const countdownIntervalRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -477,6 +478,57 @@ export const CreateScreen: React.FC<{
     }
   };
 
+  const runInlineAiCaptionsAndHooks = async (mode: 'captions' | 'hooks') => {
+    if (aiAnalyzing) return;
+    setAiAnalyzing(true);
+    setAiError(null);
+    if (!preAiSnapshotRef.current) {
+      preAiSnapshotRef.current = {
+        filterPreset,
+        speed,
+        textOverlay,
+        trimStart,
+        trimEnd,
+        selectedSoundId,
+        caption,
+        hashtagsText,
+        genreKey,
+      };
+    }
+    try {
+      const { frames, durationSec } = await captureVideoFrames(selectedVideoUrl || DEMO_VIDEO_URL, 4);
+      const analysis = await analyzeVideoWithAi({
+        frames,
+        durationSec: Math.max(durationLimit, durationSec),
+        sourceLabel:
+          mode === 'hooks'
+            ? 'Opening viral hook & on-screen text overlay'
+            : caption.trim() || 'Short Video Captions & Nepal Hashtags',
+        existingCaption: caption,
+        existingGenre: genreKey,
+      });
+      if (!mountedRef.current) return;
+      setAiResult(analysis);
+      setAiDesigns(analysis.designs);
+      if (mode === 'captions') {
+        if (analysis.caption) setCaption(analysis.caption);
+        if (analysis.hashtags.length > 0) setHashtagsText(analysis.hashtags.join(' '));
+        showMessage(t.createAiCaptionApplied);
+      } else {
+        if (analysis.recommendedTextOverlay) setTextOverlay(analysis.recommendedTextOverlay);
+        if (analysis.designs[0]?.textOverlay && !analysis.recommendedTextOverlay) {
+          setTextOverlay(analysis.designs[0].textOverlay);
+        }
+        showMessage(t.aiAutoEditReadyToast);
+      }
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setAiError(err instanceof Error ? err.message : t.aiStudioGenericError);
+    } finally {
+      if (mountedRef.current) setAiAnalyzing(false);
+    }
+  };
+
   // Query initial permission status on mount & clean up hardware + audio on unmount
   useEffect(() => {
     mountedRef.current = true;
@@ -489,6 +541,9 @@ export const CreateScreen: React.FC<{
     });
     return () => {
       mountedRef.current = false;
+      if (countdownIntervalRef.current !== null) {
+        window.clearInterval(countdownIntervalRef.current);
+      }
       stopSoundtrackPreview();
       micMonitorStopRef.current?.();
       stopMediaStream(streamRef.current);
@@ -698,10 +753,16 @@ export const CreateScreen: React.FC<{
     }
     setCountdown(timerSec);
     let left: number = timerSec;
-    const interval = window.setInterval(() => {
+    if (countdownIntervalRef.current !== null) {
+      window.clearInterval(countdownIntervalRef.current);
+    }
+    countdownIntervalRef.current = window.setInterval(() => {
       left -= 1;
       if (left <= 0) {
-        window.clearInterval(interval);
+        if (countdownIntervalRef.current !== null) {
+          window.clearInterval(countdownIntervalRef.current);
+          countdownIntervalRef.current = null;
+        }
         setCountdown(null);
         beginRecording();
       } else {
@@ -1452,7 +1513,7 @@ export const CreateScreen: React.FC<{
 
             {/* Quick Inline Drawers (Sound / Filters / Text / My Videos) */}
             {activeDrawer !== 'none' && (
-              <div className="absolute inset-x-3 bottom-44 z-[var(--z-drawer)] rounded-2xl bg-[#14141C]/95 backdrop-blur-md border border-white/15 p-3.5 text-white space-y-2.5 shadow-2xl">
+              <div className="absolute inset-x-3 bottom-44 z-[var(--z-drawer)] rounded-2xl lg-dark border border-white/15 p-3.5 text-white space-y-2.5 shadow-2xl">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold">
                     {activeDrawer === 'sound' && t.createSelectSound}
@@ -1680,7 +1741,7 @@ export const CreateScreen: React.FC<{
           </div>
 
           {/* Desktop Companion Panel */}
-          <div className="hidden lg:flex flex-col w-80 rounded-3xl bg-[#14141C] border border-white/10 p-5 text-white space-y-4">
+          <div className="hidden lg:flex flex-col w-80 rounded-3xl lg-dark p-5 text-white space-y-4">
             <div>
               <h2 className="font-display text-lg font-bold">{t.createStudioLabel}</h2>
               <p className="text-xs text-white/65 mt-1">{t.createStudioDesc}</p>
@@ -1721,11 +1782,14 @@ export const CreateScreen: React.FC<{
               type="button"
               onClick={() => {
                 stopCamera();
-                onNavigate({ name: 'AiStudio', initialTab: 'auto-edit' });
+                setSelectedVideoUrl(DEMO_VIDEO_URL);
+                setPreviewPlaying(true);
+                setStep(2);
+                void runInlineAiAutoEdit();
               }}
               className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#25F4EE]/20 to-[#9B5DE5]/25 border border-[#25F4EE]/45 text-[#25F4EE] text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Sparkles size={14} /> {t.aiStudioNavLabel}
+              <Sparkles size={14} /> {t.aiAutoEditBtn}
             </button>
             <button
               type="button"
@@ -1743,9 +1807,9 @@ export const CreateScreen: React.FC<{
         </div>
       )}
 
-      {/* STEP 2: EDIT SHORT (3D GLASS-MORPHISM WORKSPACE + RELIABLE VIDEO PLAYBACK) */}
+      {/* STEP 2: EDIT SHORT (DARK LIQUID GLASS WORKSPACE + RELIABLE VIDEO PLAYBACK) */}
       {step === 2 && (
-        <div className="w-full h-full overflow-y-auto px-3 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-24 bg-gradient-to-b from-[#090612] via-[#10091D] to-[#090612]">
+        <div className="w-full h-full overflow-y-auto px-3 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-24 bg-[radial-gradient(circle_at_20%_0%,rgba(242,56,104,0.16),transparent_42%),radial-gradient(circle_at_85%_15%,rgba(179,136,255,0.16),transparent_45%),linear-gradient(180deg,#090612_0%,#10091D_55%,#090612_100%)]">
           <div className="max-w-5xl mx-auto space-y-4">
             <div className="flex items-center justify-between gap-2 text-white">
               <div className="flex items-center gap-2">
@@ -1756,7 +1820,7 @@ export const CreateScreen: React.FC<{
                     setStep(1);
                   }}
                   aria-label={t.back}
-                  className="w-10 h-10 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer btn-3d"
+                  className="w-10 h-10 rounded-full lg-floating bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer btn-3d"
                 >
                   <ArrowLeft size={17} />
                 </button>
@@ -1764,7 +1828,7 @@ export const CreateScreen: React.FC<{
                   type="button"
                   onClick={requestExitStudio}
                   aria-label={t.createDiscardAria}
-                  className="w-10 h-10 rounded-full glass-3d bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer"
+                  className="w-10 h-10 rounded-full lg-floating bg-white/10 border border-white/15 flex items-center justify-center cursor-pointer"
                 >
                   <X size={16} />
                 </button>
@@ -2024,7 +2088,7 @@ export const CreateScreen: React.FC<{
                 </div>
               </div>
 
-              <div className="rounded-3xl glass-3d bg-[#140F24]/90 border border-white/15 p-5 space-y-5 text-white shadow-2xl">
+              <div className="rounded-3xl lg-dark p-5 space-y-5 text-white shadow-2xl">
                 {/* Photo Carousel Slide Editor when in Carousel mode */}
                 {creationMode === 'carousel' && (
                   <div className="p-4 rounded-2xl bg-black/45 border border-[#25F4EE]/35 space-y-3">
@@ -2120,8 +2184,8 @@ export const CreateScreen: React.FC<{
                     </div>
                   </div>
                 )}
-                {/* TikNP AI Auto Edit & Tailored Design Studio Card */}
-                <div className="p-4 rounded-2xl bg-gradient-to-br from-[#25F4EE]/12 via-[#19122B] to-[#9B5DE5]/18 border border-[#25F4EE]/35 space-y-3">
+                {/* TikNP AI Auto Edit, Captions & Tailored Design Studio Card */}
+                <div className="p-4 rounded-2xl lg-crystal bg-gradient-to-br from-[#25F4EE]/12 via-[#19122B]/85 to-[#9B5DE5]/18 border border-[#25F4EE]/40 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-xs font-extrabold uppercase tracking-wider text-[#25F4EE] flex items-center gap-1.5">
@@ -2141,6 +2205,21 @@ export const CreateScreen: React.FC<{
                       )}
                       <button
                         type="button"
+                        onClick={() => {
+                          setIsSoundPreviewing(false);
+                          stopSoundtrackPreview();
+                          onNavigate({
+                            name: 'AiStudio',
+                            initialTab: 'auto-edit',
+                            prefillPostId: editingPostId ?? undefined,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-bold text-white cursor-pointer"
+                      >
+                        <Sparkles size={12} className="text-[#25F4EE]" /> Studio
+                      </button>
+                      <button
+                        type="button"
                         disabled={aiAnalyzing}
                         onClick={runInlineAiAutoEdit}
                         className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] text-xs font-extrabold cursor-pointer btn-3d disabled:opacity-60"
@@ -2149,6 +2228,28 @@ export const CreateScreen: React.FC<{
                         <span>{aiAnalyzing ? t.aiAnalyzingVideoBtn : t.aiAutoEditBtn}</span>
                       </button>
                     </div>
+                  </div>
+
+                  {/* Quick Inline AI Captions & Hook Generator Actions */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={aiAnalyzing}
+                      onClick={() => void runInlineAiCaptionsAndHooks('captions')}
+                      className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-full bg-black/45 border border-[#25F4EE]/35 hover:border-[#25F4EE] text-[11px] font-bold text-[#25F4EE] cursor-pointer disabled:opacity-60"
+                    >
+                      <Type size={12} />
+                      <span>{aiAnalyzing ? t.createAiGenerating : t.createAiCaptionsBtn}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={aiAnalyzing}
+                      onClick={() => void runInlineAiCaptionsAndHooks('hooks')}
+                      className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-full bg-black/45 border border-[#FFD166]/35 hover:border-[#FFD166] text-[11px] font-bold text-[#FFD166] cursor-pointer disabled:opacity-60"
+                    >
+                      <Sparkles size={12} />
+                      <span>{aiAnalyzing ? t.createAiGenerating : t.createAiHooksBtn}</span>
+                    </button>
                   </div>
 
                   {aiError && (
@@ -2482,8 +2583,8 @@ export const CreateScreen: React.FC<{
 
       {/* STEP 3: PUBLISH PAGE */}
       {step === 3 && (
-        <div className="w-full h-full overflow-y-auto px-3 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-24 bg-gradient-to-b from-[#090612] via-[#10091D] to-[#090612]">
-          <div className="max-w-3xl mx-auto rounded-3xl glass-3d bg-[#140F24]/95 border border-white/15 p-5 sm:p-6 space-y-5 text-white shadow-2xl">
+        <div className="w-full h-full overflow-y-auto px-3 sm:px-4 pt-[max(16px,env(safe-area-inset-top))] pb-24 bg-[radial-gradient(circle_at_20%_0%,rgba(242,56,104,0.16),transparent_42%),radial-gradient(circle_at_85%_15%,rgba(179,136,255,0.16),transparent_45%),linear-gradient(180deg,#090612_0%,#10091D_55%,#090612_100%)]">
+          <div className="max-w-3xl mx-auto rounded-3xl lg-dark p-5 sm:p-6 space-y-5 text-white shadow-2xl">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <button
@@ -2725,7 +2826,7 @@ export const CreateScreen: React.FC<{
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm rounded-3xl glass-3d bg-[#140F24] border border-white/20 p-5 text-white space-y-4 shadow-2xl gift-pop-3d"
+              className="w-full max-w-sm rounded-3xl lg-dark border border-white/20 p-5 text-white space-y-4 shadow-2xl gift-pop-3d"
             >
               <div>
                 <h3 className="font-display font-bold text-base">{t.createLeaveTitle}</h3>

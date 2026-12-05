@@ -250,6 +250,13 @@ export const ThemeSelectorRow: React.FC = () => {
   }[] = [
     { mode: TikNpThemeMode.DARK, label: t.themeDark, dot: '#0A0A0F' },
     { mode: TikNpThemeMode.LIGHT, label: t.themeLight, dot: '#FFF8FA' },
+    {
+      mode: TikNpThemeMode.SYSTEM,
+      label: 'System',
+      dot: '#0A0A0F',
+      swatchAccent: '#FFF8FA',
+      swatchThird: '#25F4EE',
+    },
     { mode: TikNpThemeMode.PINK, label: t.themePink, dot: '#C08A5E' },
     {
       mode: TikNpThemeMode.NEPALI_FESTIVE,
@@ -261,28 +268,29 @@ export const ThemeSelectorRow: React.FC = () => {
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
       {options.map((opt) => {
         const active = preferences.themeKey === opt.mode;
         const isFestive = opt.mode === TikNpThemeMode.NEPALI_FESTIVE;
+        const isSystem = opt.mode === TikNpThemeMode.SYSTEM;
         return (
           <button
             key={opt.mode}
             type="button"
             aria-pressed={active}
             onClick={() => setThemeMode(opt.mode)}
-            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-2xl border text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
               active
                 ? isFestive
-                  ? 'border-[#EAB308] bg-[#5E1328]/45 text-[var(--text-primary)] shadow-[0_6px_18px_-6px_rgba(234,179,8,0.45)]'
-                  : 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text-primary)]'
-                : 'border-[var(--border-color)] bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)]/60'
+                  ? 'border-[#EAB308] lg-crystal text-[var(--text-primary)] shadow-[0_6px_18px_-6px_rgba(234,179,8,0.45)]'
+                  : 'border-[var(--accent)] lg-crystal text-[var(--text-primary)]'
+                : 'lg-floating text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)]/60'
             }`}
           >
-            {isFestive ? (
+            {isFestive || isSystem ? (
               <span
                 aria-hidden="true"
-                className="w-4 h-4 rounded-full border border-[#EAB308]/70 shrink-0 shadow-inner"
+                className="w-4 h-4 rounded-full border border-white/35 shrink-0 shadow-inner"
                 style={{
                   background: `conic-gradient(${opt.dot} 0deg 140deg, ${opt.swatchAccent} 140deg 250deg, ${opt.swatchThird} 250deg 360deg)`,
                 }}
@@ -356,16 +364,46 @@ export const TikNpVideoPlayer: React.FC<{
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [holdSpeed, setHoldSpeed] = useState<0.5 | 2 | null>(null);
   const [burstHearts, setBurstHearts] = useState<{ id: number; x: number; y: number }[]>([]);
   const lastTapRef = useRef<number>(0);
+  const holdTimerRef = useRef<number | null>(null);
+  const didHoldRef = useRef<boolean>(false);
+  const heartTimersRef = useRef<number[]>([]);
 
   const resolvedSrc = videoUri || DEMO_VIDEO_URL;
   const posterUrl = getGenreCoverUrl(genreKey);
+  const effectiveSpeed = holdSpeed ?? playbackRate;
+
+  const clearHoldSpeed = () => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    setHoldSpeed(null);
+  };
 
   useEffect(() => {
     setVideoFailed(false);
     setIsPaused(false);
+    clearHoldSpeed();
   }, [resolvedSrc]);
+
+  useEffect(() => {
+    if (!isActive) {
+      clearHoldSpeed();
+    }
+  }, [isActive]);
+
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current !== null) {
+        window.clearTimeout(holdTimerRef.current);
+      }
+      heartTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+      heartTimersRef.current = [];
+    };
+  }, []);
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -376,8 +414,8 @@ export const TikNpVideoPlayer: React.FC<{
   useEffect(() => {
     const vid = videoRef.current;
     if (!vid) return;
-    vid.playbackRate = playbackRate;
-  }, [playbackRate, resolvedSrc]);
+    vid.playbackRate = effectiveSpeed;
+  }, [effectiveSpeed, resolvedSrc]);
 
   useEffect(() => {
     const vid = videoRef.current;
@@ -391,7 +429,28 @@ export const TikNpVideoPlayer: React.FC<{
     }
   }, [isActive, isPaused, resolvedSrc]);
 
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement | null)?.closest('button')) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const relX = rect.width > 0 ? (e.clientX - rect.left) / rect.width : 0.5;
+    const targetSpeed: 0.5 | 2 = relX < 0.35 ? 0.5 : 2;
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+    }
+    didHoldRef.current = false;
+    holdTimerRef.current = window.setTimeout(() => {
+      didHoldRef.current = true;
+      setIsPaused(false);
+      setHoldSpeed(targetSpeed);
+    }, 260);
+  };
+
   const handleSurfaceClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (didHoldRef.current) {
+      didHoldRef.current = false;
+      return;
+    }
+
     const now = Date.now();
     const delta = now - lastTapRef.current;
     lastTapRef.current = now;
@@ -402,9 +461,10 @@ export const TikNpVideoPlayer: React.FC<{
       const y = e.clientY - rect.top;
       const heartId = now;
       setBurstHearts((prev) => [...prev.slice(-4), { id: heartId, x, y }]);
-      window.setTimeout(() => {
+      const timerId = window.setTimeout(() => {
         setBurstHearts((prev) => prev.filter((h) => h.id !== heartId));
       }, 800);
+      heartTimersRef.current.push(timerId);
       onDoubleTapLike?.();
       return;
     }
@@ -414,8 +474,13 @@ export const TikNpVideoPlayer: React.FC<{
 
   return (
     <div
+      onPointerDown={handlePointerDown}
+      onPointerUp={clearHoldSpeed}
+      onPointerLeave={clearHoldSpeed}
+      onPointerCancel={clearHoldSpeed}
+      onContextMenu={(e) => e.preventDefault()}
       onClick={handleSurfaceClick}
-      className={`relative w-full h-full overflow-hidden bg-black select-none cursor-pointer ${className}`}
+      className={`relative w-full h-full overflow-hidden bg-black select-none cursor-pointer touch-pan-y ${className}`}
     >
       {/* Background atmospheric cover */}
       <img
@@ -473,6 +538,14 @@ export const TikNpVideoPlayer: React.FC<{
         </div>
       )}
 
+      {/* Tap-and-hold speed HUD (0.5x left hold, 2x right hold) */}
+      {holdSpeed !== null && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-[var(--z-fx-top)] pointer-events-none inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full feed-glass-pill text-white text-xs font-mono-num font-extrabold feed-text-shadow shadow-xl">
+          <span>{holdSpeed === 0.5 ? '⏪' : '⏩'}</span>
+          <span>{formatT(t.feedHoldSpeed, { speed: holdSpeed })}</span>
+        </div>
+      )}
+
       {/* Subtle top and bottom scrims for legible controls without dulling video */}
       <div className="absolute inset-0 z-[var(--z-scrim)] pointer-events-none bg-gradient-to-b from-black/26 via-transparent to-black/38" />
 
@@ -526,14 +599,14 @@ export const TikNpVideoPlayer: React.FC<{
               e.stopPropagation();
               onCycleSpeed();
             }}
-            aria-label={formatT(t.feedSpeedLabel, { speed: playbackRate })}
+            aria-label={formatT(t.feedSpeedLabel, { speed: effectiveSpeed })}
             className={`inline-flex items-center justify-center min-h-[40px] min-w-[40px] px-2.5 rounded-full text-[11px] font-mono-num font-bold active:scale-95 transition-all cursor-pointer ${
-              playbackRate !== 1
+              effectiveSpeed !== 1
                 ? 'bg-[#25F4EE] border border-[#25F4EE] text-[#090612] shadow-lg'
                 : 'feed-glass-pill text-white feed-text-shadow'
             }`}
           >
-            {playbackRate}x
+            {effectiveSpeed}x
           </button>
         )}
       </div>

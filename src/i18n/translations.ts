@@ -44,6 +44,8 @@ export function translateCategory(category: string, t: Translations): string {
   switch (category) {
     case 'All':
       return t.all;
+    case 'Love':
+      return t.catLove;
     case 'Nepali Snacks':
       return t.catSnacks;
     case 'Floral & Love':

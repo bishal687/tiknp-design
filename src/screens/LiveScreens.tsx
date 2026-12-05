@@ -50,7 +50,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { AppRoute, CreatorProfile, LiveSession, LiveTemplate } from '../types/tiknp';
-import type { AiLiveAssistantInsight, LiveHighlightBookmark } from '../types/aiStudio';
+import type {
+  AiLiveAssistantInsight,
+  AiLiveToShortCandidate,
+  AiShortEditorDraft,
+  LiveHighlightBookmark,
+} from '../types/aiStudio';
 import type { MultiGuestGridMode } from '../types/frontendGaps';
 import {
   DEMO_VIDEO_URL,
@@ -69,6 +74,7 @@ import {
   getActivePkMultiplier,
   MAX_STAGE_SEATS,
 } from '../engine/tiknpAlgorithms';
+import { GamingStudioWorkspace } from '../components/GamingStudioWorkspace';
 import {
   CreatorAvatar,
   getFilterCssClass,
@@ -78,6 +84,8 @@ import {
   VerifiedBadge,
 } from '../components/CommonComponents';
 import { TikNpButton, TikNpPageHeader } from '../components/DesignSystem';
+import { LiveEligibilityNotice } from '../components/BusinessRuleCards';
+import { getLiveAccessEligibility } from '../engine/businessRules';
 import {
   ReportBottomSheet,
   SendCoinsBottomSheet,
@@ -127,6 +135,7 @@ import {
 import {
   captureLiveVideoFrame,
   fetchLiveAssistantInsight,
+  generateLiveToShortWithAi,
   getLiveHighlightBookmarks,
   saveLiveHighlightBookmark,
 } from '../services/aiStudioClient';
@@ -809,7 +818,7 @@ const StageRosterModal: React.FC<{
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-3xl bg-[var(--bg-secondary)] glass-3d gift-pop-3d border border-[var(--border-color)] overflow-hidden"
+        className="w-full max-w-lg max-h-[86vh] flex flex-col rounded-3xl lg-frosted gift-pop-3d overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-[var(--border-color)] flex items-center justify-between">
           <div>
@@ -1372,15 +1381,6 @@ export const LiveFeedScreen: React.FC<{
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate({ name: 'LiveDiscovery' })}
-                  title={t.liveFeedBrowseAllTitle}
-                  aria-label={t.liveFeedBrowseAll}
-                  className="hidden md:flex w-10 h-10 rounded-full feed-glass-pill text-white items-center justify-center active:scale-95 transition-all cursor-pointer"
-                >
-                  <LayoutGrid size={16} />
-                </button>
-                <button
-                  type="button"
                   onClick={() => onNavigate({ name: 'GoLivePreview' })}
                   title={t.liveGoLive}
                   aria-label={t.liveGoLive}
@@ -1906,7 +1906,7 @@ export const LiveFeedScreen: React.FC<{
 
         {/* Desktop Companion Live Chat & Stage Deck */}
         {activeLiveSession && (
-          <div className="hidden lg:flex flex-col w-[390px] h-[calc(100%-24px)] rounded-3xl bg-[#140F24]/82 backdrop-blur-xl border border-white/12 text-white overflow-hidden shadow-2xl">
+          <div className="hidden lg:flex flex-col w-[390px] h-[calc(100%-24px)] rounded-3xl lg-dark lg-primary bg-[#140F24]/82 border border-white/15 text-white overflow-hidden shadow-2xl">
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
@@ -2066,8 +2066,22 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
   onNavigate,
 }) => {
   const { t } = useTikNpI18n();
-  const { rankedLiveSessions } = useTikNp();
+  const { rankedLiveSessions, state, preferences, showMessage } = useTikNp();
+  const { scheduledEvents, addScheduledEvent, toggleScheduledEventReminder } = useFrontendGaps();
   const [selectedCategory, setSelectedCategory] = useState('For You');
+  const [reminders, setReminders] = useState<Record<string, boolean>>({});
+  const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [schedTitle, setSchedTitle] = useState('');
+  const [schedCategory, setSchedCategory] = useState('Music');
+  const [schedAudience, setSchedAudience] = useState<'Public' | 'Followers'>('Public');
+  const [schedDate, setSchedDate] = useState('Tomorrow');
+  const [schedTimeNpt, setSchedTimeNpt] = useState('8:30 PM NPT');
+
+  const scheduledStreams = useMemo(
+    () => state.liveSessions.filter((s) => s.isScheduled),
+    [state.liveSessions]
+  );
 
   const activeRankedStreams = useMemo(
     () =>
@@ -2108,7 +2122,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
       />
 
       {/* Hero Portal Card */}
-      <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-[#090612] min-h-[210px] flex items-end p-6 sm:p-8 card-3d">
+      <div className="relative rounded-3xl overflow-hidden lg-dark lg-crystal border border-white/15 bg-[#090612] min-h-[210px] flex items-end p-6 sm:p-8 card-3d">
         <img
           src="/assets/images/img_live_portal.jpg"
           alt="TikNP LIVE Portal"
@@ -2153,7 +2167,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
             className={`min-h-[38px] px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
               selectedCategory === cat
                 ? 'bg-[var(--accent)] text-white btn-3d'
-                : 'bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                : 'lg-floating text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             {translateLiveCategory(cat, t)}
@@ -2190,7 +2204,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                   key={session.id}
                   type="button"
                   onClick={() => onNavigate({ name: 'LiveFeed', initialSessionId: session.id })}
-                  className="rounded-3xl overflow-hidden border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:border-[var(--accent)] text-left card-3d cursor-pointer group flex flex-col"
+                  className="rounded-3xl overflow-hidden lg-primary hover:border-[var(--accent)] text-left card-3d cursor-pointer group flex flex-col"
                 >
                   <div className="relative h-52 w-full bg-black overflow-hidden">
                     <img
@@ -2257,26 +2271,24 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
         )}
       </section>
 
-      {/* Scheduled Streams & Creator Event Calendar */}
+      {/* Scheduled Streams */}
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <h3 className="font-display text-lg font-bold text-[var(--text-primary)] flex items-center gap-2">
-            <Calendar size={18} className="text-[#25F4EE]" /> {t.liveScheduled}
+            <Clock size={18} className="text-[#25F4EE]" /> {t.liveScheduled}
           </h3>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {scheduledEvents.map((ev) => (
             <div
               key={ev.id}
-              className="p-4 rounded-2xl border border-[#25F4EE]/30 bg-[var(--bg-secondary)] flex items-center justify-between gap-3"
+              className="p-4 rounded-2xl lg-frosted border border-[#25F4EE]/30 flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <CreatorAvatar displayName={preferences.myDisplayName} size={44} />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-bold text-[var(--text-primary)] truncate">
-                      {ev.title}
-                    </span>
+                  <div className="text-sm font-bold text-[var(--text-primary)] truncate">
+                    {ev.title}
                   </div>
                   <div className="text-xs text-[#25F4EE] font-semibold mt-0.5">
                     {ev.scheduledDateLabel} · {ev.scheduledTimeNpt}
@@ -2323,7 +2335,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
             return (
               <div
                 key={s.id}
-                className="p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] flex items-center justify-between gap-3 hover:border-[#25F4EE]/50 transition-colors"
+                className="p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-secondary)] flex flex-col min-[420px]:flex-row min-[420px]:items-center justify-between gap-3 hover:border-[#25F4EE]/50 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <CreatorAvatar displayName={s.hostName} size={44} />
@@ -2349,7 +2361,7 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
                         : formatT(t.liveReminderSetFor, { username: s.hostUsername })
                     );
                   }}
-                  className={`min-h-[40px] px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                  className={`self-start min-[420px]:self-auto min-h-[40px] px-4 py-2 rounded-full text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                     reminded
                       ? 'bg-[#22C55E]/15 text-[#22C55E] border border-[#22C55E]/40'
                       : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--accent)]'
@@ -2372,11 +2384,11 @@ export const LiveDiscoveryScreen: React.FC<{ onNavigate: (route: AppRoute) => vo
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl tiknp-surface-5 p-5 space-y-4 gift-pop-3d"
+              className="w-full max-w-md rounded-3xl lg-frosted p-5 space-y-4 gift-pop-3d"
             >
               <div className="flex items-center justify-between">
                 <h3 className="font-display text-base font-extrabold text-[var(--text-primary)] flex items-center gap-2">
-                  <Calendar size={16} className="text-[#FFD166]" /> {t.liveScheduleFormTitle}
+                  <Clock size={16} className="text-[#FFD166]" /> {t.liveScheduleFormTitle}
                 </h3>
                 <button
                   type="button"
@@ -2511,6 +2523,9 @@ export const LiveRoomScreen: React.FC<{
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiInsight, setAiInsight] = useState<AiLiveAssistantInsight | null>(null);
   const [aiOverlayBanner, setAiOverlayBanner] = useState<string | null>(null);
+  const [liveShortLoading, setLiveShortLoading] = useState(false);
+  const [liveShortError, setLiveShortError] = useState<string | null>(null);
+  const [liveShorts, setLiveShorts] = useState<AiLiveToShortCandidate[]>([]);
   const [liveHighlights, setLiveHighlights] = useState<LiveHighlightBookmark[]>(() =>
     getLiveHighlightBookmarks(sessionId)
   );
@@ -2518,6 +2533,7 @@ export const LiveRoomScreen: React.FC<{
   const [lastRecordedClipUrl, setLastRecordedClipUrl] = useState<string | null>(null);
   const streamStartedAtRef = useRef<number>(Date.now());
   const clipRecorderRef = useRef<MediaRecorder | null>(null);
+  const liveTimersRef = useRef<number[]>([]);
 
   const [giftTargetSide, setGiftTargetSide] = useState<'host' | 'opponent' | null>(null);
   const [showSupporters, setShowSupporters] = useState(false);
@@ -2572,13 +2588,42 @@ export const LiveRoomScreen: React.FC<{
     hostMountedRef.current = true;
     return () => {
       hostMountedRef.current = false;
+      liveTimersRef.current.forEach((timerId) => window.clearTimeout(timerId));
+      liveTimersRef.current = [];
+      if (clipRecorderRef.current && clipRecorderRef.current.state !== 'inactive') {
+        try {
+          clipRecorderRef.current.stop();
+        } catch {
+          // Ignore unmount stop errors
+        }
+      }
+      clipRecorderRef.current = null;
       hostMicStopRef.current?.();
       stopMediaStream(hostStreamRef.current);
       hostStreamRef.current = null;
     };
   }, []);
 
+  const scheduleLiveTimer = (fn: () => void, delayMs: number) => {
+    const id = window.setTimeout(() => {
+      liveTimersRef.current = liveTimersRef.current.filter((tId) => tId !== id);
+      if (hostMountedRef.current) {
+        fn();
+      }
+    }, delayMs);
+    liveTimersRef.current.push(id);
+  };
+
   const stopHostMedia = () => {
+    if (clipRecorderRef.current && clipRecorderRef.current.state !== 'inactive') {
+      try {
+        clipRecorderRef.current.stop();
+      } catch {
+        // Ignore stop errors
+      }
+    }
+    clipRecorderRef.current = null;
+    setIsClipRecording(false);
     hostMicStopRef.current?.();
     hostMicStopRef.current = null;
     stopMediaStream(hostStreamRef.current);
@@ -2636,7 +2681,7 @@ export const LiveRoomScreen: React.FC<{
       });
     }
 
-    window.setTimeout(() => {
+    scheduleLiveTimer(() => {
       if (hostVideoRef.current && hostStreamRef.current) {
         hostVideoRef.current.srcObject = hostStreamRef.current;
         hostVideoRef.current.play().catch(() => {});
@@ -2693,7 +2738,7 @@ export const LiveRoomScreen: React.FC<{
       setLeadChangedPulse(true);
       playPkSpatialSfx('lead_change', preferences.soundEffectsEnabled);
       triggerHaptic('surge', preferences.hapticsEnabled);
-      window.setTimeout(() => setLeadChangedPulse(false), 1500);
+      scheduleLiveTimer(() => setLeadChangedPulse(false), 1500);
     }
     prevLeaderRef.current = currentLeader;
 
@@ -2758,7 +2803,7 @@ export const LiveRoomScreen: React.FC<{
     const id = Date.now() + Math.random();
     const rightOffset = 16 + Math.round(Math.random() * 24);
     setFloatingHearts((prev) => [...prev.slice(-8), { id, rightOffset }]);
-    window.setTimeout(() => {
+    scheduleLiveTimer(() => {
       setFloatingHearts((prev) => prev.filter((h) => h.id !== id));
     }, 820);
   };
@@ -2775,7 +2820,7 @@ export const LiveRoomScreen: React.FC<{
     const leftPct = 15 + Math.round(Math.random() * 70);
     const tiltDeg = Math.round(Math.random() * 24 - 12);
     setFloatingReactions((prev) => [...prev.slice(-14), { id, emoji, leftPct, tiltDeg }]);
-    window.setTimeout(() => {
+    scheduleLiveTimer(() => {
       setFloatingReactions((prev) => prev.filter((r) => r.id !== id));
     }, 2150);
   };
@@ -2884,6 +2929,73 @@ export const LiveRoomScreen: React.FC<{
     }
   };
 
+  const handleGenerateLiveShorts = async () => {
+    if (liveShortLoading) return;
+    setLiveShortLoading(true);
+    setLiveShortError(null);
+    try {
+      const frame = hostCamActive ? captureLiveVideoFrame(hostVideoRef.current) : null;
+      const elapsedSec = Math.max(15, Math.round((Date.now() - streamStartedAtRef.current) / 1000));
+      const res = await generateLiveToShortWithAi({
+        sessionTitle: session.title,
+        category: session.category,
+        hostName: session.hostName,
+        hostUsername: session.hostUsername,
+        durationSec: elapsedSec,
+        viewers: session.viewerCount,
+        giftCoins: session.giftGoalCurrent,
+        pinnedNotice: session.pinnedNotice ?? null,
+        highlights: liveHighlights.map((h) => ({
+          timestampSec: h.timestampSec,
+          label: h.label,
+          source: h.source,
+        })),
+        chatHighlights: chatMessages.slice(-15).map((m) => ({
+          senderName: m.senderName,
+          message: m.message,
+          isGift: m.isGift,
+        })),
+        frames: frame ? [frame] : [],
+      });
+      if (!hostMountedRef.current) return;
+      setLiveShorts(res.shorts ?? []);
+    } catch (err) {
+      if (!hostMountedRef.current) return;
+      setLiveShortError(err instanceof Error ? err.message : t.aiStudioGenericError);
+    } finally {
+      if (hostMountedRef.current) setLiveShortLoading(false);
+    }
+  };
+
+  const openLiveShortInEditor = (
+    clip: AiLiveToShortCandidate,
+    shouldEndStream = false
+  ) => {
+    const clipWithMedia = liveHighlights.find((h) => Boolean(h.recordedClipUrl));
+    const draft: AiShortEditorDraft = {
+      videoUrl: lastRecordedClipUrl || clipWithMedia?.recordedClipUrl || DEMO_VIDEO_URL,
+      filterPreset: clip.filterPreset || activeFilter,
+      speed: clip.speed || 1,
+      textOverlay: clip.hookOverlay || clip.title,
+      soundId: clip.soundId || 'm1',
+      trimStart: Math.max(0, clip.startSec),
+      trimEnd: Math.max(clip.startSec + 5, clip.endSec),
+      caption: clip.caption || clip.title,
+      hashtagsText: clip.hashtags.map((h) => (h.startsWith('#') ? h : `#${h}`)).join(' '),
+      genreKey: clip.genreKey || session.genreKey || 'music',
+      appliedDesignName: clip.title,
+      sourceLabel: `${session.title} · LIVE`,
+    };
+    if (shouldEndStream) {
+      stopHostMedia();
+      endLiveBroadcast(session.id);
+      setShowEndSummary(false);
+    } else {
+      setActiveDrawer('none');
+    }
+    onNavigate({ name: 'Create', aiDraft: draft });
+  };
+
   const handleChatSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatText.trim()) return;
@@ -2899,6 +3011,19 @@ export const LiveRoomScreen: React.FC<{
       startPkBattle(session.id, opponent, pkDuration);
     }
   };
+
+  if (studioWorkspaceActive) {
+    return (
+      <GamingStudioWorkspace
+        initialMode={initialMode || 'gaming'}
+        onBack={() => {
+          stopPreviewMedia();
+          onBack();
+        }}
+        onNavigate={onNavigate}
+      />
+    );
+  }
 
   return (
     <div className="h-full w-full bg-black flex flex-col items-center justify-center overflow-hidden">
@@ -3430,7 +3555,7 @@ export const LiveRoomScreen: React.FC<{
 
           {/* Inline Studio Drawers (PK Battle, Templates, Filters, Studio Console, AI LIVE Copilot) */}
           {activeDrawer !== 'none' && (
-            <div className="absolute inset-x-3 bottom-24 z-[var(--z-drawer)] rounded-2xl bg-[#12121A]/80 backdrop-blur-xl border border-white/18 p-4 text-white space-y-3 shadow-2xl max-h-[60%] overflow-y-auto">
+            <div className="absolute inset-x-3 bottom-24 z-[var(--z-drawer)] rounded-2xl lg-frosted lg-dark bg-[#12121A]/85 border border-white/18 p-4 text-white space-y-3 shadow-2xl max-h-[60%] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#25F4EE] flex items-center gap-1.5">
                   {activeDrawer === 'pk' && t.liveRoomPkDrawerTitle}
@@ -4028,26 +4153,85 @@ export const LiveRoomScreen: React.FC<{
                     </div>
                   )}
 
-                  {/* Highlight Bookmarks + LIVE-to-Short CTA */}
-                  <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-white/70 font-mono-num">
-                      {formatT(t.aiHighlightsMarkedCount, { count: liveHighlights.length })}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveDrawer('none');
-                        onNavigate({
-                          name: 'AiStudio',
-                          initialTab: 'live-to-short',
-                          prefillSessionId: session.id,
-                        });
-                      }}
-                      className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white text-[11px] font-extrabold cursor-pointer"
-                    >
-                      <Sparkles size={12} />
-                      <span>{t.aiLiveToShortCta}</span>
-                    </button>
+                  {/* Highlight Bookmarks + Inline LIVE-to-Short Clip Generator */}
+                  <div className="pt-2 border-t border-white/10 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] text-white/70 font-mono-num">
+                        {formatT(t.aiHighlightsMarkedCount, { count: liveHighlights.length })}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            stopHostMedia();
+                            onNavigate({
+                              name: 'AiStudio',
+                              initialTab: 'live-to-short',
+                              prefillSessionId: session.id,
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-full bg-white/12 hover:bg-white/20 border border-[#25F4EE]/45 text-[#25F4EE] text-[11px] font-bold cursor-pointer"
+                        >
+                          <Bot size={12} />
+                          <span>{t.aiStudioNavLabel}</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={liveShortLoading}
+                          onClick={handleGenerateLiveShorts}
+                          className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white text-[11px] font-extrabold cursor-pointer disabled:opacity-60"
+                        >
+                          {liveShortLoading ? (
+                            <Loader2 size={12} className="animate-spin" />
+                          ) : (
+                            <Sparkles size={12} />
+                          )}
+                          <span>{t.liveAiGenerateClipsBtn}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {liveShortError && (
+                      <div className="p-2.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#FF9AA2] text-[11px] flex items-center justify-between gap-2">
+                        <span className="truncate">{liveShortError}</span>
+                        <button
+                          type="button"
+                          onClick={handleGenerateLiveShorts}
+                          className="px-2.5 py-1 rounded-full bg-white/15 text-white font-bold text-[10px] shrink-0 cursor-pointer"
+                        >
+                          {t.aiRetryBtn}
+                        </button>
+                      </div>
+                    )}
+
+                    {liveShorts.length > 0 && (
+                      <div className="space-y-2">
+                        {liveShorts.map((clip) => (
+                          <div
+                            key={clip.id}
+                            className="p-2.5 rounded-xl bg-black/55 border border-white/15 space-y-1.5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="text-[11px] font-bold text-white truncate">
+                                  {clip.title}
+                                </div>
+                                <div className="text-[10px] text-[#25F4EE] truncate">
+                                  {clip.hookOverlay} · {clip.startSec}s-{clip.endSec}s
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => openLiveShortInEditor(clip, false)}
+                                className="px-2.5 py-1 rounded-full bg-[#25F4EE] text-[#090612] font-extrabold text-[10px] shrink-0 cursor-pointer"
+                              >
+                                {t.liveAiOpenInShortBtn}
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -4233,7 +4417,7 @@ export const LiveRoomScreen: React.FC<{
         </div>
 
         {/* Desktop Companion Studio Chat & Telemetry Deck */}
-        <div className="hidden lg:flex flex-col w-[400px] h-[calc(100%-24px)] rounded-3xl bg-[#140F24]/82 backdrop-blur-xl border border-white/12 text-white overflow-hidden shadow-2xl">
+        <div className="hidden lg:flex flex-col w-[400px] h-[calc(100%-24px)] rounded-3xl lg-dark lg-primary bg-[#140F24]/82 border border-white/15 text-white overflow-hidden shadow-2xl">
           <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -4435,7 +4619,7 @@ export const LiveRoomScreen: React.FC<{
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-3xl tiknp-surface-5 p-6 space-y-5 gift-pop-3d"
+              className="w-full max-w-md rounded-3xl lg-frosted p-6 space-y-5 gift-pop-3d"
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
@@ -4489,22 +4673,59 @@ export const LiveRoomScreen: React.FC<{
                 </div>
               </div>
 
+              {liveShortError && (
+                <div className="p-2.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#FF9AA2] text-xs flex items-center justify-between gap-2">
+                  <span className="truncate">{liveShortError}</span>
+                  <button
+                    type="button"
+                    onClick={handleGenerateLiveShorts}
+                    className="px-2.5 py-1 rounded-full bg-white/15 text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                  >
+                    {t.aiRetryBtn}
+                  </button>
+                </div>
+              )}
+
+              {liveShorts.length > 0 && (
+                <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                  {liveShorts.map((clip) => (
+                    <div
+                      key={clip.id}
+                      className="p-2.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                          {clip.title}
+                        </div>
+                        <div className="text-[11px] text-[#25F4EE] truncate">
+                          {clip.hookOverlay} · {clip.startSec}s-{clip.endSec}s
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openLiveShortInEditor(clip, true)}
+                        className="px-3 py-1.5 rounded-full bg-[#25F4EE] text-[#090612] text-[11px] font-extrabold shrink-0 cursor-pointer"
+                      >
+                        {t.liveAiOpenInShortBtn}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="flex flex-col sm:flex-row gap-2.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    stopHostMedia();
-                    endLiveBroadcast(session.id);
-                    setShowEndSummary(false);
-                    onNavigate({
-                      name: 'AiStudio',
-                      initialTab: 'live-to-short',
-                      prefillSessionId: session.id,
-                    });
-                  }}
-                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-full bg-[var(--bg-tertiary)] border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer"
+                  disabled={liveShortLoading}
+                  onClick={handleGenerateLiveShorts}
+                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-full bg-[var(--bg-tertiary)] border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <Sparkles size={14} /> {t.aiLiveToShortCta}
+                  {liveShortLoading ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Sparkles size={14} />
+                  )}
+                  <span>{t.liveAiGenerateClipsBtn}</span>
                 </button>
                 <button
                   type="button"
@@ -4512,7 +4733,7 @@ export const LiveRoomScreen: React.FC<{
                     stopHostMedia();
                     endLiveBroadcast(session.id);
                     setShowEndSummary(false);
-                    onNavigate({ name: 'LiveDiscovery' });
+                    onNavigate({ name: 'LiveFeed' });
                   }}
                   className="flex-1 min-h-[44px] px-4 py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold btn-3d cursor-pointer"
                 >
@@ -4531,12 +4752,16 @@ export const LiveRoomScreen: React.FC<{
  * LIVE Creator Page (Camera & Mic Permissions + Live Video Preview + VU Meter + Templates + PK Ready)
  */
 export const GoLivePreviewScreen: React.FC<{
+  initialMode?: 'studio' | 'gaming' | 'obs';
   onBack: () => void;
   onNavigate: (route: AppRoute) => void;
-}> = ({ onBack, onNavigate }) => {
+}> = ({ initialMode, onBack, onNavigate }) => {
   const { t } = useTikNpI18n();
   const { preferences, startLiveBroadcast, updateLiveRoomSettings, showMessage } = useTikNp();
   const { preferredMultiGuestGrid, setPreferredMultiGuestGrid } = useFrontendGaps();
+  const [studioWorkspaceActive, setStudioWorkspaceActive] = useState(
+    initialMode === 'gaming' || initialMode === 'obs'
+  );
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(LIVE_TEMPLATES[0].id);
   const [title, setTitle] = useState(LIVE_TEMPLATES[0].suggestedTitle);
   const [category, setCategory] = useState(LIVE_TEMPLATES[0].category);
@@ -4546,8 +4771,11 @@ export const GoLivePreviewScreen: React.FC<{
   const [startWithPk, setStartWithPk] = useState(false);
   const [liveModeTab, setLiveModeTab] = useState<'live' | 'template'>('live');
   const [activeToolDrawer, setActiveToolDrawer] = useState<
-    'none' | 'templates' | 'enhance' | 'goal' | 'setup'
+    'none' | 'templates' | 'enhance' | 'goal' | 'setup' | 'ai'
   >('none');
+  const [previewAiLoading, setPreviewAiLoading] = useState(false);
+  const [previewAiError, setPreviewAiError] = useState<string | null>(null);
+  const [previewAiInsight, setPreviewAiInsight] = useState<AiLiveAssistantInsight | null>(null);
   const [coverUrl, setCoverUrl] = useState<string>(CURATED_PHOTO_PRESETS[0]?.imageUrl ?? '');
   const [streamQuality, setStreamQuality] = useState<'720p' | '1080p' | 'Low-Latency'>('1080p');
   const [streamAudience, setStreamAudience] = useState<'Public' | 'Followers'>('Public');
@@ -4569,11 +4797,20 @@ export const GoLivePreviewScreen: React.FC<{
   const previewVideoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const micStopRef = useRef<(() => void) | null>(null);
+  const previewTimeoutRef = useRef<number | null>(null);
 
   const activeTemplate: LiveTemplate =
     LIVE_TEMPLATES.find((tpl) => tpl.id === selectedTemplateId) ?? LIVE_TEMPLATES[0];
+  const liveEligibility = getLiveAccessEligibility(
+    preferences.myFollowersCount ?? 4200,
+    preferences.accountStatus
+  );
 
   const stopPreviewMedia = () => {
+    if (previewTimeoutRef.current !== null) {
+      window.clearTimeout(previewTimeoutRef.current);
+      previewTimeoutRef.current = null;
+    }
     micStopRef.current?.();
     micStopRef.current = null;
     stopMediaStream(streamRef.current);
@@ -4594,6 +4831,10 @@ export const GoLivePreviewScreen: React.FC<{
     });
     return () => {
       mountedRef.current = false;
+      if (previewTimeoutRef.current !== null) {
+        window.clearTimeout(previewTimeoutRef.current);
+        previewTimeoutRef.current = null;
+      }
       micStopRef.current?.();
       stopMediaStream(streamRef.current);
       streamRef.current = null;
@@ -4651,12 +4892,44 @@ export const GoLivePreviewScreen: React.FC<{
       });
     }
 
-    window.setTimeout(() => {
-      if (previewVideoRef.current && streamRef.current) {
+    if (previewTimeoutRef.current !== null) {
+      window.clearTimeout(previewTimeoutRef.current);
+    }
+    previewTimeoutRef.current = window.setTimeout(() => {
+      previewTimeoutRef.current = null;
+      if (mountedRef.current && previewVideoRef.current && streamRef.current) {
         previewVideoRef.current.srcObject = streamRef.current;
         previewVideoRef.current.play().catch(() => {});
       }
     }, 50);
+  };
+
+  const runPreviewAiSetup = async () => {
+    if (previewAiLoading) return;
+    setPreviewAiLoading(true);
+    setPreviewAiError(null);
+    try {
+      const frame = camActive ? captureLiveVideoFrame(previewVideoRef.current) : null;
+      const insight = await fetchLiveAssistantInsight({
+        frames: frame ? [frame] : [],
+        sessionTitle: title,
+        category,
+        filterPreset,
+        isPkActive: startWithPk,
+        hostScore: 0,
+        opponentScore: 0,
+        viewerCount: 0,
+        elapsedSec: 0,
+        recentChat: [],
+      });
+      if (!mountedRef.current) return;
+      setPreviewAiInsight(insight);
+    } catch (err) {
+      if (!mountedRef.current) return;
+      setPreviewAiError(err instanceof Error ? err.message : t.aiStudioGenericError);
+    } finally {
+      if (mountedRef.current) setPreviewAiLoading(false);
+    }
   };
 
   const toggleMic = async () => {
@@ -4686,6 +4959,10 @@ export const GoLivePreviewScreen: React.FC<{
   };
 
   const handleGoLive = () => {
+    if (!liveEligibility.eligible) {
+      showMessage(liveEligibility.reason);
+      return;
+    }
     stopPreviewMedia();
     const created = startLiveBroadcast({
       title,
@@ -4794,6 +5071,13 @@ export const GoLivePreviewScreen: React.FC<{
                 </span>
               </div>
             </div>
+
+            <LiveEligibilityNotice
+              followersCount={preferences.myFollowersCount ?? 4200}
+              accountStatus={preferences.accountStatus}
+              compact
+              className="lg:hidden"
+            />
 
             {!camActive ? (
               <div className="rounded-2xl feed-glass-surface p-3 text-white flex items-center justify-between gap-2.5 shadow-xl">
@@ -5009,11 +5293,34 @@ export const GoLivePreviewScreen: React.FC<{
               </span>
               <span className="text-[10px] font-bold feed-text-shadow">{t.liveQualityLabel}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const opening = activeToolDrawer !== 'ai';
+                setActiveToolDrawer(opening ? 'ai' : 'none');
+                if (opening && !previewAiInsight && !previewAiLoading) {
+                  runPreviewAiSetup();
+                }
+              }}
+              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+            >
+              <span
+                className={`w-11 h-11 rounded-full border flex items-center justify-center shadow-lg ${
+                  activeToolDrawer === 'ai'
+                    ? 'bg-[#25F4EE]/30 border-[#25F4EE] text-[#25F4EE] backdrop-blur-md'
+                    : 'feed-glass-pill text-white'
+                }`}
+              >
+                <Sparkles size={18} className="text-[#25F4EE]" />
+              </span>
+              <span className="text-[10px] font-bold feed-text-shadow">AI</span>
+            </button>
           </div>
 
           {/* LIVE Templates Grid Overlay when bottom Template tab or right Templates rail is open */}
           {(liveModeTab === 'template' || activeToolDrawer === 'templates') && (
-            <div className="absolute inset-x-4 top-20 bottom-36 z-[var(--z-drawer)] rounded-2xl bg-[#101018]/84 backdrop-blur-xl border border-white/18 p-4 flex flex-col text-white shadow-2xl overflow-y-auto">
+            <div className="absolute inset-x-4 top-20 bottom-36 z-[var(--z-drawer)] rounded-2xl lg-frosted lg-dark bg-[#101018]/86 border border-white/18 p-4 flex flex-col text-white shadow-2xl overflow-y-auto">
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <h3 className="font-display font-bold text-sm">{t.goLiveTemplate}</h3>
@@ -5072,16 +5379,26 @@ export const GoLivePreviewScreen: React.FC<{
             </div>
           )}
 
-          {/* Inline Enhance / Gift Goal / Broadcast Setup Drawer */}
-          {(activeToolDrawer === 'enhance' || activeToolDrawer === 'goal' || activeToolDrawer === 'setup') && (
-            <div className="absolute inset-x-4 bottom-36 z-[var(--z-drawer)] rounded-2xl bg-[#14141C]/86 backdrop-blur-xl border border-white/18 p-4 text-white space-y-3 shadow-2xl max-h-[55%] overflow-y-auto">
+          {/* Inline Enhance / Gift Goal / Broadcast Setup / AI Prep Drawer */}
+          {(activeToolDrawer === 'enhance' ||
+            activeToolDrawer === 'goal' ||
+            activeToolDrawer === 'setup' ||
+            activeToolDrawer === 'ai') && (
+            <div className="absolute inset-x-4 bottom-36 z-[var(--z-drawer)] rounded-2xl lg-frosted lg-dark bg-[#14141C]/86 border border-white/18 p-4 text-white space-y-3 shadow-2xl max-h-[55%] overflow-y-auto">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold">
+                <span className="text-xs font-bold flex items-center gap-1.5">
                   {activeToolDrawer === 'enhance'
                     ? t.goLiveBroadcastLook
                     : activeToolDrawer === 'goal'
                       ? t.goLiveGoalTarget
-                      : t.liveReadinessTitle}
+                      : activeToolDrawer === 'ai'
+                        ? (
+                          <>
+                            <Sparkles size={13} className="text-[#25F4EE]" />
+                            {t.liveAiSetupTitle}
+                          </>
+                        )
+                        : t.liveReadinessTitle}
                 </span>
                 <button
                   type="button"
@@ -5127,6 +5444,76 @@ export const GoLivePreviewScreen: React.FC<{
                     onChange={(e) => setGiftGoal(Number(e.target.value))}
                     className="w-full accent-[#FFD166]"
                   />
+                </div>
+              ) : activeToolDrawer === 'ai' ? (
+                <div className="space-y-2.5 text-xs">
+                  <button
+                    type="button"
+                    disabled={previewAiLoading}
+                    onClick={runPreviewAiSetup}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] font-extrabold cursor-pointer disabled:opacity-60"
+                  >
+                    {previewAiLoading ? (
+                      <Loader2 size={13} className="animate-spin" />
+                    ) : (
+                      <RefreshCw size={13} />
+                    )}
+                    <span>{previewAiLoading ? t.aiAnalyzingLiveBtn : t.liveAiSetupTitle}</span>
+                  </button>
+
+                  {previewAiError && (
+                    <div className="p-2.5 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-[#FF9AA2] flex items-center justify-between gap-2 text-[11px]">
+                      <span className="truncate">{previewAiError}</span>
+                      <button
+                        type="button"
+                        onClick={runPreviewAiSetup}
+                        className="px-2.5 py-1 rounded-full bg-white/15 text-white font-bold text-[10px] shrink-0 cursor-pointer"
+                      >
+                        {t.aiRetryBtn}
+                      </button>
+                    </div>
+                  )}
+
+                  {previewAiInsight && (
+                    <div className="space-y-2">
+                      {previewAiInsight.framingLightingTip && (
+                        <div className="p-2.5 rounded-xl bg-black/45 border border-white/10 text-[11px] text-[#FFD166] flex items-start gap-1.5">
+                          <Sun size={12} className="shrink-0 mt-0.5" />
+                          <span>{previewAiInsight.framingLightingTip}</span>
+                        </div>
+                      )}
+
+                      {previewAiInsight.suggestedTitles.slice(0, 3).map((suggested) => (
+                        <div
+                          key={suggested}
+                          className="p-2 rounded-xl bg-black/45 border border-white/10 flex items-center justify-between gap-2 text-[11px]"
+                        >
+                          <span className="truncate text-white/90">&ldquo;{suggested}&rdquo;</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTitle(suggested);
+                              showMessage(t.liveRoomStudioUpdated);
+                            }}
+                            className="px-2.5 py-1 rounded-full bg-[#25F4EE] text-[#090612] font-extrabold text-[10px] shrink-0 cursor-pointer"
+                          >
+                            {t.liveAiApplyTitleBtn}
+                          </button>
+                        </div>
+                      ))}
+
+                      {previewAiInsight.recommendedFilter &&
+                        previewAiInsight.recommendedFilter !== filterPreset && (
+                          <button
+                            type="button"
+                            onClick={() => setFilterPreset(previewAiInsight.recommendedFilter)}
+                            className="px-3 py-1.5 rounded-full bg-[#F23868]/25 border border-[#F23868]/50 text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            ✨ {translateFilterPreset(previewAiInsight.recommendedFilter, t)}
+                          </button>
+                        )}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-3 text-xs">
@@ -5202,11 +5589,19 @@ export const GoLivePreviewScreen: React.FC<{
           <div className="absolute bottom-0 inset-x-0 z-[var(--z-controls)] pb-[max(18px,env(safe-area-inset-bottom))] pt-4 px-5 flex flex-col items-center gap-3 text-white">
             <button
               type="button"
+              disabled={!liveEligibility.eligible}
               onClick={handleGoLive}
-              className="w-full min-h-[48px] py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-extrabold text-sm shadow-xl hover:opacity-95 active:scale-[0.99] transition-transform cursor-pointer flex items-center justify-center gap-2"
+              title={!liveEligibility.eligible ? liveEligibility.reason : undefined}
+              className="w-full min-h-[48px] py-3.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-display font-extrabold text-sm shadow-xl hover:opacity-95 active:scale-[0.99] transition-transform cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <Radio size={16} />
-              <span>{startWithPk ? t.goLiveLaunchPk : t.goLiveLaunch}</span>
+              {liveEligibility.eligible ? <Radio size={16} /> : <Lock size={16} />}
+              <span>
+                {!liveEligibility.eligible
+                  ? `Requires >1,000 Followers (${(preferences.myFollowersCount ?? 4200).toLocaleString()} / 1,001)`
+                  : startWithPk
+                    ? t.goLiveLaunchPk
+                    : t.goLiveLaunch}
+              </span>
             </button>
 
             <div className="flex items-center gap-8 text-xs font-bold">
@@ -5243,13 +5638,18 @@ export const GoLivePreviewScreen: React.FC<{
         </div>
 
         {/* Desktop Companion Checklist Card */}
-        <div className="hidden lg:flex flex-col w-80 rounded-3xl bg-[#14141C] border border-white/10 p-5 text-white space-y-4">
+        <div className="hidden lg:flex flex-col w-80 rounded-3xl lg-dark lg-primary bg-[#14141C]/88 border border-white/15 p-5 text-white space-y-4">
           <div>
             <h2 className="font-display text-lg font-bold">{t.goLiveTitle}</h2>
             <p className="text-xs text-white/65 mt-1">
               {t.goLiveDesktopDesc}
             </p>
           </div>
+
+          <LiveEligibilityNotice
+            followersCount={preferences.myFollowersCount ?? 4200}
+            accountStatus={preferences.accountStatus}
+          />
 
           {/* Host Readiness Checklist */}
           <div className="p-3 rounded-2xl bg-black/40 border border-white/10 space-y-2">
@@ -5323,6 +5723,27 @@ export const GoLivePreviewScreen: React.FC<{
           >
             <LayoutTemplate size={14} className="text-[#25F4EE]" />{' '}
             {t.goLiveBrowseTemplates}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setLiveModeTab('live');
+              setActiveToolDrawer('ai');
+              runPreviewAiSetup();
+            }}
+            className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#25F4EE]/20 to-[#9B5DE5]/20 border border-[#25F4EE]/40 text-[#25F4EE] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Sparkles size={14} /> {t.liveAiSetupTitle}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              stopPreviewMedia();
+              setStudioWorkspaceActive(true);
+            }}
+            className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#B388FF]/25 to-[#F23868]/25 border border-[#B388FF]/50 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Film size={14} className="text-[#25F4EE]" /> Open Gaming &amp; OBS 3-Zone Studio
           </button>
           <div className="p-3 rounded-2xl bg-black/40 border border-white/10 text-[11px] text-white/70 flex items-start gap-2">
             <Sparkles size={14} className="text-[#25F4EE] shrink-0 mt-0.5" />

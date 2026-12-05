@@ -504,9 +504,52 @@ export const AiStudioScreen: React.FC<{
         ]}
       />
 
+      {/* Transparent Gemini Live API vs Preview Pending Capability Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+        <div className="p-3 rounded-2xl lg-crystal border border-[#22C55E]/35 space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="font-bold text-[var(--text-primary)] truncate">Video &amp; LIVE AI</span>
+            <span className="text-[10px] font-extrabold text-[#22C55E] shrink-0">Live Gemini API</span>
+          </div>
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            Scene analysis, AI designs, &amp; LIVE-to-Short use real `/api/ai/*` endpoints.
+          </p>
+        </div>
+
+        <div className="p-3 rounded-2xl lg-frosted space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="font-bold text-[var(--text-primary)] truncate">Audio Cleanup</span>
+            <span className="text-[10px] font-extrabold text-[#F59E0B] shrink-0">Preview · Pending</span>
+          </div>
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            Noise removal &amp; loudness normalization await server DSP pipeline.
+          </p>
+        </div>
+
+        <div className="p-3 rounded-2xl lg-frosted space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="font-bold text-[var(--text-primary)] truncate">Thumbnail Export</span>
+            <span className="text-[10px] font-extrabold text-[#F59E0B] shrink-0">Preview · Pending</span>
+          </div>
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            Frame comparison is live; cloud PNG cover rendering is endpoint-pending.
+          </p>
+        </div>
+
+        <div className="p-3 rounded-2xl lg-frosted space-y-1">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="font-bold text-[var(--text-primary)] truncate">Cloud Projects</span>
+            <span className="text-[10px] font-extrabold text-[#F59E0B] shrink-0">Local Draft Only</span>
+          </div>
+          <p className="text-[11px] text-[var(--text-secondary)]">
+            Drafts hand off directly to Create Editor; remote project sync is pending.
+          </p>
+        </div>
+      </div>
+
       {/* Shared Video Source Picker for Auto Edit, Design Generator & Captions */}
       {(activeTab === 'auto-edit' || activeTab === 'designs' || activeTab === 'captions') && (
-        <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4 card-3d">
+        <div className="rounded-3xl lg-primary p-4 sm:p-5 space-y-4 card-3d">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
@@ -719,7 +762,7 @@ export const AiStudioScreen: React.FC<{
           )}
 
           {analysisResult ? (
-            <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[#25F4EE]/35 p-5 space-y-5 card-3d">
+            <div className="rounded-3xl lg-crystal border border-[#25F4EE]/35 p-5 space-y-5 card-3d">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#25F4EE]/15 text-[#25F4EE] text-[10px] font-extrabold uppercase tracking-wider">
@@ -877,7 +920,7 @@ export const AiStudioScreen: React.FC<{
             </div>
           ) : (
             !analyzingVideo && (
-              <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-8 text-center space-y-3">
+              <div className="rounded-3xl lg-frosted p-8 text-center space-y-3">
                 <Wand2 size={28} className="mx-auto text-[#25F4EE]" />
                 <h3 className="font-display text-base font-extrabold text-[var(--text-primary)]">
                   {t.aiStudioAutoEmptyTitle}
@@ -894,7 +937,7 @@ export const AiStudioScreen: React.FC<{
       {/* TAB 2: AI DESIGN GENERATOR */}
       {activeTab === 'designs' && (
         <div className="space-y-4">
-          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+          <div className="rounded-3xl lg-primary p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)]">
@@ -1018,7 +1061,7 @@ export const AiStudioScreen: React.FC<{
           </div>
 
           {/* 10-Style AI Design Comparison Gallery */}
-          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+          <div className="rounded-3xl lg-primary p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
@@ -1111,13 +1154,16 @@ export const AiStudioScreen: React.FC<{
       {/* TAB 3: CAPTIONS & TRANSLATE */}
       {activeTab === 'captions' && (
         <div className="space-y-4">
-          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+          <div className="rounded-3xl lg-primary p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
                   <Languages size={15} className="text-[#25F4EE]" />
                   {t.aiCaptionsTitle}
                 </h3>
+                <p className="text-[11px] text-[#F59E0B] font-semibold mt-0.5">
+                  Interactive Bilingual Caption Editor · Batch Auto-Translation Endpoint Pending
+                </p>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(
@@ -1292,7 +1338,7 @@ export const AiStudioScreen: React.FC<{
       {activeTab === 'assistant' && (
         <div className="space-y-4">
           {/* Hook & Concept Generator */}
-          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4">
+          <div className="rounded-3xl lg-primary p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
@@ -1334,7 +1380,7 @@ export const AiStudioScreen: React.FC<{
               {filteredIdeas.map((idea) => (
                 <div
                   key={idea.id}
-                  className="p-3.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] flex flex-col justify-between gap-2.5"
+                  className="p-3.5 rounded-2xl lg-crystal flex flex-col justify-between gap-2.5"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#25F4EE]">
@@ -1367,7 +1413,7 @@ export const AiStudioScreen: React.FC<{
                         appliedDesignName: idea.format,
                       })
                     }
-                    className="min-h-[34px] px-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] hover:border-[#F23868] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer text-center"
+                    className="min-h-[34px] px-3 rounded-xl lg-floating hover:border-[#F23868] text-[11px] font-bold text-[var(--text-primary)] cursor-pointer text-center"
                   >
                     {t.aiStudioEditPublishShortBtn} →
                   </button>
@@ -1381,7 +1427,7 @@ export const AiStudioScreen: React.FC<{
       {/* TAB 3: AI LIVE-TO-SHORT */}
       {activeTab === 'live-to-short' && (
         <div className="space-y-4">
-          <div className="rounded-3xl bg-[var(--bg-secondary)] border border-[var(--border-color)] p-4 sm:p-5 space-y-4 card-3d">
+          <div className="rounded-3xl lg-primary p-4 sm:p-5 space-y-4 card-3d">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">

@@ -108,18 +108,18 @@ export const LiveInteractionLayer: React.FC<LiveInteractionLayerProps> = ({
               <div
                 key={`${streak.id}_${streak.streakCount}`}
                 className={`${
-                  isMega ? 'live-3d-mega-streak-pop' : 'live-3d-streak-pop'
-                } relative inline-flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-2xl backdrop-blur-md border shadow-[0_12px_26px_-10px_rgba(0,0,0,0.65)] overflow-hidden`}
+                  isMega ? 'live-3d-mega-streak-pop lg-crystal' : 'live-3d-streak-pop lg-floating'
+                } relative inline-flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-2xl border shadow-[0_12px_26px_-10px_rgba(0,0,0,0.65)] overflow-hidden`}
                 style={{
                   background: isMega
                     ? isCyan
-                      ? 'linear-gradient(135deg, rgba(8,24,38,0.92), rgba(37,244,238,0.3))'
-                      : 'linear-gradient(135deg, rgba(32,10,24,0.92), rgba(255,209,102,0.26))'
+                      ? 'linear-gradient(135deg, rgba(8,24,38,0.9), rgba(37,244,238,0.28))'
+                      : 'linear-gradient(135deg, rgba(32,10,24,0.9), rgba(255,209,102,0.26))'
                     : isCyan
-                      ? 'linear-gradient(135deg, rgba(11,22,34,0.82), rgba(37,244,238,0.18))'
+                      ? 'linear-gradient(135deg, rgba(11,22,34,0.8), rgba(37,244,238,0.18))'
                       : isRed
-                        ? 'linear-gradient(135deg, rgba(24,8,18,0.82), rgba(242,56,104,0.2))'
-                        : 'linear-gradient(135deg, rgba(16,11,29,0.82), rgba(255,209,102,0.16))',
+                        ? 'linear-gradient(135deg, rgba(24,8,18,0.8), rgba(242,56,104,0.2))'
+                        : 'linear-gradient(135deg, rgba(16,11,29,0.8), rgba(255,209,102,0.16))',
                   borderColor: isMega
                     ? 'rgba(255, 209, 102, 0.78)'
                     : isCyan
@@ -189,7 +189,7 @@ export const LiveInteractionLayer: React.FC<LiveInteractionLayerProps> = ({
           {likes.map((like) => (
             <div
               key={like.id}
-              className="live-3d-like-pop inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/52 backdrop-blur-md border border-white/15 text-[10px] text-white/95 shadow-[0_8px_20px_-6px_rgba(242,56,104,0.45)]"
+              className="live-3d-like-pop lg-floating inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/52 border border-white/15 text-[10px] text-white/95 shadow-[0_8px_20px_-6px_rgba(242,56,104,0.45)]"
               style={{
                 marginRight: `${Math.max(0, 14 + like.xOffsetPx)}px`,
               }}

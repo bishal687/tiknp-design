@@ -18,6 +18,7 @@ import {
   getThemeDhakaPatternCssValue,
 } from '../../utils/nepaliPatterns';
 import { CreatorAvatar, LivePulseBadge, VerifiedBadge } from '../CommonComponents';
+import { MilestoneProgressCard } from '../BusinessRuleCards';
 import { CreatorReportModal } from './CreatorReportModal';
 
 export interface CreatorCardProps {
@@ -644,7 +645,7 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
                 />
               </div>
 
-              <div className="space-y-1 max-w-lg">
+              <div className="space-y-1.5 max-w-lg">
                 <div className="flex items-center justify-center gap-2 flex-wrap">
                   <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">
                     {creator.displayName}
@@ -659,6 +660,9 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
                   <span className="capitalize">{genreLabel}</span>
                   <span aria-hidden="true">·</span>
                   <span>{genderLabel}</span>
+                </div>
+                <div className="pt-1 flex justify-center">
+                  <MilestoneProgressCard followersCount={creator.followersCount} compact />
                 </div>
               </div>
 
@@ -941,6 +945,9 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
                     <span className="text-[var(--secondary-accent)] font-medium">{subtitleReason}</span>
                   </>
                 )}
+              </div>
+              <div className="mt-2">
+                <MilestoneProgressCard followersCount={creator.followersCount} compact />
               </div>
             </button>
           </div>
