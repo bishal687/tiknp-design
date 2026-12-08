@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+﻿import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   Bookmark,
   Clock,
@@ -16,7 +16,6 @@ import {
   Radio,
   Search,
   Share2,
-  Sparkles,
   Square,
   Trash2,
   Trophy,
@@ -62,8 +61,6 @@ import { PREVIEW_CHALLENGES } from '../data/previewFixtures';
 import { ChallengeCampaign } from '../types/frontendGaps';
 import { useFrontendGaps } from '../context/FrontendGapsContext';
 import { TikNpButton, TikNpPageHeader } from '../components/DesignSystem';
-import { useVoiceSearch } from '../hooks/useVoiceSearch';
-import { VoiceSearchListeningBar } from '../components/NepalSearchGroundingPanel';
 
 const GENRE_CHIPS = [
   'All',
@@ -118,16 +115,6 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
     if (!term.trim()) return;
     setSearchHistory(saveSearchHistoryTerm(term));
   }, []);
-
-  const voiceSearch = useVoiceSearch({
-    defaultLanguageMode: isNe ? 'ne-NP' : 'auto',
-    isOnline,
-    onTranscriptReady: (transcript) => {
-      triggerHaptic('tap', preferences.hapticsEnabled);
-      setQuery(transcript);
-      commitSearchTerm(transcript);
-    },
-  });
 
   const searchResults = useMemo(
     () =>
@@ -234,47 +221,9 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                 <X size={15} />
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                triggerHaptic('tap', preferences.hapticsEnabled);
-                void voiceSearch.startListening();
-              }}
-              aria-label={
-                voiceSearch.status === 'listening'
-                  ? t.discoverVoiceStopAria
-                  : t.discoverVoiceStartAria
-              }
-              className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                voiceSearch.status === 'listening'
-                  ? 'bg-[#F23868] text-white animate-pulse'
-                  : voiceSearch.status === 'transcribing'
-                    ? 'bg-[#25F4EE]/20 text-[#25F4EE]'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
-            >
-              {voiceSearch.status === 'listening' ? (
-                <Square size={13} fill="currentColor" />
-              ) : voiceSearch.status === 'transcribing' ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Mic size={16} />
-              )}
-            </button>
-          </div>
+</div>
         </form>
-
-        <button
-          type="button"
-          onClick={() => onNavigate({ name: 'AiStudio', initialTab: 'assistant' })}
-          className="min-h-[44px] px-3 rounded-full lg-crystal border border-[#25F4EE]/45 inline-flex items-center gap-1.5 text-xs font-bold text-[#25F4EE] whitespace-nowrap shrink-0 cursor-pointer transition-transform active:scale-95"
-          title={t.aiStudioTitle}
-        >
-          <Sparkles size={14} />
-          <span className="hidden sm:inline">{t.aiTabAssistant}</span>
-        </button>
-
-        <button
+<button
           type="button"
           onClick={() => onNavigate({ name: 'LiveFeed' })}
           className="min-h-[44px] px-3.5 rounded-full lg-floating hover:border-[#F23868] inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
@@ -283,27 +232,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           <span className="hidden min-[400px]:inline">{t.discoverTabLive}</span>
         </button>
       </div>
-
-      {/* Active Voice Search Bar (renders only when active/error) */}
-      <VoiceSearchListeningBar
-        status={voiceSearch.status}
-        languageMode={voiceSearch.languageMode}
-        onChangeLanguageMode={voiceSearch.setLanguageMode}
-        micLevel={voiceSearch.micLevel}
-        elapsedSec={voiceSearch.elapsedSec}
-        interimText={voiceSearch.interimText}
-        errorMessage={voiceSearch.errorMessage}
-        autoWebSearch={false}
-        onToggleAutoWebSearch={() => {}}
-        onStopAndSearch={voiceSearch.stopAndTranscribe}
-        onCancel={voiceSearch.cancelListening}
-        onRetry={() => {
-          voiceSearch.clearError();
-          void voiceSearch.startListening();
-        }}
-      />
-
-      {/* Inline Recent Search Strip (unboxed, clean) */}
+{/* Inline Recent Search Strip (unboxed, clean) */}
       {!query.trim() && searchHistory.length > 0 && (
         <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
           <Clock size={13} className="text-[var(--text-secondary)] shrink-0" />
@@ -626,7 +555,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                         {sound.title}
                       </div>
                       <div className="text-xs text-[var(--text-secondary)] truncate">
-                        {sound.artist} · {formatCompactCount(sound.usesCount)} {t.discoverTabVideos}
+                        {sound.artist} Â· {formatCompactCount(sound.usesCount)} {t.discoverTabVideos}
                       </div>
                     </div>
                     <Play size={16} className="text-[var(--accent)] shrink-0" />
@@ -745,7 +674,7 @@ export const HashtagDetailScreen: React.FC<{
       <TikNpPageHeader
         onBack={onBack}
         title={normalized}
-        subtitle={`${formatCompactCount(summary?.viewsCount ?? matchingPosts.length * 140000)} ${t.discoverViews} · ${formatCompactCount(summary?.postsCount ?? matchingPosts.length)} ${t.discoverTabVideos}`}
+        subtitle={`${formatCompactCount(summary?.viewsCount ?? matchingPosts.length * 140000)} ${t.discoverViews} Â· ${formatCompactCount(summary?.postsCount ?? matchingPosts.length)} ${t.discoverTabVideos}`}
         actions={
           <TikNpButton size="sm" onClick={() => onNavigate({ name: 'Create' })}>
             {formatT(t.hashtagCreateWith, { tag: normalized })}
@@ -808,7 +737,7 @@ export const SoundDetailScreen: React.FC<{
       <TikNpPageHeader
         onBack={onBack}
         title={t.soundTitle}
-        subtitle={`${track.title} · ${track.artist}`}
+        subtitle={`${track.title} Â· ${track.artist}`}
       />
 
       <div className="p-4 sm:p-5 rounded-3xl lg-primary flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -824,7 +753,7 @@ export const SoundDetailScreen: React.FC<{
               {track.title}
             </div>
             <div className="text-xs text-[var(--text-secondary)] truncate">
-              {track.artist} · {track.durationSec}s
+              {track.artist} Â· {track.durationSec}s
             </div>
             <div className="text-xs font-mono-num text-[#25F4EE] mt-1">
               {formatT(t.soundUsingCount, { count: formatCompactCount(track.usesCount) })}
@@ -899,7 +828,7 @@ export const VideoDetailScreen: React.FC<{
         onBack={onBack}
         title={formatT(t.videoDetailOwner, { username: post.creatorUsername })}
         subtitle={post.soundTitle}
-        metaText={`${post.createdAtLabel} · ${post.visibility}`}
+        metaText={`${post.createdAtLabel} Â· ${post.visibility}`}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-[minmax(260px,360px)_1fr] gap-5 items-start">
@@ -938,7 +867,7 @@ export const VideoDetailScreen: React.FC<{
                     {post.creatorVerified && <VerifiedBadge size={14} />}
                   </div>
                   <div className="text-xs text-[var(--text-secondary)] truncate">
-                    @{post.creatorUsername} · {post.createdAtLabel}
+                    @{post.creatorUsername} Â· {post.createdAtLabel}
                   </div>
                 </div>
               </button>
@@ -1088,3 +1017,6 @@ export const VideoDetailScreen: React.FC<{
     </div>
   );
 };
+
+
+

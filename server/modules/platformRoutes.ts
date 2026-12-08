@@ -21,7 +21,6 @@ export function createPlatformRouter(): Router {
     const mediaProbe = await mediaMtxAdapter.probeControlApi({ timeoutMs: 700 });
     res.json({
       version: '1.0.0',
-      aiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()),
       flags: platformFlags.getPublicFlagMap(),
       featureList: platformFlags.getAllFlags(),
       mediaServer: mediaProbe,

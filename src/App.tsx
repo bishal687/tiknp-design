@@ -11,7 +11,6 @@ import {
   Plus,
   Radio,
   Settings,
-  Sparkles,
   User,
   Wallet,
 } from 'lucide-react';
@@ -52,7 +51,6 @@ import {
   UserProfileScreen,
 } from './screens/ProfileAndSettingsScreens';
 import { BackendCenterScreen } from './screens/BackendCenterScreen';
-import { AiStudioScreen } from './screens/AiStudioScreen';
 import { GamingDiscoveryScreen } from './screens/GamingDiscoveryScreen';
 import { RecordingsScreen } from './screens/RecordingsScreen';
 import { AdminConsoleScreen } from './screens/AdminConsoleScreen';
@@ -193,20 +191,9 @@ const AppShell: React.FC = () => {
           <CreateScreen
             initialSoundId={currentRoute.initialSoundId}
             editPostId={currentRoute.editPostId}
-            aiDraft={currentRoute.aiDraft}
             initialMode={currentRoute.initialMode}
             duetSourcePostId={currentRoute.duetSourcePostId}
             initialChallengeTag={currentRoute.initialChallengeTag}
-            onNavigate={navigate}
-          />
-        );
-      case 'AiStudio':
-        return (
-          <AiStudioScreen
-            initialTab={currentRoute.initialTab}
-            prefillSessionId={currentRoute.prefillSessionId}
-            prefillPostId={currentRoute.prefillPostId}
-            onBack={goBack}
             onNavigate={navigate}
           />
         );
@@ -341,7 +328,6 @@ const AppShell: React.FC = () => {
     { route: { name: 'GamingDiscovery' }, label: tCopy.navGaming, icon: <Gamepad2 size={17} className="text-[#25F4EE]" /> },
     { route: { name: 'GoLivePreview', initialMode: 'gaming' }, label: 'LIVE Studio', icon: <Clapperboard size={17} className="text-[#B388FF]" /> },
     { route: { name: 'Recordings' }, label: tCopy.navRecordings, icon: <Film size={17} className="text-[#38BDF8]" /> },
-    { route: { name: 'AiStudio', initialTab: 'auto-edit' }, label: tCopy.aiStudioTitle, icon: <Sparkles size={17} className="text-[#25F4EE]" /> },
     { route: { name: 'Studio' }, label: tCopy.studioTitle, icon: <Clapperboard size={17} className="text-[#B388FF]" /> },
     { route: { name: 'Wallet' }, label: tCopy.wallet, icon: <Wallet size={17} className="text-[#FFD166]" /> },
     { route: { name: 'GiftCatalog' }, label: tCopy.gifts, icon: <Gift size={17} className="text-[#F23868]" /> },

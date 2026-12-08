@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -26,7 +26,6 @@ import {
   RotateCcw,
   Scissors,
   Sliders,
-  Sparkles,
   SwitchCamera,
   Timer,
   Trash2,
@@ -35,15 +34,9 @@ import {
   Users,
   Volume2,
   VolumeX,
-  Wand2,
   X,
 } from 'lucide-react';
 import { AppRoute, VideoPost } from '../types/tiknp';
-import type {
-  AiDesignSuggestion,
-  AiShortEditorDraft,
-  AiVideoAnalysisResult,
-} from '../types/aiStudio';
 import type {
   CarouselTransitionStyle,
   DuetLayoutMode,
@@ -65,11 +58,6 @@ import {
   stopMediaStream,
   stopSoundtrackPreview,
 } from '../services/mediaPermissions';
-import {
-  analyzeVideoWithAi,
-  captureVideoFrames,
-  generateAiDesigns,
-} from '../services/aiStudioClient';
 import {
   formatT,
   translateFilterPreset,
@@ -93,7 +81,6 @@ const CREATOR_TEMPLATES = [
 export const CreateScreen: React.FC<{
   initialSoundId?: string;
   editPostId?: string;
-  aiDraft?: AiShortEditorDraft;
   initialMode?: 'short' | 'duet' | 'carousel';
   duetSourcePostId?: string;
   initialChallengeTag?: string;
@@ -101,7 +88,6 @@ export const CreateScreen: React.FC<{
 }> = ({
   initialSoundId,
   editPostId,
-  aiDraft,
   initialMode = 'short',
   duetSourcePostId,
   initialChallengeTag,
@@ -191,25 +177,6 @@ export const CreateScreen: React.FC<{
   ]);
   const [carouselTransition, setCarouselTransition] = useState<CarouselTransitionStyle>('slide');
   const [activeSlideIdx, setActiveSlideIdx] = useState(0);
-
-  // TikNP AI Studio inline Auto Edit & Design states (reversible & editable)
-  const [aiAnalyzing, setAiAnalyzing] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const [aiResult, setAiResult] = useState<AiVideoAnalysisResult | null>(null);
-  const [aiDesigns, setAiDesigns] = useState<AiDesignSuggestion[]>([]);
-  const [activeAiDesignId, setActiveAiDesignId] = useState<string | null>(null);
-  const [excludedSceneIds, setExcludedSceneIds] = useState<string[]>([]);
-  const preAiSnapshotRef = useRef<{
-    filterPreset: string;
-    speed: 0.5 | 1 | 1.5 | 2;
-    textOverlay: string;
-    trimStart: number;
-    trimEnd: number;
-    selectedSoundId: string;
-    caption: string;
-    hashtagsText: string;
-    genreKey: string;
-  } | null>(null);
 
   const [caption, setCaption] = useState('');
   const [hashtagsText, setHashtagsText] = useState(
@@ -335,199 +302,6 @@ export const CreateScreen: React.FC<{
       loadPostIntoEditor(found, false);
     }
   }, [editPostId, state.posts, loadPostIntoEditor]);
-
-  // Hydrate when handed an editable draft from TikNP AI Studio (Auto Edit / Design / LIVE-to-Short)
-  useEffect(() => {
-    if (!aiDraft) return;
-    stopCamera();
-    setSelectedVideoUrl(aiDraft.videoUrl || DEMO_VIDEO_URL);
-    setFilterPreset(aiDraft.filterPreset || 'Original');
-    setSpeed(aiDraft.speed || 1);
-    setTextOverlay(aiDraft.textOverlay || '');
-    setSelectedSoundId(aiDraft.soundId || MUSIC_TRACKS[0].id);
-    const maxLim: 15 | 30 | 60 =
-      aiDraft.trimEnd <= 15 ? 15 : aiDraft.trimEnd <= 30 ? 30 : 60;
-    setDurationLimit(maxLim);
-    setTrimStart(Math.max(0, aiDraft.trimStart));
-    setTrimEnd(Math.max(aiDraft.trimStart + 3, aiDraft.trimEnd));
-    setCaption(aiDraft.caption || '');
-    setHashtagsText(aiDraft.hashtagsText || '#TikNP #AIStudio');
-    setGenreKey(aiDraft.genreKey || 'lifestyle');
-    setPreviewPlaying(true);
-    setPreviewMuted(false);
-    setStep(2);
-    if (aiDraft.appliedDesignName) {
-      showMessage(formatT(t.aiDesignAppliedToast, { name: aiDraft.appliedDesignName }));
-    }
-  }, [aiDraft, stopCamera, showMessage, t.aiDesignAppliedToast]);
-
-  const applyAiDesignSuggestion = (design: AiDesignSuggestion) => {
-    if (!preAiSnapshotRef.current) {
-      preAiSnapshotRef.current = {
-        filterPreset,
-        speed,
-        textOverlay,
-        trimStart,
-        trimEnd,
-        selectedSoundId,
-        caption,
-        hashtagsText,
-        genreKey,
-      };
-    }
-    triggerHaptic('button3d', preferences.hapticsEnabled);
-    setFilterPreset(design.filterPreset);
-    setSpeed(design.speed);
-    if (design.textOverlay) setTextOverlay(design.textOverlay);
-    setSelectedSoundId(design.soundId);
-    setGenreKey(design.genreKey);
-    setActiveAiDesignId(design.id);
-    showMessage(formatT(t.aiDesignAppliedToast, { name: design.styleName }));
-  };
-
-  const restorePreAiEdits = () => {
-    const snap = preAiSnapshotRef.current;
-    if (!snap) return;
-    setFilterPreset(snap.filterPreset);
-    setSpeed(snap.speed);
-    setTextOverlay(snap.textOverlay);
-    setTrimStart(snap.trimStart);
-    setTrimEnd(snap.trimEnd);
-    setSelectedSoundId(snap.selectedSoundId);
-    setCaption(snap.caption);
-    setHashtagsText(snap.hashtagsText);
-    setGenreKey(snap.genreKey);
-    setActiveAiDesignId(null);
-    preAiSnapshotRef.current = null;
-    showMessage(t.aiRestoredEditsToast);
-  };
-
-  const runInlineAiAutoEdit = async () => {
-    if (aiAnalyzing) return;
-    setAiAnalyzing(true);
-    setAiError(null);
-    preAiSnapshotRef.current = {
-      filterPreset,
-      speed,
-      textOverlay,
-      trimStart,
-      trimEnd,
-      selectedSoundId,
-      caption,
-      hashtagsText,
-      genreKey,
-    };
-
-    try {
-      const { frames, durationSec } = await captureVideoFrames(selectedVideoUrl || DEMO_VIDEO_URL, 5);
-      const analysis = await analyzeVideoWithAi({
-        frames,
-        durationSec: Math.max(durationLimit, durationSec),
-        sourceLabel: caption.trim() || 'Short Video Clip',
-        existingCaption: caption,
-        existingGenre: genreKey,
-      });
-      if (!mountedRef.current) return;
-
-      setAiResult(analysis);
-      setAiDesigns(analysis.designs);
-      setExcludedSceneIds([]);
-
-      const nextLimit: 15 | 30 | 60 =
-        analysis.recommendedTrimEnd <= 15 ? 15 : analysis.recommendedTrimEnd <= 30 ? 30 : 60;
-      setDurationLimit(nextLimit);
-      setTrimStart(analysis.recommendedTrimStart);
-      setTrimEnd(Math.min(nextLimit, Math.max(analysis.recommendedTrimStart + 4, analysis.recommendedTrimEnd)));
-      setSpeed(analysis.recommendedSpeed);
-      setFilterPreset(analysis.recommendedFilter);
-      setSelectedSoundId(analysis.recommendedSoundId);
-      if (analysis.recommendedTextOverlay) setTextOverlay(analysis.recommendedTextOverlay);
-      if (analysis.caption) setCaption(analysis.caption);
-      if (analysis.hashtags.length > 0) setHashtagsText(analysis.hashtags.join(' '));
-      setGenreKey(analysis.genreKey);
-      setActiveAiDesignId(analysis.designs[0]?.id ?? null);
-      showMessage(t.aiAutoEditReadyToast);
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setAiError(err instanceof Error ? err.message : t.aiStudioGenericError);
-    } finally {
-      if (mountedRef.current) setAiAnalyzing(false);
-    }
-  };
-
-  const runMoreAiDesigns = async () => {
-    if (aiAnalyzing) return;
-    setAiAnalyzing(true);
-    setAiError(null);
-    try {
-      const { frames } = await captureVideoFrames(selectedVideoUrl || DEMO_VIDEO_URL, 4);
-      const res = await generateAiDesigns({
-        frames,
-        currentCaption: caption,
-        genreKey,
-      });
-      if (!mountedRef.current) return;
-      if (res.designs.length > 0) {
-        setAiDesigns(res.designs);
-      }
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setAiError(err instanceof Error ? err.message : t.aiStudioGenericError);
-    } finally {
-      if (mountedRef.current) setAiAnalyzing(false);
-    }
-  };
-
-  const runInlineAiCaptionsAndHooks = async (mode: 'captions' | 'hooks') => {
-    if (aiAnalyzing) return;
-    setAiAnalyzing(true);
-    setAiError(null);
-    if (!preAiSnapshotRef.current) {
-      preAiSnapshotRef.current = {
-        filterPreset,
-        speed,
-        textOverlay,
-        trimStart,
-        trimEnd,
-        selectedSoundId,
-        caption,
-        hashtagsText,
-        genreKey,
-      };
-    }
-    try {
-      const { frames, durationSec } = await captureVideoFrames(selectedVideoUrl || DEMO_VIDEO_URL, 4);
-      const analysis = await analyzeVideoWithAi({
-        frames,
-        durationSec: Math.max(durationLimit, durationSec),
-        sourceLabel:
-          mode === 'hooks'
-            ? 'Opening viral hook & on-screen text overlay'
-            : caption.trim() || 'Short Video Captions & Nepal Hashtags',
-        existingCaption: caption,
-        existingGenre: genreKey,
-      });
-      if (!mountedRef.current) return;
-      setAiResult(analysis);
-      setAiDesigns(analysis.designs);
-      if (mode === 'captions') {
-        if (analysis.caption) setCaption(analysis.caption);
-        if (analysis.hashtags.length > 0) setHashtagsText(analysis.hashtags.join(' '));
-        showMessage(t.createAiCaptionApplied);
-      } else {
-        if (analysis.recommendedTextOverlay) setTextOverlay(analysis.recommendedTextOverlay);
-        if (analysis.designs[0]?.textOverlay && !analysis.recommendedTextOverlay) {
-          setTextOverlay(analysis.designs[0].textOverlay);
-        }
-        showMessage(t.aiAutoEditReadyToast);
-      }
-    } catch (err) {
-      if (!mountedRef.current) return;
-      setAiError(err instanceof Error ? err.message : t.aiStudioGenericError);
-    } finally {
-      if (mountedRef.current) setAiAnalyzing(false);
-    }
-  };
 
   // Query initial permission status on mount & clean up hardware + audio on unmount
   useEffect(() => {
@@ -1235,7 +1009,7 @@ export const CreateScreen: React.FC<{
                   </div>
                   {!duetSourceAllowed && (
                     <div className="text-[10px] font-bold text-[#FFD166]">
-                      ⚠ {t.duetNotAllowedBadge}
+                      âš  {t.duetNotAllowedBadge}
                     </div>
                   )}
                 </div>
@@ -1560,7 +1334,7 @@ export const CreateScreen: React.FC<{
                         }`}
                       >
                         <span className="truncate">
-                          {track.title} — {track.artist}
+                          {track.title} â€” {track.artist}
                         </span>
                         <span className="font-mono-num text-[10px] opacity-80 shrink-0">
                           {track.durationSec}s
@@ -1619,7 +1393,7 @@ export const CreateScreen: React.FC<{
                             {post.caption}
                           </div>
                           <div className="text-[10px] text-white/65">
-                            {post.isDraft ? t.profileDraftsTab : t.profilePublished} · {post.durationSec}s
+                            {post.isDraft ? t.profileDraftsTab : t.profilePublished} Â· {post.durationSec}s
                           </div>
                         </div>
                         <span className="px-2.5 py-1 rounded-full bg-[#25F4EE]/20 text-[#25F4EE] text-[10px] font-bold shrink-0">
@@ -1655,7 +1429,7 @@ export const CreateScreen: React.FC<{
                 ))}
               </div>
 
-              {/* Capture Row: Sample — Red Shutter — Upload */}
+              {/* Capture Row: Sample â€” Red Shutter â€” Upload */}
               <div className="w-full flex items-center justify-around">
                 <button
                   type="button"
@@ -1785,23 +1559,10 @@ export const CreateScreen: React.FC<{
                 setSelectedVideoUrl(DEMO_VIDEO_URL);
                 setPreviewPlaying(true);
                 setStep(2);
-                void runInlineAiAutoEdit();
-              }}
-              className="w-full py-2.5 rounded-full bg-gradient-to-r from-[#25F4EE]/20 to-[#9B5DE5]/25 border border-[#25F4EE]/45 text-[#25F4EE] text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Sparkles size={14} /> {t.aiAutoEditBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                stopCamera();
-                setSelectedVideoUrl(DEMO_VIDEO_URL);
-                setPreviewPlaying(true);
-                setStep(2);
               }}
               className="w-full py-2.5 rounded-full bg-[#F23868] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Play size={14} /> {t.createContinueEditor} →
+              <Play size={14} /> {t.createContinueEditor} â†’
             </button>
           </div>
         </div>
@@ -1838,7 +1599,7 @@ export const CreateScreen: React.FC<{
                   {t.createStep2}
                 </span>
                 <div className="text-[11px] text-[#25F4EE] font-mono-num">
-                  {t.createStep2Of3} · {trimEnd - trimStart}s @ {speed}x
+                  {t.createStep2Of3} Â· {trimEnd - trimStart}s @ {speed}x
                 </div>
               </div>
               <button
@@ -1850,7 +1611,7 @@ export const CreateScreen: React.FC<{
                 }}
                 className="min-h-[40px] px-4 sm:px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white text-xs font-extrabold cursor-pointer btn-3d shadow-lg shrink-0"
               >
-                {t.createNextStep} →
+                {t.createNextStep} â†’
               </button>
             </div>
 
@@ -2039,7 +1800,7 @@ export const CreateScreen: React.FC<{
                     {translateFilterPreset(filterPreset, t)}
                   </span>
                   <span className="font-mono-num font-bold text-[#25F4EE] drop-shadow">
-                    {trimEnd - trimStart}s · {speed}x
+                    {trimEnd - trimStart}s Â· {speed}x
                   </span>
                 </div>
 
@@ -2184,213 +1945,6 @@ export const CreateScreen: React.FC<{
                     </div>
                   </div>
                 )}
-                {/* TikNP AI Auto Edit, Captions & Tailored Design Studio Card */}
-                <div className="p-4 rounded-2xl lg-crystal bg-gradient-to-br from-[#25F4EE]/12 via-[#19122B]/85 to-[#9B5DE5]/18 border border-[#25F4EE]/40 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div className="text-xs font-extrabold uppercase tracking-wider text-[#25F4EE] flex items-center gap-1.5">
-                        <Sparkles size={14} className="text-[#FFD166]" /> {t.aiStudioTitle}
-                      </div>
-                      <p className="text-[11px] text-white/75 mt-0.5">{t.aiCreateBarSub}</p>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {preAiSnapshotRef.current && (
-                        <button
-                          type="button"
-                          onClick={restorePreAiEdits}
-                          className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold cursor-pointer"
-                        >
-                          <RotateCcw size={12} /> {t.aiRestoreBtn}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsSoundPreviewing(false);
-                          stopSoundtrackPreview();
-                          onNavigate({
-                            name: 'AiStudio',
-                            initialTab: 'auto-edit',
-                            prefillPostId: editingPostId ?? undefined,
-                          });
-                        }}
-                        className="inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-bold text-white cursor-pointer"
-                      >
-                        <Sparkles size={12} className="text-[#25F4EE]" /> Studio
-                      </button>
-                      <button
-                        type="button"
-                        disabled={aiAnalyzing}
-                        onClick={runInlineAiAutoEdit}
-                        className="inline-flex items-center gap-1.5 min-h-[38px] px-4 py-1.5 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] text-xs font-extrabold cursor-pointer btn-3d disabled:opacity-60"
-                      >
-                        {aiAnalyzing ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
-                        <span>{aiAnalyzing ? t.aiAnalyzingVideoBtn : t.aiAutoEditBtn}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Quick Inline AI Captions & Hook Generator Actions */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={aiAnalyzing}
-                      onClick={() => void runInlineAiCaptionsAndHooks('captions')}
-                      className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-full bg-black/45 border border-[#25F4EE]/35 hover:border-[#25F4EE] text-[11px] font-bold text-[#25F4EE] cursor-pointer disabled:opacity-60"
-                    >
-                      <Type size={12} />
-                      <span>{aiAnalyzing ? t.createAiGenerating : t.createAiCaptionsBtn}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={aiAnalyzing}
-                      onClick={() => void runInlineAiCaptionsAndHooks('hooks')}
-                      className="inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1.5 rounded-full bg-black/45 border border-[#FFD166]/35 hover:border-[#FFD166] text-[11px] font-bold text-[#FFD166] cursor-pointer disabled:opacity-60"
-                    >
-                      <Sparkles size={12} />
-                      <span>{aiAnalyzing ? t.createAiGenerating : t.createAiHooksBtn}</span>
-                    </button>
-                  </div>
-
-                  {aiError && (
-                    <div className="p-3 rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/40 text-xs text-[#FF9AA2] flex items-center justify-between gap-2">
-                      <span>{aiError}</span>
-                      <button
-                        type="button"
-                        onClick={runInlineAiAutoEdit}
-                        className="px-3 py-1 rounded-full bg-white/15 text-white font-bold text-[11px] shrink-0 cursor-pointer"
-                      >
-                        {t.aiRetryBtn}
-                      </button>
-                    </div>
-                  )}
-
-                  {aiResult && (
-                    <div className="space-y-3 pt-1">
-                      <div className="p-3 rounded-xl bg-black/45 border border-white/10 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-bold text-[#FFD166]">{t.aiDetectedContentLabel}</span>
-                          <span className="font-mono-num text-[#25F4EE]">{aiResult.recommendedFormat}</span>
-                        </div>
-                        <p className="text-xs text-white/90 leading-relaxed">{aiResult.summary}</p>
-                        {aiResult.transcriptSummary && (
-                          <div className="text-[11px] text-white/70">
-                            <strong>{t.aiTranscriptLabel}:</strong> {aiResult.transcriptSummary}
-                          </div>
-                        )}
-                        {aiResult.pausesOrRepeatsNote && (
-                          <div className="text-[11px] text-[#25F4EE]/90">
-                            <strong>{t.aiCutNoteLabel}:</strong> {aiResult.pausesOrRepeatsNote}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Editable AI Scene & Highlight Timeline Chips */}
-                      {aiResult.scenes.length > 0 && (
-                        <div className="space-y-1.5">
-                          <div className="text-[11px] font-bold text-white/75 flex items-center justify-between">
-                            <span>{t.aiEditableScenesLabel}</span>
-                            <span className="text-white/55 font-normal">{t.aiTapSceneHint}</span>
-                          </div>
-                          <div className="flex flex-wrap gap-1.5">
-                            {aiResult.scenes.map((sc) => {
-                              const isExcluded = excludedSceneIds.includes(sc.id) || !sc.keep;
-                              return (
-                                <button
-                                  key={sc.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setTrimStart(sc.startSec);
-                                    setTrimEnd(Math.min(durationLimit, Math.max(sc.startSec + 3, sc.endSec)));
-                                    if (previewVideoRef.current) {
-                                      previewVideoRef.current.currentTime = sc.startSec;
-                                    }
-                                    setExcludedSceneIds((prev) =>
-                                      prev.includes(sc.id)
-                                        ? prev.filter((id) => id !== sc.id)
-                                        : [...prev, sc.id]
-                                    );
-                                  }}
-                                  className={`px-2.5 py-1.5 rounded-xl border text-left text-[11px] cursor-pointer transition-colors ${
-                                    isExcluded
-                                      ? 'border-white/10 bg-black/30 text-white/45 line-through'
-                                      : 'border-[#25F4EE]/45 bg-[#25F4EE]/15 text-white'
-                                  }`}
-                                >
-                                  <span className="font-mono-num text-[#FFD166] mr-1">
-                                    {sc.startSec}–{sc.endSec}s
-                                  </span>
-                                  <span className="font-bold">{sc.label}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* AI Content-Aware Design Suggestions */}
-                  {aiDesigns.length > 0 && (
-                    <div className="space-y-2 pt-1">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-white/80 flex items-center gap-1.5">
-                          <Palette size={12} className="text-[#FF7B54]" /> {t.aiDesignSuggestionsLabel}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={aiAnalyzing}
-                          onClick={runMoreAiDesigns}
-                          className="text-[11px] font-bold text-[#25F4EE] hover:underline cursor-pointer disabled:opacity-50"
-                        >
-                          {t.aiRegenerateDesignsBtn}
-                        </button>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {aiDesigns.map((design) => {
-                          const isSelected = activeAiDesignId === design.id;
-                          return (
-                            <button
-                              key={design.id}
-                              type="button"
-                              onClick={() => applyAiDesignSuggestion(design)}
-                              className={`p-3 rounded-xl border text-left space-y-1.5 cursor-pointer transition-all ${
-                                isSelected
-                                  ? 'border-[#FFD166] bg-[#FFD166]/15 shadow-lg'
-                                  : 'border-white/15 bg-black/45 hover:border-[#25F4EE]/55'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-extrabold text-white truncate">
-                                  {design.styleName}
-                                </span>
-                                <div className="flex items-center gap-1 shrink-0">
-                                  {design.palette.map((hex, i) => (
-                                    <span
-                                      key={i}
-                                      className="w-2.5 h-2.5 rounded-full border border-white/30"
-                                      style={{ backgroundColor: hex }}
-                                    />
-                                  ))}
-                                </div>
-                              </div>
-                              <p className="text-[10px] text-white/75 line-clamp-2">{design.reason}</p>
-                              <div className="flex items-center justify-between text-[10px] text-[#25F4EE] font-semibold">
-                                <span className="truncate">
-                                  {translateFilterPreset(design.filterPreset, t)} · {design.speed}x
-                                </span>
-                                <span className="text-[#FFD166] shrink-0">
-                                  {isSelected ? t.aiAppliedBadge : t.aiApplyBtn}
-                                </span>
-                              </div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
                 {/* Visual LUT Preset Cards */}
                 <div className="space-y-2.5">
                   <label className="text-xs font-bold text-white/80 flex items-center gap-1.5">
@@ -2479,7 +2033,7 @@ export const CreateScreen: React.FC<{
                       <Scissors size={13} className="text-[#F23868]" /> {t.createTrimLabel}
                     </span>
                     <span className="font-mono-num text-[#25F4EE] font-bold">
-                      {trimStart}s → {trimEnd}s ({trimEnd - trimStart}s)
+                      {trimStart}s â†’ {trimEnd}s ({trimEnd - trimStart}s)
                     </span>
                   </div>
                   <div className="relative h-6 rounded-xl bg-white/5 border border-white/10 overflow-hidden">
@@ -2638,9 +2192,9 @@ export const CreateScreen: React.FC<{
               </div>
               <div className="flex-1 space-y-2 min-w-0">
                 <div className="text-xs font-semibold text-[#25F4EE] flex items-center gap-2 flex-wrap">
-                  <span>🎵 {selectedTrack.title}</span>
-                  <span>•</span>
-                  <span>✨ {translateFilterPreset(filterPreset, t)}</span>
+                  <span>ðŸŽµ {selectedTrack.title}</span>
+                  <span>â€¢</span>
+                  <span>âœ¨ {translateFilterPreset(filterPreset, t)}</span>
                 </div>
                 <textarea
                   rows={3}
@@ -2808,7 +2362,7 @@ export const CreateScreen: React.FC<{
                 {editingPostId
                   ? t.createUpdatePost
                   : isTemporary
-                    ? `${t.createPublishStory} ⚡`
+                    ? `${t.createPublishStory} âš¡`
                     : t.createPublishNow}
               </button>
             </div>
@@ -2871,3 +2425,4 @@ export const CreateScreen: React.FC<{
     </div>
   );
 };
+

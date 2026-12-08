@@ -605,8 +605,6 @@ export interface AuthUiState {
   resetRequestedEmail: string | null;
 }
 
-import type { AiShortEditorDraft } from './aiStudio';
-
 export type AppRoute =
   | { name: 'Splash' }
   | { name: 'Auth' }
@@ -617,12 +615,10 @@ export type AppRoute =
       name: 'Create';
       initialSoundId?: string;
       editPostId?: string;
-      aiDraft?: AiShortEditorDraft;
       initialMode?: 'short' | 'duet' | 'carousel';
       duetSourcePostId?: string;
       initialChallengeTag?: string;
     }
-  | { name: 'AiStudio'; initialTab?: 'auto-edit' | 'designs' | 'captions' | 'assistant' | 'live-to-short'; prefillSessionId?: string; prefillPostId?: string }
   | { name: 'Inbox' }
   | { name: 'Profile' }
   | { name: 'LiveDiscovery' }

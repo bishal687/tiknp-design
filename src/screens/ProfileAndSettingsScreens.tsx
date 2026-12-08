@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Award,
@@ -31,7 +31,6 @@ import {
   Share2,
   ShieldBan,
   ShieldCheck,
-  Sparkles,
   Swords,
   Trash2,
   Trophy,
@@ -170,7 +169,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
       {/* Header Toolbar */}
       <TikNpPageHeader
         title={`@${preferences.myUsername}`}
-        subtitle={`${preferences.myDisplayName} · ${preferences.myLocation}`}
+        subtitle={`${preferences.myDisplayName} Â· ${preferences.myLocation}`}
         actions={
           <>
             {preferences.privateAccount && (
@@ -190,7 +189,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
             >
               <Wallet size={14} />
               <span className="font-mono-num">
-                {preferences.hideBalance ? '••••' : preferences.coinBalance.toLocaleString()}
+                {preferences.hideBalance ? 'â€¢â€¢â€¢â€¢' : preferences.coinBalance.toLocaleString()}
               </span>
             </TikNpButton>
             <TikNpIconButton
@@ -206,7 +205,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
         }
       />
 
-      {/* Identity Card — 3D Elevation System */}
+      {/* Identity Card â€” 3D Elevation System */}
       <div className="scene-3d">
         <div className="creator-card-3d-hero rounded-3xl overflow-hidden">
           <div
@@ -234,7 +233,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                 {preferences.myDisplayName}
               </h2>
               <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-                @{preferences.myUsername} · {preferences.myLocation}
+                @{preferences.myUsername} Â· {preferences.myLocation}
               </div>
             </div>
             <p className="text-sm text-[var(--text-secondary)] max-w-md">{preferences.myBio}</p>
@@ -329,14 +328,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
           >
             <Share2 size={13} className="text-[#25F4EE]" /> {t.profileShareProfile}
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'AiStudio', initialTab: 'auto-edit' })}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-full lg-crystal border border-[#25F4EE]/45 text-xs font-bold text-[#25F4EE] cursor-pointer"
-          >
-            <Sparkles size={13} /> {t.aiStudioTitle}
-          </button>
-          <button
+<button
             type="button"
             onClick={() => onNavigate({ name: 'Create' })}
             className="inline-flex items-center gap-1.5 min-h-[40px] px-5 py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3158] text-white text-xs font-bold cursor-pointer shadow-[0_8px_20px_rgba(242,56,104,0.35)]"
@@ -444,10 +436,10 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                       </div>
                       <div className="flex items-center justify-between text-xs font-mono-num text-[var(--text-secondary)]">
                         <span>
-                          {pk.hostScore.toLocaleString()} — {pk.opponentScore.toLocaleString()}
+                          {pk.hostScore.toLocaleString()} â€” {pk.opponentScore.toLocaleString()}
                         </span>
                         <span className="text-[#FFD166] font-bold">
-                          🪙 {pk.totalCoins.toLocaleString()}
+                          ðŸª™ {pk.totalCoins.toLocaleString()}
                         </span>
                       </div>
                       <div className="text-[11px] text-[var(--text-secondary)] flex items-center justify-between">
@@ -498,7 +490,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
               {
                 title: t.profileBadgeEarlyCreator,
                 earned: true,
-                detail: `${myPublishedPosts.length} shorts published · Nepal Creator`,
+                detail: `${myPublishedPosts.length} shorts published Â· Nepal Creator`,
                 icon: <Award size={18} className="text-[#FFD166]" />,
               },
               {
@@ -507,13 +499,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                 detail: `${state.pkBattleHistory.length} PK arena matches logged`,
                 icon: <Swords size={18} className="text-[#F23868]" />,
               },
-              {
-                title: t.profileBadgeAiStudio,
-                earned: myPublishedPosts.some((p) => Boolean(p.filterPreset || p.textOverlay)),
-                detail: 'Used AI filters, overlays, or bilingual captions',
-                icon: <Sparkles size={18} className="text-[#25F4EE]" />,
-              },
-              {
+{
                 title: t.profileBadgeSafeHost,
                 earned: !preferences.isGuest,
                 detail: 'Verified account safety & creator care active',
@@ -537,7 +523,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                         badge.earned ? 'text-[#22C55E]' : 'text-[var(--text-secondary)]'
                       }`}
                     >
-                      {badge.earned ? '✓ Earned' : 'In Progress'}
+                      {badge.earned ? 'âœ“ Earned' : 'In Progress'}
                     </span>
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] mt-0.5">{badge.detail}</p>
@@ -1062,7 +1048,7 @@ export const UserProfileScreen: React.FC<{
             </div>
             {creatorGiftStats.giftCount > 0 && (
               <span className="text-xs font-mono-num text-[#FFD166] font-bold">
-                {creatorGiftStats.totalCoins.toLocaleString()} 🪙 {t.gifts}
+                {creatorGiftStats.totalCoins.toLocaleString()} ðŸª™ {t.gifts}
               </span>
             )}
           </div>
@@ -1104,7 +1090,7 @@ export const UserProfileScreen: React.FC<{
                   }
                   className="w-full min-h-[40px] py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer btn-3d"
                 >
-                  <Send size={12} /> {t.send} · {pkg.totalCoins}🪙
+                  <Send size={12} /> {t.send} Â· {pkg.totalCoins}ðŸª™
                 </button>
               </div>
             ))}
@@ -1201,7 +1187,7 @@ export const CreatorStudioScreen: React.FC<{
     <div className="tiknp-page-container space-y-6">
       <TikNpPageHeader
         onBack={onBack}
-        title={`${t.analyticsTitle} · ${t.studioTitle}`}
+        title={`${t.analyticsTitle} Â· ${t.studioTitle}`}
         subtitle={`@${preferences.myUsername}`}
         actions={
           <>
@@ -1343,7 +1329,7 @@ export const CreatorStudioScreen: React.FC<{
                   {post.caption}
                 </div>
                 <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
-                  {formatCompactCount(post.viewsCount)} views · {formatCompactCount(post.likesCount)} likes · {post.commentsCount} comments
+                  {formatCompactCount(post.viewsCount)} views Â· {formatCompactCount(post.likesCount)} likes Â· {post.commentsCount} comments
                 </div>
               </div>
               <button
@@ -1434,23 +1420,7 @@ export const CreatorStudioScreen: React.FC<{
           </div>
           <ChevronRight size={15} className="shrink-0 text-[var(--text-secondary)]" />
         </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate({ name: 'AiStudio', initialTab: 'assistant' })}
-          className="p-4 rounded-2xl lg-crystal hover:border-[#F23868] flex items-center justify-between gap-2 text-left cursor-pointer"
-        >
-          <div className="min-w-0">
-            <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate flex items-center gap-1.5">
-              <Sparkles size={14} className="text-[#F23868]" /> {t.aiStudioTitle}
-            </div>
-            <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
-              {t.aiAssistantInsightsTitle}
-            </div>
-          </div>
-          <ChevronRight size={15} className="shrink-0 text-[var(--text-secondary)]" />
-        </button>
-      </div>
+</div>
 
       {/* D3 Creator Insights Dashboard */}
       <CreatorInsightsD3 totalViews={totalViews} />
@@ -1521,7 +1491,7 @@ export const SettingsScreen: React.FC<{
     triggerHaptic('button3d', preferences.hapticsEnabled);
     setLanguageCode(nextCode);
     const chosen = findLanguageByCode(nextCode);
-    showMessage(`${formatLanguageLabel(chosen)} · ${chosen.greeting}`);
+    showMessage(`${formatLanguageLabel(chosen)} Â· ${chosen.greeting}`);
   };
 
   const handleClearCachedMedia = async () => {
@@ -1551,7 +1521,7 @@ export const SettingsScreen: React.FC<{
       <TikNpPageHeader
         onBack={onBack}
         title={t.settingsTitle}
-        subtitle={isNepaliSelected ? 'नेपाली (Nepali)' : 'English'}
+        subtitle={isNepaliSelected ? 'à¤¨à¥‡à¤ªà¤¾à¤²à¥€ (Nepali)' : 'English'}
       />
 
       {/* Account Summary Strip */}
@@ -1613,7 +1583,7 @@ export const SettingsScreen: React.FC<{
         <div className="grid grid-cols-2 gap-2.5">
           {[
             { code: 'en' as const, label: 'English', sub: 'English' },
-            { code: 'ne' as const, label: 'नेपाली', sub: 'Nepali' },
+            { code: 'ne' as const, label: 'à¤¨à¥‡à¤ªà¤¾à¤²à¥€', sub: 'Nepali' },
           ].map((opt) => {
             const active =
               opt.code === 'en' ? languageCode === 'en' : languageCode !== 'en';
@@ -1668,7 +1638,7 @@ export const SettingsScreen: React.FC<{
           <span>{t.settingsClearMediaCacheDesc}</span>
           {mediaCacheCount !== null && (
             <>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true">Â·</span>
               <span className="font-mono-num text-[var(--text-primary)] font-semibold">
                 {formatT(t.settingsMediaCacheCount, { count: mediaCacheCount })}
               </span>
@@ -1677,7 +1647,7 @@ export const SettingsScreen: React.FC<{
         </div>
       </section>
 
-      {/* Power-Efficiency Mode, Haptics & Spatial Audio — flat divided list */}
+      {/* Power-Efficiency Mode, Haptics & Spatial Audio â€” flat divided list */}
       <section className="rounded-3xl lg-frosted overflow-hidden">
         <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-color)] flex items-center justify-between gap-2">
           <div className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
@@ -1689,7 +1659,7 @@ export const SettingsScreen: React.FC<{
             }`}
           >
             {isPowerSaving ? t.settingsPowerEcoBadge : t.settingsPowerFullBadge}
-            {batterySupported ? ` · ${batteryPct}%` : ''}
+            {batterySupported ? ` Â· ${batteryPct}%` : ''}
           </span>
         </div>
         {lowBatteryTriggered && (
@@ -1759,7 +1729,7 @@ export const SettingsScreen: React.FC<{
         </div>
       </section>
 
-      {/* Privacy & TikTok Settings Toggles — flat divided list */}
+      {/* Privacy & TikTok Settings Toggles â€” flat divided list */}
       <section className="rounded-3xl lg-frosted overflow-hidden">
         <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-color)] font-display font-bold text-sm text-[var(--text-primary)]">
           {t.settingsPrivacySection}
@@ -1921,3 +1891,4 @@ export const SettingsScreen: React.FC<{
     </div>
   );
 };
+

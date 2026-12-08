@@ -29,5 +29,5 @@ React + TypeScript + Tailwind CSS rewrite of **TikNP**, a Nepal-first short-form
 - **Service type**: Web Service
 - **Build command**: `npm install && npm run build`
 - **Start command**: `npm start`
-- **Environment**: set `GEMINI_API_KEY` (and any other values from `.env.example`) in Render dashboard. Render provides `PORT` automatically.
+- **Environment**: set any needed values from `.env.example` in Render dashboard. Render provides `PORT` automatically.
 - The Express server serves the built Vite app from `dist/` and exposes `/api/*` on the same origin.

@@ -226,15 +226,6 @@ export const AdminConsoleScreen: React.FC<{ onBack: () => void }> = ({ onBack })
                 detail={overview.mediaMtx.detail}
                 latencyMs={overview.mediaMtx.latencyMs}
               />
-              <HealthIndicator
-                reachable={overview.aiConfigured}
-                label="Server Gemini AI Gateway"
-                detail={
-                  overview.aiConfigured
-                    ? 'GEMINI_API_KEY configured on server'
-                    : 'GEMINI_API_KEY missing on server (AI routes return 503)'
-                }
-              />
               <div className="p-3 rounded-2xl lg-frosted text-xs space-y-1">
                 <div className="font-bold text-[#FFD166]">Financial Policy Guardrails</div>
                 <div className="text-[var(--text-secondary)]">

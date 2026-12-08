@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Award,
@@ -16,7 +16,6 @@ import {
   Send,
   Settings,
   ShieldCheck,
-  Sparkles,
   TrendingUp,
   UserPlus,
   Users,
@@ -438,7 +437,7 @@ export const SendCoinsBottomSheet: React.FC<{
     [selectedPackage]
   );
 
-  // Sticky Footer — Guarantees Send Gift / Send Package CTA is ALWAYS visible above the fold
+  // Sticky Footer â€” Guarantees Send Gift / Send Package CTA is ALWAYS visible above the fold
   const pinnedFooter = (
     <div className="space-y-2.5">
       {isPackageMode ? (
@@ -456,7 +455,7 @@ export const SendCoinsBottomSheet: React.FC<{
                 {selectedPackage.name}
               </div>
               <div className="text-[11px] font-mono-num text-[#FFD166] truncate">
-                {selectedPackage.totalCoins.toLocaleString()} {t.coins} · ≈ NPR{' '}
+                {selectedPackage.totalCoins.toLocaleString()} {t.coins} Â· â‰ˆ NPR{' '}
                 {selectedPackage.priceNprEst.toLocaleString()}
               </div>
             </div>
@@ -475,7 +474,7 @@ export const SendCoinsBottomSheet: React.FC<{
                   {selectedGift.name}
                 </div>
                 <div className="text-[11px] font-mono-num text-[#FFD166] truncate">
-                  {selectedGift.coinCost} {t.coins} •{' '}
+                  {selectedGift.coinCost} {t.coins} â€¢{' '}
                   <span className="text-[var(--text-secondary)]">
                     {translateCategory(selectedGift.category, t)}
                   </span>
@@ -548,12 +547,12 @@ export const SendCoinsBottomSheet: React.FC<{
                       : 'bg-[var(--bg-primary)] border border-[var(--border-color)] text-[var(--text-secondary)]'
                   }`}
                 >
-                  ×{q}
+                  Ã—{q}
                 </button>
               ))}
             </div>
             <span className="text-[11px] font-mono-num text-[var(--text-secondary)]">
-              ≈ NPR {Math.max(1, Math.round(totalCost * 0.9)).toLocaleString()}
+              â‰ˆ NPR {Math.max(1, Math.round(totalCost * 0.9)).toLocaleString()}
             </span>
           </div>
         </>
@@ -616,7 +615,7 @@ export const SendCoinsBottomSheet: React.FC<{
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              🔴 {recipientName}
+              ðŸ”´ {recipientName}
             </button>
             <button
               type="button"
@@ -627,7 +626,7 @@ export const SendCoinsBottomSheet: React.FC<{
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              ⚡ {pkOpponentName}
+              âš¡ {pkOpponentName}
             </button>
           </div>
         )}
@@ -752,10 +751,10 @@ export const SendCoinsBottomSheet: React.FC<{
                       </div>
                       <div className="text-right shrink-0">
                         <div className="font-mono-num text-sm font-extrabold text-[#FFD166]">
-                          {pkg.totalCoins.toLocaleString()} 🪙
+                          {pkg.totalCoins.toLocaleString()} ðŸª™
                         </div>
                         <div className="font-mono-num text-[10px] text-[var(--text-secondary)]">
-                          ≈ NPR {pkg.priceNprEst.toLocaleString()}
+                          â‰ˆ NPR {pkg.priceNprEst.toLocaleString()}
                         </div>
                       </div>
                     </div>
@@ -873,7 +872,7 @@ export const SendCoinsBottomSheet: React.FC<{
                         {gift.name}
                       </div>
                       <div className="mt-0.5 font-mono-num text-[11px] font-extrabold text-[#FFD166] inline-flex items-center gap-0.5">
-                        <span>🪙</span>
+                        <span>ðŸª™</span>
                         <span>{gift.coinCost.toLocaleString()}</span>
                       </div>
                     </button>
@@ -926,13 +925,13 @@ export const GiftCelebrationOverlay: React.FC<{
               : `${formatT(t.giftSentLine, {
                   sender: celebration.senderUsername,
                   gift: `${celebration.giftName}${
-                    celebration.quantity > 1 ? ` ×${celebration.quantity}` : ''
+                    celebration.quantity > 1 ? ` Ã—${celebration.quantity}` : ''
                   }`,
-                })} → ${celebration.recipientName}`}
+                })} â†’ ${celebration.recipientName}`}
           </span>
           {comboCount >= 2 && (
             <span className="font-mono-num text-xs font-extrabold text-[#FFD166]">
-              ×{comboCount}
+              Ã—{comboCount}
             </span>
           )}
         </div>
@@ -951,7 +950,7 @@ export const GiftCelebrationOverlay: React.FC<{
               }}
               className="flex-1 min-h-[44px] py-2.5 px-4 rounded-full bg-black/70 border border-[#FFD166]/70 text-[#FFD166] font-display font-extrabold text-xs hover:bg-black/85 shadow-[0_6px_22px_rgba(0,0,0,0.55)] cursor-pointer whitespace-nowrap"
             >
-              🔥 {formatT(t.giftComboAgain, { cost: matchedCatalogGift.coinCost.toLocaleString() })}
+              ðŸ”¥ {formatT(t.giftComboAgain, { cost: matchedCatalogGift.coinCost.toLocaleString() })}
             </button>
           )}
           <button
@@ -1023,28 +1022,7 @@ export const CreateMenuBottomSheet: React.FC<{
             </div>
           </div>
         </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onNavigate({ name: 'AiStudio', initialTab: 'auto-edit' });
-          }}
-          className="flex items-center gap-3.5 p-4 rounded-2xl lg-crystal hover:border-[#FFD166] text-left card-3d cursor-pointer"
-        >
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#25F4EE] to-[#B388FF] text-[#090612] flex items-center justify-center shrink-0 tilt-badge-3d">
-            <Sparkles size={22} />
-          </div>
-          <div>
-            <div className="font-display font-bold text-sm text-[var(--text-primary)]">
-              {t.aiStudioTitle}
-            </div>
-            <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-              {t.aiStudioTabAutoEdit} &amp; {t.aiStudioTabDesigns}
-            </div>
-          </div>
-        </button>
-      </div>
+</div>
     </SheetOverlay>
   );
 };
@@ -1058,7 +1036,6 @@ export const MoreMenuBottomSheet: React.FC<{
   const { t } = useTikNpI18n();
 
   const shortcuts: { label: string; route: AppRoute; icon: React.ReactNode }[] = [
-    { label: t.aiStudioTitle, route: { name: 'AiStudio', initialTab: 'auto-edit' }, icon: <Sparkles size={18} className="text-[#25F4EE]" /> },
     { label: t.quickCoinWallet, route: { name: 'Wallet' }, icon: <Wallet size={18} className="text-[#FFD166]" /> },
     { label: t.quickGiftCatalog, route: { name: 'GiftCatalog' }, icon: <Gift size={18} className="text-[#9B5DE5]" /> },
     { label: t.quickCreatorStudio, route: { name: 'Studio' }, icon: <Clapperboard size={18} className="text-[#25F4EE]" /> },
@@ -1071,14 +1048,14 @@ export const MoreMenuBottomSheet: React.FC<{
       open={open}
       onClose={onClose}
       title={t.quickMenuTitle}
-      subtitle={`@${preferences.myUsername} • ${preferences.isGuest ? t.guestPreview : t.signedIn}`}
+      subtitle={`@${preferences.myUsername} â€¢ ${preferences.isGuest ? t.guestPreview : t.signedIn}`}
     >
       <div className="p-5 space-y-5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FFD166]/15 border border-[#FFD166]/35 text-xs font-bold text-[#FFD166]">
             <Coins size={14} />
             <span className="font-mono-num">
-              {preferences.hideBalance ? '••••••' : `${preferences.coinBalance.toLocaleString()} ${t.coins}`}
+              {preferences.hideBalance ? 'â€¢â€¢â€¢â€¢â€¢â€¢' : `${preferences.coinBalance.toLocaleString()} ${t.coins}`}
             </span>
           </div>
         </div>
@@ -1342,3 +1319,4 @@ export const HelpGuidelinesDialog: React.FC<{
     </SheetOverlay>
   );
 };
+

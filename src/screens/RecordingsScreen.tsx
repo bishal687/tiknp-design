@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   BookmarkPlus,
   Clapperboard,
@@ -126,7 +126,7 @@ export const RecordingsScreen: React.FC<{
       const res = await platformApi.updateTrim(selected.id, start, end);
       setRecordings((prev) => prev.map((r) => (r.id === res.recording.id ? res.recording : r)));
       setSelected(res.recording);
-      showMessage(`Clip trim updated (${res.recording.clipStartSec}s – ${res.recording.clipEndSec}s)`);
+      showMessage(`Clip trim updated (${res.recording.clipStartSec}s â€“ ${res.recording.clipEndSec}s)`);
     } catch (err) {
       showMessage(err instanceof Error ? err.message : 'Trim update failed.');
     }
@@ -226,30 +226,13 @@ export const RecordingsScreen: React.FC<{
                     {selected.title}
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Captured via {selected.captureSource.replace('_', ' ')} · {formatBytes(selected.sizeBytes)} · Retention {selected.retentionDays}d
+                    Captured via {selected.captureSource.replace('_', ' ')} Â· {formatBytes(selected.sizeBytes)} Â· Retention {selected.retentionDays}d
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <TikNpButton
                     size="sm"
-                    variant="secondary"
-                    onClick={() =>
-                      onNavigate({
-                        name: 'Create',
-                        aiDraft: {
-                          title: selected.title,
-                          caption: `${selected.title} #NepalGaming #TikNP`,
-                          hashtags: ['#NepalGaming', '#TikNP'],
-                          genreKey: 'gaming',
-                          filterPreset: 'Kathmandu Neon',
-                          soundId: 'm5',
-                          speed: 1,
-                          trimStartSec: selected.clipStartSec,
-                          trimEndSec: selected.clipEndSec,
-                          overlayText: selected.gameCategory,
-                        },
-                      })
-                    }
+                    variant="secondary" onClick={() => onNavigate({ name: 'Create' })}
                   >
                     <Clapperboard size={13} /> Edit as Short
                   </TikNpButton>
@@ -339,7 +322,7 @@ export const RecordingsScreen: React.FC<{
                           }}
                           className="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-mono-num text-[#25F4EE] hover:bg-[#25F4EE]/20 cursor-pointer"
                         >
-                          @{hl.atSec}s · {hl.label}
+                          @{hl.atSec}s Â· {hl.label}
                         </button>
                       ))}
                     </div>
@@ -348,7 +331,7 @@ export const RecordingsScreen: React.FC<{
               </div>
 
               <div className="text-[11px] text-[var(--text-secondary)]">
-                Creator @{preferences.myUsername} · Local browser IndexedDB clips remain private on this device unless explicitly exported to Short Studio.
+                Creator @{preferences.myUsername} Â· Local browser IndexedDB clips remain private on this device unless explicitly exported to Short Studio.
               </div>
             </div>
           )}
@@ -367,3 +350,4 @@ export const RecordingsScreen: React.FC<{
     </div>
   );
 };
+
