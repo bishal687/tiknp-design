@@ -649,7 +649,7 @@ export const PREVIEW_MARKETPLACE_CAMPAIGNS: MarketplaceCampaign[] = [
     province: 'Koshi, Bagmati & Lumbini',
     budgetBandNpr: 'NPR 30,000 – 65,000',
     deadlineLabel: 'Closes in 6 days',
-    deliverables: ['1× Tutorial Short + AI Captions', '1× Scheduled LIVE Q&A'],
+    deliverables: ['1× Tutorial Short + Captions', '1× Scheduled LIVE Q&A'],
     requirements: ['Tech or Education creator', 'Clear voiceover'],
     minFollowers: 10000,
     isPreviewOnly: true,

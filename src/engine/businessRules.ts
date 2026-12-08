@@ -267,7 +267,7 @@ const MILESTONE_BANDS: Array<{
     min: 0,
     max: 999,
     accentHex: '#94A3B8',
-    perksSummary: 'Short Feed publishing, AI Studio tools & 1–99 coin gifts',
+    perksSummary: 'Short Feed publishing & 1–99 coin gifts',
   },
   {
     id: 'rising_creator',

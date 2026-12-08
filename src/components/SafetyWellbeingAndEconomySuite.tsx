@@ -966,7 +966,7 @@ export const OnboardingWizardScreen: React.FC<{
             </p>
             <div className="p-3.5 rounded-2xl lg-primary flex items-center gap-3 text-xs">
               <Award size={18} className="text-[#FFD166] shrink-0" />
-              <span>Ready to explore Nepal Shorts, 3D Gifts, LIVE PK Battles & TikNP AI Studio.</span>
+              <span>Ready to explore Nepal Shorts, 3D Gifts, and LIVE PK Battles.</span>
             </div>
           </div>
         )}
