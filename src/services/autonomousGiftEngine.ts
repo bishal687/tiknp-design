@@ -1020,21 +1020,12 @@ export function createSeedAutonomousGiftLogs(
 // ============================================================================
 
 export async function syncAutonomousRulesToServer(
-  rules: AutonomousGiftRule[]
+  _rules: AutonomousGiftRule[]
 ): Promise<boolean> {
-  try {
-    const res = await fetch('/api/autonomous-gifts/sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rules }),
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  return true;
 }
 
-export async function evaluateAutonomousGiftsOnServer(payload: {
+export async function evaluateAutonomousGiftsOnServer(_payload: {
   rules: AutonomousGiftRule[];
   evaluationDateIso: string;
   evaluationTimeHHmm: string;
@@ -1048,16 +1039,5 @@ export async function evaluateAutonomousGiftsOnServer(payload: {
   ok: boolean;
   evaluations?: AutonomousRuleEvaluation[];
 }> {
-  try {
-    const res = await fetch('/api/autonomous-gifts/evaluate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) return { ok: false };
-    const data = (await res.json()) as { evaluations?: AutonomousRuleEvaluation[] };
-    return { ok: true, evaluations: data.evaluations };
-  } catch {
-    return { ok: false };
-  }
+  return { ok: false };
 }

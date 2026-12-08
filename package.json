@@ -7,25 +7,20 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "vite",
     "build": "vite build",
-    "start": "NODE_ENV=production tsx server.ts",
-    "start:win": "set NODE_ENV=production&& tsx server.ts",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "lint": "tsc --noEmit"
   },
   "dependencies": {
     "@types/d3": "^7.4.3",
-    "@types/express": "^5.0.6",
     "@types/three": "^0.187.0",
     "d3": "^7.9.2",
-    "express": "^5.3.0",
     "framer-motion": "^14.14.0",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "three": "^0.187.0",
-    "tsx": "^4.23.15",
     "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {

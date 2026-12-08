@@ -112,6 +112,42 @@ export interface VerifiedRecordingDto {
   createdAt: string;
 }
 
+const STATIC_MODE = true;
+
+const STATIC_CONFIG: PlatformConfigResponse = {
+  version: '1.0.0-static',
+  aiConfigured: false,
+  flags: {
+    live_enabled: true,
+    gifts_enabled: true,
+    pk_enabled: true,
+    recordings_enabled: true,
+    admin_enabled: false,
+  },
+  featureList: [],
+  mediaServer: {
+    reachable: false,
+    provider: 'mediamtx',
+    apiUrl: '',
+    activePathsCount: 0,
+    activePathNames: [],
+    latencyMs: null,
+    checkedAt: new Date(0).toISOString(),
+    detail: 'Static build: no backend server connected.',
+  },
+  battleModes: [
+    { id: '1v1_standard', label: '1v1 Standard', defaultDurationSec: 300, scorePerCoin: 1, surgeLastSec: 20, surgeMultiplier: 2 },
+    { id: 'gaming_blitz', label: 'Gaming Blitz', defaultDurationSec: 180, scorePerCoin: 1, surgeLastSec: 20, surgeMultiplier: 2 },
+    { id: 'team_relay', label: 'Team Relay', defaultDurationSec: 300, scorePerCoin: 1, surgeLastSec: 20, surgeMultiplier: 2 },
+  ],
+  financialPolicy: {
+    coinPurchaseFeeRate: 0.1,
+    twentyPercentRuleStatus: 'not_applied_static',
+    unapprovedDeductionsActive: false,
+  },
+  giftManifestVersion: 'static-v1',
+};
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const resp = await fetch(url, {
     ...init,
@@ -127,15 +163,17 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
+function staticUnavailable(name: string): never {
+  throw new Error(`${name} is unavailable in the static deployment (no backend server).`);
+}
+
 export const platformApi = {
-  getConfig: () => fetchJson<PlatformConfigResponse>('/api/v1/platform/config'),
+  getConfig: async () => (STATIC_MODE ? STATIC_CONFIG : fetchJson<PlatformConfigResponse>('/api/v1/platform/config')),
 
-  listLiveRooms: (category?: string) => {
-    const qs = category ? `?category=${encodeURIComponent(category)}` : '';
-    return fetchJson<{ rooms: ServerLiveRoomDto[] }>(`/api/v1/live/rooms${qs}`);
-  },
+  listLiveRooms: async (_category?: string) =>
+    STATIC_MODE ? { rooms: [] as ServerLiveRoomDto[] } : fetchJson<{ rooms: ServerLiveRoomDto[] }>(`/api/v1/live/rooms${_category ? `?category=${encodeURIComponent(_category)}` : ''}`),
 
-  createLiveRoom: (payload: {
+  createLiveRoom: async (_payload: {
     hostId: string;
     hostUsername: string;
     hostDisplayName: string;
@@ -147,208 +185,39 @@ export const platformApi = {
     captureProvider: 'browser_camera' | 'browser_display' | 'obs_websocket' | 'external_rtmp';
     giftGoalTarget?: number;
     maxParticipants?: 1 | 2 | 4 | 6 | 9 | 16;
-  }) =>
-    fetchJson<{
-      ok: boolean;
-      room: ServerLiveRoomDto;
-      ingestCredentials: {
-        whipPublishUrl: string;
-        whepPlaybackUrl: string;
-        hlsPlaybackUrl: string;
-        rtmpIngestServerUrl: string;
-        streamKeyMasked: string;
-        rawStreamKeyToken: string;
-      };
-    }>('/api/v1/live/rooms', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }): Promise<{ ok: boolean; room: ServerLiveRoomDto; ingestCredentials: { whipPublishUrl: string; whepPlaybackUrl: string; hlsPlaybackUrl: string; rtmpIngestServerUrl: string; streamKeyMasked: string; rawStreamKeyToken: string } }> => staticUnavailable('Live room creation'),
 
-  transitionRoom: (
-    roomId: string,
-    payload: {
-      nextState: string;
-      actorUsername: string;
-      verifiedPublisherConnected?: boolean;
-      failureReason?: string;
-    }
-  ) =>
-    fetchJson<{ ok: boolean; room: ServerLiveRoomDto }>(
-      `/api/v1/live/rooms/${encodeURIComponent(roomId)}/transition`,
-      { method: 'POST', body: JSON.stringify(payload) }
-    ),
+  transitionRoom: async (_roomId: string, _payload: { nextState: string; actorUsername: string; verifiedPublisherConnected?: boolean; failureReason?: string }) =>
+    staticUnavailable('Live room transition'),
 
-  rotateStreamKey: (roomId: string, actorUsername: string) =>
-    fetchJson<{
-      ok: boolean;
-      ingestCredentials: {
-        whipPublishUrl: string;
-        rtmpIngestServerUrl: string;
-        streamKeyMasked: string;
-        rawStreamKeyToken: string;
-      };
-    }>(`/api/v1/live/rooms/${encodeURIComponent(roomId)}/rotate-key`, {
-      method: 'POST',
-      body: JSON.stringify({ actorUsername }),
-    }),
+  rotateStreamKey: async (_roomId: string, _actorUsername: string) => staticUnavailable('Stream key rotation'),
 
-  probeMediaMtx: (payload: { host?: string; apiPort?: number; useTls?: boolean }) =>
-    fetchJson<PlatformConfigResponse['mediaServer']>('/api/v1/live/mediamtx/probe', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  probeMediaMtx: async (_payload: { host?: string; apiPort?: number; useTls?: boolean }) =>
+    STATIC_MODE ? STATIC_CONFIG.mediaServer : fetchJson<PlatformConfigResponse['mediaServer']>('/api/v1/live/mediamtx/probe', { method: 'POST', body: JSON.stringify(_payload) }),
 
-  listBattles: () => fetchJson<{ battles: CrossRoomPkBattleDto[] }>('/api/v1/battles'),
+  listBattles: async () => (STATIC_MODE ? { battles: [] as CrossRoomPkBattleDto[] } : fetchJson<{ battles: CrossRoomPkBattleDto[] }>('/api/v1/battles')),
 
-  createCrossRoomChallenge: (payload: {
-    challengerRoomId: string;
-    defenderRoomId: string;
-    actorUsername: string;
-    mode?: '1v1_standard' | 'gaming_blitz' | 'team_relay';
-    durationSec?: number;
-  }) =>
-    fetchJson<{ ok: boolean; battle: CrossRoomPkBattleDto }>('/api/v1/battles', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  createCrossRoomChallenge: async (_payload: { challengerRoomId: string; defenderRoomId: string; actorUsername: string; mode?: '1v1_standard' | 'gaming_blitz' | 'team_relay'; durationSec?: number }) =>
+    staticUnavailable('Cross-room battle creation'),
 
-  scoreBattleGift: (
-    battleId: string,
-    payload: { eventId: string; roomId: string; senderUsername: string; coins: number }
-  ) =>
-    fetchJson<{
-      ok: boolean;
-      accepted: boolean;
-      duplicate: boolean;
-      pointsAwarded: number;
-      multiplier: number;
-      battle: CrossRoomPkBattleDto;
-    }>(`/api/v1/battles/${encodeURIComponent(battleId)}/score`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  scoreBattleGift: async (_battleId: string, _payload: { eventId: string; roomId: string; senderUsername: string; coins: number }) =>
+    staticUnavailable('Battle gift scoring'),
 
-  listRecordings: (creator?: string) => {
-    const qs = creator ? `?creator=${encodeURIComponent(creator)}` : '';
-    return fetchJson<{ recordings: VerifiedRecordingDto[] }>(`/api/v1/recordings${qs}`);
-  },
+  listRecordings: async (_creator?: string) =>
+    STATIC_MODE ? { recordings: [] as VerifiedRecordingDto[] } : fetchJson<{ recordings: VerifiedRecordingDto[] }>(`/api/v1/recordings${_creator ? `?creator=${encodeURIComponent(_creator)}` : ''}`),
 
-  registerRecording: (payload: {
-    creatorUsername: string;
-    roomId?: string | null;
-    title: string;
-    gameCategory: string;
-    captureSource: 'browser_display' | 'browser_camera' | 'obs_local';
-    mimeType: string;
-    durationSec: number;
-    sizeBytes: number;
-    localBlobKey: string;
-    highlights?: Array<{ id: string; atSec: number; label: string; createdAt: string }>;
-  }) =>
-    fetchJson<{ ok: boolean; recording: VerifiedRecordingDto }>('/api/v1/recordings', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  registerRecording: async (_payload: { creatorUsername: string; roomId?: string | null; title: string; gameCategory: string; captureSource: 'browser_display' | 'browser_camera' | 'obs_local'; mimeType: string; durationSec: number; sizeBytes: number; localBlobKey: string; highlights?: Array<{ id: string; atSec: number; label: string; createdAt: string }> }) =>
+    staticUnavailable('Recording registration'),
 
-  addHighlight: (id: string, atSec: number, label: string) =>
-    fetchJson<{ ok: boolean; recording: VerifiedRecordingDto }>(
-      `/api/v1/recordings/${encodeURIComponent(id)}/highlights`,
-      { method: 'POST', body: JSON.stringify({ atSec, label }) }
-    ),
+  addHighlight: async (_id: string, _atSec: number, _label: string) => staticUnavailable('Highlight save'),
+  updateTrim: async (_id: string, _clipStartSec: number, _clipEndSec: number) => staticUnavailable('Trim save'),
+  deleteRecording: async (_id: string) => staticUnavailable('Recording delete'),
 
-  updateTrim: (id: string, clipStartSec: number, clipEndSec: number) =>
-    fetchJson<{ ok: boolean; recording: VerifiedRecordingDto }>(
-      `/api/v1/recordings/${encodeURIComponent(id)}/trim`,
-      { method: 'PATCH', body: JSON.stringify({ clipStartSec, clipEndSec }) }
-    ),
-
-  deleteRecording: (id: string) =>
-    fetchJson<{ ok: boolean }>(`/api/v1/recordings/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    }),
-
-  // Admin API (always accepts memory-only bearer token, never persisted)
-  adminStatus: (token?: string) =>
-    fetchJson<{
-      configured: boolean;
-      source: string | null;
-      authenticated: boolean;
-      actor: string | null;
-    }>('/api/v1/admin/status', {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    }),
-
-  adminBootstrap: (passcode: string) =>
-    fetchJson<{ ok: boolean; token: string; expiresAt: string }>('/api/v1/admin/bootstrap', {
-      method: 'POST',
-      body: JSON.stringify({ passcode }),
-    }),
-
-  adminLogin: (passcode: string) =>
-    fetchJson<{ ok: boolean; token: string; expiresAt: string }>('/api/v1/admin/login', {
-      method: 'POST',
-      body: JSON.stringify({ passcode }),
-    }),
-
-  adminLogout: (token: string) =>
-    fetchJson<{ ok: boolean }>('/api/v1/admin/logout', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    }),
-
-  adminOverview: (token: string) =>
-    fetchJson<{
-      aiConfigured: boolean;
-      mediaMtx: PlatformConfigResponse['mediaServer'];
-      counts: {
-        liveRoomsActive: number;
-        totalRooms: number;
-        activeBattles: number;
-        enabledGifts: number;
-        totalGifts: number;
-        verifiedRecordings: number;
-      };
-      financialPolicy: PlatformConfigResponse['financialPolicy'];
-      ledger: {
-        count: number;
-        totalGrossCoins: number;
-        totalCreatorCreditedCoins: number;
-        totalPlatformFeeCoins: number;
-        invariantBalanced: boolean;
-      };
-      flags: PlatformConfigResponse['featureList'];
-      flagAudit: Array<{
-        id: string;
-        flagKey: string;
-        previousValue: boolean;
-        nextValue: boolean;
-        actor: string;
-        timestamp: string;
-      }>;
-      domainEvents: Array<{
-        id: string;
-        type: string;
-        aggregateId: string;
-        actor: string;
-        timestamp: string;
-      }>;
-    }>('/api/v1/admin/overview', {
-      headers: { Authorization: `Bearer ${token}` },
-    }),
-
-  adminUpdateFlag: (token: string, key: string, enabled: boolean) =>
-    fetchJson<{ ok: boolean }>(`/api/v1/admin/flags/${encodeURIComponent(key)}`, {
-      method: 'PATCH',
-      headers: { Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ enabled }),
-    }),
-
-  adminForceEndRoom: (token: string, roomId: string) =>
-    fetchJson<{ ok: boolean }>(
-      `/api/v1/admin/live/rooms/${encodeURIComponent(roomId)}/force-end`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      }
-    ),
+  adminStatus: async (_token?: string) => ({ configured: false, source: null as string | null, authenticated: false, actor: null as string | null }),
+  adminBootstrap: async (_passcode: string) => staticUnavailable('Admin bootstrap'),
+  adminLogin: async (_passcode: string) => staticUnavailable('Admin login'),
+  adminLogout: async (_token: string) => ({ ok: true }),
+  adminOverview: async (_token: string) => staticUnavailable('Admin overview'),
+  adminUpdateFlag: async (_token: string, _key: string, _enabled: boolean) => staticUnavailable('Flag update'),
+  adminForceEndRoom: async (_token: string, _roomId: string) => staticUnavailable('Force end room'),
 };
