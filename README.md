@@ -23,3 +23,11 @@ React + TypeScript + Tailwind CSS rewrite of **TikNP**, a Nepal-first short-form
 - **Authentication & Social OAuth**: Sign-in, sign-up, verification, password reset, and Google/Facebook buttons run against local browser session state (`TODO: Wire live NestJS JWT & Google/Facebook OAuth endpoints`).
 - **Payments (`CoinRechargeScreen`)**: Khalti & eSewa NPR checkout flows credit the local coin balance (`TODO: Connect server-side Khalti/eSewa verification & webhook callbacks`).
 - **Live Streaming Ingest (`GoLivePreviewScreen` / `BackendCenterScreen`)**: Uses local webcam/video preview and browser HTTP reachability probing (`TODO: Connect live MediaMTX WHIP/WHEP & Socket.IO servers`).
+
+## Deploy on Render
+
+- **Service type**: Web Service
+- **Build command**: `npm install && npm run build`
+- **Start command**: `npm start`
+- **Environment**: set `GEMINI_API_KEY` (and any other values from `.env.example`) in Render dashboard. Render provides `PORT` automatically.
+- The Express server serves the built Vite app from `dist/` and exposes `/api/*` on the same origin.
