@@ -1022,7 +1022,7 @@ export function createSeedAutonomousGiftLogs(
 export async function syncAutonomousRulesToServer(
   _rules: AutonomousGiftRule[]
 ): Promise<boolean> {
-  return true;
+  return false;
 }
 
 export async function evaluateAutonomousGiftsOnServer(_payload: {
