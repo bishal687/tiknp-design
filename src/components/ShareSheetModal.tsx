@@ -119,25 +119,25 @@ export const ShareSheetModal: React.FC<{
   const socialPlatforms = [
     {
       name: 'WhatsApp',
-      bg: 'from-[#22C55E] to-[#16A34A]',
+      bg: 'from-[#22C55E]/20 to-[#16A34A]/20 border-[#22C55E]/40 text-[#22C55E]',
       emoji: '💬',
       href: `https://wa.me/?text=${encodedText}`,
     },
     {
       name: 'Facebook',
-      bg: 'from-[#1877F2] to-[#0C5AC8]',
+      bg: 'from-[#1877F2]/20 to-[#0C5AC8]/20 border-[#1877F2]/40 text-[#1877F2]',
       emoji: '📘',
       href: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
     },
     {
       name: 'X / Twitter',
-      bg: 'from-[#1F2937] to-[#090612]',
+      bg: 'from-[#1F2937]/20 to-[#090612]/20 border-[#1F2937]/40 text-[#E5E7EB]',
       emoji: '𝕏',
       href: `https://twitter.com/intent/tweet?text=${encodedText}`,
     },
     {
       name: 'Telegram',
-      bg: 'from-[#38BDF8] to-[#0284C7]',
+      bg: 'from-[#38BDF8]/20 to-[#0284C7]/20 border-[#38BDF8]/40 text-[#38BDF8]',
       emoji: '✈️',
       href: `https://t.me/share/url?url=${encodedUrl}&text=${encodeURIComponent(target.title)}`,
     },
@@ -243,10 +243,10 @@ export const ShareSheetModal: React.FC<{
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => recordPlatformShare(platform.name)}
-                className="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[var(--accent)] transition-all card-3d cursor-pointer"
+                className="flex flex-col items-center gap-1.5 p-2.5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-color)] hover:border-[#25F4EE] transition-all card-3d cursor-pointer"
               >
                 <span
-                  className={`w-10 h-10 rounded-full bg-gradient-to-br ${platform.bg} text-white text-base flex items-center justify-center shadow-lg`}
+                  className={`w-10 h-10 rounded-full bg-gradient-to-br ${platform.bg} text-base flex items-center justify-center shadow-lg`}
                 >
                   {platform.emoji}
                 </span>

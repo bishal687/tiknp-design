@@ -564,7 +564,7 @@ export const FeedScreen: React.FC<{
                   )}
 
                   {/* Right Vertical Action Rail (responsive proportions, cleanly anchored above bottom bar) */}
-                  <div className="absolute right-2 sm:right-3 top-[56px] bottom-3.5 z-[var(--z-controls)] flex flex-col items-center justify-end gap-2 sm:gap-2.5 md:gap-3 text-white max-h-[calc(100%-70px)] overflow-y-auto no-scrollbar py-1">
+                  <div className="absolute right-2 sm:right-3 top-[56px] bottom-3.5 z-[var(--z-controls)] flex flex-col items-center justify-end gap-2 sm:gap-2.5 md:gap-3 text-white max-h-[calc(100%-70px)] overflow-y-auto no-scrollbar py-1 pr-1">
                     <div className="relative flex flex-col items-center shrink-0">
                       <CreatorAvatar
                         displayName={post.creatorDisplayName}
@@ -579,7 +579,7 @@ export const FeedScreen: React.FC<{
                           aria-label={formatT(t.feedAriaFollowCreator, {
                             name: post.creatorDisplayName,
                           })}
-                          className="-mt-2.5 w-5 h-5 rounded-full bg-[#F23868] text-white flex items-center justify-center border border-white shadow cursor-pointer"
+                          className="-mt-2.5 w-5 h-5 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#F23868] text-white flex items-center justify-center border border-white/60 shadow-[0_2px_8px_rgba(37,244,238,0.4)] cursor-pointer hover:scale-110 transition-transform"
                         >
                           <Plus size={12} strokeWidth={3} />
                         </button>
@@ -595,14 +595,14 @@ export const FeedScreen: React.FC<{
                       aria-label={t.feedLike}
                       className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center">
+                      <span className={`w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center ${post.isLiked ? 'bg-gradient-to-br from-[#F23868]/30 to-[#FF7B54]/30 border border-[#F23868]/50' : ''}`}>
                         <Heart
                           size={19}
                           className={post.isLiked ? 'text-[#F23868]' : 'text-white'}
                           fill={post.isLiked ? '#F23868' : 'none'}
                         />
                       </span>
-                      <span className="text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow">
+                      <span className={`text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow ${post.isLiked ? 'text-[#F23868]' : ''}`}>
                         {formatCompactCount(post.likesCount)}
                       </span>
                     </button>
@@ -613,10 +613,10 @@ export const FeedScreen: React.FC<{
                       aria-label={t.feedComment}
                       className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center">
-                        <MessageCircle size={18} />
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center border border-[#25F4EE]/30">
+                        <MessageCircle size={18} className="text-[#25F4EE]" />
                       </span>
-                      <span className="text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow">
+                      <span className="text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow text-[#25F4EE]">
                         {formatCompactCount(post.commentsCount)}
                       </span>
                     </button>
@@ -627,14 +627,14 @@ export const FeedScreen: React.FC<{
                       aria-label={post.isSaved ? t.feedSaved : t.feedSave}
                       className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center">
+                      <span className={`w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center ${post.isSaved ? 'bg-gradient-to-br from-[#B388FF]/30 to-[#9B5DE5]/30 border border-[#B388FF]/50' : ''}`}>
                         <Bookmark
                           size={18}
-                          className={post.isSaved ? 'text-[#FFD166]' : 'text-white'}
-                          fill={post.isSaved ? '#FFD166' : 'none'}
+                          className={post.isSaved ? 'text-[#B388FF]' : 'text-white'}
+                          fill={post.isSaved ? '#B388FF' : 'none'}
                         />
                       </span>
-                      <span className="text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow">
+                      <span className={`text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow ${post.isSaved ? 'text-[#B388FF]' : ''}`}>
                         {formatCompactCount(post.savesCount)}
                       </span>
                     </button>
@@ -645,10 +645,10 @@ export const FeedScreen: React.FC<{
                       aria-label={t.feedSendGift}
                       className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill border border-[#FFD166]/45 flex items-center justify-center text-[#FFD166]">
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill border border-[#FFD166]/60 flex items-center justify-center bg-gradient-to-br from-[#FFD166]/20 to-[#FF7B54]/20 text-[#FFD166] shadow-[0_0_12px_rgba(255,209,102,0.3)]">
                         <Gift size={18} />
                       </span>
-                      <span className="text-[10px] sm:text-[11px] font-bold feed-text-shadow">{t.feedSendGift}</span>
+                      <span className="text-[10px] sm:text-[11px] font-bold feed-text-shadow text-[#FFD166]">{t.feedSendGift}</span>
                     </button>
 
                     <button
@@ -657,10 +657,10 @@ export const FeedScreen: React.FC<{
                       aria-label={t.feedShare}
                       className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center">
-                        <Share2 size={17} />
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center border border-[#38BDF8]/30">
+                        <Share2 size={17} className="text-[#38BDF8]" />
                       </span>
-                      <span className="text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow">
+                      <span className="text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow text-[#38BDF8]">
                         {formatCompactCount(post.sharesCount)}
                       </span>
                     </button>
@@ -680,7 +680,7 @@ export const FeedScreen: React.FC<{
                         onNavigate({ name: 'SoundDetail', soundId: resolveSoundId(post.soundTitle) })
                       }
                       aria-label={t.feedUseSound}
-                      className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-gradient-to-br from-[#1f1735] to-[#090612] border border-white/25 flex items-center justify-center animate-spin cursor-pointer shrink-0"
+                      className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-gradient-to-br from-[#1f1735] to-[#090612] border border-[#25F4EE]/40 flex items-center justify-center animate-spin cursor-pointer shrink-0 shadow-[0_0_12px_rgba(37,244,238,0.3)]"
                       style={{ animationDuration: '6s' }}
                     >
                       <Disc3 size={17} className="text-[#25F4EE]" />

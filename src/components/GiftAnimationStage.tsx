@@ -45,10 +45,10 @@ const STAGE_PROFILES: Record<string, StageVisualProfile> = {
     particleEmojis: ['🪽', '💖', '👑', '✨'],
   },
   g_chiya: {
-    gradient: 'from-[#3B1E0E] via-[#1E110B] to-[#0D0807]',
-    borderGlow: 'rgba(245, 158, 11, 0.65)',
-    accentHex: '#F59E0B',
-    particleEmojis: ['♨️', '✨', '🫖', '🌿'],
+    gradient: 'from-[#5A2A10] via-[#2A140C] to-[#0E0806]',
+    borderGlow: 'rgba(255, 176, 72, 0.85)',
+    accentHex: '#FFB148',
+    particleEmojis: ['?', '?', '??', '??', '??'],
   },
   g_momo: {
     gradient: 'from-[#3E1A0E] via-[#22100B] to-[#0F0807]',
@@ -624,18 +624,6 @@ export const GiftAnimationStage: React.FC<{
             </span>
           )}
         </div>
-        {celebration.rarity && (
-          <span
-            className="ml-auto px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border whitespace-nowrap"
-            style={{
-              backgroundColor: 'rgba(12, 8, 22, 0.76)',
-              borderColor: `${activeAccentHex}80`,
-              color: activeAccentHex,
-            }}
-          >
-            ✨ {celebration.rarity}
-          </span>
-        )}
       </div>
     </div>
   );

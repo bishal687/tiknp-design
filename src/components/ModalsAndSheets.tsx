@@ -1011,28 +1011,13 @@ export const GiftCelebrationOverlay: React.FC<{
   return createPortal(
     <div
       onClick={onDismiss}
-      className="fixed inset-0 z-[var(--z-modal-top)] flex items-center justify-center bg-black/45 backdrop-blur-[3px] p-3 sm:p-6 cursor-pointer"
+      className="fixed inset-0 z-[var(--z-modal-top)] flex items-center justify-center bg-transparent p-3 sm:p-6 cursor-pointer"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="relative w-full max-w-xs sm:max-w-md lg:max-w-lg max-h-[94dvh] overflow-y-auto no-scrollbar p-2.5 sm:p-4 text-center text-white gift-pop-3d space-y-2.5 rounded-3xl"
       >
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label={t.close}
-          className="absolute top-3 right-3 z-[var(--z-stage)] w-9 h-9 rounded-full bg-black/55 border border-white/20 text-white hover:bg-black/80 flex items-center justify-center cursor-pointer"
-        >
-          <X size={16} />
-        </button>
-
-        {/* Ambient Radial Spotlight Aura behind 3D Gift Choreography Stage */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-72 h-72 rounded-full blur-3xl opacity-55 bg-gradient-to-tr from-[#F23868]/45 via-[#FFD166]/35 to-[#25F4EE]/45"
-        />
-
-        {/* Transparent Bespoke Three.js 3D Gift Choreography Stage */}
+        {/* Fully Transparent 3D Gift Choreography Stage */}
         <GiftAnimationStage celebration={celebration} />
 
         {/* Sleek Liquid-Glass Floating Gift Banner */}

@@ -247,7 +247,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                     href={ensureSafeHttpUrl(preferences.myFacebookUrl)!}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1877F2]/15 border border-[#1877F2]/35 text-[11px] font-bold text-[#60A5FA] hover:opacity-85"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-[#1877F2]/20 to-[#0C5AC8]/20 border border-[#1877F2]/40 text-[11px] font-bold text-[#60A5FA] hover:opacity-85 hover:shadow-[0_2px_8px_rgba(24,119,242,0.3)] transition-shadow"
                   >
                     <Globe size={11} /> {t.socialFacebook} <ExternalLink size={10} />
                   </a>
@@ -257,7 +257,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                     href={ensureSafeHttpUrl(preferences.myYoutubeUrl)!}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/35 text-[11px] font-bold text-[#F87171] hover:opacity-85"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-[#EF4444]/20 to-[#DC2626]/20 border border-[#EF4444]/40 text-[11px] font-bold text-[#F87171] hover:opacity-85 hover:shadow-[0_2px_8px_rgba(239,68,68,0.3)] transition-shadow"
                   >
                     <Youtube size={12} /> {t.socialYouTube} <ExternalLink size={10} />
                   </a>
@@ -267,7 +267,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                     href={ensureSafeHttpUrl(preferences.myWebsiteUrl)!}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/35 text-[11px] font-bold text-[#25F4EE] hover:opacity-85"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-[#25F4EE]/20 to-[#0EA5E9]/20 border border-[#25F4EE]/40 text-[11px] font-bold text-[#25F4EE] hover:opacity-85 hover:shadow-[0_2px_8px_rgba(37,244,238,0.3)] transition-shadow"
                   >
                     <Globe size={11} /> {t.socialWebsite} <ExternalLink size={10} />
                   </a>
@@ -914,7 +914,7 @@ export const UserProfileScreen: React.FC<{
                   href={ensureSafeHttpUrl(creator.facebookUrl)!}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1877F2]/15 border border-[#1877F2]/35 text-[11px] font-bold text-[#60A5FA]"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-[#1877F2]/20 to-[#0C5AC8]/20 border border-[#1877F2]/40 text-[11px] font-bold text-[#60A5FA] hover:opacity-85 hover:shadow-[0_2px_8px_rgba(24,119,242,0.3)] transition-shadow"
                 >
                   <Globe size={11} /> {t.socialFacebook} <ExternalLink size={10} />
                 </a>
@@ -924,7 +924,7 @@ export const UserProfileScreen: React.FC<{
                   href={ensureSafeHttpUrl(creator.youtubeUrl)!}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EF4444]/15 border border-[#EF4444]/35 text-[11px] font-bold text-[#F87171]"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-[#EF4444]/20 to-[#DC2626]/20 border border-[#EF4444]/40 text-[11px] font-bold text-[#F87171] hover:opacity-85 hover:shadow-[0_2px_8px_rgba(239,68,68,0.3)] transition-shadow"
                 >
                   <Youtube size={12} /> {t.socialYouTube} <ExternalLink size={10} />
                 </a>
@@ -934,7 +934,7 @@ export const UserProfileScreen: React.FC<{
                   href={ensureSafeHttpUrl(creator.websiteUrl)!}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/35 text-[11px] font-bold text-[#25F4EE]"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gradient-to-r from-[#25F4EE]/20 to-[#0EA5E9]/20 border border-[#25F4EE]/40 text-[11px] font-bold text-[#25F4EE] hover:opacity-85 hover:shadow-[0_2px_8px_rgba(37,244,238,0.3)] transition-shadow"
                 >
                   <Globe size={11} /> {t.socialWebsite} <ExternalLink size={10} />
                 </a>

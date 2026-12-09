@@ -313,31 +313,31 @@ const AppShell: React.FC = () => {
   };
 
   const primaryNav: { name: AppRoute['name']; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { name: 'Home', label: tCopy.home, icon: <Home size={18} /> },
-    { name: 'Discover', label: tCopy.discover, icon: <Compass size={18} /> },
+    { name: 'Home', label: tCopy.home, icon: <Home size={18} className="text-[#25F4EE]" /> },
+    { name: 'Discover', label: tCopy.discover, icon: <Compass size={18} className="text-[#F23868]" /> },
     { name: 'Create', label: tCopy.create, icon: <Plus size={18} /> },
-    { name: 'Inbox', label: tCopy.inbox, icon: <MessageSquare size={18} />, badge: unreadTotalCount },
-    { name: 'Profile', label: tCopy.profile, icon: <User size={18} /> },
+    { name: 'Inbox', label: tCopy.inbox, icon: <MessageSquare size={18} className="text-[#B388FF]" />, badge: unreadTotalCount },
+    { name: 'Profile', label: tCopy.profile, icon: <User size={18} className="text-[#FFD166]" /> },
   ];
 
   const secondaryNav: { route: AppRoute; label: string; icon: React.ReactNode; badge?: number }[] = [
-    { route: { name: 'LiveDiscovery' }, label: tCopy.live, icon: <Radio size={17} className="text-[#FF3158]" /> },
+    { route: { name: 'LiveDiscovery' }, label: tCopy.live, icon: <Radio size={17} className="text-[#F23868]" /> },
     { route: { name: 'GamingDiscovery' }, label: tCopy.navGaming, icon: <Gamepad2 size={17} className="text-[#25F4EE]" /> },
     { route: { name: 'GoLivePreview', initialMode: 'gaming' }, label: 'LIVE Studio', icon: <Clapperboard size={17} className="text-[#B388FF]" /> },
     { route: { name: 'Recordings' }, label: tCopy.navRecordings, icon: <Film size={17} className="text-[#38BDF8]" /> },
-    { route: { name: 'Studio' }, label: tCopy.studioTitle, icon: <Clapperboard size={17} className="text-[#B388FF]" /> },
+    { route: { name: 'Studio' }, label: tCopy.studioTitle, icon: <Clapperboard size={17} className="text-[#9B5DE5]" /> },
     { route: { name: 'Wallet' }, label: tCopy.wallet, icon: <Wallet size={17} className="text-[#FFD166]" /> },
-    { route: { name: 'Settings' }, label: tCopy.settings, icon: <Settings size={17} /> },
+    { route: { name: 'Settings' }, label: tCopy.settings, icon: <Settings size={17} className="text-[#A89EC4]" /> },
   ];
 
   return (
     <div className="h-dvh w-full overflow-hidden flex bg-[var(--bg-primary)] text-[var(--text-primary)] lg-ambient-canvas">
       {/* Desktop Floating Liquid Glass Sidebar */}
       {showDesktopRail && (
-        <aside className="relative hidden md:flex flex-col md:w-56 lg:w-64 shrink-0 m-2.5 mr-0 rounded-3xl lg-primary p-3.5 lg:p-4 justify-between overflow-hidden">
+        <aside className="relative hidden md:flex flex-col md:w-56 lg:w-64 shrink-0 m-2.5 mr-0 rounded-3xl lg-primary p-3.5 lg:p-4 justify-between overflow-hidden bg-gradient-to-br from-[#140f24] via-[#1f1735] to-[#090612] border border-[#2d2248]/60">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute right-0 inset-y-4 w-[2.5px] rounded-full tiknp-nav-gradient-line-vertical opacity-85"
+            className="pointer-events-none absolute right-0 inset-y-4 w-[2.5px] rounded-full bg-gradient-to-b from-[#25F4EE] via-[#F23868] to-[#B388FF] opacity-85"
           />
           <div className="space-y-5 overflow-y-auto no-scrollbar">
             <button
@@ -371,8 +371,8 @@ const AppShell: React.FC = () => {
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
                       active
-                        ? 'bg-[var(--accent)]/15 text-[var(--accent)] shadow-[0_6px_18px_rgba(242,56,104,0.18)] btn-3d'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]'
+                        ? 'bg-gradient-to-r from-[#25F4EE]/20 to-[#F23868]/20 text-[#25F4EE] shadow-[0_6px_18px_rgba(37,244,238,0.25)] btn-3d border border-[#25F4EE]/30'
+                        : 'text-[var(--text-secondary)] hover:bg-gradient-to-r hover:from-[#25F4EE]/10 hover:to-[#F23868]/10 hover:text-[var(--text-primary)] hover:border hover:border-white/10'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -380,7 +380,7 @@ const AppShell: React.FC = () => {
                       <span>{item.label}</span>
                     </span>
                     {item.badge !== undefined && item.badge > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-[#F23868] text-white font-mono-num text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#F23868] text-white font-mono-num text-[10px] font-bold shadow-[0_2px_8px_rgba(37,244,238,0.4)]">
                         {item.badge}
                       </span>
                     )}
@@ -401,8 +401,8 @@ const AppShell: React.FC = () => {
                     onClick={() => navigate(item.route)}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[var(--bg-tertiary)] text-[var(--text-primary)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--bg-tertiary)] hover:text-[var(--text-primary)]'
+                        ? 'bg-gradient-to-r from-[#F23868]/15 to-[#B388FF]/15 text-[#F23868] border border-[#F23868]/30'
+                        : 'text-[var(--text-secondary)] hover:bg-gradient-to-r hover:from-[#F23868]/10 hover:to-[#B388FF]/10 hover:text-[var(--text-primary)] hover:border hover:border-white/10'
                     }`}
                   >
                     <span className="flex items-center gap-3">
@@ -410,7 +410,7 @@ const AppShell: React.FC = () => {
                       <span>{item.label}</span>
                     </span>
                     {item.badge !== undefined && item.badge > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-[#F23868] text-white font-mono-num text-[10px] font-bold">
+                      <span className="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-mono-num text-[10px] font-bold shadow-[0_2px_8px_rgba(242,56,104,0.4)]">
                         {item.badge}
                       </span>
                     )}
@@ -463,10 +463,10 @@ const AppShell: React.FC = () => {
 
       {/* Mobile Full-Width Liquid Glass Bottom Dock with Gradient Hairline Border */}
       {showMobileBottomNav && (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-nav)] min-h-[62px] pb-[env(safe-area-inset-bottom)] rounded-none lg-dock-mobile px-1.5 pt-1.5 pb-1 flex items-center justify-around">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-nav)] min-h-[62px] pb-[env(safe-area-inset-bottom)] rounded-none lg-dock-mobile px-1.5 pt-1.5 pb-1 flex items-center justify-around bg-gradient-to-t from-[#090612] via-[#140f24] to-[#1f1735]/95 border-t border-[#2d2248]/60 backdrop-blur-xl">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-0 inset-x-0 h-[2px] tiknp-nav-gradient-line"
+            className="pointer-events-none absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#B388FF]"
           />
           {primaryNav.map((item) => {
             const active = currentRoute.name === item.name;
@@ -482,8 +482,8 @@ const AppShell: React.FC = () => {
                   aria-label={tCopy.navCreateAria}
                   className="flex-1 max-w-[72px] min-h-[46px] flex items-center justify-center cursor-pointer"
                 >
-                  <span className="w-12 h-9 rounded-2xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#B388FF] p-[2px] shadow-[0_6px_22px_rgba(242,56,104,0.48)] btn-3d block">
-                    <span className="w-full h-full rounded-[14px] bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-primary)]">
+                  <span className="w-12 h-9 rounded-2xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#B388FF] p-[2px] shadow-[0_6px_22px_rgba(37,244,238,0.4),0_0_20px_rgba(242,56,104,0.3)] btn-3d block">
+                    <span className="w-full h-full rounded-[14px] bg-[var(--bg-primary)] flex items-center justify-center text-[#F23868]">
                       <Plus size={18} strokeWidth={3} />
                     </span>
                   </span>
@@ -497,8 +497,8 @@ const AppShell: React.FC = () => {
                 onClick={() => navigate({ name: item.name } as AppRoute)}
                 className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 py-1 rounded-2xl transition-colors cursor-pointer ${
                   active
-                    ? 'text-[var(--accent)] bg-[var(--accent)]/12'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    ? 'text-[#25F4EE] bg-gradient-to-br from-[#25F4EE]/15 to-[#F23868]/15 border border-[#25F4EE]/30'
+                    : 'text-[var(--text-secondary)] hover:text-[#25F4EE] hover:bg-gradient-to-br hover:from-[#25F4EE]/10 hover:to-[#F23868]/10'
                 }`}
               >
                 {item.icon}
@@ -506,10 +506,10 @@ const AppShell: React.FC = () => {
                   {item.label}
                 </span>
                 {active && (
-                  <span className="w-1.5 h-1 rounded-full bg-[var(--accent)] mt-0.5" aria-hidden="true" />
+                  <span className="w-1.5 h-1 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#F23868] mt-0.5 shadow-[0_0_8px_#25F4EE]" aria-hidden="true" />
                 )}
                 {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute top-0.5 right-2 px-1.5 py-[1px] rounded-full bg-[#F23868] text-white font-mono-num text-[9px] font-bold">
+                  <span className="absolute top-0.5 right-2 px-1.5 py-[1px] rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white font-mono-num text-[9px] font-bold shadow-[0_2px_8px_rgba(242,56,104,0.5)]">
                     {item.badge}
                   </span>
                 )}
@@ -525,7 +525,7 @@ const AppShell: React.FC = () => {
           role="status"
           aria-live="polite"
           onClick={clearToast}
-          className="fixed top-4 left-1/2 -translate-x-1/2 z-[var(--z-toast)] max-w-[calc(100vw-24px)] inline-flex items-center gap-2 px-4 py-2.5 rounded-full lg-frosted gift-pop-3d border border-[var(--accent)]/50 text-xs font-bold text-[var(--text-primary)] shadow-2xl cursor-pointer whitespace-nowrap"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[var(--z-toast)] max-w-[calc(100vw-24px)] inline-flex items-center gap-2 px-4 py-2.5 rounded-full lg-frosted gift-pop-3d border border-[#25F4EE]/50 text-xs font-bold text-[var(--text-primary)] shadow-[0_8px_24px_rgba(37,244,238,0.25)] cursor-pointer whitespace-nowrap bg-gradient-to-r from-[#25F4EE]/10 to-[#F23868]/10"
         >
           <CheckCircle2 size={15} className="text-[#25F4EE] shrink-0" />
           <span className="truncate">{toast.text}</span>

@@ -84,210 +84,291 @@ function easeOutBack(t: number): number {
 }
 
 // ============================================================================
-// 1. HIMALAYAN CHIYA (g_chiya) — Porcelain teacup, saucer, masala froth, cinnamon & 3D steam
+// 1. HIMALAYAN CHIYA (g_chiya) ? Upgraded 1-coin gift: premium ceramic cup, saucer,
+//    masala swirl, cinnamon, cardamom, spoon, cozy steam plume & golden aura.
 // ============================================================================
 function buildChiyaScene(tr: ResourceTracker): Gift3DInstance {
   const root = new THREE.Group();
-  addContactShadow(tr, root, -0.92, 1.5);
+  addContactShadow(tr, root, -0.92, 1.75);
 
   const cupGroup = new THREE.Group();
-  cupGroup.position.set(0, -0.82, 0);
+  cupGroup.position.set(0, -0.84, 0);
   root.add(cupGroup);
 
   const porcelainMat = tr.mat(
     new THREE.MeshPhysicalMaterial({
-      color: 0xfaf3e8,
-      roughness: 0.16,
-      metalness: 0.04,
-      clearcoat: 0.9,
-      clearcoatRoughness: 0.08,
+      color: 0xfff8ee,
+      roughness: 0.14,
+      metalness: 0.05,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06,
+      sheen: 0.25,
+      sheenColor: new THREE.Color(0xffe7c2),
     })
+  );
+  const innerPorcelainMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xfff3df, roughness: 0.28, metalness: 0.03, side: THREE.DoubleSide })
   );
   const goldTrimMat = tr.mat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffd166,
-      roughness: 0.22,
-      metalness: 0.92,
-    })
+    new THREE.MeshPhysicalMaterial({ color: 0xffcc5c, roughness: 0.18, metalness: 1.0, clearcoat: 0.5, emissive: 0x7a4a00, emissiveIntensity: 0.12 })
+  );
+  const deepClayMat = tr.mat(
+    new THREE.MeshStandardMaterial({ color: 0xc85a2a, roughness: 0.42, metalness: 0.1, emissive: 0x4a1608, emissiveIntensity: 0.12 })
   );
 
-  // Saucer (Lathe)
+  // Saucer (wider, premium profile)
   const saucerPts = [
     new THREE.Vector2(0, 0),
-    new THREE.Vector2(0.75, 0.02),
-    new THREE.Vector2(1.22, 0.16),
-    new THREE.Vector2(1.25, 0.2),
-    new THREE.Vector2(1.16, 0.21),
-    new THREE.Vector2(0.7, 0.09),
-    new THREE.Vector2(0, 0.08),
+    new THREE.Vector2(0.82, 0.015),
+    new THREE.Vector2(1.28, 0.14),
+    new THREE.Vector2(1.36, 0.22),
+    new THREE.Vector2(1.26, 0.24),
+    new THREE.Vector2(0.78, 0.1),
+    new THREE.Vector2(0, 0.085),
   ];
-  const saucer = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(saucerPts, 40)), porcelainMat);
+  const saucer = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(saucerPts, 48)), porcelainMat);
   saucer.castShadow = true;
   saucer.receiveShadow = true;
   cupGroup.add(saucer);
 
-  const saucerRim = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(1.2, 0.022, 12, 48)), goldTrimMat);
+  const saucerInner = new THREE.Mesh(tr.geo(new THREE.CircleGeometry(0.82, 48)), innerPorcelainMat);
+  saucerInner.rotation.x = -Math.PI / 2;
+  saucerInner.position.y = 0.088;
+  cupGroup.add(saucerInner);
+
+  const saucerRim = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(1.31, 0.024, 14, 64)), goldTrimMat);
   saucerRim.rotation.x = Math.PI / 2;
-  saucerRim.position.y = 0.2;
+  saucerRim.position.y = 0.23;
   cupGroup.add(saucerRim);
+  const saucerRimInner = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.86, 0.018, 12, 56)), goldTrimMat);
+  saucerRimInner.rotation.x = Math.PI / 2;
+  saucerRimInner.position.y = 0.095;
+  cupGroup.add(saucerRimInner);
 
-  // Cup body (Lathe hollow)
-  const cupPts = [
-    new THREE.Vector2(0, 0.09),
-    new THREE.Vector2(0.46, 0.09),
-    new THREE.Vector2(0.68, 0.45),
-    new THREE.Vector2(0.78, 1.12),
-    new THREE.Vector2(0.72, 1.14),
-    new THREE.Vector2(0.6, 0.5),
-    new THREE.Vector2(0.4, 0.18),
-    new THREE.Vector2(0, 0.18),
-  ];
-  const cupBody = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(cupPts, 40)), porcelainMat);
-  cupBody.castShadow = true;
-  cupGroup.add(cupBody);
-
-  // Gold lip rim
-  const cupRim = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.75, 0.024, 12, 48)), goldTrimMat);
-  cupRim.rotation.x = Math.PI / 2;
-  cupRim.position.y = 1.13;
-  cupGroup.add(cupRim);
-
-  // Terracotta ornamental band
-  const bandMat = tr.mat(
-    new THREE.MeshStandardMaterial({ color: 0xd96b27, roughness: 0.45, metalness: 0.12 })
-  );
-  const cupBand = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.74, 0.69, 0.16, 36, 1, true)), bandMat);
-  cupBand.position.y = 0.85;
-  cupGroup.add(cupBand);
-
-  // Curved handle
-  const handleCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.72, 0.96, 0),
-    new THREE.Vector3(1.12, 0.92, 0),
-    new THREE.Vector3(1.1, 0.52, 0),
-    new THREE.Vector3(0.64, 0.36, 0),
-  ]);
-  const handle = new THREE.Mesh(tr.geo(new THREE.TubeGeometry(handleCurve, 24, 0.075, 12, false)), porcelainMat);
-  handle.castShadow = true;
-  cupGroup.add(handle);
-
-  // Swirling Masala Chiya liquid surface
-  const teaTex = tr.tex(createChiyaFrothTexture());
-  const teaMat = tr.mat(
-    new THREE.MeshStandardMaterial({
-      map: teaTex,
-      roughness: 0.18,
-      metalness: 0.05,
-    })
-  );
-  const teaDisc = new THREE.Mesh(tr.geo(new THREE.CircleGeometry(0.69, 36)), teaMat);
-  teaDisc.rotation.x = -Math.PI / 2;
-  teaDisc.position.y = 1.02;
-  cupGroup.add(teaDisc);
-
-  // Cinnamon stick resting inside cup
-  const cinnamonMat = tr.mat(
-    new THREE.MeshStandardMaterial({ color: 0x6f3518, roughness: 0.78, metalness: 0.02 })
-  );
-  const cinnamon = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.055, 0.05, 0.72, 12)), cinnamonMat);
-  cinnamon.position.set(-0.28, 1.15, 0.12);
-  cinnamon.rotation.set(0.25, 0, 0.62);
-  cupGroup.add(cinnamon);
-
-  // Cardamom pod on saucer
-  const podMat = tr.mat(
-    new THREE.MeshStandardMaterial({ color: 0x6b8e23, roughness: 0.62, metalness: 0.04 })
-  );
-  const pod = new THREE.Mesh(tr.geo(new THREE.CapsuleGeometry(0.05, 0.1, 6, 10)), podMat);
-  pod.position.set(0.92, 0.16, 0.35);
-  pod.rotation.set(0.3, 0.5, 1.2);
-  cupGroup.add(pod);
-
-  // Volumetric 3D Steam Puffs
-  const steamTex = tr.tex(createRadialGlowTexture('rgba(255,248,236,0.9)', 'rgba(255,248,236,0)'));
-  const steamMat = tr.mat(
-    new THREE.SpriteMaterial({
-      map: steamTex,
-      transparent: true,
-      opacity: 0.5,
-      depthWrite: false,
-      color: 0xfff5e4,
-    })
-  );
-  const steamSprites: { sprite: THREE.Sprite; phase: number; speed: number; radius: number }[] = [];
-  for (let i = 0; i < 14; i++) {
-    const sp = new THREE.Sprite(steamMat.clone());
-    tr.mat(sp.material);
-    cupGroup.add(sp);
-    steamSprites.push({
-      sprite: sp,
-      phase: (i / 14) * Math.PI * 2,
-      speed: 0.48 + (i % 4) * 0.1,
-      radius: 0.12 + (i % 3) * 0.1,
-    });
+  // Decorative motif ring on saucer
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const motif = new THREE.Mesh(tr.geo(new THREE.SphereGeometry(0.028, 8, 8)), i % 2 === 0 ? goldTrimMat : deepClayMat);
+    motif.position.set(Math.cos(a) * 1.06, 0.16, Math.sin(a) * 1.06);
+    motif.scale.set(1, 0.6, 1);
+    cupGroup.add(motif);
   }
 
-  // Warm golden sparkle motes
-  const glowTex = tr.tex(createRadialGlowTexture('rgba(255,209,102,1)', 'rgba(255,209,102,0)'));
-  const sparkles: THREE.Sprite[] = [];
-  for (let i = 0; i < 10; i++) {
-    const sp = new THREE.Sprite(
-      tr.mat(
-        new THREE.SpriteMaterial({
-          map: glowTex,
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          color: 0xffd166,
-        })
-      )
-    );
-    sp.scale.setScalar(0.18);
+  // Cup body (taller, elegant curve)
+  const cupPts = [
+    new THREE.Vector2(0.0, 0.1),
+    new THREE.Vector2(0.44, 0.1),
+    new THREE.Vector2(0.64, 0.38),
+    new THREE.Vector2(0.79, 0.92),
+    new THREE.Vector2(0.8, 1.2),
+    new THREE.Vector2(0.74, 1.22),
+    new THREE.Vector2(0.7, 0.92),
+    new THREE.Vector2(0.58, 0.44),
+    new THREE.Vector2(0.4, 0.2),
+    new THREE.Vector2(0.0, 0.2),
+  ];
+  const cupBody = new THREE.Mesh(tr.geo(new THREE.LatheGeometry(cupPts, 48)), porcelainMat);
+  cupBody.castShadow = true;
+  cupBody.receiveShadow = true;
+  cupGroup.add(cupBody);
+
+  const innerCup = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.7, 0.46, 0.95, 40, 1, true)), innerPorcelainMat);
+  innerCup.position.y = 0.72;
+  cupGroup.add(innerCup);
+
+  const cupRim = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.77, 0.028, 14, 64)), goldTrimMat);
+  cupRim.rotation.x = Math.PI / 2;
+  cupRim.position.y = 1.21;
+  cupGroup.add(cupRim);
+
+  // Ornamental bands
+  const cupBand = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.75, 0.69, 0.16, 48, 1, true)), deepClayMat);
+  cupBand.position.y = 0.86;
+  cupGroup.add(cupBand);
+  const cupBandGoldTop = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.745, 0.016, 10, 56)), goldTrimMat);
+  cupBandGoldTop.rotation.x = Math.PI / 2;
+  cupBandGoldTop.position.y = 0.94;
+  cupGroup.add(cupBandGoldTop);
+  const cupBandGoldBottom = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.7, 0.016, 10, 56)), goldTrimMat);
+  cupBandGoldBottom.rotation.x = Math.PI / 2;
+  cupBandGoldBottom.position.y = 0.78;
+  cupGroup.add(cupBandGoldBottom);
+
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const gem = new THREE.Mesh(tr.geo(new THREE.OctahedronGeometry(0.03, 0)), goldTrimMat);
+    gem.position.set(Math.cos(a) * 0.735, 0.86, Math.sin(a) * 0.735);
+    gem.scale.set(1, 1.4, 0.6);
+    gem.rotation.y = a;
+    cupGroup.add(gem);
+  }
+
+  // Handle
+  const handleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.74, 1.0, 0),
+    new THREE.Vector3(1.16, 0.96, 0),
+    new THREE.Vector3(1.2, 0.58, 0),
+    new THREE.Vector3(0.68, 0.38, 0),
+  ]);
+  const handle = new THREE.Mesh(tr.geo(new THREE.TubeGeometry(handleCurve, 30, 0.082, 14, false)), porcelainMat);
+  handle.castShadow = true;
+  cupGroup.add(handle);
+  const handleTip = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.085, 0.02, 10, 24, Math.PI)), goldTrimMat);
+  handleTip.position.set(1.17, 0.77, 0);
+  handleTip.rotation.z = Math.PI / 2;
+  cupGroup.add(handleTip);
+
+  // Tea surface + foam
+  const teaTex = tr.tex(createChiyaFrothTexture());
+  const teaMat = tr.mat(new THREE.MeshStandardMaterial({ map: teaTex, roughness: 0.16, metalness: 0.08, emissive: 0x7a3a12, emissiveIntensity: 0.18 }));
+  const teaDisc = new THREE.Mesh(tr.geo(new THREE.CircleGeometry(0.71, 48)), teaMat);
+  teaDisc.rotation.x = -Math.PI / 2;
+  teaDisc.position.y = 1.06;
+  cupGroup.add(teaDisc);
+  const foamMat = tr.mat(new THREE.MeshStandardMaterial({ color: 0xffe8c2, transparent: true, opacity: 0.55, roughness: 0.4, metalness: 0.02 }));
+  const foamRing = new THREE.Mesh(tr.geo(new THREE.RingGeometry(0.18, 0.52, 40)), foamMat);
+  foamRing.rotation.x = -Math.PI / 2;
+  foamRing.position.y = 1.075;
+  cupGroup.add(foamRing);
+
+  // Cinnamon stick
+  const cinnamonMat = tr.mat(new THREE.MeshStandardMaterial({ color: 0x7a3d1a, roughness: 0.78, metalness: 0.02 }));
+  const cinnamon = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.055, 0.048, 0.78, 14)), cinnamonMat);
+  cinnamon.position.set(-0.24, 1.2, 0.1);
+  cinnamon.rotation.set(0.28, 0, 0.68);
+  cupGroup.add(cinnamon);
+  const cinnamonStripe = new THREE.Mesh(
+    tr.geo(new THREE.CylinderGeometry(0.056, 0.049, 0.78, 14, 1, true, 0, Math.PI * 0.35)),
+    tr.mat(new THREE.MeshStandardMaterial({ color: 0x9a5a2e, roughness: 0.7, metalness: 0.02, side: THREE.DoubleSide }))
+  );
+  cinnamonStripe.position.copy(cinnamon.position);
+  cinnamonStripe.rotation.copy(cinnamon.rotation);
+  cupGroup.add(cinnamonStripe);
+
+  // Cardamom pods
+  const podMat = tr.mat(new THREE.MeshStandardMaterial({ color: 0x7a9a2d, roughness: 0.58, metalness: 0.05 }));
+  ([[0.95, 0.17, 0.35, 0.4], [0.82, 0.16, 0.52, 1.2], [-0.9, 0.16, -0.28, 2.1]] as Array<[number, number, number, number]>).forEach(([px, py, pz, ry]) => {
+    const pod = new THREE.Mesh(tr.geo(new THREE.CapsuleGeometry(0.048, 0.1, 6, 10)), podMat);
+    pod.position.set(px, py, pz);
+    pod.rotation.set(0.35, ry, 1.2);
+    cupGroup.add(pod);
+  });
+
+  // Spoon
+  const spoonMat = tr.mat(new THREE.MeshPhysicalMaterial({ color: 0xf2c46a, roughness: 0.2, metalness: 0.95, clearcoat: 0.45 }));
+  const spoonGroup = new THREE.Group();
+  spoonGroup.position.set(-0.25, 0.18, 0.95);
+  spoonGroup.rotation.set(-0.08, -0.45, 0.08);
+  const spoonHandle = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.03, 0.038, 1.05, 12)), spoonMat);
+  spoonHandle.rotation.z = Math.PI / 2;
+  spoonHandle.position.x = -0.1;
+  spoonGroup.add(spoonHandle);
+  const spoonBowl = new THREE.Mesh(tr.geo(new THREE.SphereGeometry(0.12, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2)), spoonMat);
+  spoonBowl.rotation.x = Math.PI;
+  spoonBowl.scale.set(1, 0.45, 1.35);
+  spoonBowl.position.x = 0.48;
+  spoonGroup.add(spoonBowl);
+  cupGroup.add(spoonGroup);
+
+  // Warm aura
+  const auraTex = tr.tex(createRadialGlowTexture('rgba(255,190,90,0.55)', 'rgba(255,140,40,0)'));
+  const aura = new THREE.Sprite(tr.mat(new THREE.SpriteMaterial({ map: auraTex, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })));
+  aura.position.set(0, -0.72, 0);
+  aura.scale.set(3.4, 3.4, 1);
+  root.add(aura);
+
+  // Steam
+  const steamTex = tr.tex(createRadialGlowTexture('rgba(255,250,242,0.95)', 'rgba(255,248,236,0)'));
+  const steamSprites: { sprite: THREE.Sprite; phase: number; speed: number; radius: number; drift: number }[] = [];
+  for (let i = 0; i < 20; i++) {
+    const mat = tr.mat(new THREE.SpriteMaterial({ map: steamTex, transparent: true, opacity: 0.42, depthWrite: false, color: 0xfff6e8 }));
+    const sp = new THREE.Sprite(mat);
+    cupGroup.add(sp);
+    steamSprites.push({ sprite: sp, phase: (i / 20) * Math.PI * 2, speed: 0.42 + (i % 5) * 0.08, radius: 0.08 + (i % 4) * 0.07, drift: (i % 2 === 0 ? 1 : -1) * (0.02 + (i % 3) * 0.01) });
+  }
+
+  // Sparkles
+  const glowTex = tr.tex(createRadialGlowTexture('rgba(255,214,120,1)', 'rgba(255,180,60,0)'));
+  const sparkles: { sp: THREE.Sprite; base: number; amp: number; speed: number; r: number }[] = [];
+  for (let i = 0; i < 16; i++) {
+    const sp = new THREE.Sprite(tr.mat(new THREE.SpriteMaterial({ map: glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, color: i % 3 === 0 ? 0xfff1c9 : 0xffc86a, opacity: 0.9 })));
+    sp.scale.setScalar(0.14);
     root.add(sp);
-    sparkles.push(sp);
+    sparkles.push({ sp, base: (i / 16) * Math.PI * 2, amp: 1.0 + (i % 4) * 0.18, speed: 0.9 + (i % 5) * 0.12, r: 1.05 + (i % 3) * 0.22 });
+  }
+
+  // Floating spice specks
+  const speckMat = tr.mat(new THREE.MeshBasicMaterial({ color: 0xffd28a, transparent: true, opacity: 0.85 }));
+  const specks: { mesh: THREE.Mesh; phase: number; radius: number; y0: number }[] = [];
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(tr.geo(new THREE.SphereGeometry(0.022, 8, 8)), speckMat);
+    root.add(m);
+    specks.push({ mesh: m, phase: (i / 10) * Math.PI * 2, radius: 0.85 + (i % 3) * 0.18, y0: -0.2 + (i % 4) * 0.25 });
   }
 
   return {
     root,
-    cameraPos: new THREE.Vector3(0, 1.25, 3.75),
-    cameraTarget: new THREE.Vector3(0, 0.15, 0),
-    fogColor: 0x1b0f09,
-    fogDensity: 0.055,
-    keyLightColor: 0xffd9a0,
-    keyLightIntensity: 2.8,
-    rimLightColor: 0xff9f43,
+    cameraPos: new THREE.Vector3(0.15, 1.35, 3.95),
+    cameraTarget: new THREE.Vector3(0, 0.18, 0),
+    fogColor: 0x1b1009,
+    fogDensity: 0.05,
+    keyLightColor: 0xffdfad,
+    keyLightIntensity: 3.0,
+    rimLightColor: 0xffa24a,
     update(elapsed) {
-      const enter = Math.min(1, elapsed / 0.65);
+      const enter = Math.min(1, elapsed / 0.75);
       const s = easeOutBack(enter);
+      const bob = Math.sin(elapsed * 1.9) * 0.055;
+      const sway = Math.sin(elapsed * 1.25) * 0.16;
+
       cupGroup.scale.setScalar(Math.max(0.01, s));
-      cupGroup.position.y = -0.82 + Math.sin(elapsed * 2.2) * 0.07;
-      cupGroup.rotation.y = elapsed * 0.55;
-      cupGroup.rotation.z = Math.sin(elapsed * 2.1) * 0.09;
-      teaDisc.rotation.z = elapsed * 0.6;
+      cupGroup.position.y = -0.84 + bob;
+      cupGroup.rotation.y = sway;
+      cupGroup.rotation.z = Math.sin(elapsed * 1.8) * 0.035;
+      cupGroup.rotation.x = Math.sin(elapsed * 1.2 + 0.4) * 0.02;
+
+      teaDisc.rotation.z = elapsed * 0.35;
+      foamRing.rotation.z = -elapsed * 0.22;
+      (teaMat as THREE.MeshStandardMaterial).emissiveIntensity = 0.16 + Math.sin(elapsed * 2.2) * 0.05;
 
       for (let i = 0; i < steamSprites.length; i++) {
         const item = steamSprites[i];
         const cycle = ((elapsed * item.speed + i / steamSprites.length) % 1);
+        const curl = Math.sin(cycle * Math.PI * 2 + item.phase) * (item.radius + cycle * 0.12);
         item.sprite.position.set(
-          Math.sin(cycle * 5 + item.phase) * item.radius,
-          1.15 + cycle * 1.45,
-          Math.cos(cycle * 4 + item.phase) * item.radius
+          curl + Math.sin(elapsed * 0.8 + item.phase) * item.drift,
+          1.18 + cycle * 1.7,
+          Math.cos(cycle * Math.PI * 2 + item.phase) * (item.radius * 0.7)
         );
-        const sc = 0.28 + cycle * 0.55;
-        item.sprite.scale.set(sc, sc, 1);
-        item.sprite.material.opacity = Math.sin(cycle * Math.PI) * 0.45;
+        const sc = 0.22 + cycle * 0.7;
+        item.sprite.scale.set(sc * 0.9, sc, 1);
+        (item.sprite.material as THREE.SpriteMaterial).opacity = Math.sin(cycle * Math.PI) * (0.32 + (i % 3) * 0.04);
       }
 
       for (let i = 0; i < sparkles.length; i++) {
-        const a = elapsed * 1.4 + i * 0.63;
-        sparkles[i].position.set(
-          Math.cos(a) * (1.2 + (i % 3) * 0.25),
-          -0.2 + ((elapsed * 0.4 + i * 0.15) % 1.8),
-          Math.sin(a) * 1.1
+        const p = sparkles[i];
+        const a = elapsed * p.speed * 0.7 + p.base;
+        p.sp.position.set(
+          Math.cos(a) * p.r,
+          -0.05 + Math.sin(elapsed * 1.4 + p.base) * p.amp * 0.45 + 0.35,
+          Math.sin(a) * (p.r * 0.75)
         );
-        const pulse = 0.12 + Math.sin(elapsed * 5 + i) * 0.06;
-        sparkles[i].scale.setScalar(pulse);
+        const pulse = 0.1 + (Math.sin(elapsed * 4.5 + p.base) * 0.5 + 0.5) * 0.1;
+        p.sp.scale.setScalar(pulse);
+        (p.sp.material as THREE.SpriteMaterial).opacity = 0.45 + (Math.sin(elapsed * 3 + p.base) * 0.5 + 0.5) * 0.45;
       }
+
+      for (let i = 0; i < specks.length; i++) {
+        const spk = specks[i];
+        const yCycle = ((elapsed * 0.22 + i / specks.length) % 1);
+        const a = elapsed * 0.8 + spk.phase;
+        spk.mesh.position.set(Math.cos(a) * spk.radius, spk.y0 + yCycle * 1.7, Math.sin(a) * spk.radius * 0.7);
+        const fade = Math.sin(yCycle * Math.PI);
+        spk.mesh.scale.setScalar(0.7 + fade * 0.6);
+      }
+
+      (aura.material as THREE.SpriteMaterial).opacity = 0.55 + Math.sin(elapsed * 1.8) * 0.12;
+      aura.scale.set(3.2 + Math.sin(elapsed * 1.6) * 0.15, 3.2 + Math.sin(elapsed * 1.6) * 0.15, 1);
     },
     dispose() {
       tr.dispose();
@@ -295,8 +376,6 @@ function buildChiyaScene(tr: ResourceTracker): Gift3DInstance {
   };
 }
 
-// ============================================================================
-// 2. CHICKEN MOMO (g_momo) — Bamboo steamer, 5 pleated momos, jhol bowl & shockwave
 // ============================================================================
 function buildMomoScene(tr: ResourceTracker): Gift3DInstance {
   const root = new THREE.Group();
