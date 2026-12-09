@@ -5,7 +5,6 @@ import {
   Monitor,
   Play,
   Radio,
-  Search,
   Sparkles,
   Swords,
 } from 'lucide-react';
@@ -38,7 +37,8 @@ export const GamingDiscoveryScreen: React.FC<{
   initialGame?: string;
   onNavigate: (route: AppRoute) => void;
 }> = ({ initialGame, onNavigate }) => {
-  const { state, liveSessions } = useTikNp();
+  const { state } = useTikNp();
+  const liveSessions = state.liveSessions;
   const { t } = useTikNpI18n();
   const [selectedGame, setSelectedGame] = useState(initialGame || 'All');
   const [query, setQuery] = useState('');
@@ -232,15 +232,8 @@ export const GamingDiscoveryScreen: React.FC<{
           <EmptyState
             title="No matching Gaming LIVE rooms"
             subtitle="Try another game filter or launch your own Gaming LIVE Studio."
-            action={
-              <TikNpButton
-                size="sm"
-                variant="primary"
-                onClick={() => onNavigate({ name: 'GoLivePreview', initialMode: 'gaming' })}
-              >
-                {t.gamingGoStudioBtn}
-              </TikNpButton>
-            }
+            actionLabel={t.gamingGoStudioBtn}
+            onAction={() => onNavigate({ name: 'GoLivePreview', initialMode: 'gaming' })}
           />
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

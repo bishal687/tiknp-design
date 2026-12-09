@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import {
   AlertCircle,
   ArrowLeft,
-  Bookmark,
   Camera,
   Check,
   CheckCircle2,
@@ -19,20 +18,19 @@ import {
   Heart,
   LayoutGrid,
   LayoutTemplate,
-  Loader2,
   Lock,
   Mic,
   MicOff,
   PhoneOff,
-  Pin,
+  Play,
   Radio,
-  RefreshCw,
   Search,
   Send,
   Share2,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Sun,
   SwitchCamera,
   Swords,
@@ -43,6 +41,7 @@ import {
   Video,
   VideoOff,
   Vote,
+  Wand2,
   X,
   Zap,
 } from 'lucide-react';
@@ -111,14 +110,12 @@ import {
 import {
   playPkSpatialSfx,
   triggerHaptic,
-  triggerNepaliFolkHaptic,
   useFpsPerformance,
   usePowerEfficiency,
 } from '../services/tiknpEffects';
 import {
   createMicLevelMonitor,
   MediaPermissionsStatus,
-  pickSupportedVideoMimeType,
   queryMediaPermissions,
   requestDeviceStream,
   stopMediaStream,
@@ -1165,6 +1162,263 @@ const GoalRingButton: React.FC<{
 };
 
 /**
+ * TikNP LIVE Hub & Discovery Directory (Active Ranked Streams + Scheduled Events)
+ */
+export const LiveDiscoveryScreen: React.FC<{
+  onNavigate: (route: AppRoute) => void;
+}> = ({ onNavigate }) => {
+  const { t } = useTikNpI18n();
+  const { state, rankedLiveSessions, showMessage } = useTikNp();
+  const [selectedCategory, setSelectedCategory] = useState<string>('For You');
+  const [remindedIds, setRemindedIds] = useState<Record<string, boolean>>({});
+
+  const activeRanked = useMemo(
+    () =>
+      rankedLiveSessions.filter(
+        ({ session }) =>
+          !session.isScheduled &&
+          (selectedCategory === 'For You' || session.category === selectedCategory)
+      ),
+    [rankedLiveSessions, selectedCategory]
+  );
+
+  const scheduledStreams = useMemo(
+    () =>
+      state.liveSessions.filter(
+        (s) =>
+          s.isScheduled &&
+          (selectedCategory === 'For You' || s.category === selectedCategory)
+      ),
+    [state.liveSessions, selectedCategory]
+  );
+
+  return (
+    <div className="h-full overflow-y-auto px-4 md:px-6 py-4 pb-[calc(88px+env(safe-area-inset-bottom))] md:pb-8 space-y-5 max-w-6xl mx-auto">
+      <TikNpPageHeader
+        title={t.liveDiscoveryTitle}
+        subtitle={t.liveHubSub}
+        actions={
+          <div className="flex items-center gap-2">
+            <TikNpButton
+              variant="secondary"
+              size="sm"
+              onClick={() => onNavigate({ name: 'LiveFeed' })}
+            >
+              <Play size={14} /> {t.liveWatchAll}
+            </TikNpButton>
+            <TikNpButton
+              variant="primary"
+              size="sm"
+              onClick={() => onNavigate({ name: 'GoLivePreview' })}
+            >
+              <Radio size={14} /> {t.liveGoLive}
+            </TikNpButton>
+          </div>
+        }
+      />
+
+      {/* Hero Spotlight */}
+      <div className="rounded-3xl lg-crystal p-5 md:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-2 max-w-xl">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F23868]/20 border border-[#F23868]/40 text-[#FF8FB1] text-[10px] font-extrabold tracking-wider uppercase">
+            <Flame size={11} /> {t.liveDiscoveryHeroBadge}
+          </span>
+          <h2 className="font-display text-xl md:text-2xl font-extrabold text-[var(--text-primary)]">
+            {t.liveHubHeroTitle}
+          </h2>
+          <p className="text-xs md:text-sm text-[var(--text-secondary)]">
+            {t.liveHubHeroSub}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <TikNpButton
+            variant="primary"
+            onClick={() => onNavigate({ name: 'GoLivePreview' })}
+          >
+            <Radio size={15} /> {t.liveGoLive}
+          </TikNpButton>
+          <TikNpButton
+            variant="secondary"
+            onClick={() => onNavigate({ name: 'LiveFeed' })}
+          >
+            <Swords size={15} /> {t.livePkArena}
+          </TikNpButton>
+        </div>
+      </div>
+
+      {/* Category Filter Bar */}
+      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        {LIVE_CATEGORIES.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => setSelectedCategory(cat)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              selectedCategory === cat
+                ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white shadow'
+                : 'lg-floating text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            {translateLiveCategory(cat, t)}
+          </button>
+        ))}
+      </div>
+
+      {/* Active Streams */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+            <LivePulseBadge />
+            <span>{t.liveNow}</span>
+            <span className="font-mono-num text-xs text-[var(--text-secondary)]">
+              ({activeRanked.length})
+            </span>
+          </h3>
+        </div>
+
+        {activeRanked.length === 0 ? (
+          <TikNpEmptyState
+            title={formatT(t.liveFeedEmptyCat, { category: translateLiveCategory(selectedCategory, t) })}
+            subtitle={t.liveHubEmptySub}
+            actionLabel={t.liveFeedShowAll}
+            onAction={() => setSelectedCategory('For You')}
+          />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {activeRanked.map(({ session }) => {
+              const goalPct = Math.min(
+                100,
+                Math.round((session.giftGoalCurrent / Math.max(1, session.giftGoalTarget)) * 100)
+              );
+              return (
+                <div
+                  key={session.id}
+                  onClick={() => onNavigate({ name: 'LiveRoom', sessionId: session.id })}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) =>
+                    e.key === 'Enter' && onNavigate({ name: 'LiveRoom', sessionId: session.id })
+                  }
+                  className="group rounded-3xl lg-primary overflow-hidden card-3d cursor-pointer flex flex-col"
+                >
+                  <div className="relative aspect-[16/10] bg-black overflow-hidden">
+                    <img
+                      src={getGenreCoverUrl(session.genreKey)}
+                      alt={session.title}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/35" />
+                    <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                      <LivePulseBadge />
+                      {session.pkBattle?.isActive && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#FFD166] text-[#090612] text-[10px] font-black uppercase flex items-center gap-1">
+                          <Swords size={10} /> {t.pkLiveTag}
+                        </span>
+                      )}
+                    </div>
+                    <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] font-mono-num font-bold flex items-center gap-1">
+                      <Eye size={11} className="text-[#25F4EE]" />
+                      {formatCompactCount(session.viewerCount)}
+                    </div>
+                    <div className="absolute bottom-2.5 inset-x-3 flex items-center justify-between gap-2 text-white">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-black/55">
+                        {translateLiveCategory(session.category, t)}
+                      </span>
+                      <span className="text-[10px] font-mono-num text-[#25F4EE] flex items-center gap-1">
+                        <Users size={11} /> {session.participants.length}/{session.maxParticipants} {t.liveOnStage}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
+                    <div className="flex items-start gap-2.5">
+                      <CreatorAvatar displayName={session.hostName} size={36} isLive />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-display text-sm font-bold text-[var(--text-primary)] line-clamp-1">
+                          {session.title}
+                        </div>
+                        <div className="text-xs text-[var(--text-secondary)] flex items-center gap-1">
+                          <span className="truncate">@{session.hostUsername}</span>
+                          {session.hostVerified && <VerifiedBadge size={12} />}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px] font-mono-num text-[var(--text-secondary)]">
+                        <span>{t.liveGoal}</span>
+                        <span className="text-[#FFD166] font-bold">{goalPct}%</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-[var(--bg-tertiary)] overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-[#F23868] to-[#FFD166]"
+                          style={{ width: `${goalPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Scheduled Upcoming Streams */}
+      {scheduledStreams.length > 0 && (
+        <section className="space-y-3">
+          <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)] flex items-center gap-2">
+            <Clock size={15} className="text-[#25F4EE]" />
+            <span>{t.liveScheduled}</span>
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {scheduledStreams.map((session) => {
+              const reminded = Boolean(remindedIds[session.id]);
+              return (
+                <div
+                  key={session.id}
+                  className="p-3.5 rounded-2xl lg-frosted flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <CreatorAvatar displayName={session.hostName} size={42} />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                        {session.title}
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                        @{session.hostUsername} · {session.scheduledTimeLabel ?? 'Soon'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !reminded;
+                      setRemindedIds((prev) => ({ ...prev, [session.id]: next }));
+                      showMessage(
+                        next
+                          ? formatT(t.liveReminderSetFor, { username: session.hostUsername })
+                          : t.liveReminderRemoved
+                      );
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer shrink-0 ${
+                      reminded
+                        ? 'bg-[#22C55E]/20 border border-[#22C55E]/50 text-[#22C55E]'
+                        : 'lg-floating text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {reminded ? t.liveRemindedBtn : t.liveRemindMeBtn}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};
+
+/**
  * Vertical Snap-Scroll LIVE Videos Feed for Viewers (launched when clicking Home -> LIVE)
  */
 export const LiveFeedScreen: React.FC<{
@@ -1377,7 +1631,1192 @@ export const LiveFeedScreen: React.FC<{
 
             <div className="hidden md:flex pointer-events-auto items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
               {['For You', 'Music', 'Travel', 'Gaming', 'Technology', 'Food', 'Comedy'].map((cat) => (
-</div>
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    setActiveIndex(0);
+                  }}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    selectedCategory === cat
+                      ? 'bg-[#25F4EE] text-[#090612]'
+                      : 'feed-glass-pill text-white/85 hover:text-white'
+                  }`}
+                >
+                  {translateLiveCategory(cat, t)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Snap-Scroll LIVE Stages */}
+          <div
+            ref={containerRef}
+            onScroll={handleScroll}
+            className="w-full h-full overflow-y-auto snap-y snap-mandatory no-scrollbar"
+          >
+            {isLoadingStage ? (
+              <LiveSkeletonStage />
+            ) : liveStreams.length === 0 ? (
+              <div className="w-full h-full flex items-center justify-center p-6">
+                <TikNpEmptyState
+                  title={formatT(t.liveFeedEmptyCat, {
+                    category: translateLiveCategory(selectedCategory, t),
+                  })}
+                  subtitle={t.liveFeedEmptySub}
+                  actionLabel={t.liveFeedShowAll}
+                  onAction={() => setSelectedCategory('For You')}
+                />
+              </div>
+            ) : (
+              liveStreams.map((session, idx) => {
+                const creator = creatorsById[session.hostId];
+                const isFollowing = Boolean(creator?.isFollowing);
+                const hasPk = Boolean(session.pkBattle?.isActive);
+                const supporters = getSupporters(session.id);
+                const goalPct = Math.min(
+                  100,
+                  Math.round(
+                    (session.giftGoalCurrent / Math.max(1, session.giftGoalTarget)) * 100
+                  )
+                );
+                const isSeated = session.participants.some((p) => p.userId === MY_USER_ID);
+                const chiyaGift = GIFT_CATALOG[0];
+                const roseGift = GIFT_CATALOG[1];
+
+                return (
+                  <div
+                    key={session.id}
+                    className="relative w-full h-full snap-start shrink-0 bg-black overflow-hidden"
+                  >
+                    {hasPk ? (
+                      <LivePkSplitStage
+                        session={session}
+                        isHost={false}
+                        filterPreset={session.filterPreset ?? 'Original'}
+                        onGiftSide={(side) => setGiftTarget({ session, pkSide: side })}
+                        onShareResult={() =>
+                          setShareTarget({
+                            kind: 'live',
+                            id: session.id,
+                            title: session.title,
+                            subtitle: `@${session.hostUsername} LIVE PK`,
+                            shareUrl: `https://tiknp.np/live/${session.id}`,
+                          })
+                        }
+                        hideBuiltInEndedCard
+                      />
+                    ) : (
+                      <TikNpVideoPlayer
+                        videoUri={DEMO_VIDEO_URL}
+                        genreKey={session.genreKey}
+                        isActive={idx === activeIndex}
+                        isMuted={isMuted}
+                        onToggleMute={() => setIsMuted((m) => !m)}
+                        onDoubleTapLike={() => triggerHeartReaction(session.id)}
+                        filterPreset={session.filterPreset}
+                        muteClassName="top-[116px] right-3"
+                      />
+                    )}
+
+                    <LiveTemplateOverlay templateId={session.templateId} hideBadge={hasPk} />
+
+                    {idx === activeIndex && (
+                      <LiveInteractionLayer
+                        sessionId={session.id}
+                        hasPk={hasPk}
+                        isCompact
+                        soundEnabled={preferences.soundEffectsEnabled}
+                      />
+                    )}
+
+                    {hasPk &&
+                      session.pkBattle?.status === 'ended' &&
+                      dismissedFeedCelebrations[session.id] !== session.pkBattle.roundNumber && (
+                        <PKBattleWinnerCelebration
+                          session={session}
+                          supporters={supporters}
+                          compact
+                          soundEnabled={preferences.soundEffectsEnabled}
+                          onShareResult={() =>
+                            setShareTarget({
+                              kind: 'live',
+                              id: session.id,
+                              title: session.title,
+                              subtitle: `@${session.hostUsername} LIVE PK`,
+                              shareUrl: `https://tiknp.np/live/${session.id}`,
+                            })
+                          }
+                          onClosePk={() =>
+                            setDismissedFeedCelebrations((prev) => ({
+                              ...prev,
+                              [session.id]: session.pkBattle?.roundNumber ?? 1,
+                            }))
+                          }
+                        />
+                      )}
+
+                    {/* Host Pill & Goal Ring */}
+                    <div className="absolute top-[64px] inset-x-3 z-[var(--z-controls)] flex items-center justify-between gap-2 pointer-events-none">
+                      <div className="pointer-events-auto flex items-center gap-1.5 p-1 pr-2.5 rounded-full feed-glass-pill max-w-[66%]">
+                        <CreatorAvatar
+                          displayName={session.hostName}
+                          size={30}
+                          isLive
+                          onClick={() => onNavigate({ name: 'UserProfile', creatorId: session.hostId })}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1 text-xs font-bold text-white truncate">
+                            <span className="truncate">@{session.hostUsername}</span>
+                            {session.hostVerified && <VerifiedBadge size={12} />}
+                          </div>
+                          <div className="text-[10px] font-mono-num text-white/75 flex items-center gap-1">
+                            <Eye size={10} className="text-[#25F4EE]" />
+                            <span>
+                              {formatCompactCount(session.viewerCount + (extraLikes[session.id] ?? 0))}
+                            </span>
+                          </div>
+                        </div>
+                        {session.hostId !== MY_USER_ID && (
+                          <button
+                            type="button"
+                            onClick={() => toggleFollow(session.hostId)}
+                            className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer ${
+                              isFollowing
+                                ? 'bg-white/15 text-white'
+                                : 'bg-[#F23868] text-white'
+                            }`}
+                          >
+                            {isFollowing ? t.following : t.follow}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="pointer-events-auto flex items-center gap-1.5">
+                        <GoalRingButton
+                          pct={goalPct}
+                          active={goalPopoverSessionId === session.id}
+                          onClick={() =>
+                            setGoalPopoverSessionId((prev) =>
+                              prev === session.id ? null : session.id
+                            )
+                          }
+                          label={t.liveGoal}
+                        />
+                      </div>
+                    </div>
+
+                    {goalPopoverSessionId === session.id && (
+                      <div className="absolute top-[112px] right-3 z-[var(--z-drawer)] w-56 rounded-2xl feed-glass-surface p-3 text-xs text-white space-y-1.5 shadow-2xl">
+                        <div className="flex items-center justify-between font-bold">
+                          <span>{t.liveGoal}</span>
+                          <span className="font-mono-num text-[#FFD166]">{goalPct}%</span>
+                        </div>
+                        <div className="text-[11px] font-mono-num text-white/80">
+                          {session.giftGoalCurrent.toLocaleString()} /{' '}
+                          {session.giftGoalTarget.toLocaleString()} {t.coins}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Bottom Controls, Poll & Enter Room */}
+                    <div className="absolute bottom-3 inset-x-3 z-[var(--z-controls)] space-y-2">
+                      {session.activePoll && (
+                        <LivePollWidget
+                          session={session}
+                          isHost={false}
+                          onVote={(optIdx) => voteLivePoll(session.id, optIdx)}
+                        />
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onNavigate({ name: 'LiveRoom', sessionId: session.id })}
+                            className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-full bg-white text-[#090612] text-xs font-extrabold cursor-pointer"
+                          >
+                            <Radio size={13} className="text-[#F23868]" />
+                            <span>{t.liveFeedRoomBtn}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setStageSessionId(session.id)}
+                            className="inline-flex items-center gap-1 min-h-[38px] px-2.5 py-1.5 rounded-full feed-glass-pill text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            <Users size={13} className="text-[#25F4EE]" />
+                            <span className="font-mono-num">{session.participants.length}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              isSeated ? leaveLiveStage(session.id) : joinLiveStageAsGuest(session.id)
+                            }
+                            className={`min-h-[38px] px-2.5 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                              isSeated
+                                ? 'bg-[#22C55E]/25 border border-[#22C55E]/60 text-[#22C55E]'
+                                : 'feed-glass-pill text-white'
+                            }`}
+                          >
+                            {isSeated ? t.liveFeedOnStageBtn : t.liveFeedJoinStageBtn}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSupportersSessionId(session.id)}
+                            className="min-h-[38px] px-2.5 py-1.5 rounded-full feed-glass-pill text-[#FFD166] text-[11px] font-bold cursor-pointer"
+                          >
+                            <Trophy size={13} className="inline mr-1" />
+                            {t.liveFeedTopBtn}
+                          </button>
+                          {chiyaGift && (
+                            <button
+                              type="button"
+                              title={t.liveQuickChiyaTitle}
+                              onClick={() =>
+                                sendGift({
+                                  gift: chiyaGift,
+                                  recipientName: session.hostName,
+                                  recipientUsername: session.hostUsername,
+                                  liveSessionId: session.id,
+                                  quantity: 1,
+                                })
+                              }
+                              className="w-9 h-9 rounded-full feed-glass-pill flex items-center justify-center text-base cursor-pointer"
+                            >
+                              {chiyaGift.emoji}
+                            </button>
+                          )}
+                          {roseGift && (
+                            <button
+                              type="button"
+                              title={t.liveQuickRoseTitle}
+                              onClick={() =>
+                                sendGift({
+                                  gift: roseGift,
+                                  recipientName: session.hostName,
+                                  recipientUsername: session.hostUsername,
+                                  liveSessionId: session.id,
+                                  quantity: 1,
+                                })
+                              }
+                              className="w-9 h-9 rounded-full feed-glass-pill flex items-center justify-center text-base cursor-pointer"
+                            >
+                              {roseGift.emoji}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setGiftTarget({ session })}
+                            aria-label={t.feedSendGift}
+                            className="w-9 h-9 rounded-full bg-gradient-to-br from-[#F23868] to-[#FF7B54] text-white flex items-center justify-center shadow cursor-pointer"
+                          >
+                            <Gift size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => triggerHeartReaction(session.id)}
+                            aria-label={t.liveSendHeartAria}
+                            className="w-9 h-9 rounded-full feed-glass-pill text-[#FF5E7E] flex items-center justify-center cursor-pointer"
+                          >
+                            <Heart size={16} fill="#FF5E7E" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setShareTarget({
+                                kind: 'live',
+                                id: session.id,
+                                title: session.title,
+                                subtitle: `@${session.hostUsername} LIVE`,
+                                shareUrl: `https://tiknp.np/live/${session.id}`,
+                              })
+                            }
+                            aria-label={t.liveShareStreamAria}
+                            className="w-9 h-9 rounded-full feed-glass-pill text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <Share2 size={15} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReportTarget(`LIVE @${session.hostUsername}`)}
+                            aria-label={t.liveReportStreamAria}
+                            className="w-9 h-9 rounded-full feed-glass-pill text-white/80 flex items-center justify-center cursor-pointer"
+                          >
+                            <Flag size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {floatingHearts.map((h) => (
+                      <span
+                        key={h.id}
+                        className="absolute bottom-24 z-[var(--z-fx)] pointer-events-none text-2xl animate-heart-burst"
+                        style={{ right: `${h.rightOffset}px` }}
+                      >
+                        ❤️
+                      </span>
+                    ))}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <FloatingPkReactions items={floatingReactions} />
+        </div>
+
+        {/* Desktop LIVE Chat & Reactions Companion Panel */}
+        <div className="hidden lg:flex flex-col w-80 xl:w-96 h-[calc(100%-24px)] rounded-3xl lg-primary overflow-hidden shrink-0">
+          <div className="px-4 py-3 border-b border-[var(--border-color)] flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-display text-sm font-bold text-[var(--text-primary)] truncate">
+                {activeLiveSession?.title ?? t.liveDiscoveryTitle}
+              </div>
+              <div className="text-[11px] text-[var(--text-secondary)]">
+                {activeLiveSession
+                  ? `@${activeLiveSession.hostUsername} · ${activeGoalPct}% ${t.liveGoal}`
+                  : t.liveHubSub}
+              </div>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => scrollToIndex(activeIndex - 1)}
+                disabled={activeIndex <= 0}
+                aria-label={t.liveFeedPrevAria}
+                className="w-8 h-8 rounded-full lg-floating flex items-center justify-center disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronUp size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToIndex(activeIndex + 1)}
+                disabled={activeIndex >= liveStreams.length - 1}
+                aria-label={t.liveFeedNextAria}
+                className="w-8 h-8 rounded-full lg-floating flex items-center justify-center disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronDown size={15} />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-3 border-b border-[var(--border-color)] flex justify-center">
+            <PkReactionPanel onSendReaction={handleSendPkReaction} />
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            {activeSessionChat.map((msg) => (
+              <div
+                key={msg.id}
+                className={`px-3 py-2 rounded-2xl text-xs ${
+                  msg.isGift
+                    ? 'bg-[#FFD166]/15 border border-[#FFD166]/40 text-[var(--text-primary)]'
+                    : 'lg-floating text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="font-bold text-[#25F4EE] mr-1.5">@{msg.senderName}</span>
+                {msg.giftEmoji && <span className="mr-1">{msg.giftEmoji}</span>}
+                <span>{msg.message}</span>
+              </div>
+            ))}
+          </div>
+
+          {activeLiveSession && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!activeDraftText.trim()) return;
+                sendLiveChat(activeLiveSession.id, activeDraftText);
+                setChatDrafts((prev) => ({ ...prev, [activeLiveSession.id]: '' }));
+              }}
+              className="p-3 border-t border-[var(--border-color)] flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={activeDraftText}
+                onChange={(e) =>
+                  setChatDrafts((prev) => ({
+                    ...prev,
+                    [activeLiveSession.id]: e.target.value,
+                  }))
+                }
+                placeholder={formatT(t.liveFeedCommentAs, {
+                  username: preferences.myUsername,
+                })}
+                className="flex-1 px-3 py-2 rounded-full bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[#25F4EE]"
+              />
+              <button
+                type="submit"
+                disabled={!activeDraftText.trim()}
+                aria-label={t.send}
+                className="w-9 h-9 rounded-full bg-[#F23868] text-white flex items-center justify-center disabled:opacity-40 cursor-pointer shrink-0"
+              >
+                <Send size={14} />
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+
+      <StageRosterModal
+        open={Boolean(activeStageSession)}
+        session={activeStageSession}
+        onClose={() => setStageSessionId(null)}
+      />
+      {giftTarget && (
+        <SendCoinsBottomSheet
+          open
+          recipientName={giftTarget.session.hostName}
+          recipientUsername={giftTarget.session.hostUsername}
+          liveSessionId={giftTarget.session.id}
+          defaultTier="live_premium"
+          pkSide={giftTarget.pkSide}
+          pkOpponentName={giftTarget.session.pkBattle?.opponentName}
+          pkOpponentUsername={giftTarget.session.pkBattle?.opponentUsername}
+          onClose={() => setGiftTarget(null)}
+          onNavigateWallet={() => onNavigate({ name: 'Wallet' })}
+        />
+      )}
+      {supportersSessionId && (
+        <SupportersBottomSheet
+          open
+          sessionId={supportersSessionId}
+          onClose={() => setSupportersSessionId(null)}
+        />
+      )}
+      <ReportBottomSheet
+        open={Boolean(reportTarget)}
+        targetLabel={reportTarget ?? ''}
+        onClose={() => setReportTarget(null)}
+      />
+      <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
+    </div>
+  );
+};
+
+/**
+ * Interactive LIVE Room & Multi-Guest / PK Battle Studio
+ */
+export const LiveRoomScreen: React.FC<{
+  sessionId: string;
+  onBack: () => void;
+  onNavigate: (route: AppRoute) => void;
+}> = ({ sessionId, onBack, onNavigate }) => {
+  const { t } = useTikNpI18n();
+  const {
+    state,
+    preferences,
+    getLiveChat,
+    getSupporters,
+    sendLiveChat,
+    endLiveBroadcast,
+    updateLiveRoomSettings,
+    startPkBattle,
+    boostPkScore,
+    endPkBattle,
+    launchLivePoll,
+    voteLivePoll,
+    closeLivePoll,
+    triggerStudioSfx,
+    joinLiveStageAsGuest,
+    leaveLiveStage,
+    showMessage,
+  } = useTikNp();
+
+  const session = state.liveSessions.find((s) => s.id === sessionId);
+  const [chatText, setChatText] = useState('');
+  const [showStageDialog, setShowStageDialog] = useState(false);
+  const [showSupporters, setShowSupporters] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [showRecapModal, setShowRecapModal] = useState(false);
+  const [giftTargetSide, setGiftTargetSide] = useState<'host' | 'opponent' | null>(null);
+  const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
+  const [pendingInviteChallenger, setPendingInviteChallenger] =
+    useState<CreatorProfile | null>(null);
+  const [pkDuration, setPkDuration] = useState<number>(180);
+  const [activeDrawer, setActiveDrawer] = useState<
+    'none' | 'pk' | 'templates' | 'filters' | 'studio'
+  >('none');
+  const [pkDrawerTab, setPkDrawerTab] = useState<'opponents' | 'history'>('opponents');
+  const [studioTitleDraft, setStudioTitleDraft] = useState(session?.title ?? '');
+  const [studioNoticeDraft, setStudioNoticeDraft] = useState(session?.pinnedNotice ?? '');
+  const [pollQDraft, setPollQDraft] = useState(t.liveRoomDefaultPollQ);
+  const [pollADraft, setPollADraft] = useState(t.liveRoomDefaultPollA);
+  const [pollBDraft, setPollBDraft] = useState(t.liveRoomDefaultPollB);
+  const [floatingReactions, setFloatingReactions] = useState<FloatingReactionItem[]>([]);
+  const [showEndSummary, setShowEndSummary] = useState(false);
+  const [finalDurationSec, setFinalDurationSec] = useState(0);
+  const liveStartedAtRef = useRef<number>(Date.now());
+
+  const [hostStream, setHostStream] = useState<MediaStream | null>(null);
+  const [isHostCamActive, setIsHostCamActive] = useState(false);
+  const [hostFacingMode, setHostFacingMode] = useState<'user' | 'environment'>('user');
+  const hostVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  const { fps } = useFpsPerformance(Boolean(session?.pkBattle?.isActive));
+  const { isPowerSaving } = usePowerEfficiency(
+    preferences.powerEfficiencyAuto,
+    preferences.powerEfficiencyForced
+  );
+  const qualityTier = isPowerSaving ? 'eco' : fps < 40 ? 'balanced' : 'high';
+  const { lastImpact } = useLiveBattleFeed(sessionId);
+
+  const stopHostMedia = () => {
+    stopMediaStream(hostStream);
+    setHostStream(null);
+    setIsHostCamActive(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      stopMediaStream(hostStream);
+    };
+  }, [hostStream]);
+
+  useEffect(() => {
+    if (hostVideoRef.current && hostStream) {
+      hostVideoRef.current.srcObject = hostStream;
+      hostVideoRef.current.play().catch(() => {});
+    }
+  }, [hostStream, isHostCamActive]);
+
+  if (!session) {
+    return (
+      <div className="h-full w-full flex items-center justify-center p-6 bg-[var(--bg-primary)]">
+        <TikNpEmptyState
+          title={t.liveRoomEndedTitle}
+          subtitle={t.liveRoomEndedSub}
+          actionLabel={t.liveRoomBackFeed}
+          onAction={() => onNavigate({ name: 'LiveFeed' })}
+        />
+      </div>
+    );
+  }
+
+  const isHost = session.hostId === MY_USER_ID;
+  const hasPk = Boolean(session.pkBattle?.isActive);
+  const chatMessages = getLiveChat(session.id);
+  const supporters = getSupporters(session.id);
+  const isSeated = session.participants.some((p) => p.userId === MY_USER_ID);
+  const inSurge = Boolean(
+    session.pkBattle?.isActive && getActivePkMultiplier(session) > 1
+  );
+  const opponents = state.creators.filter(
+    (c) => c.id !== session.hostId && !c.isBlocked
+  );
+
+  const toggleHostCamera = async () => {
+    if (isHostCamActive) {
+      stopHostMedia();
+      return;
+    }
+    const res = await requestDeviceStream({
+      video: true,
+      audio: true,
+      facingMode: hostFacingMode,
+    });
+    if (!res.stream) {
+      showMessage(t.createCamUnavailable);
+      return;
+    }
+    setHostStream(res.stream);
+    setIsHostCamActive(res.hasVideo);
+    setHostFacingMode(hostFacingMode);
+  };
+
+  const handleChatSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatText.trim()) return;
+    sendLiveChat(session.id, chatText);
+    setChatText('');
+  };
+
+  const handleSendReaction = (emoji: string) => {
+    triggerHaptic('tap', preferences.hapticsEnabled);
+    playPkSpatialSfx('reaction', preferences.soundEffectsEnabled, Math.random() * 1.4 - 0.7);
+    liveBattleFeed.publishLike({
+      sessionId: session.id,
+      senderUsername: preferences.myUsername,
+      emoji,
+    });
+    const id = Date.now() + Math.random();
+    setFloatingReactions((prev) => [
+      ...prev.slice(-14),
+      { id, emoji, leftPct: 16 + Math.round(Math.random() * 68), tiltDeg: Math.round(Math.random() * 24 - 12) },
+    ]);
+    window.setTimeout(() => {
+      setFloatingReactions((prev) => prev.filter((r) => r.id !== id));
+    }, 2000);
+  };
+
+  const handleRematch = () => {
+    const opp =
+      state.creators.find((c) => c.id === session.pkBattle?.opponentId) ?? opponents[0];
+    if (opp) {
+      startPkBattle(session.id, opp, pkDuration);
+    }
+  };
+
+  return (
+    <div className="relative w-full h-full bg-[#06040C] flex items-center justify-center overflow-hidden">
+      <div className="w-full h-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center lg:gap-6 lg:px-6">
+        {/* Left: Interactive LIVE Stage */}
+        <div className="relative w-full max-w-[460px] h-full lg:h-[calc(100%-24px)] bg-black lg:rounded-3xl lg:border lg:border-white/15 overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
+          {hasPk ? (
+            <LivePkSplitStage
+              session={session}
+              isHost={isHost}
+              filterPreset={session.filterPreset ?? 'Original'}
+              onGiftSide={(side) => setGiftTargetSide(side)}
+              onQuickCheer={(side) => boostPkScore(session.id, side, 1)}
+              onRematch={handleRematch}
+              onEndPk={() => endPkBattle(session.id)}
+              onShareResult={() =>
+                setShareTarget({
+                  kind: 'live',
+                  id: session.id,
+                  title: session.title,
+                  subtitle: `@${session.hostUsername} PK Battle`,
+                  shareUrl: `https://tiknp.np/live/${session.id}`,
+                })
+              }
+              hostMediaStream={hostStream}
+              isHostCamActive={isHostCamActive}
+              hostFacingMode={hostFacingMode}
+              hideTopScoreBar
+              hasRightToolRail={isHost}
+              hideBuiltInEndedCard
+            />
+          ) : isHost && isHostCamActive && hostStream ? (
+            <video
+              ref={hostVideoRef}
+              muted
+              playsInline
+              autoPlay
+              className={`w-full h-full object-cover ${
+                hostFacingMode === 'user' ? '-scale-x-100' : ''
+              } ${getFilterCssClass(session.filterPreset)}`}
+            />
+          ) : (
+            <img
+              src={getGenreCoverUrl(session.genreKey)}
+              alt={session.title}
+              referrerPolicy="no-referrer"
+              className={`w-full h-full object-cover opacity-90 ${getFilterCssClass(
+                session.filterPreset
+              )}`}
+            />
+          )}
+
+          <LiveTemplateOverlay templateId={session.templateId} hideBadge={hasPk} />
+          <LiveInteractionLayer
+            sessionId={session.id}
+            hasPk={hasPk}
+            soundEnabled={preferences.soundEffectsEnabled}
+          />
+          <FloatingPkReactions items={floatingReactions} />
+
+          {/* Top Room Bar */}
+          <div className="absolute top-0 inset-x-0 z-[var(--z-controls)] px-3 pt-[max(12px,env(safe-area-inset-top))] space-y-2 pointer-events-none">
+            <div className="flex items-center justify-between gap-2">
+              <div className="pointer-events-auto flex items-center gap-1.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopHostMedia();
+                    onBack();
+                  }}
+                  aria-label={t.back}
+                  className="w-9 h-9 rounded-full feed-glass-pill text-white flex items-center justify-center cursor-pointer shrink-0"
+                >
+                  <ArrowLeft size={16} />
+                </button>
+                <div className="flex items-center gap-1.5 p-1 pr-2.5 rounded-full feed-glass-pill min-w-0">
+                  <CreatorAvatar displayName={session.hostName} size={28} isLive />
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white truncate flex items-center gap-1">
+                      <span className="truncate">@{session.hostUsername}</span>
+                      {session.hostVerified && <VerifiedBadge size={11} />}
+                    </div>
+                    <div className="text-[10px] font-mono-num text-white/75 flex items-center gap-1">
+                      <Eye size={10} className="text-[#25F4EE]" />
+                      <span>{formatCompactCount(session.viewerCount)}</span>
+                      {session.hostMicMuted && (
+                        <span className="text-[#EF4444] font-bold ml-1">{t.liveBadgeMuted}</span>
+                      )}
+                      {session.slowChatMode && (
+                        <span className="text-[#FFD166] font-bold ml-1">{t.liveBadgeSlow}</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowSupporters(true)}
+                  className="px-2.5 py-1.5 rounded-full feed-glass-pill text-[#FFD166] text-[11px] font-bold cursor-pointer"
+                >
+                  <Trophy size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowReport(true)}
+                  aria-label={t.liveRoomReportAria}
+                  className="w-9 h-9 rounded-full feed-glass-pill text-white flex items-center justify-center cursor-pointer"
+                >
+                  <ShieldAlert size={14} />
+                </button>
+                {isHost && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFinalDurationSec(
+                        Math.max(1, Math.round((Date.now() - liveStartedAtRef.current) / 1000))
+                      );
+                      setShowEndSummary(true);
+                    }}
+                    className="px-3 py-1.5 rounded-full bg-[#EF4444] text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <PhoneOff size={12} /> {t.liveEndStream}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {session.pkBattle?.isActive && (
+              <div className="pointer-events-auto space-y-1.5">
+                <PkBattleBanner
+                  pk={session.pkBattle}
+                  inSurge={inSurge}
+                  fps={fps}
+                  qualityTier={qualityTier}
+                  onOpenTutorial={() => setShowTutorial(true)}
+                />
+                <PkPowerSurgeMeter
+                  pk={session.pkBattle}
+                  inSurge={inSurge}
+                  leadChangedPulse={false}
+                  glowIntensityClass=""
+                  hostUsername={session.hostUsername}
+                  lastImpact={lastImpact}
+                />
+                <PkBattleScoreOverlay3D session={session} inSurge={inSurge} />
+              </div>
+            )}
+          </div>
+
+          {hasPk && session.pkBattle?.status === 'ended' && (
+            <PKBattleWinnerCelebration
+              session={session}
+              supporters={supporters}
+              isHost={isHost}
+              soundEnabled={preferences.soundEffectsEnabled}
+              onOpenRecap={() => setShowRecapModal(true)}
+              onRematch={handleRematch}
+              onShareResult={() =>
+                setShareTarget({
+                  kind: 'live',
+                  id: session.id,
+                  title: session.title,
+                  subtitle: `@${session.hostUsername} PK Result`,
+                  shareUrl: `https://tiknp.np/live/${session.id}`,
+                })
+              }
+              onClosePk={() => endPkBattle(session.id)}
+            />
+          )}
+
+          {/* Host Right Tool Rail */}
+          {isHost && (
+            <div className="absolute right-2.5 top-[210px] z-[var(--z-controls)] flex flex-col items-center gap-2 text-white">
+              <button
+                type="button"
+                onClick={toggleHostCamera}
+                className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer"
+                title={isHostCamActive ? t.liveCamOn : t.liveCamOff}
+              >
+                {isHostCamActive ? <Video size={16} className="text-[#22C55E]" /> : <VideoOff size={16} />}
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateLiveRoomSettings(session.id, { hostMicMuted: !session.hostMicMuted })
+                }
+                className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer"
+                title={session.hostMicMuted ? t.liveBtnMuted : t.liveBtnMic}
+              >
+                {session.hostMicMuted ? (
+                  <MicOff size={16} className="text-[#EF4444]" />
+                ) : (
+                  <Mic size={16} className="text-[#25F4EE]" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDrawer((d) => (d === 'pk' ? 'none' : 'pk'))}
+                className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer"
+                title={t.liveBtnPkLive}
+              >
+                <Swords size={16} className="text-[#F23868]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDrawer((d) => (d === 'templates' ? 'none' : 'templates'))}
+                className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer"
+                title={t.liveBtnTemplates}
+              >
+                <LayoutTemplate size={16} className="text-[#25F4EE]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDrawer((d) => (d === 'filters' ? 'none' : 'filters'))}
+                className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer"
+                title={t.liveBtnEnhance}
+              >
+                <Sun size={16} className="text-[#FFD166]" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveDrawer((d) => (d === 'studio' ? 'none' : 'studio'))}
+                className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer"
+                title={t.liveBtnStudio}
+              >
+                <SlidersHorizontal size={16} className="text-[#B388FF]" />
+              </button>
+            </div>
+          )}
+
+          {/* Room Tool Drawers */}
+          {activeDrawer !== 'none' && (
+            <div className="absolute inset-x-3 bottom-24 z-[var(--z-drawer)] rounded-3xl lg-frosted lg-dark bg-[#140F24]/92 border border-white/20 p-4 text-white space-y-3 max-h-[55%] overflow-y-auto shadow-2xl">
+              <div className="flex items-center justify-between">
+                <span className="font-display text-sm font-extrabold">
+                  {activeDrawer === 'pk'
+                    ? t.liveRoomPkDrawerTitle
+                    : activeDrawer === 'templates'
+                      ? t.liveRoomTemplatesDrawerTitle
+                      : activeDrawer === 'filters'
+                        ? t.liveRoomFiltersDrawerTitle
+                        : t.liveRoomStudioDrawerTitle}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveDrawer('none')}
+                  className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+
+              {activeDrawer === 'pk' && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPkDrawerTab('opponents')}
+                      className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                        pkDrawerTab === 'opponents'
+                          ? 'bg-[#F23868] text-white'
+                          : 'bg-white/10 text-white/75'
+                      }`}
+                    >
+                      {t.liveTabOpponents}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPkDrawerTab('history')}
+                      className={`px-3 py-1 rounded-full text-xs font-bold cursor-pointer ${
+                        pkDrawerTab === 'history'
+                          ? 'bg-[#25F4EE] text-[#090612]'
+                          : 'bg-white/10 text-white/75'
+                      }`}
+                    >
+                      {formatT(t.liveRoomHistoryCount, { count: state.pkBattleHistory.length })}
+                    </button>
+                  </div>
+
+                  {pkDrawerTab === 'history' ? (
+                    <PkBattleHistoryTab history={state.pkBattleHistory} />
+                  ) : (
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-white/75">{t.livePkMatchTimer}</span>
+                        <div className="flex gap-1">
+                          {[180, 300].map((sec) => (
+                            <button
+                              key={sec}
+                              type="button"
+                              onClick={() => setPkDuration(sec)}
+                              className={`px-2.5 py-1 rounded-full font-mono-num text-[11px] font-bold cursor-pointer ${
+                                pkDuration === sec ? 'bg-[#FFD166] text-[#090612]' : 'bg-white/10'
+                              }`}
+                            >
+                              {formatT(t.liveRoomMinShort, { min: Math.round(sec / 60) })}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      {opponents.slice(0, 5).map((opp) => (
+                        <div
+                          key={opp.id}
+                          className="flex items-center justify-between p-2 rounded-2xl bg-white/5 border border-white/10"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <CreatorAvatar displayName={opp.displayName} size={30} />
+                            <span className="text-xs font-bold truncate">@{opp.username}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setPendingInviteChallenger(opp)}
+                              className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-bold cursor-pointer"
+                            >
+                              {t.liveRoomInviteBtn}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                startPkBattle(session.id, opp, pkDuration);
+                                setActiveDrawer('none');
+                              }}
+                              className="px-2.5 py-1 rounded-full bg-[#F23868] text-[11px] font-extrabold cursor-pointer"
+                            >
+                              {t.livePkBattleBtn}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeDrawer === 'templates' && (
+                <div className="grid grid-cols-2 gap-2">
+                  {LIVE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => {
+                        updateLiveRoomSettings(session.id, {
+                          templateId: tpl.id,
+                          filterPreset: tpl.filterPreset,
+                        });
+                        showMessage(formatT(t.liveRoomSwitchedTpl, { name: tpl.name }));
+                      }}
+                      className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/15 text-left text-xs font-bold cursor-pointer"
+                    >
+                      <div style={{ color: tpl.accentColor }}>{tpl.name}</div>
+                      <div className="text-[10px] text-white/65 truncate">{tpl.tagline}</div>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {activeDrawer === 'filters' && (
+                <div className="flex flex-wrap gap-2">
+                  {LIVE_FILTER_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => updateLiveRoomSettings(session.id, { filterPreset: preset })}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                        (session.filterPreset ?? 'Original') === preset
+                          ? 'bg-[#F23868] text-white'
+                          : 'bg-white/10 text-white/80'
+                      }`}
+                    >
+                      {translateFilterPreset(preset, t)}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {activeDrawer === 'studio' && (
+                <div className="space-y-3 text-xs">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={studioTitleDraft}
+                      onChange={(e) => setStudioTitleDraft(e.target.value)}
+                      placeholder={t.liveInputTitlePlaceholder}
+                      className="flex-1 px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        updateLiveRoomSettings(session.id, {
+                          title: studioTitleDraft,
+                          pinnedNotice: studioNoticeDraft || null,
+                        });
+                        showMessage(t.liveRoomStudioUpdated);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-[#25F4EE] text-[#090612] font-bold cursor-pointer"
+                    >
+                      {t.save}
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={studioNoticeDraft}
+                      onChange={(e) => setStudioNoticeDraft(e.target.value)}
+                      placeholder={t.liveInputNoticePlaceholder}
+                      className="flex-1 px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !session.slowChatMode;
+                        updateLiveRoomSettings(session.id, { slowChatMode: next });
+                        showMessage(next ? t.liveRoomSlowEnabled : t.liveRoomSlowDisabled);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-white/10 font-bold cursor-pointer"
+                    >
+                      {session.slowChatMode ? t.liveSlowModeOn : t.liveSlowModeOff}
+                    </button>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                    <input
+                      type="text"
+                      value={pollQDraft}
+                      onChange={(e) => setPollQDraft(e.target.value)}
+                      placeholder={t.livePollQPlaceholder}
+                      className="w-full px-2.5 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={pollADraft}
+                        onChange={(e) => setPollADraft(e.target.value)}
+                        placeholder={t.livePollOptA}
+                        className="px-2.5 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs"
+                      />
+                      <input
+                        type="text"
+                        value={pollBDraft}
+                        onChange={(e) => setPollBDraft(e.target.value)}
+                        placeholder={t.livePollOptB}
+                        className="px-2.5 py-1.5 rounded-xl bg-black/50 border border-white/15 text-xs"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => launchLivePoll(session.id, pollQDraft, [pollADraft, pollBDraft])}
+                      className="w-full py-2 rounded-full bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] font-extrabold cursor-pointer"
+                    >
+                      {t.liveLaunchPollBtn}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Bottom Stage Controls & Poll */}
+          <div className="absolute bottom-3 inset-x-3 z-[var(--z-controls)] space-y-2">
+            {session.activePoll && (
+              <LivePollWidget
+                session={session}
+                isHost={isHost}
+                onVote={(optIdx) => voteLivePoll(session.id, optIdx)}
+                onClosePoll={() => closeLivePoll(session.id)}
+              />
+            )}
+            <PkBattleChatOverlay messages={chatMessages} />
+            {supporters.length > 0 && <PkLeaderboardCard supporters={supporters} compact />}
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setShowStageDialog(true)}
+                  className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-full feed-glass-pill text-white text-xs font-bold cursor-pointer"
+                >
+                  <Users size={13} className="text-[#25F4EE]" />
+                  <span>{t.liveStageBtn}</span>
+                  <span className="font-mono-num text-[#25F4EE]">{session.participants.length}</span>
+                </button>
+                {!isHost && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isSeated ? leaveLiveStage(session.id) : joinLiveStageAsGuest(session.id)
+                    }
+                    className="min-h-[38px] px-3 py-1.5 rounded-full feed-glass-pill text-white text-xs font-bold cursor-pointer"
+                  >
+                    {isSeated ? t.liveLeaveSeat : t.liveRequestSeat}
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setGiftTargetSide('host')}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF7B54] text-white text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Gift size={14} /> {t.feedSendGift}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSendReaction('❤️')}
+                  aria-label={t.liveRoomSendHeart}
+                  className="w-9 h-9 rounded-full feed-glass-pill text-[#FF5E7E] flex items-center justify-center cursor-pointer"
+                >
+                  <Heart size={16} fill="#FF5E7E" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShareTarget({
+                      kind: 'live',
+                      id: session.id,
+                      title: session.title,
+                      subtitle: `@${session.hostUsername} LIVE`,
+                      shareUrl: `https://tiknp.np/live/${session.id}`,
+                    })
+                  }
+                  aria-label={t.liveShareStreamAria}
+                  className="w-9 h-9 rounded-full feed-glass-pill text-white flex items-center justify-center cursor-pointer"
+                >
+                  <Share2 size={15} />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Desktop Live Chat, Scoreboard & Soundboard */}
+        <div className="hidden lg:flex flex-col w-80 xl:w-96 h-[calc(100%-24px)] rounded-3xl lg-primary bg-[#140F24]/88 border border-white/15 overflow-hidden text-white shrink-0">
+          <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#25F4EE]">
+                {t.liveStudioRoomBadge}
+              </span>
+              <div className="font-display text-sm font-bold truncate">{session.title}</div>
+            </div>
+            <PkReactionPanel onSendReaction={handleSendReaction} />
+          </div>
+
+          {hasPk && (
+            <PkDesktopScoreboardCard
+              session={session}
+              onGiftSide={(side) => setGiftTargetSide(side)}
+            />
+          )}
+
+          {isHost && (
+            <div className="px-4 py-2.5 border-b border-white/10 space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-white/60">
+                {t.liveSfxHeading}
+              </div>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                 {STUDIO_SFX_PADS.map((pad) => {
                   const padLabel = t[pad.labelKey];
@@ -1771,6 +3210,16 @@ export const GoLivePreviewScreen: React.FC<{
     }
     onNavigate({ name: 'LiveRoom', sessionId: created.id });
   };
+
+  if (studioWorkspaceActive) {
+    return (
+      <GamingStudioWorkspace
+        initialMode={initialMode}
+        onBack={() => setStudioWorkspaceActive(false)}
+        onNavigate={onNavigate}
+      />
+    );
+  }
 
   return (
     <div className="h-full w-full bg-black flex flex-col items-center justify-center overflow-hidden">

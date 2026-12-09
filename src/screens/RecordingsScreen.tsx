@@ -1,8 +1,7 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookmarkPlus,
   Clapperboard,
-  Film,
   Monitor,
   Play,
   Scissors,
@@ -167,17 +166,10 @@ export const RecordingsScreen: React.FC<{
         <ErrorState message={error} onRetry={loadList} />
       ) : recordings.length === 0 ? (
         <EmptyState
-          icon={<Film size={24} className="text-[#25F4EE]" />}
           title={t.recordingsEmpty}
           subtitle={t.recordingsEmptySub}
-          action={
-            <TikNpButton
-              variant="primary"
-              onClick={() => onNavigate({ name: 'GoLivePreview', initialMode: 'gaming' })}
-            >
-              Open Gaming LIVE Studio
-            </TikNpButton>
-          }
+          actionLabel="Open Gaming LIVE Studio"
+          onAction={() => onNavigate({ name: 'GoLivePreview', initialMode: 'gaming' })}
         />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-5 items-start">

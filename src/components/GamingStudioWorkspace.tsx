@@ -25,8 +25,9 @@ import {
 import type { AppRoute } from '../types/tiknp';
 import { useTikNp } from '../context/TikNpContext';
 import { useTikNpI18n } from '../i18n/translations';
-import { getFilterCssClass, getGenreCoverUrl } from '../data/seedData';
-import { isUserEligibleToGoLive } from '../engine/businessRules';
+import { getGenreCoverUrl } from '../data/seedData';
+import { getLiveAccessEligibility } from '../engine/businessRules';
+import { getFilterCssClass } from './CommonComponents';
 import {
   createAudioMeterMonitor,
   enumerateAvDevices,
@@ -70,7 +71,7 @@ export const GamingStudioWorkspace: React.FC<{
   const { preferences, startLiveBroadcast, showMessage } = useTikNp();
   const { t } = useTikNpI18n();
 
-  const eligibility = isUserEligibleToGoLive(
+  const eligibility = getLiveAccessEligibility(
     preferences.myFollowersCount ?? 4200,
     preferences.accountStatus
   );

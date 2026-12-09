@@ -1,4 +1,4 @@
-﻿import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertCircle,
@@ -14,18 +14,16 @@ import {
   Grid,
   Image as ImageIcon,
   Layers,
-  Loader2,
   Mic,
   MicOff,
   Music,
-  Palette,
   Pause,
   Play,
   Plus,
   Radio,
-  RotateCcw,
   Scissors,
   Sliders,
+  Sparkles,
   SwitchCamera,
   Timer,
   Trash2,
@@ -34,6 +32,7 @@ import {
   Users,
   Volume2,
   VolumeX,
+  Wand2,
   X,
 } from 'lucide-react';
 import { AppRoute, VideoPost } from '../types/tiknp';

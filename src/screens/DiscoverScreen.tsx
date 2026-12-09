@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   Bookmark,
   Clock,
@@ -8,15 +8,12 @@ import {
   Hash,
   Heart,
   ListVideo,
-  Loader2,
   MessageCircle,
-  Mic,
   Music,
   Play,
   Radio,
   Search,
   Share2,
-  Square,
   Trash2,
   Trophy,
   Users,
@@ -92,7 +89,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
 }) => {
   const { state, preferences, publishedPosts, toggleFollow } = useTikNp();
   const isOnline = useOnlineStatus();
-  const { t, isNe } = useTikNpI18n();
+  const { t } = useTikNpI18n();
 
   const [query, setQuery] = useState('');
   const [searchHistory, setSearchHistory] = useState<string[]>(() => loadSearchHistory());

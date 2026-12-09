@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Award,
@@ -31,6 +31,7 @@ import {
   Share2,
   ShieldBan,
   ShieldCheck,
+  Sparkles,
   Swords,
   Trash2,
   Trophy,

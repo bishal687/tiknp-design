@@ -163,6 +163,38 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
+export interface AdminOverviewDto {
+  aiConfigured: boolean;
+  mediaMtx: PlatformConfigResponse['mediaServer'];
+  counts: {
+    liveRoomsActive: number;
+    totalRooms: number;
+    activeBattles: number;
+    enabledGifts: number;
+    totalGifts: number;
+    verifiedRecordings: number;
+  };
+  financialPolicy: PlatformConfigResponse['financialPolicy'];
+  ledger: {
+    count: number;
+    invariantBalanced: boolean;
+  };
+  flags: PlatformConfigResponse['featureList'];
+  flagAudit: Array<{
+    key: string;
+    enabled: boolean;
+    updatedAt: string;
+    updatedBy: string;
+  }>;
+  domainEvents: Array<{
+    id: string;
+    type: string;
+    aggregateId: string;
+    actor: string;
+    timestamp: number;
+  }>;
+}
+
 function staticUnavailable(name: string): never {
   throw new Error(`${name} is unavailable in the static deployment (no backend server).`);
 }
@@ -187,37 +219,78 @@ export const platformApi = {
     maxParticipants?: 1 | 2 | 4 | 6 | 9 | 16;
   }): Promise<{ ok: boolean; room: ServerLiveRoomDto; ingestCredentials: { whipPublishUrl: string; whepPlaybackUrl: string; hlsPlaybackUrl: string; rtmpIngestServerUrl: string; streamKeyMasked: string; rawStreamKeyToken: string } }> => staticUnavailable('Live room creation'),
 
-  transitionRoom: async (_roomId: string, _payload: { nextState: string; actorUsername: string; verifiedPublisherConnected?: boolean; failureReason?: string }) =>
-    staticUnavailable('Live room transition'),
+  transitionRoom: async (
+    _roomId: string,
+    _payload: { nextState: string; actorUsername: string; verifiedPublisherConnected?: boolean; failureReason?: string }
+  ): Promise<{ ok: boolean; room: ServerLiveRoomDto }> => staticUnavailable('Live room transition'),
 
-  rotateStreamKey: async (_roomId: string, _actorUsername: string) => staticUnavailable('Stream key rotation'),
+  rotateStreamKey: async (
+    _roomId: string,
+    _actorUsername: string
+  ): Promise<{
+    ok: boolean;
+    ingestCredentials: {
+      whipPublishUrl: string;
+      whepPlaybackUrl: string;
+      hlsPlaybackUrl: string;
+      rtmpIngestServerUrl: string;
+      streamKeyMasked: string;
+      rawStreamKeyToken: string;
+    };
+  }> => staticUnavailable('Stream key rotation'),
 
   probeMediaMtx: async (_payload: { host?: string; apiPort?: number; useTls?: boolean }) =>
     STATIC_MODE ? STATIC_CONFIG.mediaServer : fetchJson<PlatformConfigResponse['mediaServer']>('/api/v1/live/mediamtx/probe', { method: 'POST', body: JSON.stringify(_payload) }),
 
   listBattles: async () => (STATIC_MODE ? { battles: [] as CrossRoomPkBattleDto[] } : fetchJson<{ battles: CrossRoomPkBattleDto[] }>('/api/v1/battles')),
 
-  createCrossRoomChallenge: async (_payload: { challengerRoomId: string; defenderRoomId: string; actorUsername: string; mode?: '1v1_standard' | 'gaming_blitz' | 'team_relay'; durationSec?: number }) =>
-    staticUnavailable('Cross-room battle creation'),
+  createCrossRoomChallenge: async (_payload: {
+    challengerRoomId: string;
+    defenderRoomId: string;
+    actorUsername: string;
+    mode?: '1v1_standard' | 'gaming_blitz' | 'team_relay';
+    durationSec?: number;
+  }): Promise<{ ok: boolean; battle: CrossRoomPkBattleDto }> => staticUnavailable('Cross-room battle creation'),
 
-  scoreBattleGift: async (_battleId: string, _payload: { eventId: string; roomId: string; senderUsername: string; coins: number }) =>
-    staticUnavailable('Battle gift scoring'),
+  scoreBattleGift: async (
+    _battleId: string,
+    _payload: { eventId: string; roomId: string; senderUsername: string; coins: number }
+  ): Promise<{ ok: boolean; battle: CrossRoomPkBattleDto }> => staticUnavailable('Battle gift scoring'),
 
   listRecordings: async (_creator?: string) =>
     STATIC_MODE ? { recordings: [] as VerifiedRecordingDto[] } : fetchJson<{ recordings: VerifiedRecordingDto[] }>(`/api/v1/recordings${_creator ? `?creator=${encodeURIComponent(_creator)}` : ''}`),
 
-  registerRecording: async (_payload: { creatorUsername: string; roomId?: string | null; title: string; gameCategory: string; captureSource: 'browser_display' | 'browser_camera' | 'obs_local'; mimeType: string; durationSec: number; sizeBytes: number; localBlobKey: string; highlights?: Array<{ id: string; atSec: number; label: string; createdAt: string }> }) =>
-    staticUnavailable('Recording registration'),
+  registerRecording: async (_payload: {
+    creatorUsername: string;
+    roomId?: string | null;
+    title: string;
+    gameCategory: string;
+    captureSource: 'browser_display' | 'browser_camera' | 'obs_local';
+    mimeType: string;
+    durationSec: number;
+    sizeBytes: number;
+    localBlobKey: string;
+    highlights?: Array<{ id: string; atSec: number; label: string; createdAt: string }>;
+  }): Promise<{ ok: boolean; recording: VerifiedRecordingDto }> => staticUnavailable('Recording registration'),
 
-  addHighlight: async (_id: string, _atSec: number, _label: string) => staticUnavailable('Highlight save'),
-  updateTrim: async (_id: string, _clipStartSec: number, _clipEndSec: number) => staticUnavailable('Trim save'),
-  deleteRecording: async (_id: string) => staticUnavailable('Recording delete'),
+  addHighlight: async (_id: string, _atSec: number, _label: string): Promise<{ ok: boolean; recording: VerifiedRecordingDto }> =>
+    staticUnavailable('Highlight save'),
+  updateTrim: async (_id: string, _clipStartSec: number, _clipEndSec: number): Promise<{ ok: boolean; recording: VerifiedRecordingDto }> =>
+    staticUnavailable('Trim save'),
+  deleteRecording: async (_id: string): Promise<{ ok: boolean }> => staticUnavailable('Recording delete'),
 
   adminStatus: async (_token?: string) => ({ configured: false, source: null as string | null, authenticated: false, actor: null as string | null }),
-  adminBootstrap: async (_passcode: string) => staticUnavailable('Admin bootstrap'),
-  adminLogin: async (_passcode: string) => staticUnavailable('Admin login'),
+  adminBootstrap: async (_passcode: string): Promise<{ ok: boolean; token: string; actor: string }> =>
+    staticUnavailable('Admin bootstrap'),
+  adminLogin: async (_passcode: string): Promise<{ ok: boolean; token: string; actor: string }> =>
+    staticUnavailable('Admin login'),
   adminLogout: async (_token: string) => ({ ok: true }),
-  adminOverview: async (_token: string) => staticUnavailable('Admin overview'),
-  adminUpdateFlag: async (_token: string, _key: string, _enabled: boolean) => staticUnavailable('Flag update'),
-  adminForceEndRoom: async (_token: string, _roomId: string) => staticUnavailable('Force end room'),
+  adminOverview: async (_token: string): Promise<AdminOverviewDto> => staticUnavailable('Admin overview'),
+  adminUpdateFlag: async (
+    _token: string,
+    _key: string,
+    _enabled: boolean
+  ): Promise<{ ok: boolean; flag: PlatformConfigResponse['featureList'][number] }> => staticUnavailable('Flag update'),
+  adminForceEndRoom: async (_token: string, _roomId: string): Promise<{ ok: boolean; room: ServerLiveRoomDto }> =>
+    staticUnavailable('Force end room'),
 };

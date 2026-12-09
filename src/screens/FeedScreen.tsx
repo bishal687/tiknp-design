@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
   ChevronDown,
@@ -42,7 +42,6 @@ import {
   cacheLatestVideos,
   getCachedOfflineVideos,
   triggerHaptic,
-  triggerNepaliFolkHaptic,
 } from '../services/tiknpEffects';
 import { formatT, useTikNpI18n } from '../i18n/translations';
 import {
@@ -363,7 +362,603 @@ export const FeedScreen: React.FC<{
         {/* Top Overlay Header (hidden when fullscreen PK Battle viewer card is centered) */}
         {!isPkSlideActive && (
         <div className="absolute top-0 inset-x-0 z-[var(--z-controls)] flex items-center justify-between gap-2 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-4 bg-gradient-to-b from-black/32 via-black/10 to-transparent pointer-events-none">
-<button
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenMoreMenu}
+              aria-label={t.feedAriaQuickMenu}
+              title={t.feedMoreMenu}
+              className="w-10 h-10 rounded-full feed-glass-pill text-white flex items-center justify-center feed-text-shadow active:scale-95 transition-all cursor-pointer"
+            >
+              <Menu size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={triggerPullRefresh}
+              aria-label={t.feedAriaRefresh}
+              title={t.feedTitleRefresh}
+              className="w-10 h-10 rounded-full feed-glass-pill text-white flex items-center justify-center feed-text-shadow active:scale-95 transition-all cursor-pointer"
+            >
+              <RefreshCw size={15} className={isRefreshing ? 'animate-spin text-[#25F4EE]' : ''} />
+            </button>
+          </div>
+
+          <div className="pointer-events-auto flex items-center gap-1 px-1.5 py-1 rounded-full feed-glass-pill">
+            <button
+              type="button"
+              onClick={() => {
+                setFeedTab('forYou');
+                setActiveIndex(0);
+              }}
+              className={`px-3 py-1 rounded-full text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                feedTab === 'forYou' ? 'bg-white text-[#090612]' : 'text-white/80 hover:text-white'
+              }`}
+            >
+              {t.forYou}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFeedTab('following');
+                setActiveIndex(0);
+              }}
+              className={`px-3 py-1 rounded-full text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap ${
+                feedTab === 'following' ? 'bg-white text-[#090612]' : 'text-white/80 hover:text-white'
+              }`}
+            >
+              {t.following}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate({ name: 'LiveFeed' })}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F23868]/90 text-white text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
+            >
+              <Radio size={11} />
+              <span>{t.live}</span>
+              {liveActiveCount > 0 && (
+                <span className="font-mono-num text-[10px] opacity-90">{liveActiveCount}</span>
+              )}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate({ name: 'Discover' })}
+            aria-label={t.feedAriaSearch}
+            className="pointer-events-auto w-10 h-10 rounded-full feed-glass-pill text-white flex items-center justify-center feed-text-shadow active:scale-95 transition-all cursor-pointer"
+          >
+            <Search size={17} />
+          </button>
+        </div>
+        )}
+
+        {/* Offline Banner */}
+        {!isOnline && (
+          <div className="absolute top-16 inset-x-4 z-[var(--z-fx)] flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F59E0B]/90 text-[#090612] text-[11px] font-bold shadow-lg">
+            <WifiOff size={13} />
+            <span>{t.feedCachedNotice}</span>
+          </div>
+        )}
+
+        {/* Snap-Scroll Reel Viewport */}
+        <div
+          ref={containerRef}
+          onScroll={handleScroll}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          className="w-full h-full overflow-y-auto snap-y snap-mandatory no-scrollbar"
+        >
+          {isInitialLoading ? (
+            <div className="w-full h-full flex items-center justify-center bg-black p-6">
+              <div className="w-full h-full rounded-3xl skeleton-3d" />
+            </div>
+          ) : feedSlides.length === 0 ? (
+            <div className="w-full h-full flex items-center justify-center p-6 bg-[var(--bg-primary)]">
+              <TikNpEmptyState
+                title={t.feedNoFollowingTitle}
+                subtitle={t.feedNoFollowingDesc}
+                actionLabel={
+                  feedPersonalization.notInterestedPostIds.length > 0
+                    ? t.feedRestoreHidden
+                    : t.feedExploreForYou
+                }
+                onAction={() => {
+                  if (feedPersonalization.notInterestedPostIds.length > 0) {
+                    restoreHiddenPosts();
+                  } else {
+                    setFeedTab('forYou');
+                  }
+                }}
+              />
+            </div>
+          ) : (
+            feedSlides.map((slide, idx) => {
+              if (slide.kind === 'pk') {
+                return (
+                  <ShortFeedPkBattleCard
+                    key={`pk-${slide.session.id}`}
+                    session={slide.session}
+                    isActive={idx === activeIndex}
+                    creatorsById={creatorsById}
+                    supporters={getSupporters(slide.session.id)}
+                    onDismiss={() => setDismissedPkIds((prev) => [...prev, slide.session.id])}
+                    onEnterLiveRoom={(sessionId) => onNavigate({ name: 'LiveRoom', sessionId })}
+                    onOpenCreator={(creatorId) => onNavigate({ name: 'UserProfile', creatorId })}
+                    onToggleFollow={toggleFollow}
+                    onOpenGiftSheet={(session, side) => setPkGiftTarget({ session, side })}
+                    onCheerSide={(session, side) => boostPkScore(session.id, side, 1)}
+                    onShareBattle={(session) =>
+                      setShareTarget({
+                        kind: 'live',
+                        id: session.id,
+                        title: session.title,
+                        subtitle: `@${session.hostUsername} LIVE PK`,
+                        shareUrl: `https://tiknp.np/live/${session.id}`,
+                      })
+                    }
+                    soundEnabled={preferences.soundEffectsEnabled}
+                  />
+                );
+              }
+
+              const post = slide.post;
+              const creator = creatorsById[post.creatorId];
+              const isFollowing = Boolean(creator?.isFollowing);
+              const isExpanded = Boolean(expandedCaptions[post.id]);
+              const duetMeta = duetMetaByPostId[post.id];
+              const carouselMeta = carouselMetaByPostId[post.id];
+              const carouselIdx = carouselIndices[post.id] ?? 0;
+
+              return (
+                <div
+                  key={post.id}
+                  className="relative w-full h-full snap-start shrink-0 bg-black overflow-hidden"
+                >
+                  {carouselMeta && carouselMeta.slides.length > 0 ? (
+                    <div className="relative w-full h-full">
+                      <img
+                        src={
+                          carouselMeta.slides[carouselIdx]?.imageUrl ||
+                          getGenreCoverUrl(post.genreKey)
+                        }
+                        alt={post.caption}
+                        className="w-full h-full object-cover"
+                      />
+                      <div className="absolute top-20 inset-x-4 z-[var(--z-fx)] flex gap-1">
+                        {carouselMeta.slides.map((s, sIdx) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() =>
+                              setCarouselIndices((prev) => ({ ...prev, [post.id]: sIdx }))
+                            }
+                            aria-label={`Slide ${sIdx + 1}`}
+                            className={`h-1 flex-1 rounded-full cursor-pointer ${
+                              sIdx === carouselIdx ? 'bg-white' : 'bg-white/35'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <TikNpVideoPlayer
+                      videoUri={post.videoUri}
+                      genreKey={post.genreKey}
+                      isActive={idx === activeIndex}
+                      isMuted={isMuted}
+                      onToggleMute={() => setIsMuted((m) => !m)}
+                      onDoubleTapLike={() => {
+                        if (!post.isLiked) toggleLike(post.id);
+                        triggerHaptic('tap', preferences.hapticsEnabled);
+                      }}
+                      onProgress={(pct) => {
+                        if (idx === activeIndex) setVideoProgress(pct);
+                      }}
+                      autoAdvance={autoAdvance}
+                      onEnded={() => scrollToIndex(idx + 1)}
+                      playbackRate={playbackSpeed}
+                      onCycleSpeed={cyclePlaybackSpeed}
+                      filterPreset={post.filterPreset}
+                      textOverlay={post.textOverlay}
+                      unmuteHint={t.feedTapUnmute}
+                    />
+                  )}
+
+                  {/* Right Vertical Action Rail */}
+                  <div className="absolute right-2.5 bottom-20 z-[var(--z-controls)] flex flex-col items-center gap-3.5 text-white">
+                    <div className="relative flex flex-col items-center">
+                      <CreatorAvatar
+                        displayName={post.creatorDisplayName}
+                        size={46}
+                        isLive={creator?.isLiveNow}
+                        onClick={() => onNavigate({ name: 'UserProfile', creatorId: post.creatorId })}
+                      />
+                      {post.creatorId !== MY_USER_ID && !isFollowing && (
+                        <button
+                          type="button"
+                          onClick={() => toggleFollow(post.creatorId)}
+                          aria-label={formatT(t.feedAriaFollowCreator, {
+                            name: post.creatorDisplayName,
+                          })}
+                          className="-mt-2.5 w-5 h-5 rounded-full bg-[#F23868] text-white flex items-center justify-center border border-white shadow cursor-pointer"
+                        >
+                          <Plus size={12} strokeWidth={3} />
+                        </button>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleLike(post.id);
+                        triggerHaptic('tap', preferences.hapticsEnabled);
+                      }}
+                      aria-label={t.feedLike}
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                    >
+                      <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
+                        <Heart
+                          size={21}
+                          className={post.isLiked ? 'text-[#F23868]' : 'text-white'}
+                          fill={post.isLiked ? '#F23868' : 'none'}
+                        />
+                      </span>
+                      <span className="text-[11px] font-mono-num font-bold feed-text-shadow">
+                        {formatCompactCount(post.likesCount)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setCommentsPost(post)}
+                      aria-label={t.feedComment}
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                    >
+                      <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
+                        <MessageCircle size={20} />
+                      </span>
+                      <span className="text-[11px] font-mono-num font-bold feed-text-shadow">
+                        {formatCompactCount(post.commentsCount)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleSave(post.id)}
+                      aria-label={post.isSaved ? t.feedSaved : t.feedSave}
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                    >
+                      <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
+                        <Bookmark
+                          size={20}
+                          className={post.isSaved ? 'text-[#FFD166]' : 'text-white'}
+                          fill={post.isSaved ? '#FFD166' : 'none'}
+                        />
+                      </span>
+                      <span className="text-[11px] font-mono-num font-bold feed-text-shadow">
+                        {formatCompactCount(post.savesCount)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setGiftPost(post)}
+                      aria-label={t.feedSendGift}
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                    >
+                      <span className="w-10 h-10 rounded-full feed-glass-pill border border-[#FFD166]/45 flex items-center justify-center text-[#FFD166]">
+                        <Gift size={20} />
+                      </span>
+                      <span className="text-[11px] font-bold feed-text-shadow">{t.feedSendGift}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openShareModal(post)}
+                      aria-label={t.feedShare}
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                    >
+                      <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center">
+                        <Share2 size={19} />
+                      </span>
+                      <span className="text-[11px] font-mono-num font-bold feed-text-shadow">
+                        {formatCompactCount(post.sharesCount)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActionsPost(post)}
+                      aria-label={t.feedMoreMenu}
+                      className="w-9 h-9 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer"
+                    >
+                      <MoreHorizontal size={17} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate({ name: 'SoundDetail', soundId: resolveSoundId(post.soundTitle) })
+                      }
+                      aria-label={t.feedUseSound}
+                      className="w-10 h-10 rounded-full bg-gradient-to-br from-[#1f1735] to-[#090612] border border-white/25 flex items-center justify-center animate-spin cursor-pointer"
+                      style={{ animationDuration: '6s' }}
+                    >
+                      <Disc3 size={18} className="text-[#25F4EE]" />
+                    </button>
+                  </div>
+
+                  {/* Bottom-Left Creator & Caption Overlay */}
+                  <div className="absolute left-3.5 right-16 bottom-5 z-[var(--z-controls)] text-white space-y-2 pointer-events-auto">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => onNavigate({ name: 'UserProfile', creatorId: post.creatorId })}
+                        className="inline-flex items-center gap-1.5 font-display font-extrabold text-sm feed-text-shadow cursor-pointer"
+                      >
+                        <span>@{post.creatorUsername}</span>
+                        {post.creatorVerified && <VerifiedBadge size={14} />}
+                      </button>
+                      {creator?.isLiveNow && <LivePulseBadge />}
+                      {duetMeta && (
+                        <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold">
+                          {duetMeta.layout} @{duetMeta.sourceCreatorUsername}
+                        </span>
+                      )}
+                      {post.creatorId === MY_USER_ID && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate({ name: 'Create', editPostId: post.id })}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] font-bold cursor-pointer"
+                        >
+                          <Edit3 size={10} /> {t.editVideoBtn}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="text-xs leading-relaxed feed-text-shadow">
+                      <p className={isExpanded ? '' : 'line-clamp-2'}>{post.caption}</p>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
+                        {post.hashtags.map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => onNavigate({ name: 'HashtagDetail', tag })}
+                            className="font-bold text-[#25F4EE] hover:underline cursor-pointer"
+                          >
+                            {tag}
+                          </button>
+                        ))}
+                        {post.caption.length > 72 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedCaptions((prev) => ({
+                                ...prev,
+                                [post.id]: !isExpanded,
+                              }))
+                            }
+                            className="text-white/75 font-bold cursor-pointer"
+                          >
+                            {isExpanded ? t.feedPkLessBtn : t.feedPkMoreBtn}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate({ name: 'SoundDetail', soundId: resolveSoundId(post.soundTitle) })
+                      }
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full feed-glass-pill text-[11px] font-semibold max-w-full cursor-pointer"
+                    >
+                      <Music size={12} className="text-[#25F4EE] shrink-0" />
+                      <span className="truncate">
+                        {post.soundTitle} — {post.soundArtist}
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Video Playback Progress Bar */}
+                  {idx === activeIndex && (
+                    <div className="absolute bottom-0 inset-x-0 h-0.5 bg-white/20 z-[var(--z-controls)]">
+                      <div
+                        className="h-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] transition-[width] duration-150"
+                        style={{ width: `${videoProgress}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+        </div>
+
+        {/* Desktop Companion Up-Next & Controls Panel */}
+        <div className="hidden lg:flex flex-col w-72 xl:w-80 h-[calc(100%-24px)] rounded-3xl lg-primary p-4 space-y-4 overflow-y-auto shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => scrollToIndex(activeIndex - 1)}
+                disabled={activeIndex <= 0}
+                aria-label={t.feedAriaPrev}
+                className="w-9 h-9 rounded-full lg-floating flex items-center justify-center disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronUp size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToIndex(activeIndex + 1)}
+                disabled={activeIndex >= feedSlides.length - 1}
+                aria-label={t.feedAriaNext}
+                className="w-9 h-9 rounded-full lg-floating flex items-center justify-center disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronDown size={16} />
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAutoAdvance((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${
+                autoAdvance
+                  ? 'bg-[#25F4EE]/20 border border-[#25F4EE]/50 text-[#25F4EE]'
+                  : 'lg-floating text-[var(--text-secondary)]'
+              }`}
+            >
+              <FastForward size={12} />
+              <span>{autoAdvance ? t.feedAutoNextOn : t.feedAutoNextOff}</span>
+            </button>
+          </div>
+
+          {firstPkSlideIndex >= 0 && (
+            <button
+              type="button"
+              onClick={() => scrollToIndex(firstPkSlideIndex)}
+              className="w-full p-2.5 rounded-2xl bg-gradient-to-r from-[#F23868]/20 to-[#25F4EE]/15 border border-[#F23868]/45 flex items-center justify-between gap-2 text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <Swords size={14} className="text-[#F23868] shrink-0" />
+                <span className="truncate">{t.livePkArena}</span>
+              </span>
+              <span className="text-[10px] font-extrabold text-[#25F4EE] shrink-0">
+                {t.feedJumpToReel}
+              </span>
+            </button>
+          )}
+
+          {currentSlide?.kind === 'video' && (
+            <button
+              type="button"
+              onClick={() => {
+                const chiyaGift = GIFT_CATALOG[0];
+                if (chiyaGift) {
+                  sendGift({
+                    gift: chiyaGift,
+                    recipientName: currentSlide.post.creatorDisplayName,
+                    recipientUsername: currentSlide.post.creatorUsername,
+                    quantity: 1,
+                  });
+                }
+              }}
+              className="w-full p-2.5 rounded-2xl lg-crystal flex items-center justify-between gap-2 text-xs font-bold text-[var(--text-primary)] cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <span>{GIFT_CATALOG[0]?.emoji ?? '☕'}</span>
+                <span className="truncate">
+                  {formatT(t.feedAriaQuickSend, {
+                    gift: GIFT_CATALOG[0]?.name ?? 'Himalayan Chiya',
+                  })}
+                </span>
+              </span>
+              <span className="font-mono-num text-[11px] text-[#FFD166] shrink-0">
+                {GIFT_CATALOG[0]?.coinCost ?? 1} {t.coins}
+              </span>
+            </button>
+          )}
+
+          <div className="space-y-2">
+            <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
+              <Clock size={12} className="text-[#25F4EE]" /> {t.feedUpNextTab}
+            </div>
+            {upNextPosts.length === 0 ? (
+              <p className="text-xs text-[var(--text-secondary)]">{t.feedUpNextEmpty}</p>
+            ) : (
+              <div className="space-y-2">
+                {upNextPosts.map((p) => {
+                  const slideIdx = feedSlides.findIndex(
+                    (sl) => sl.kind === 'video' && sl.post.id === p.id
+                  );
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => slideIdx >= 0 && scrollToIndex(slideIdx)}
+                      className="w-full p-2 rounded-2xl lg-floating flex items-center gap-2.5 text-left hover:border-[#25F4EE]/60 cursor-pointer"
+                    >
+                      <img
+                        src={getGenreCoverUrl(p.genreKey)}
+                        alt={p.caption}
+                        className="w-11 h-14 rounded-xl object-cover shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                          @{p.creatorUsername}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-secondary)] line-clamp-2">
+                          {p.caption}
+                        </div>
+                      </div>
+                      <Play size={13} className="text-[#25F4EE] shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Feed Modals & Bottom Sheets */}
+      <CommentsBottomSheet post={commentsPost} onClose={() => setCommentsPost(null)} />
+
+      <SendCoinsBottomSheet
+        open={Boolean(giftPost || pkGiftTarget)}
+        recipientName={
+          pkGiftTarget
+            ? pkGiftTarget.session.hostName
+            : giftPost?.creatorDisplayName ?? ''
+        }
+        recipientUsername={
+          pkGiftTarget
+            ? pkGiftTarget.session.hostUsername
+            : giftPost?.creatorUsername ?? ''
+        }
+        liveSessionId={pkGiftTarget?.session.id}
+        defaultTier={pkGiftTarget ? 'live_premium' : 'short_feed'}
+        pkSide={pkGiftTarget?.side}
+        pkOpponentName={pkGiftTarget?.session.pkBattle?.opponentName}
+        pkOpponentUsername={pkGiftTarget?.session.pkBattle?.opponentUsername}
+        onClose={() => {
+          setGiftPost(null);
+          setPkGiftTarget(null);
+        }}
+        onNavigateWallet={() => onNavigate({ name: 'Wallet' })}
+      />
+
+      <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
+
+      <ReportBottomSheet
+        open={Boolean(reportTarget)}
+        targetLabel={reportTarget ?? ''}
+        onClose={() => setReportTarget(null)}
+      />
+
+      {actionsPost && (
+        <div
+          className="fixed inset-0 z-[var(--z-modal-base)] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-0 sm:p-4"
+          onClick={() => setActionsPost(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl lg-frosted p-4 space-y-2 gift-pop-3d"
+          >
+            <div className="flex items-center justify-between pb-1">
+              <span className="font-display text-sm font-bold text-[var(--text-primary)] truncate">
+                @{actionsPost.creatorUsername}
+              </span>
+              <button
+                type="button"
+                onClick={() => setActionsPost(null)}
+                className="text-xs font-semibold text-[var(--text-secondary)] cursor-pointer"
+              >
+                {t.close}
+              </button>
+            </div>
+            <button
               type="button"
               onClick={() => {
                 const target = actionsPost;
