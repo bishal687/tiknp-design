@@ -468,6 +468,20 @@ function resolveArchetypeAudioTriggers(
   };
 }
 
+// Duration scales with coin price so pricier gifts hold the stage longer
+export function priceBasedDurationMs(coinCost: number): number {
+  if (coinCost >= 2500) return 7600;
+  if (coinCost >= 1000) return 6600;
+  if (coinCost >= 500) return 5800;
+  if (coinCost >= 200) return 5200;
+  if (coinCost >= 100) return 4700;
+  if (coinCost >= 50) return 4300;
+  if (coinCost >= 20) return 3900;
+  if (coinCost >= 10) return 3600;
+  if (coinCost >= 5) return 3400;
+  return 3200;
+}
+
 function priorityFromRarity(rarity?: GiftRarity): number {
   switch (rarity) {
     case GiftRarity.EXCLUSIVE:
@@ -480,21 +494,6 @@ function priorityFromRarity(rarity?: GiftRarity): number {
       return 2;
     default:
       return 1;
-  }
-}
-
-function durationFromRarity(rarity?: GiftRarity): number {
-  switch (rarity) {
-    case GiftRarity.EXCLUSIVE:
-      return 5200;
-    case GiftRarity.LEGENDARY:
-      return 4600;
-    case GiftRarity.EPIC:
-      return 4100;
-    case GiftRarity.RARE:
-      return 3600;
-    default:
-      return 3400;
   }
 }
 
@@ -633,9 +632,13 @@ export function resolveGiftAnimationSpec(celebration: GiftCelebrationEvent): Gif
         coinCost >= 500
           ? '3D Royal Unboxing Vault & Golden Orbs'
           : GIFT_ANIMATION_SPECS.package.stageEffectLabel,
+      baseDurationMs: priceBasedDurationMs(coinCost),
     };
   } else if (celebration.giftId && GIFT_ANIMATION_SPECS[celebration.giftId]) {
-    baseSpec = GIFT_ANIMATION_SPECS[celebration.giftId];
+    baseSpec = {
+      ...GIFT_ANIMATION_SPECS[celebration.giftId],
+      baseDurationMs: priceBasedDurationMs(coinCost),
+    };
   } else if (celebration.archetype) {
     const dynamic = resolveArchetypeAudioTriggers(celebration.archetype, coinCost);
     baseSpec = {
@@ -645,7 +648,7 @@ export function resolveGiftAnimationSpec(celebration: GiftCelebrationEvent): Gif
       secondaryClass: dynamic.secondaryClass,
       ringClass: dynamic.ringClass,
       priority: Math.max(priorityFromRarity(celebration.rarity), Math.min(5, Math.floor(coinCost / 200) + 1)),
-      baseDurationMs: Math.max(durationFromRarity(celebration.rarity), Math.min(10000, 3000 + Math.floor(coinCost / 50) * 1000)),
+      baseDurationMs: priceBasedDurationMs(coinCost),
       stageEffectLabel: dynamic.label,
       audioTriggers: dynamic.cues,
     };
@@ -654,7 +657,7 @@ export function resolveGiftAnimationSpec(celebration: GiftCelebrationEvent): Gif
       ...DEFAULT_FALLBACK_SPEC,
       id: celebration.giftId ?? 'default',
       priority: priorityFromRarity(celebration.rarity),
-      baseDurationMs: durationFromRarity(celebration.rarity),
+      baseDurationMs: priceBasedDurationMs(coinCost),
     };
   }
 
