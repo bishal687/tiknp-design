@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { VideoPost } from '../types/tiknp';
+import { Gift3DArchetype, VideoPost } from '../types/tiknp';
 
 // ============================================================================
 // 1. Haptic Feedback Service & Nepali Folk Music Rhythm Generator
@@ -824,7 +824,8 @@ export function crossFadeFestivalSoundscape(
 export function playGiftCelebrationSfx(
   giftId?: string,
   rarity?: string,
-  enabled = true
+  enabled = true,
+  options?: { archetype?: Gift3DArchetype; coinCost?: number; isPackage?: boolean }
 ): void {
   if (!enabled) return;
   const ctx = getAudioContext();
@@ -853,6 +854,13 @@ export function playGiftCelebrationSfx(
       osc.start(now + delay);
       osc.stop(now + delay + dur + 0.02);
     };
+
+    if (options?.isPackage) {
+      playGiftTriggerCue('pack_bounce', enabled, 1);
+      window.setTimeout(() => playGiftTriggerCue('pack_open', enabled, 1), 160);
+      window.setTimeout(() => playGiftTriggerCue('pack_coins', enabled, 2), 360);
+      return;
+    }
 
     if (giftId === 'g_chiya') {
       playNote(587.33, 659.25, 0, 0.16, 'sine', 0.06);
@@ -928,6 +936,8 @@ export function playGiftCelebrationSfx(
     } else if (giftId === 'g_teej_madal') {
       playNote(220, 110, 0, 0.14, 'triangle', 0.085);
       playNote(587.33, 880, 0.12, 0.24, 'sine', 0.075);
+    } else if (options?.archetype) {
+      playTieredArchetypeGiftAudio(options.archetype, options.coinCost ?? 50, 1, enabled);
     } else if (giftId === 'g_palace' || rarity === 'Legendary') {
       playNote(440, 440, 0, 0.14, 'triangle', 0.08);
       playNote(554.37, 554.37, 0.11, 0.14, 'triangle', 0.08);
@@ -996,12 +1006,23 @@ export type GiftTriggerCue =
   | 'bangles_clink'
   | 'pack_bounce'
   | 'pack_open'
+  | 'pack_shimmer'
   | 'pack_coins'
+  | 'pack_fanfare'
   | 'heart_pulse'
   | 'kiss_pop'
   | 'letter_unseal'
   | 'ring_sparkle'
   | 'wings_flutter'
+  | 'archetype_crystal_heart'
+  | 'archetype_bloom_lotus'
+  | 'archetype_royal_crown'
+  | 'archetype_lantern_glow'
+  | 'archetype_feast_platter'
+  | 'archetype_folk_instrument'
+  | 'archetype_luxury_ride'
+  | 'archetype_celestial_orb'
+  | 'archetype_sacred_emblem'
   | 'combo_surge'
   | 'default_chime';
 
@@ -1328,18 +1349,32 @@ export function playGiftTriggerCue(
         tone(3136, 3322, 0.14, 0.18, 'sine', 0.045);
         break;
 
-      // Gift Bundle Package
+      // Gift Bundle Package (Upgraded Multi-Stage Unboxing Choreography)
       case 'pack_bounce':
-        tone(180, 62, 0, 0.16, 'triangle', 0.085);
+        tone(170, 58, 0, 0.16, 'triangle', 0.09);
+        tone(340, 220, 0.04, 0.12, 'sine', 0.045);
         break;
       case 'pack_open':
-        tone(440, 880, 0, 0.2, 'triangle', 0.065);
-        noise(0.02, 0.18, 'highpass', 2400, 4200, 1.5, 0.03);
+        noise(0, 0.26, 'bandpass', 1800, 4800, 1.4, 0.045);
+        tone(440, 880, 0.02, 0.24, 'triangle', 0.07);
+        tone(659.25, 1318.5, 0.08, 0.24, 'sine', 0.06);
+        break;
+      case 'pack_shimmer':
+        tone(1046.5, 1318.5, 0, 0.16, 'sine', 0.055);
+        tone(1318.5, 1567.98, 0.08, 0.18, 'sine', 0.055);
+        tone(1567.98, 2093, 0.16, 0.26, 'triangle', 0.06);
         break;
       case 'pack_coins':
-        tone(1174.66, 1174.66, 0, 0.12, 'sine', 0.06);
-        tone(1567.98, 1567.98, 0.09, 0.14, 'sine', 0.06);
-        tone(2093, 2093, 0.18, 0.22, 'sine', 0.065);
+        tone(1174.66, 1174.66, 0, 0.12, 'sine', 0.062);
+        tone(1567.98, 1567.98, 0.08, 0.14, 'sine', 0.062);
+        tone(2093, 2093, 0.16, 0.18, 'sine', 0.068);
+        tone(2637.02, 2637.02, 0.24, 0.24, 'sine', 0.058);
+        break;
+      case 'pack_fanfare':
+        tone(523.25, 523.25, 0, 0.18, 'triangle', 0.075);
+        tone(659.25, 659.25, 0.09, 0.18, 'triangle', 0.075);
+        tone(783.99, 783.99, 0.18, 0.22, 'triangle', 0.08);
+        tone(1046.5, 1318.5, 0.28, 0.42, 'sine', 0.085);
         break;
 
       // Love Collection cues
@@ -1364,6 +1399,51 @@ export function playGiftTriggerCue(
         tone(523.25, 1046.5, 0.08, 0.34, 'triangle', 0.065);
         break;
 
+      // Extensible 3D Archetype Cues
+      case 'archetype_crystal_heart':
+        tone(145, 74, 0, 0.13, 'sine', 0.08);
+        tone(659.25, 987.77, 0.08, 0.24, 'sine', 0.068);
+        tone(1318.5, 1567.98, 0.18, 0.26, 'triangle', 0.052);
+        break;
+      case 'archetype_bloom_lotus':
+        noise(0, 0.36, 'bandpass', 1400, 3200, 1.8, 0.028);
+        tone(523.25, 783.99, 0.02, 0.26, 'sine', 0.062);
+        tone(783.99, 1046.5, 0.16, 0.32, 'sine', 0.06);
+        break;
+      case 'archetype_royal_crown':
+        tone(392, 587.33, 0, 0.18, 'triangle', 0.072);
+        tone(587.33, 880, 0.12, 0.26, 'triangle', 0.072);
+        tone(1174.66, 1318.5, 0.24, 0.34, 'sine', 0.068);
+        break;
+      case 'archetype_lantern_glow':
+        noise(0, 0.34, 'lowpass', 1000, 380, 1.1, 0.04);
+        tone(493.88, 739.99, 0.04, 0.28, 'sine', 0.062);
+        tone(987.77, 1318.5, 0.18, 0.34, 'sine', 0.056);
+        break;
+      case 'archetype_feast_platter':
+        tone(329.63, 493.88, 0, 0.14, 'triangle', 0.072);
+        noise(0.06, 0.34, 'bandpass', 2200, 4400, 1.8, 0.032);
+        tone(659.25, 880, 0.14, 0.22, 'sine', 0.06);
+        break;
+      case 'archetype_folk_instrument':
+        tone(293.66, 392, 0, 0.26, 'triangle', 0.075);
+        tone(440, 587.33, 0.16, 0.32, 'sine', 0.068);
+        break;
+      case 'archetype_luxury_ride':
+        tone(98, 340, 0, 0.3, 'sawtooth', 0.068);
+        noise(0.08, 0.28, 'bandpass', 1500, 3400, 2.4, 0.042);
+        tone(783.99, 1174.66, 0.2, 0.24, 'triangle', 0.062);
+        break;
+      case 'archetype_celestial_orb':
+        tone(220, 440, 0, 0.38, 'sine', 0.07);
+        tone(523.25, 1046.5, 0.12, 0.38, 'sine', 0.065);
+        tone(1046.5, 1567.98, 0.26, 0.42, 'sine', 0.062);
+        break;
+      case 'archetype_sacred_emblem':
+        tone(261.63, 392, 0, 0.22, 'triangle', 0.075);
+        tone(1046.5, 1042, 0.12, 0.42, 'sine', 0.07);
+        break;
+
       case 'default_chime':
       case 'combo_surge':
         tone(523.25, 659.25, 0, 0.14, 'triangle', 0.075);
@@ -1377,6 +1457,36 @@ export function playGiftTriggerCue(
     }
   } catch {
     // Audio playback safely ignored if blocked
+  }
+}
+
+export function playTieredArchetypeGiftAudio(
+  archetype: Gift3DArchetype,
+  coinCost = 10,
+  comboLevel = 1,
+  enabled = true
+): void {
+  if (!enabled) return;
+  const archetypeCueMap: Record<Gift3DArchetype, GiftTriggerCue> = {
+    crystal_heart: 'archetype_crystal_heart',
+    bloom_lotus: 'archetype_bloom_lotus',
+    royal_crown: 'archetype_royal_crown',
+    lantern_glow: 'archetype_lantern_glow',
+    feast_platter: 'archetype_feast_platter',
+    folk_instrument: 'archetype_folk_instrument',
+    luxury_ride: 'archetype_luxury_ride',
+    celestial_orb: 'archetype_celestial_orb',
+    sacred_emblem: 'archetype_sacred_emblem',
+  };
+  playGiftTriggerCue(archetypeCueMap[archetype] ?? 'default_chime', enabled, comboLevel);
+  if (coinCost >= 200) {
+    window.setTimeout(() => {
+      playGiftTriggerCue(
+        coinCost >= 1000 ? 'pack_fanfare' : 'pack_shimmer',
+        enabled,
+        comboLevel
+      );
+    }, 320);
   }
 }
 

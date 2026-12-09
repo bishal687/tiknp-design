@@ -125,7 +125,7 @@ export const RecordingsScreen: React.FC<{
       const res = await platformApi.updateTrim(selected.id, start, end);
       setRecordings((prev) => prev.map((r) => (r.id === res.recording.id ? res.recording : r)));
       setSelected(res.recording);
-      showMessage(`Clip trim updated (${res.recording.clipStartSec}s â€“ ${res.recording.clipEndSec}s)`);
+      showMessage(`Clip trim updated (${res.recording.clipStartSec}s – ${res.recording.clipEndSec}s)`);
     } catch (err) {
       showMessage(err instanceof Error ? err.message : 'Trim update failed.');
     }
@@ -218,7 +218,7 @@ export const RecordingsScreen: React.FC<{
                     {selected.title}
                   </h2>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Captured via {selected.captureSource.replace('_', ' ')} Â· {formatBytes(selected.sizeBytes)} Â· Retention {selected.retentionDays}d
+                    Captured via {selected.captureSource.replace('_', ' ')} · {formatBytes(selected.sizeBytes)} · Retention {selected.retentionDays}d
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -314,7 +314,7 @@ export const RecordingsScreen: React.FC<{
                           }}
                           className="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-mono-num text-[#25F4EE] hover:bg-[#25F4EE]/20 cursor-pointer"
                         >
-                          @{hl.atSec}s Â· {hl.label}
+                          @{hl.atSec}s · {hl.label}
                         </button>
                       ))}
                     </div>
@@ -323,7 +323,7 @@ export const RecordingsScreen: React.FC<{
               </div>
 
               <div className="text-[11px] text-[var(--text-secondary)]">
-                Creator @{preferences.myUsername} Â· Local browser IndexedDB clips remain private on this device unless explicitly exported to Short Studio.
+                Creator @{preferences.myUsername} · Local browser IndexedDB clips remain private on this device unless explicitly exported to Short Studio.
               </div>
             </div>
           )}

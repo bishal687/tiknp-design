@@ -23,7 +23,7 @@ import { CreatorReportModal } from './CreatorReportModal';
 
 export interface CreatorCardProps {
   creator: CreatorProfile;
-  variant?: 'card' | 'compact' | 'hero';
+  variant?: 'card' | 'compact' | 'hero' | 'discover';
   isLoading?: boolean;
   subtitleReason?: string;
   onOpenProfile?: () => void;
@@ -95,10 +95,30 @@ const AvatarHoverTooltip: React.FC<{
 };
 
 export const CreatorCardSkeleton: React.FC<{
-  variant?: 'card' | 'compact' | 'hero';
+  variant?: 'card' | 'compact' | 'hero' | 'discover';
   className?: string;
 }> = ({ variant = 'card', className = '' }) => {
   const { t } = useTikNpI18n();
+
+  if (variant === 'discover') {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        aria-label={t.loading}
+        className={`rounded-2xl lg-primary p-3 flex items-center justify-between gap-3 ${className}`}
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <div className="w-[44px] h-[44px] rounded-full skeleton-3d shrink-0" />
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="h-3.5 w-32 rounded-full skeleton-3d" />
+            <div className="h-3 w-24 rounded-full skeleton-3d" />
+          </div>
+        </div>
+        <div className="h-9 w-22 rounded-full skeleton-3d shrink-0" />
+      </div>
+    );
+  }
 
   if (variant === 'compact') {
     return (
@@ -380,6 +400,64 @@ export const CreatorCard: React.FC<CreatorCardProps> = ({
       onClose={() => setReportModalOpen(false)}
     />
   );
+
+  if (variant === 'discover') {
+    return (
+      <div
+        className={`rounded-2xl lg-primary px-3.5 py-2.5 flex items-center justify-between gap-3 transition-colors hover:border-[#25F4EE]/45 ${className}`}
+      >
+        <button
+          type="button"
+          onClick={onOpenProfile}
+          disabled={!onOpenProfile}
+          className={`flex items-center gap-3 min-w-0 flex-1 text-left ${
+            onOpenProfile ? 'cursor-pointer' : 'cursor-default'
+          }`}
+        >
+          <CreatorAvatar
+            displayName={creator.displayName}
+            size={44}
+            isLive={creator.isLiveNow}
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1 min-w-0">
+              <span className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
+                {creator.displayName}
+              </span>
+              {creator.verified && <VerifiedBadge size={13} />}
+            </div>
+            <div className="text-xs text-[var(--text-secondary)] truncate">
+              @{creator.username}
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleFollowClick}
+          className={`inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer btn-3d ${
+            creator.isFollowing
+              ? 'bg-[var(--surface-3)] border border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--secondary-accent)]'
+              : isFestiveTheme
+                ? 'bg-gradient-to-r from-[#9E1B32] via-[#B91C3C] to-[#D97706] text-[#FEF6E4] border border-[#EAB308]/55'
+                : 'bg-gradient-to-r from-[#F23868] to-[#FF3158] text-white'
+          }`}
+        >
+          {creator.isFollowing ? (
+            <>
+              <Check size={13} className="text-[var(--secondary-accent)]" strokeWidth={2.8} />
+              <span>{t.following}</span>
+            </>
+          ) : (
+            <>
+              <UserPlus size={13} />
+              <span>{t.follow}</span>
+            </>
+          )}
+        </button>
+      </div>
+    );
+  }
 
   if (variant === 'compact') {
     return (

@@ -229,14 +229,14 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           <span className="hidden min-[400px]:inline">{t.discoverTabLive}</span>
         </button>
       </div>
-{/* Inline Recent Search Strip (unboxed, clean) */}
+      {/* Inline Recent Search Strip (wraps cleanly to prevent horizontal overflow) */}
       {!query.trim() && searchHistory.length > 0 && (
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+        <div className="flex flex-wrap items-center gap-1.5 w-full min-w-0 py-0.5">
           <Clock size={13} className="text-[var(--text-secondary)] shrink-0" />
           {searchHistory.map((term) => (
             <div
               key={term}
-              className="inline-flex items-center gap-1 pl-3 pr-1.5 h-8 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-medium text-[var(--text-primary)] whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 pl-2.5 pr-1 h-7 rounded-full bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-medium text-[var(--text-primary)] whitespace-nowrap max-w-full"
             >
               <button
                 type="button"
@@ -244,7 +244,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                   triggerHaptic('tap', preferences.hapticsEnabled);
                   setQuery(term);
                 }}
-                className="hover:text-[#25F4EE] cursor-pointer"
+                className="hover:text-[#25F4EE] cursor-pointer truncate max-w-[140px]"
               >
                 {term}
               </button>
@@ -252,7 +252,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                 type="button"
                 onClick={() => setSearchHistory(removeSearchHistoryTerm(term))}
                 aria-label={formatT(t.discoverRemoveTermAria, { term })}
-                className="w-5 h-5 rounded-full hover:bg-white/10 flex items-center justify-center text-[var(--text-secondary)] cursor-pointer"
+                className="w-5 h-5 rounded-full hover:bg-white/10 flex items-center justify-center text-[var(--text-secondary)] cursor-pointer shrink-0"
               >
                 <X size={11} />
               </button>
@@ -270,7 +270,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
 
       {/* TikTok-Style Underline Entity Tabs */}
       <div
-        className="flex items-center gap-5 overflow-x-auto no-scrollbar border-b border-[var(--border-color)]"
+        className="w-full min-w-0 flex items-center gap-5 overflow-x-auto no-scrollbar border-b border-[var(--border-color)]"
         role="tablist"
       >
         {SEARCH_TABS.map((tabItem) => {
@@ -314,8 +314,8 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
       </div>
 
       {/* Category & Filter Chips Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5">
+      <div className="w-full min-w-0 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="w-full sm:w-auto min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5">
           {GENRE_CHIPS.map((g) => {
             const active = selectedGenre === g;
             return (
@@ -335,7 +335,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
           })}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 ml-auto">
+        <div className="flex flex-wrap items-center gap-2 ml-auto max-w-full">
           <select
             aria-label={t.discoverSortRelevance}
             value={sortBy}
@@ -506,19 +506,24 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
             </section>
           )}
 
-          {/* Creators */}
+          {/* Creators (vertically scrollable lightweight list showing avatar, name, @username, and Follow) */}
           {showSection('creators') && searchResults.creators.length > 0 && (
             <section className="space-y-3">
               <h2 className="font-display text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                 <Users size={15} className="text-[#25F4EE]" /> {t.discoverTabCreators}
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {searchResults.creators.map(({ item: c, matchReason }) => (
+              <div
+                className={
+                  activeTab === 'creators'
+                    ? 'max-h-[68dvh] overflow-y-auto space-y-2 pr-1'
+                    : 'max-h-[420px] overflow-y-auto space-y-2 pr-1'
+                }
+              >
+                {searchResults.creators.map(({ item: c }) => (
                   <CreatorCard
                     key={c.id}
                     creator={c}
-                    variant="card"
-                    subtitleReason={matchReason}
+                    variant="discover"
                     onOpenProfile={() => onNavigate({ name: 'UserProfile', creatorId: c.id })}
                     onToggleFollow={toggleFollow}
                   />
@@ -552,7 +557,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                         {sound.title}
                       </div>
                       <div className="text-xs text-[var(--text-secondary)] truncate">
-                        {sound.artist} Â· {formatCompactCount(sound.usesCount)} {t.discoverTabVideos}
+                        {sound.artist} · {formatCompactCount(sound.usesCount)} {t.discoverTabVideos}
                       </div>
                     </div>
                     <Play size={16} className="text-[var(--accent)] shrink-0" />
@@ -671,7 +676,7 @@ export const HashtagDetailScreen: React.FC<{
       <TikNpPageHeader
         onBack={onBack}
         title={normalized}
-        subtitle={`${formatCompactCount(summary?.viewsCount ?? matchingPosts.length * 140000)} ${t.discoverViews} Â· ${formatCompactCount(summary?.postsCount ?? matchingPosts.length)} ${t.discoverTabVideos}`}
+        subtitle={`${formatCompactCount(summary?.viewsCount ?? matchingPosts.length * 140000)} ${t.discoverViews} · ${formatCompactCount(summary?.postsCount ?? matchingPosts.length)} ${t.discoverTabVideos}`}
         actions={
           <TikNpButton size="sm" onClick={() => onNavigate({ name: 'Create' })}>
             {formatT(t.hashtagCreateWith, { tag: normalized })}
@@ -734,7 +739,7 @@ export const SoundDetailScreen: React.FC<{
       <TikNpPageHeader
         onBack={onBack}
         title={t.soundTitle}
-        subtitle={`${track.title} Â· ${track.artist}`}
+        subtitle={`${track.title} · ${track.artist}`}
       />
 
       <div className="p-4 sm:p-5 rounded-3xl lg-primary flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -750,7 +755,7 @@ export const SoundDetailScreen: React.FC<{
               {track.title}
             </div>
             <div className="text-xs text-[var(--text-secondary)] truncate">
-              {track.artist} Â· {track.durationSec}s
+              {track.artist} · {track.durationSec}s
             </div>
             <div className="text-xs font-mono-num text-[#25F4EE] mt-1">
               {formatT(t.soundUsingCount, { count: formatCompactCount(track.usesCount) })}
@@ -825,7 +830,7 @@ export const VideoDetailScreen: React.FC<{
         onBack={onBack}
         title={formatT(t.videoDetailOwner, { username: post.creatorUsername })}
         subtitle={post.soundTitle}
-        metaText={`${post.createdAtLabel} Â· ${post.visibility}`}
+        metaText={`${post.createdAtLabel} · ${post.visibility}`}
       />
 
       <div className="grid grid-cols-1 md:grid-cols-[minmax(260px,360px)_1fr] gap-5 items-start">
@@ -864,7 +869,7 @@ export const VideoDetailScreen: React.FC<{
                     {post.creatorVerified && <VerifiedBadge size={14} />}
                   </div>
                   <div className="text-xs text-[var(--text-secondary)] truncate">
-                    @{post.creatorUsername} Â· {post.createdAtLabel}
+                    @{post.creatorUsername} · {post.createdAtLabel}
                   </div>
                 </div>
               </button>

@@ -12,6 +12,8 @@ import {
   CreatorGender,
   CreatorProfile,
   ExpenseGiftPackage,
+  Gift3DArchetype,
+  GiftCategory,
   GiftCelebrationEvent,
   GiftHistoryRecord,
   GiftItem,
@@ -52,6 +54,7 @@ import {
   GIFT_CATEGORIES,
   INITIAL_LIVE_CHAT,
   INITIAL_SUPPORTERS,
+  inferGiftArchetype,
   MY_USER_ID,
   resolveCreatorGender,
   resolveGiftCategory,
@@ -114,6 +117,7 @@ interface PersistedTikNpState {
   pkBattleHistory: PkBattleHistoryRecord[];
   walletTransactions: WalletTransaction[];
   giftHistory: GiftHistoryRecord[];
+  customGifts: GiftItem[];
   autonomousGiftRules: AutonomousGiftRule[];
   autonomousGiftLogs: AutonomousGiftLogRecord[];
   conversations: Conversation[];
@@ -179,6 +183,7 @@ function buildInitialState(): PersistedTikNpState {
     ],
     walletTransactions: createSeedWalletTransactions(now),
     giftHistory: createSeedGiftHistory(now),
+    customGifts: [],
     autonomousGiftRules: createDefaultSeedAutoGiftRules(new Date(now)),
     autonomousGiftLogs: createSeedAutonomousGiftLogs(new Date(now)),
     conversations: createSeedConversations(now),
@@ -255,9 +260,7 @@ function loadPersistedState(): PersistedTikNpState {
     const safeThemeKey: TikNpThemeMode =
       rawThemeKey === TikNpThemeMode.NEPALI_FESTIVE
         ? TikNpThemeMode.NEPALI_FESTIVE
-        : rawThemeKey === TikNpThemeMode.SYSTEM
-          ? TikNpThemeMode.SYSTEM
-          : TikNpThemeMode.DARK;
+        : TikNpThemeMode.DARK;
 
     const mergedRawPrefs = {
       ...fallback.preferences,
@@ -354,6 +357,7 @@ function loadPersistedState(): PersistedTikNpState {
         : fallback.pkBattleHistory,
       walletTransactions: Array.isArray(parsed.walletTransactions) ? parsed.walletTransactions : fallback.walletTransactions,
       giftHistory: hydratedGiftHistory,
+      customGifts: Array.isArray(parsed.customGifts) ? parsed.customGifts : [],
       autonomousGiftRules:
         Array.isArray(parsed.autonomousGiftRules) && parsed.autonomousGiftRules.length > 0
           ? [
@@ -505,6 +509,17 @@ interface TikNpContextValue {
     pkSide?: 'host' | 'opponent';
     message?: string;
   }) => boolean;
+  addCustomGift: (input: {
+    name: string;
+    emoji: string;
+    coinCost: number;
+    category: GiftCategory;
+    tier: 'short_feed' | 'live_premium';
+    archetype: Gift3DArchetype;
+    accentHex: string;
+    description?: string;
+  }) => GiftItem;
+  removeCustomGift: (giftId: string) => void;
   triggerAutonomousGiftDispatchNow: (ruleId: string) => boolean;
   toggleAutonomousRuleStatus: (ruleId: string) => void;
   scheduleBatchGifts: (params: {
@@ -993,8 +1008,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const setThemeMode = useCallback((mode: TikNpThemeMode) => {
     const safeMode: TikNpThemeMode =
-      mode === TikNpThemeMode.NEPALI_FESTIVE || mode === TikNpThemeMode.SYSTEM
-        ? mode
+      mode === TikNpThemeMode.NEPALI_FESTIVE
+        ? TikNpThemeMode.NEPALI_FESTIVE
         : TikNpThemeMode.DARK;
     setState((prev) => ({
       ...prev,
@@ -1766,6 +1781,66 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     ]
   );
 
+  const addCustomGift = useCallback(
+    (input: {
+      name: string;
+      emoji: string;
+      coinCost: number;
+      category: GiftCategory;
+      tier: 'short_feed' | 'live_premium';
+      archetype: Gift3DArchetype;
+      accentHex: string;
+      description?: string;
+    }): GiftItem => {
+      const clampedCost = Math.max(1, Math.min(50000, Math.round(input.coinCost)));
+      const rarity =
+        clampedCost >= 2000
+          ? GiftRarity.EXCLUSIVE
+          : clampedCost >= 500
+            ? GiftRarity.LEGENDARY
+            : clampedCost >= 75
+              ? GiftRarity.EPIC
+              : clampedCost >= 20
+                ? GiftRarity.RARE
+                : GiftRarity.COMMON;
+      const newGift: GiftItem = {
+        id: `g_custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: input.name.trim() || 'Custom Nepal Gift',
+        emoji: input.emoji.trim() || '✨',
+        coinCost: clampedCost,
+        category: input.category,
+        tier: input.tier,
+        recommendedFor: 'all',
+        animated: input.tier === 'live_premium' || clampedCost >= 20,
+        rarity,
+        description:
+          input.description?.trim() ||
+          `Custom ${clampedCost}-coin ${input.category} 3D celebration gift.`,
+        archetype: input.archetype,
+        accentHex: input.accentHex || '#F23868',
+        isCustom: true,
+      };
+      setState((prev) => ({
+        ...prev,
+        customGifts: [newGift, ...prev.customGifts],
+      }));
+      showMessage(`Created custom gift ${newGift.emoji} ${newGift.name} (${newGift.coinCost} 🪙)`);
+      return newGift;
+    },
+    [showMessage]
+  );
+
+  const removeCustomGift = useCallback(
+    (giftId: string) => {
+      setState((prev) => ({
+        ...prev,
+        customGifts: prev.customGifts.filter((g) => g.id !== giftId),
+      }));
+      showMessage('Custom gift removed from catalog.');
+    },
+    [showMessage]
+  );
+
   const sendGift = useCallback(
     ({
       gift,
@@ -2034,6 +2109,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         giftId: gift.id,
         category: gift.category,
         rarity: gift.rarity,
+        coinCost: gift.coinCost,
+        archetype: inferGiftArchetype(gift),
+        accentHex: gift.accentHex,
         senderUsername: state.preferences.myUsername,
         recipientName,
         recipientUsername: cleanRecipientKey,
@@ -2124,8 +2202,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         showMessage(`Need ${pkg.totalCoins.toLocaleString()} coins for ${pkg.name} — recharge in Wallet`);
         return false;
       }
+      const allGifts = [...GIFT_CATALOG, ...state.customGifts];
       const items = pkg.giftIds
-        .map((id) => GIFT_CATALOG.find((g) => g.id === id))
+        .map((id) => allGifts.find((g) => g.id === id))
         .filter((g): g is GiftItem => Boolean(g));
       if (items.length === 0) return false;
 
@@ -2337,6 +2416,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             : pkg.expenseBand === 'Weekly Social'
               ? GiftRarity.EPIC
               : GiftRarity.RARE,
+        coinCost: pkg.totalCoins,
+        accentHex: pkg.accentColor,
         isPackage: true,
         packageEmojis: items.map((i) => i.emoji),
         senderUsername: state.preferences.myUsername,
@@ -2381,6 +2462,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [
       showMessage,
       state.creators,
+      state.customGifts,
       state.liveSessions,
       state.preferences.bonusCoinBalance,
       state.preferences.coinBalance,
@@ -2395,7 +2477,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!rule) return false;
 
       const gift =
-        GIFT_CATALOG.find((g) => g.id === rule.giftId) ?? GIFT_CATALOG[0];
+        [...GIFT_CATALOG, ...state.customGifts].find((g) => g.id === rule.giftId) ??
+        GIFT_CATALOG[0];
       const qty = Math.max(1, Math.min(99, Math.round(rule.quantity)));
       const totalCost = (gift?.coinCost ?? rule.unitCoinCost) * qty;
       if (totalCost > MAX_GIFT_COINS) {
@@ -2620,6 +2703,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             giftId: gift.id,
             category: gift.category,
             rarity: gift.rarity,
+            coinCost: gift.coinCost,
+            archetype: inferGiftArchetype(gift),
+            accentHex: gift.accentHex,
             senderUsername: state.preferences.myUsername,
             recipientName: rule.recipientName,
             recipientUsername: cleanRecipientKey,
@@ -2640,6 +2726,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             giftId: gift.id,
             category: gift.category,
             rarity: gift.rarity,
+            coinCost: gift.coinCost,
+            archetype: inferGiftArchetype(gift),
+            accentHex: gift.accentHex,
             senderUsername: state.preferences.myUsername,
             recipientName: rule.recipientName,
             recipientUsername: cleanRecipientKey,
@@ -2690,6 +2779,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [
       showMessage,
       state.autonomousGiftRules,
+      state.customGifts,
       state.preferences.bonusCoinBalance,
       state.preferences.coinBalance,
       state.preferences.myUsername,
@@ -4085,6 +4175,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       purchaseCoins,
       sendGift,
       sendGiftPackage,
+      addCustomGift,
+      removeCustomGift,
       triggerAutonomousGiftDispatchNow,
       toggleAutonomousRuleStatus,
       scheduleBatchGifts,
@@ -4187,6 +4279,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       purchaseCoins,
       sendGift,
       sendGiftPackage,
+      addCustomGift,
+      removeCustomGift,
       triggerAutonomousGiftDispatchNow,
       toggleAutonomousRuleStatus,
       scheduleBatchGifts,

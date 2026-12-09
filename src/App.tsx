@@ -5,7 +5,6 @@ import {
   Compass,
   Film,
   Gamepad2,
-  Gift,
   Home,
   MessageSquare,
   Plus,
@@ -20,7 +19,6 @@ import { TikNpPlayLogo, TikNpWordmark } from './components/CommonComponents';
 import {
   CreateMenuBottomSheet,
   GiftCelebrationOverlay,
-  MoreMenuBottomSheet,
 } from './components/ModalsAndSheets';
 import { GiftSendingAnimation } from './components/GiftSendingAnimation';
 import { OfflineIndicator } from './components/PWAComponents';
@@ -89,7 +87,6 @@ const AppShell: React.FC = () => {
   } = useTikNp();
 
   const [history, setHistory] = useState<AppRoute[]>([{ name: 'Splash' }]);
-  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showCreateMenu, setShowCreateMenu] = useState(false);
 
   const currentRoute: AppRoute = history[history.length - 1] ?? { name: 'Home' };
@@ -182,7 +179,6 @@ const AppShell: React.FC = () => {
           <FeedScreen
             initialPostId={currentRoute.initialPostId}
             onNavigate={navigate}
-            onOpenMoreMenu={() => setShowMoreMenu(true)}
           />
         );
       case 'Discover':
@@ -331,7 +327,6 @@ const AppShell: React.FC = () => {
     { route: { name: 'Recordings' }, label: tCopy.navRecordings, icon: <Film size={17} className="text-[#38BDF8]" /> },
     { route: { name: 'Studio' }, label: tCopy.studioTitle, icon: <Clapperboard size={17} className="text-[#B388FF]" /> },
     { route: { name: 'Wallet' }, label: tCopy.wallet, icon: <Wallet size={17} className="text-[#FFD166]" /> },
-    { route: { name: 'GiftCatalog' }, label: tCopy.gifts, icon: <Gift size={17} className="text-[#F23868]" /> },
     { route: { name: 'Settings' }, label: tCopy.settings, icon: <Settings size={17} /> },
   ];
 
@@ -339,7 +334,11 @@ const AppShell: React.FC = () => {
     <div className="h-dvh w-full overflow-hidden flex bg-[var(--bg-primary)] text-[var(--text-primary)] lg-ambient-canvas">
       {/* Desktop Floating Liquid Glass Sidebar */}
       {showDesktopRail && (
-        <aside className="hidden md:flex flex-col md:w-56 lg:w-64 shrink-0 m-2.5 mr-0 rounded-3xl lg-primary p-3.5 lg:p-4 justify-between">
+        <aside className="relative hidden md:flex flex-col md:w-56 lg:w-64 shrink-0 m-2.5 mr-0 rounded-3xl lg-primary p-3.5 lg:p-4 justify-between overflow-hidden">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-0 inset-y-4 w-[2.5px] rounded-full tiknp-nav-gradient-line-vertical opacity-85"
+          />
           <div className="space-y-5 overflow-y-auto no-scrollbar">
             <button
               type="button"
@@ -462,9 +461,13 @@ const AppShell: React.FC = () => {
         {renderScreen()}
       </main>
 
-      {/* Mobile Floating Rounded Liquid Glass Bottom Dock */}
+      {/* Mobile Full-Width Liquid Glass Bottom Dock with Gradient Hairline Border */}
       {showMobileBottomNav && (
-        <nav className="md:hidden fixed bottom-[max(10px,env(safe-area-inset-bottom))] inset-x-3 z-[var(--z-nav)] min-h-[64px] rounded-[28px] lg-dock-mobile px-2 py-1.5 flex items-center justify-around">
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-[var(--z-nav)] min-h-[62px] pb-[env(safe-area-inset-bottom)] rounded-none lg-dock-mobile px-1.5 pt-1.5 pb-1 flex items-center justify-around">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 inset-x-0 h-[2px] tiknp-nav-gradient-line"
+          />
           {primaryNav.map((item) => {
             const active = currentRoute.name === item.name;
             if (item.name === 'Create') {
@@ -477,7 +480,7 @@ const AppShell: React.FC = () => {
                     setShowCreateMenu(true);
                   }}
                   aria-label={tCopy.navCreateAria}
-                  className="w-13 min-h-[46px] flex items-center justify-center cursor-pointer"
+                  className="flex-1 max-w-[72px] min-h-[46px] flex items-center justify-center cursor-pointer"
                 >
                   <span className="w-12 h-9 rounded-2xl bg-gradient-to-r from-[#25F4EE] via-[#F23868] to-[#B388FF] p-[2px] shadow-[0_6px_22px_rgba(242,56,104,0.48)] btn-3d block">
                     <span className="w-full h-full rounded-[14px] bg-[var(--bg-primary)] flex items-center justify-center text-[var(--text-primary)]">
@@ -492,19 +495,21 @@ const AppShell: React.FC = () => {
                 key={item.name}
                 type="button"
                 onClick={() => navigate({ name: item.name } as AppRoute)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-3 py-1 rounded-2xl transition-colors cursor-pointer ${
+                className={`relative flex-1 flex flex-col items-center justify-center gap-0.5 min-h-[44px] px-1 py-1 rounded-2xl transition-colors cursor-pointer ${
                   active
                     ? 'text-[var(--accent)] bg-[var(--accent)]/12'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
                 {item.icon}
-                <span className="text-[10px] font-semibold leading-none">{item.label}</span>
+                <span className="text-[10px] font-semibold leading-none truncate max-w-full">
+                  {item.label}
+                </span>
                 {active && (
                   <span className="w-1.5 h-1 rounded-full bg-[var(--accent)] mt-0.5" aria-hidden="true" />
                 )}
                 {item.badge !== undefined && item.badge > 0 && (
-                  <span className="absolute top-0.5 right-1.5 px-1.5 py-[1px] rounded-full bg-[#F23868] text-white font-mono-num text-[9px] font-bold">
+                  <span className="absolute top-0.5 right-2 px-1.5 py-[1px] rounded-full bg-[#F23868] text-white font-mono-num text-[9px] font-bold">
                     {item.badge}
                   </span>
                 )}
@@ -528,10 +533,6 @@ const AppShell: React.FC = () => {
       )}
 
       {/* Global Sheets */}
-      <MoreMenuBottomSheet
-        open={showMoreMenu}
-        onClose={() => setShowMoreMenu(false)}
-      />
       <CreateMenuBottomSheet
         open={showCreateMenu}
         onClose={() => setShowCreateMenu(false)}

@@ -6,6 +6,7 @@ import {
   CreatorGender,
   CreatorProfile,
   ExpenseGiftPackage,
+  Gift3DArchetype,
   GiftCategory,
   GiftHistoryRecord,
   GiftItem,
@@ -1095,6 +1096,39 @@ export function resolveGiftCategory(giftName: string, coinCost: number): GiftCat
   return 'Culture & Music';
 }
 
+export function inferGiftArchetype(
+  gift: Pick<GiftItem, 'id' | 'category' | 'coinCost' | 'archetype'>
+): Gift3DArchetype {
+  if (gift.archetype) return gift.archetype;
+  const id = gift.id.toLowerCase();
+  if (id.includes('heart') || id.includes('kiss') || id.includes('letter') || id.includes('ring') || id.includes('wings')) {
+    return 'crystal_heart';
+  }
+  if (id.includes('rose') || id.includes('marigold')) return 'bloom_lotus';
+  if (id.includes('dhaka') || id.includes('palace') || id.includes('khukuri')) return 'royal_crown';
+  if (id.includes('lantern') || id.includes('diyo') || id.includes('tika')) return 'lantern_glow';
+  if (id.includes('chiya') || id.includes('momo') || id.includes('selroti') || id.includes('laphing') || id.includes('yomari')) {
+    return 'feast_platter';
+  }
+  if (id.includes('sarangi') || id.includes('madal') || id.includes('damaru')) return 'folk_instrument';
+  if (id.includes('yacht') || id.includes('supercar')) return 'luxury_ride';
+  if (id.includes('galaxy') || id.includes('everest') || id.includes('chhath')) return 'celestial_orb';
+  switch (gift.category) {
+    case 'Love':
+      return 'crystal_heart';
+    case 'Floral & Love':
+      return 'bloom_lotus';
+    case 'Nepali Snacks':
+      return 'feast_platter';
+    case 'Luxury & Rides':
+      return 'luxury_ride';
+    case 'Himalayan VIP':
+      return gift.coinCost >= 1000 ? 'celestial_orb' : 'royal_crown';
+    default:
+      return 'sacred_emblem';
+  }
+}
+
 export function createSeedWalletTransactions(now = Date.now()): WalletTransaction[] {
   return [
     {
@@ -1160,7 +1194,7 @@ export function createSeedWalletTransactions(now = Date.now()): WalletTransactio
     {
       id: 'tx6',
       title: 'Sent Swayambhu Lanterns 🏮',
-      subtitle: 'To @thamel_threads (Female • Fashion) on Short Feed',
+      subtitle: 'To @thamel_threads (Female • Fashion) • Basic Clip',
       coinDelta: -75,
       amountNpr: null,
       provider: null,
@@ -1172,7 +1206,7 @@ export function createSeedWalletTransactions(now = Date.now()): WalletTransactio
     {
       id: 'tx7',
       title: 'Sent Chicken Momo ×4 🥟',
-      subtitle: 'To @momo_dai (Male • Food) on Short Feed',
+      subtitle: 'To @momo_dai (Male • Food) • Basic Gift',
       coinDelta: -20,
       amountNpr: null,
       provider: null,
@@ -1184,7 +1218,7 @@ export function createSeedWalletTransactions(now = Date.now()): WalletTransactio
     {
       id: 'tx8',
       title: 'Sent Laligurans Rose 🌹',
-      subtitle: 'To @maya_melodies (Female • Music) on Short Feed',
+      subtitle: 'To @maya_melodies (Female • Music) • Basic Gift',
       coinDelta: -10,
       amountNpr: null,
       provider: null,

@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import { GiftCelebrationEvent, GiftRarity } from '../types/tiknp';
+import { Gift3DArchetype, GiftCelebrationEvent, GiftRarity } from '../types/tiknp';
 import {
   crossFadeFestivalSoundscape,
   FestivalSoundscapeId,
   GiftTriggerCue,
   NepaliFolkBeatId,
   playGiftTriggerCue,
+  playTieredArchetypeGiftAudio,
   triggerNepaliFolkHaptic,
 } from '../services/tiknpEffects';
 import { getUpcomingNepaliFestivals } from '../utils/nepaliCalendar';
@@ -389,13 +390,16 @@ export const GIFT_ANIMATION_SPECS: Record<string, GiftAnimationSpec> = {
     id: 'package',
     primaryClass: 'gift-pack-parade',
     secondaryClass: 'gift-firework-burst',
-    baseDurationMs: 4400,
+    ringClass: 'gift-shockwave-ring',
+    baseDurationMs: 4700,
     priority: 4,
-    stageEffectLabel: '3D Treasure Chest & Coin Burst',
+    stageEffectLabel: '3D Luxury Unboxing Vault & Gift Orbs',
     audioTriggers: [
-      { delayMs: 40, cue: 'pack_bounce' },
-      { delayMs: 420, cue: 'pack_open' },
-      { delayMs: 820, cue: 'pack_coins' },
+      { delayMs: 30, cue: 'pack_bounce' },
+      { delayMs: 380, cue: 'pack_open' },
+      { delayMs: 760, cue: 'pack_shimmer' },
+      { delayMs: 1180, cue: 'pack_coins' },
+      { delayMs: 1620, cue: 'pack_fanfare' },
     ],
   },
 };
@@ -409,6 +413,59 @@ const DEFAULT_FALLBACK_SPEC: GiftAnimationSpec = {
   stageEffectLabel: '3D Gift Spotlight',
   audioTriggers: [{ delayMs: 0, cue: 'default_chime' }],
 };
+
+function resolveArchetypeAudioTriggers(
+  archetype: Gift3DArchetype,
+  coinCost: number
+): { label: string; cues: GiftAudioTrigger[]; primaryClass: string; secondaryClass: string; ringClass?: string } {
+  const tierLabel =
+    coinCost >= 1000
+      ? 'VIP Legend'
+      : coinCost >= 200
+        ? 'Luxury Stage'
+        : coinCost >= 50
+          ? 'LIVE Stage'
+          : coinCost >= 20
+            ? 'Rare Showcase'
+            : 'Basic Stage';
+
+  const archetypeCueMap: Record<Gift3DArchetype, GiftTriggerCue> = {
+    crystal_heart: 'archetype_crystal_heart',
+    bloom_lotus: 'archetype_bloom_lotus',
+    royal_crown: 'archetype_royal_crown',
+    lantern_glow: 'archetype_lantern_glow',
+    feast_platter: 'archetype_feast_platter',
+    folk_instrument: 'archetype_folk_instrument',
+    luxury_ride: 'archetype_luxury_ride',
+    celestial_orb: 'archetype_celestial_orb',
+    sacred_emblem: 'archetype_sacred_emblem',
+  };
+
+  const primaryCue = archetypeCueMap[archetype] ?? 'default_chime';
+  const cues: GiftAudioTrigger[] = [{ delayMs: 30, cue: primaryCue }];
+  if (coinCost >= 20) cues.push({ delayMs: 620, cue: 'pack_shimmer' });
+  if (coinCost >= 200) cues.push({ delayMs: 1220, cue: 'pack_fanfare' });
+
+  const labelMap: Record<Gift3DArchetype, string> = {
+    crystal_heart: '3D Faceted Heart Crystal',
+    bloom_lotus: '3D Blooming Lotus Crown',
+    royal_crown: '3D Sovereign Filigree Crown',
+    lantern_glow: '3D Luminous Sky Lantern',
+    feast_platter: '3D Golden Feast Platter',
+    folk_instrument: '3D Acoustic Folk Resonance',
+    luxury_ride: '3D Turbo Hypercraft',
+    celestial_orb: '3D Celestial Planetary Halo',
+    sacred_emblem: '3D Sacred Heritage Emblem',
+  };
+
+  return {
+    label: `${labelMap[archetype]} · ${tierLabel}`,
+    cues,
+    primaryClass: coinCost >= 200 ? 'gift-crown-drop' : 'float-3d',
+    secondaryClass: coinCost >= 200 ? 'gift-firework-burst' : 'gift-steam-rise',
+    ringClass: coinCost >= 50 ? 'gift-shockwave-ring' : undefined,
+  };
+}
 
 function priorityFromRarity(rarity?: GiftRarity): number {
   switch (rarity) {
@@ -565,16 +622,40 @@ export function detectDateTriggeredFestivalId(
 }
 
 export function resolveGiftAnimationSpec(celebration: GiftCelebrationEvent): GiftAnimationSpec {
-  const baseSpec: GiftAnimationSpec = celebration.isPackage
-    ? GIFT_ANIMATION_SPECS.package
-    : celebration.giftId && GIFT_ANIMATION_SPECS[celebration.giftId]
-      ? GIFT_ANIMATION_SPECS[celebration.giftId]
-      : {
-          ...DEFAULT_FALLBACK_SPEC,
-          id: celebration.giftId ?? 'default',
-          priority: priorityFromRarity(celebration.rarity),
-          baseDurationMs: durationFromRarity(celebration.rarity),
-        };
+  const coinCost = celebration.coinCost ?? celebration.totalCoins ?? 10;
+  let baseSpec: GiftAnimationSpec;
+
+  if (celebration.isPackage) {
+    baseSpec = {
+      ...GIFT_ANIMATION_SPECS.package,
+      stageEffectLabel:
+        coinCost >= 500
+          ? '3D Royal Unboxing Vault & Golden Orbs'
+          : GIFT_ANIMATION_SPECS.package.stageEffectLabel,
+    };
+  } else if (celebration.giftId && GIFT_ANIMATION_SPECS[celebration.giftId]) {
+    baseSpec = GIFT_ANIMATION_SPECS[celebration.giftId];
+  } else if (celebration.archetype) {
+    const dynamic = resolveArchetypeAudioTriggers(celebration.archetype, coinCost);
+    baseSpec = {
+      ...DEFAULT_FALLBACK_SPEC,
+      id: celebration.giftId ?? `archetype_${celebration.archetype}`,
+      primaryClass: dynamic.primaryClass,
+      secondaryClass: dynamic.secondaryClass,
+      ringClass: dynamic.ringClass,
+      priority: Math.max(priorityFromRarity(celebration.rarity), coinCost >= 1000 ? 5 : coinCost >= 200 ? 4 : coinCost >= 50 ? 3 : coinCost >= 20 ? 2 : 1),
+      baseDurationMs: Math.max(durationFromRarity(celebration.rarity), coinCost >= 1000 ? 5000 : coinCost >= 200 ? 4500 : coinCost >= 50 ? 4000 : 3500),
+      stageEffectLabel: dynamic.label,
+      audioTriggers: dynamic.cues,
+    };
+  } else {
+    baseSpec = {
+      ...DEFAULT_FALLBACK_SPEC,
+      id: celebration.giftId ?? 'default',
+      priority: priorityFromRarity(celebration.rarity),
+      baseDurationMs: durationFromRarity(celebration.rarity),
+    };
+  }
 
   const resolvedFestId =
     celebration.festiveEventId ?? detectDateTriggeredFestivalId(celebration.giftId);
@@ -674,10 +755,23 @@ class GiftAnimationEngine {
     return event.isPackage ? `pkg:${giftKey}` : giftKey;
   }
 
-  private scheduleSpecAudio(spec: GiftAnimationSpec, comboLevel: number) {
+  private scheduleSpecAudio(
+    spec: GiftAnimationSpec,
+    comboLevel: number,
+    event?: GiftCelebrationEvent
+  ) {
     const paceScale = this.isPowerSaving ? 0.78 : 1;
     if (comboLevel >= 2) {
       playGiftTriggerCue('combo_surge', this.soundEnabled, comboLevel);
+    }
+    if (event?.archetype && !GIFT_ANIMATION_SPECS[event.giftId ?? ''] && !event.isPackage) {
+      playTieredArchetypeGiftAudio(
+        event.archetype,
+        event.coinCost ?? event.totalCoins,
+        comboLevel,
+        this.soundEnabled
+      );
+      return;
     }
     spec.audioTriggers.forEach((trigger) => {
       const scaledDelay = Math.round(trigger.delayMs * paceScale);
@@ -701,7 +795,7 @@ class GiftAnimationEngine {
     this.isTransitioning = false;
     this.emit();
 
-    this.scheduleSpecAudio(spec, comboCount);
+    this.scheduleSpecAudio(spec, comboCount, event);
     const resolvedFestiveId =
       event.festiveEventId ?? detectDateTriggeredFestivalId(event.giftId);
     const durationMs = this.computeDurationMs(spec, comboCount);
@@ -786,7 +880,7 @@ class GiftAnimationEngine {
         this.isTransitioning = false;
         this.emit();
 
-        this.scheduleSpecAudio(spec, nextCount);
+        this.scheduleSpecAudio(spec, nextCount, this.active);
         const durationMs = this.computeDurationMs(spec, nextCount);
         this.activeTimerId = window.setTimeout(() => {
           this.dismissCurrent();

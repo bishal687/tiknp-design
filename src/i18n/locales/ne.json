@@ -184,7 +184,7 @@
   "sendGiftTo": "{name} (@{username}) लाई",
   "sendGiftBalance": "तपाईंको ब्यालेन्स",
   "sendGiftRecharge": "+ रिचार्ज",
-  "sendGiftTabShort": "छोटो भिडियो",
+  "sendGiftTabShort": "आधारभूत",
   "sendGiftTabLive": "लाइभ प्रिमियम",
   "sendGiftTabPackages": "प्याकेजहरू",
   "sendGiftTabAll": "सबै उपहार",
@@ -209,7 +209,7 @@
   "sendGiftDecQtyAria": "संख्या घटाउनुहोस्",
   "sendGiftIncQtyAria": "संख्या बढाउनुहोस्",
 
-  "giftBadgeShort": "छोटो भिडियो उपहार",
+  "giftBadgeShort": "आधारभूत उपहार",
   "giftBadgeLive": "लाइभ प्रिमियम उपहार",
   "giftBadgePackage": "विशेष उपहार प्याकेज",
   "giftPreviewBadge": "३डी एनिमेसन पूर्वावलोकन",
@@ -634,7 +634,7 @@
   "walletMonthlyGiftsReceived": "मासिक प्राप्त उपहार",
   "walletCreatorInflow": "अवधिमा क्रिएटर उपहार आम्दानी",
   "walletSpendByTier": "उपहार प्याकेज अनुसार खर्च",
-  "walletTierShortLabel": "छोटो भिडियो सानो (१–३० सिक्का)",
+  "walletTierShortLabel": "आधारभूत (१–३० सिक्का)",
   "walletTierLiveLabel": "लाइभ प्रिमियम एनिमेटेड (५०–५,०००)",
   "walletTierOtherLabel": "अन्य / PK बूस्ट र शुल्क",
   "wallet7DayTrend": "७-दिने दैनिक खर्च ग्राफ",
@@ -654,7 +654,7 @@
 
   "rechargeTitle": "सिक्का रिचार्ज",
   "rechargePromoTitle": "थप सिक्का पाउनुहोस्",
-  "rechargePromoSub": "नेपाली छोटो भिडियो उपहार र लाइभ एनिमेसन अनलक गर्नुहोस्!",
+  "rechargePromoSub": "नेपाली आधारभूत उपहार र लाइभ एनिमेसन अनलक गर्नुहोस्!",
   "rechargePackagesLabel": "नेपाली रुपैयाँ सिक्का प्याकेज",
   "rechargeContinue": "अगाडि बढ्नुहोस् • NPR {price} ({provider})",
   "rechargeConfirmTitle": "{provider} भुक्तानी पुष्टि",
@@ -668,6 +668,9 @@
   "catalogTitle": "नेपाली उपहार सूची",
   "catalogTabGifts": "सबै उपहार",
   "catalogTabPackages": "उपहार प्याकेज",
+  "catalogAddGiftBtn": "नयाँ ३डी उपहार बनाउनुहोस्",
+  "catalogAddGiftTitle": "कस्टम ३डी उपहार सिर्जना",
+  "catalogCustomGiftBadge": "कस्टम",
   "catalogTabHistory": "उपहार इतिहास",
   "catalogReceived": "प्राप्त",
   "catalogSent": "पठाइएको",
@@ -1602,6 +1605,7 @@
   "recordingsEmpty": "अहिलेसम्म कुनै प्रमाणित रेकर्डिङ छैन",
   "recordingsEmptySub": "गेमिङ लाइभ स्टुडियोबाट क्याप्चर सुरु गरी सेभ गर्नुहोस्।",
   "adminTitle": "प्रशासन अपरेसन कन्सोल",
-  "adminSub": "सर्भर-प्रमाणित फिचर फ्ल्याग, लाइभ नियमन, उपहार सूची र MediaMTX जाँच"
+  "adminSub": "सर्भर-प्रमाणित फिचर फ्ल्याग, लाइभ नियमन, उपहार सूची र MediaMTX जाँच",
+  "liveChatTitle": "लाइभ च्याट"
 }
 

@@ -170,7 +170,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
       {/* Header Toolbar */}
       <TikNpPageHeader
         title={`@${preferences.myUsername}`}
-        subtitle={`${preferences.myDisplayName} Â· ${preferences.myLocation}`}
+        subtitle={`${preferences.myDisplayName} · ${preferences.myLocation}`}
         actions={
           <>
             {preferences.privateAccount && (
@@ -190,7 +190,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
             >
               <Wallet size={14} />
               <span className="font-mono-num">
-                {preferences.hideBalance ? 'â€¢â€¢â€¢â€¢' : preferences.coinBalance.toLocaleString()}
+                {preferences.hideBalance ? '••••' : preferences.coinBalance.toLocaleString()}
               </span>
             </TikNpButton>
             <TikNpIconButton
@@ -206,7 +206,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
         }
       />
 
-      {/* Identity Card â€” 3D Elevation System */}
+      {/* Identity Card — 3D Elevation System */}
       <div className="scene-3d">
         <div className="creator-card-3d-hero rounded-3xl overflow-hidden">
           <div
@@ -234,7 +234,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                 {preferences.myDisplayName}
               </h2>
               <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-                @{preferences.myUsername} Â· {preferences.myLocation}
+                @{preferences.myUsername} · {preferences.myLocation}
               </div>
             </div>
             <p className="text-sm text-[var(--text-secondary)] max-w-md">{preferences.myBio}</p>
@@ -437,10 +437,10 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                       </div>
                       <div className="flex items-center justify-between text-xs font-mono-num text-[var(--text-secondary)]">
                         <span>
-                          {pk.hostScore.toLocaleString()} â€” {pk.opponentScore.toLocaleString()}
+                          {pk.hostScore.toLocaleString()} — {pk.opponentScore.toLocaleString()}
                         </span>
                         <span className="text-[#FFD166] font-bold">
-                          ðŸª™ {pk.totalCoins.toLocaleString()}
+                          🪙 {pk.totalCoins.toLocaleString()}
                         </span>
                       </div>
                       <div className="text-[11px] text-[var(--text-secondary)] flex items-center justify-between">
@@ -491,7 +491,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
               {
                 title: t.profileBadgeEarlyCreator,
                 earned: true,
-                detail: `${myPublishedPosts.length} shorts published Â· Nepal Creator`,
+                detail: `${myPublishedPosts.length} shorts published · Nepal Creator`,
                 icon: <Award size={18} className="text-[#FFD166]" />,
               },
               {
@@ -524,7 +524,7 @@ export const ProfileScreen: React.FC<{ onNavigate: (route: AppRoute) => void }> 
                         badge.earned ? 'text-[#22C55E]' : 'text-[var(--text-secondary)]'
                       }`}
                     >
-                      {badge.earned ? 'âœ“ Earned' : 'In Progress'}
+                      {badge.earned ? '✓ Earned' : 'In Progress'}
                     </span>
                   </div>
                   <p className="text-xs text-[var(--text-secondary)] mt-0.5">{badge.detail}</p>
@@ -1049,7 +1049,7 @@ export const UserProfileScreen: React.FC<{
             </div>
             {creatorGiftStats.giftCount > 0 && (
               <span className="text-xs font-mono-num text-[#FFD166] font-bold">
-                {creatorGiftStats.totalCoins.toLocaleString()} ðŸª™ {t.gifts}
+                {creatorGiftStats.totalCoins.toLocaleString()} 🪙 {t.gifts}
               </span>
             )}
           </div>
@@ -1091,7 +1091,7 @@ export const UserProfileScreen: React.FC<{
                   }
                   className="w-full min-h-[40px] py-2 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer btn-3d"
                 >
-                  <Send size={12} /> {t.send} Â· {pkg.totalCoins}ðŸª™
+                  <Send size={12} /> {t.send} · {pkg.totalCoins}🪙
                 </button>
               </div>
             ))}
@@ -1188,7 +1188,7 @@ export const CreatorStudioScreen: React.FC<{
     <div className="tiknp-page-container space-y-6">
       <TikNpPageHeader
         onBack={onBack}
-        title={`${t.analyticsTitle} Â· ${t.studioTitle}`}
+        title={`${t.analyticsTitle} · ${t.studioTitle}`}
         subtitle={`@${preferences.myUsername}`}
         actions={
           <>
@@ -1330,7 +1330,7 @@ export const CreatorStudioScreen: React.FC<{
                   {post.caption}
                 </div>
                 <div className="text-[11px] font-mono-num text-[var(--text-secondary)] mt-0.5">
-                  {formatCompactCount(post.viewsCount)} views Â· {formatCompactCount(post.likesCount)} likes Â· {post.commentsCount} comments
+                  {formatCompactCount(post.viewsCount)} views · {formatCompactCount(post.likesCount)} likes · {post.commentsCount} comments
                 </div>
               </div>
               <button
@@ -1492,7 +1492,7 @@ export const SettingsScreen: React.FC<{
     triggerHaptic('button3d', preferences.hapticsEnabled);
     setLanguageCode(nextCode);
     const chosen = findLanguageByCode(nextCode);
-    showMessage(`${formatLanguageLabel(chosen)} Â· ${chosen.greeting}`);
+    showMessage(`${formatLanguageLabel(chosen)} · ${chosen.greeting}`);
   };
 
   const handleClearCachedMedia = async () => {
@@ -1522,7 +1522,7 @@ export const SettingsScreen: React.FC<{
       <TikNpPageHeader
         onBack={onBack}
         title={t.settingsTitle}
-        subtitle={isNepaliSelected ? 'à¤¨à¥‡à¤ªà¤¾à¤²à¥€ (Nepali)' : 'English'}
+        subtitle={isNepaliSelected ? 'नेपाली (Nepali)' : 'English'}
       />
 
       {/* Account Summary Strip */}
@@ -1584,7 +1584,7 @@ export const SettingsScreen: React.FC<{
         <div className="grid grid-cols-2 gap-2.5">
           {[
             { code: 'en' as const, label: 'English', sub: 'English' },
-            { code: 'ne' as const, label: 'à¤¨à¥‡à¤ªà¤¾à¤²à¥€', sub: 'Nepali' },
+            { code: 'ne' as const, label: 'नेपाली', sub: 'Nepali' },
           ].map((opt) => {
             const active =
               opt.code === 'en' ? languageCode === 'en' : languageCode !== 'en';
@@ -1639,7 +1639,7 @@ export const SettingsScreen: React.FC<{
           <span>{t.settingsClearMediaCacheDesc}</span>
           {mediaCacheCount !== null && (
             <>
-              <span aria-hidden="true">Â·</span>
+              <span aria-hidden="true">·</span>
               <span className="font-mono-num text-[var(--text-primary)] font-semibold">
                 {formatT(t.settingsMediaCacheCount, { count: mediaCacheCount })}
               </span>
@@ -1648,7 +1648,7 @@ export const SettingsScreen: React.FC<{
         </div>
       </section>
 
-      {/* Power-Efficiency Mode, Haptics & Spatial Audio â€” flat divided list */}
+      {/* Power-Efficiency Mode, Haptics & Spatial Audio — flat divided list */}
       <section className="rounded-3xl lg-frosted overflow-hidden">
         <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-color)] flex items-center justify-between gap-2">
           <div className="font-display font-bold text-sm text-[var(--text-primary)] flex items-center gap-1.5">
@@ -1660,7 +1660,7 @@ export const SettingsScreen: React.FC<{
             }`}
           >
             {isPowerSaving ? t.settingsPowerEcoBadge : t.settingsPowerFullBadge}
-            {batterySupported ? ` Â· ${batteryPct}%` : ''}
+            {batterySupported ? ` · ${batteryPct}%` : ''}
           </span>
         </div>
         {lowBatteryTriggered && (
@@ -1730,7 +1730,7 @@ export const SettingsScreen: React.FC<{
         </div>
       </section>
 
-      {/* Privacy & TikTok Settings Toggles â€” flat divided list */}
+      {/* Privacy & TikTok Settings Toggles — flat divided list */}
       <section className="rounded-3xl lg-frosted overflow-hidden">
         <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--border-color)] font-display font-bold text-sm text-[var(--text-primary)]">
           {t.settingsPrivacySection}

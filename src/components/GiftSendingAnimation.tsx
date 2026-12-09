@@ -181,7 +181,8 @@ export const GiftSendingAnimation: React.FC<{
   const particles = useMemo(() => {
     if (!event) return [];
     const palette = auraSpec.hasAura ? auraSpec.particleColors : DHAKA_PARTICLE_COLORS;
-    const seed = blessingTriggered ? event.id + 77 : event.id;
+    const tierOffset = event.totalCoins >= 500 ? 113 : event.totalCoins >= 100 ? 47 : 0;
+    const seed = (blessingTriggered ? event.id + 77 : event.id) + tierOffset;
     return buildDhakaParticles(seed, palette);
   }, [auraSpec.hasAura, auraSpec.particleColors, blessingTriggered, event]);
 

@@ -14,8 +14,10 @@ import {
   Gift,
   Info,
   Play,
+  Plus,
   Send,
   Sparkles,
+  Trash2,
   TrendingUp,
   Wallet,
   X,
@@ -26,6 +28,7 @@ import {
   CoinPackage,
   CreatorProfile,
   ExpenseGiftPackage,
+  Gift3DArchetype,
   GiftCategory,
   GiftItem,
   GiftRarity,
@@ -37,6 +40,7 @@ import {
   getRarityColor,
   GIFT_CATALOG,
   GIFT_CATEGORIES,
+  inferGiftArchetype,
   resolveCreatorGender,
   resolveGiftCategory,
 } from '../data/seedData';
@@ -313,11 +317,16 @@ export const WalletScreen: React.FC<{
     return { sentCoins, sentCount, receivedCoins, receivedCount };
   }, [state.giftHistory]);
 
+  const allGifts = useMemo(
+    () => [...GIFT_CATALOG, ...state.customGifts],
+    [state.customGifts]
+  );
+
   const replayGift3D = (giftName: string, giftEmoji: string, coinCost: number) => {
     const cleanName = giftName.replace(/\s*×\d+$/, '').toLowerCase();
     const matched =
-      GIFT_CATALOG.find((g) => g.name.toLowerCase() === cleanName) ??
-      GIFT_CATALOG.find((g) => g.emoji === giftEmoji);
+      allGifts.find((g) => g.name.toLowerCase() === cleanName) ??
+      allGifts.find((g) => g.emoji === giftEmoji);
     const qtyMatch = giftName.match(/×(\d+)$/);
     const quantity = qtyMatch ? Number(qtyMatch[1]) || 1 : 1;
 
@@ -328,6 +337,9 @@ export const WalletScreen: React.FC<{
       giftEmoji: matched?.emoji ?? giftEmoji,
       quantity,
       totalCoins: coinCost,
+      coinCost: matched?.coinCost ?? coinCost,
+      archetype: matched ? (matched.archetype ?? inferGiftArchetype(matched)) : undefined,
+      accentHex: matched?.accentHex,
       senderUsername: preferences.myUsername,
       recipientName: preferences.myUsername,
       isPremium: matched ? matched.tier === 'live_premium' : coinCost >= 50,
@@ -338,10 +350,10 @@ export const WalletScreen: React.FC<{
 
   const previewGifts = useMemo(
     () => [
-      ...GIFT_CATALOG.filter((g) => g.tier === 'short_feed').slice(0, 3),
-      ...GIFT_CATALOG.filter((g) => g.tier === 'live_premium').slice(0, 3),
+      ...allGifts.filter((g) => g.tier === 'short_feed').slice(0, 3),
+      ...allGifts.filter((g) => g.tier === 'live_premium').slice(0, 3),
     ],
-    []
+    [allGifts]
   );
 
   const expenseAnalytics = useMemo(() => {
@@ -693,7 +705,7 @@ export const WalletScreen: React.FC<{
             onViewEarnings={() => onNavigate({ name: 'Earnings' })}
           />
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => {
@@ -704,16 +716,6 @@ export const WalletScreen: React.FC<{
               <CreditCard size={17} className="text-[#25F4EE] shrink-0" />
               <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] truncate max-w-full">
                 {t.walletLedgerTitle}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate({ name: 'GiftCatalog' })}
-              className="min-h-[56px] p-2.5 rounded-2xl lg-floating hover:border-[#F23868]/50 flex flex-col items-center justify-center gap-1 cursor-pointer min-w-0"
-            >
-              <Gift size={17} className="text-[#F23868] shrink-0" />
-              <span className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] truncate max-w-full">
-                {t.gifts}
               </span>
             </button>
             <button
@@ -1401,6 +1403,8 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
     preferences,
     sendGift,
     sendGiftPackage,
+    addCustomGift,
+    removeCustomGift,
     armFestivalAutoGift,
     scheduleFestiveBundleStaggered,
     simulateFestivalDateDispatch,
@@ -1424,6 +1428,14 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
   const [pickerGift, setPickerGift] = useState<GiftItem | null>(null);
   const [pickerPkg, setPickerPkg] = useState<ExpenseGiftPackage | null>(null);
   const [detailGift, setDetailGift] = useState<GiftItem | null>(null);
+  const [showCreateGiftModal, setShowCreateGiftModal] = useState(false);
+  const [customName, setCustomName] = useState('');
+  const [customEmoji, setCustomEmoji] = useState('🪷');
+  const [customCoins, setCustomCoins] = useState(25);
+  const [customCategory, setCustomCategory] = useState<GiftCategory>('Culture & Music');
+  const [customTier, setCustomTier] = useState<'short_feed' | 'live_premium'>('short_feed');
+  const [customArchetype, setCustomArchetype] = useState<Gift3DArchetype>('bloom_lotus');
+  const [customAccentHex, setCustomAccentHex] = useState('#25F4EE');
 
   const seasonalCollection = useMemo(
     () =>
@@ -1472,8 +1484,13 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
     []
   );
 
+  const allGifts = useMemo(
+    () => [...state.customGifts, ...GIFT_CATALOG],
+    [state.customGifts]
+  );
+
   const filteredGifts = useMemo(() => {
-    return GIFT_CATALOG.filter((g) => {
+    return allGifts.filter((g) => {
       if (festivalSpecialsOnly && !festivalSpecialGiftIds.has(g.id)) return false;
       if (tierFilter !== 'all' && g.tier !== tierFilter) return false;
       if (categoryFilter !== 'All' && g.category !== categoryFilter) return false;
@@ -1483,7 +1500,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
       if (rarityFilter !== 'All' && g.rarity !== rarityFilter) return false;
       return true;
     });
-  }, [festivalSpecialsOnly, festivalSpecialGiftIds, tierFilter, categoryFilter, genderFilter, rarityFilter]);
+  }, [allGifts, festivalSpecialsOnly, festivalSpecialGiftIds, tierFilter, categoryFilter, genderFilter, rarityFilter]);
 
   const filteredPackages = useMemo(() => {
     if (genderFilter === 'all') return EXPENSE_GIFT_PACKAGES;
@@ -1694,26 +1711,36 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             </div>
           </section>
 
-          {/* Tier Selector */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl lg-frosted">
-            {[
-              { id: 'all' as const, label: t.sendGiftTabAll },
-              { id: 'short_feed' as const, label: t.sendGiftTabShort },
-              { id: 'live_premium' as const, label: t.sendGiftTabLive },
-            ].map((tierOpt) => (
-              <button
-                key={tierOpt.id}
-                type="button"
-                onClick={() => setTierFilter(tierOpt.id)}
-                className={`min-h-[38px] py-1.5 px-1 rounded-xl text-xs font-bold cursor-pointer truncate ${
-                  tierFilter === tierOpt.id
-                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {tierOpt.label}
-              </button>
-            ))}
+          {/* Tier Selector & Create Custom Gift CTA */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex-1 min-w-[240px] grid grid-cols-3 gap-1.5 p-1 rounded-2xl lg-frosted">
+              {[
+                { id: 'all' as const, label: t.sendGiftTabAll },
+                { id: 'short_feed' as const, label: t.sendGiftTabShort },
+                { id: 'live_premium' as const, label: t.sendGiftTabLive },
+              ].map((tierOpt) => (
+                <button
+                  key={tierOpt.id}
+                  type="button"
+                  onClick={() => setTierFilter(tierOpt.id)}
+                  className={`min-h-[38px] py-1.5 px-1 rounded-xl text-xs font-bold cursor-pointer truncate ${
+                    tierFilter === tierOpt.id
+                      ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {tierOpt.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCreateGiftModal(true)}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-2xl bg-gradient-to-r from-[#25F4EE] to-[#9B5DE5] text-[#090612] text-xs font-extrabold cursor-pointer whitespace-nowrap shadow-[0_6px_18px_rgba(37,244,238,0.28)]"
+            >
+              <Plus size={14} />
+              <span>{t.catalogAddGiftBtn}</span>
+            </button>
           </div>
 
           {/* Category Filter Chips */}
@@ -1806,7 +1833,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                 : '';
               const surfaceLabel =
                 g.coinCost <= MAX_GIFT_COINS
-                  ? 'Short Feed & LIVE · Up to 20,000 🪙/gift'
+                  ? `${g.tier === 'short_feed' ? t.giftBadgeShort : t.giftBadgeLive} · ≤ ${MAX_GIFT_COINS.toLocaleString()} 🪙`
                   : `Exceeds ${MAX_GIFT_COINS.toLocaleString()} 🪙 limit`;
               return (
                 <div
@@ -1818,9 +1845,16 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                   </div>
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
-                        {g.name}
-                      </span>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-display font-bold text-sm text-[var(--text-primary)] truncate">
+                          {g.name}
+                        </span>
+                        {g.isCustom && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#25F4EE]/15 border border-[#25F4EE]/35 text-[9px] font-extrabold text-[#25F4EE] shrink-0">
+                            {t.catalogCustomGiftBadge}
+                          </span>
+                        )}
+                      </div>
                       <span className="text-[11px] font-bold shrink-0" style={{ color }}>
                         {translateCategory(g.category, t)}
                       </span>
@@ -1844,6 +1878,16 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         🪙 {g.coinCost.toLocaleString()} {t.coins}
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {g.isCustom && (
+                          <button
+                            type="button"
+                            onClick={() => removeCustomGift(g.id)}
+                            aria-label={`Delete ${g.name}`}
+                            className="w-9 h-9 rounded-full lg-floating hover:border-[#EF4444] text-[var(--text-secondary)] hover:text-[#EF4444] flex items-center justify-center cursor-pointer"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setDetailGift(g)}
@@ -1877,6 +1921,9 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                               giftId: g.id,
                               category: g.category,
                               rarity: g.rarity,
+                              archetype: g.archetype ?? inferGiftArchetype(g),
+                              accentHex: g.accentHex,
+                              coinCost: g.coinCost,
                               senderUsername: preferences.myUsername,
                               recipientName: preferences.myDisplayName,
                               recipientUsername: preferences.myUsername,
@@ -2345,7 +2392,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
             const rarityColor = getRarityColor(detailGift.rarity);
             const detailSurfaceRule =
               detailGift.coinCost <= MAX_GIFT_COINS
-                ? `Available on Short Feed & LIVE rooms (up to ${MAX_GIFT_COINS.toLocaleString()} coins per gift)`
+                ? `${detailGift.tier === 'short_feed' ? t.sendGiftTabShort : t.sendGiftTabLive} · Max ${MAX_GIFT_COINS.toLocaleString()} coins/gift`
                 : `Exceeds the ${MAX_GIFT_COINS.toLocaleString()} coin gift limit`;
             return (
               <div
@@ -2410,6 +2457,9 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                           giftId: detailGift.id,
                           category: detailGift.category,
                           rarity: detailGift.rarity,
+                          archetype: detailGift.archetype ?? inferGiftArchetype(detailGift),
+                          accentHex: detailGift.accentHex,
+                          coinCost: detailGift.coinCost,
                           senderUsername: preferences.myUsername,
                           recipientName: preferences.myDisplayName,
                           recipientUsername: preferences.myUsername,
@@ -2441,6 +2491,213 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
               </div>
             );
           })(),
+          document.body
+        )}
+
+      {showCreateGiftModal &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+            onClick={() => setShowCreateGiftModal(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md max-h-[90dvh] overflow-y-auto no-scrollbar rounded-3xl lg-frosted p-5 sm:p-6 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Sparkles size={16} className="text-[#25F4EE] shrink-0" />
+                  <h3 className="font-display text-base font-extrabold text-[var(--text-primary)] truncate">
+                    {t.catalogAddGiftTitle}
+                  </h3>
+                </div>
+                <TikNpIconButton
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowCreateGiftModal(false)}
+                  aria-label={t.close}
+                >
+                  <X size={15} />
+                </TikNpIconButton>
+              </div>
+
+              <div className="space-y-3">
+                <div className="grid grid-cols-[72px_1fr] gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1">
+                      Emoji
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      value={customEmoji}
+                      onChange={(e) => setCustomEmoji(e.target.value || '🎁')}
+                      className="w-full min-h-[42px] text-center text-2xl rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1">
+                      Gift Name
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={32}
+                      value={customName}
+                      onChange={(e) => setCustomName(e.target.value)}
+                      placeholder="e.g. Himalayan Lotus"
+                      className="w-full min-h-[42px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-sm text-[var(--text-primary)] focus:outline-none focus:border-[#25F4EE]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {['🪷', '👑', '💎', '🦋', '🐉', '🔥', '🏔️', '🎶', '🎆'].map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setCustomEmoji(em)}
+                      className={`w-9 h-9 rounded-xl text-lg flex items-center justify-center shrink-0 cursor-pointer border ${
+                        customEmoji === em
+                          ? 'bg-[#25F4EE]/20 border-[#25F4EE]'
+                          : 'bg-[var(--bg-primary)] border-[var(--border-color)]'
+                      }`}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1">
+                      Coins (1 – {MAX_GIFT_COINS.toLocaleString()})
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={MAX_GIFT_COINS}
+                      value={customCoins}
+                      onChange={(e) => setCustomCoins(Math.max(1, Math.min(MAX_GIFT_COINS, Number(e.target.value) || 1)))}
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] font-mono-num text-sm text-[#FFD166] font-bold focus:outline-none focus:border-[#FFD166]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1">
+                      Surface Tier
+                    </label>
+                    <select
+                      value={customTier}
+                      onChange={(e) => setCustomTier(e.target.value as 'short_feed' | 'live_premium')}
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)]"
+                    >
+                      <option value="short_feed">{t.sendGiftTabShort}</option>
+                      <option value="live_premium">{t.sendGiftTabLive}</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1">
+                      Category
+                    </label>
+                    <select
+                      value={customCategory}
+                      onChange={(e) => setCustomCategory(e.target.value as GiftCategory)}
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)]"
+                    >
+                      {GIFT_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {translateCategory(c, t)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1">
+                      3D Archetype
+                    </label>
+                    <select
+                      value={customArchetype}
+                      onChange={(e) => setCustomArchetype(e.target.value as Gift3DArchetype)}
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs font-bold text-[var(--text-primary)]"
+                    >
+                      <option value="bloom_lotus">Bloom Lotus</option>
+                      <option value="crystal_heart">Crystal Heart</option>
+                      <option value="royal_crown">Royal Crown</option>
+                      <option value="lantern_glow">Lantern Glow</option>
+                      <option value="feast_platter">Feast Platter</option>
+                      <option value="folk_instrument">Folk Instrument</option>
+                      <option value="luxury_ride">Luxury Ride</option>
+                      <option value="celestial_orb">Celestial Orb</option>
+                      <option value="sacred_emblem">Sacred Emblem</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-[var(--text-secondary)] block mb-1.5">
+                    3D Stage Accent Glow
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {['#25F4EE', '#F23868', '#FFD166', '#9B5DE5', '#22C55E', '#FF7A00'].map((hex) => (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => setCustomAccentHex(hex)}
+                        aria-label={hex}
+                        className={`w-7 h-7 rounded-full cursor-pointer border-2 transition-transform ${
+                          customAccentHex === hex ? 'border-white scale-110' : 'border-transparent'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const created = addCustomGift({
+                      name: customName.trim() || 'Himalayan Lotus',
+                      emoji: customEmoji.trim() || '🪷',
+                      coinCost: customCoins,
+                      category: customCategory,
+                      tier: customTier,
+                      archetype: customArchetype,
+                      accentHex: customAccentHex,
+                    });
+                    setShowCreateGiftModal(false);
+                    setCustomName('');
+                    giftAnimationEngine.enqueue({
+                      id: Date.now(),
+                      giftId: created.id,
+                      category: created.category,
+                      rarity: created.rarity,
+                      archetype: created.archetype,
+                      accentHex: created.accentHex,
+                      coinCost: created.coinCost,
+                      senderUsername: preferences.myUsername,
+                      recipientName: preferences.myDisplayName,
+                      recipientUsername: preferences.myUsername,
+                      giftName: created.name,
+                      giftEmoji: created.emoji,
+                      quantity: 1,
+                      totalCoins: created.coinCost,
+                      isPremium: created.tier === 'live_premium',
+                      isPreview: true,
+                    });
+                  }}
+                  className="w-full min-h-[44px] py-2.5 rounded-full bg-gradient-to-r from-[#25F4EE] via-[#9B5DE5] to-[#F23868] text-white text-xs font-extrabold cursor-pointer shadow-lg"
+                >
+                  {t.catalogAddGiftBtn} &amp; {t.preview3d}
+                </button>
+              </div>
+            </div>
+          </div>,
           document.body
         )}
     </div>

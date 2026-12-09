@@ -250,13 +250,6 @@ export const ThemeSelectorRow: React.FC = () => {
   }[] = [
     { mode: TikNpThemeMode.DARK, label: t.themeDark, dot: '#0A0A0F' },
     {
-      mode: TikNpThemeMode.SYSTEM,
-      label: 'System',
-      dot: '#0A0A0F',
-      swatchAccent: '#1B070E',
-      swatchThird: '#25F4EE',
-    },
-    {
       mode: TikNpThemeMode.NEPALI_FESTIVE,
       label: t.themeNepaliFestive,
       dot: '#5E1328',
@@ -266,11 +259,10 @@ export const ThemeSelectorRow: React.FC = () => {
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+    <div className="grid grid-cols-2 gap-2">
       {options.map((opt) => {
         const active = preferences.themeKey === opt.mode;
         const isFestive = opt.mode === TikNpThemeMode.NEPALI_FESTIVE;
-        const isSystem = opt.mode === TikNpThemeMode.SYSTEM;
         return (
           <button
             key={opt.mode}
@@ -285,7 +277,7 @@ export const ThemeSelectorRow: React.FC = () => {
                 : 'lg-floating text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)]/60'
             }`}
           >
-            {isFestive || isSystem ? (
+            {isFestive ? (
               <span
                 aria-hidden="true"
                 className="w-4 h-4 rounded-full border border-white/35 shrink-0 shadow-inner"

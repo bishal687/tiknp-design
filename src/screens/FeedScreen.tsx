@@ -13,15 +13,12 @@ import {
   Heart,
   Info,
   ListVideo,
-  Menu,
   MessageCircle,
   MoreHorizontal,
   Music,
   Play,
   Plus,
   Radio,
-  RefreshCw,
-  Search,
   Share2,
   Sliders,
   Swords,
@@ -68,8 +65,7 @@ import { ShortFeedPkBattleCard } from '../components/ShortFeedPkBattleCard';
 export const FeedScreen: React.FC<{
   initialPostId?: string;
   onNavigate: (route: AppRoute) => void;
-  onOpenMoreMenu: () => void;
-}> = ({ initialPostId, onNavigate, onOpenMoreMenu }) => {
+}> = ({ initialPostId, onNavigate }) => {
   const {
     state,
     preferences,
@@ -205,9 +201,11 @@ export const FeedScreen: React.FC<{
 
   const effectivePosts = useMemo(() => {
     if (!initialPostId) return posts;
-    if (posts.some((p) => p.id === initialPostId)) return posts;
-    const requestedPost = state.posts.find((p) => p.id === initialPostId && !p.isDraft);
-    return requestedPost ? [requestedPost, ...posts] : posts;
+    const requestedPost =
+      posts.find((p) => p.id === initialPostId) ??
+      state.posts.find((p) => p.id === initialPostId && !p.isDraft);
+    if (!requestedPost) return posts;
+    return [requestedPost, ...posts.filter((p) => p.id !== initialPostId)];
   }, [initialPostId, posts, state.posts]);
 
   const feedSlides = useMemo<
@@ -313,13 +311,13 @@ export const FeedScreen: React.FC<{
       (sl) => sl.kind === 'video' && sl.post.id === initialPostId
     );
     if (targetIdx < 0) return;
+    setActiveIndex(targetIdx);
+    setVideoProgress(0);
     const rafId = window.requestAnimationFrame(() => {
       const el = containerRef.current;
       if (el) {
         el.scrollTo({ top: targetIdx * el.clientHeight, behavior: 'auto' });
       }
-      setActiveIndex(targetIdx);
-      setVideoProgress(0);
     });
     return () => window.cancelAnimationFrame(rafId);
   }, [initialPostId, isInitialLoading, feedSlides]);
@@ -375,7 +373,7 @@ export const FeedScreen: React.FC<{
   };
 
   return (
-    <div className="relative w-full h-full bg-[var(--bg-primary)] flex flex-col overflow-hidden pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="relative w-full h-full bg-[var(--bg-primary)] flex flex-col overflow-hidden pb-[calc(68px+env(safe-area-inset-bottom))] md:pb-0">
       <div className="relative flex-1 min-h-0 w-full bg-black md:bg-transparent flex items-center justify-center lg:gap-5 lg:px-4 overflow-hidden">
         <div className="relative w-full max-w-[460px] lg:max-w-[420px] xl:max-w-[460px] h-full bg-black md:my-2 md:h-[calc(100%-16px)] md:rounded-3xl md:border md:border-[var(--border-color)] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.75)] shrink-0">
         {/* Pull-to-Refresh 3D Coin-Spin Indicator */}
@@ -389,38 +387,17 @@ export const FeedScreen: React.FC<{
           </div>
         )}
 
-        {/* Top Overlay Header */}
+        {/* Centered Top Overlay Header (clean For You | Following | LIVE switcher) */}
         {!isPkSlideActive && (
-        <div className="absolute top-0 inset-x-0 z-[var(--z-drawer)] flex items-center justify-between gap-1.5 px-2.5 sm:px-3 pt-[max(10px,env(safe-area-inset-top))] pb-3.5 bg-gradient-to-b from-black/55 via-black/18 to-transparent pointer-events-none">
-          <div className="pointer-events-auto flex items-center gap-1 sm:gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onOpenMoreMenu}
-              aria-label={t.feedAriaQuickMenu}
-              title={t.feedMoreMenu}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill text-white flex items-center justify-center feed-text-shadow active:scale-95 transition-all cursor-pointer"
-            >
-              <Menu size={17} />
-            </button>
-            <button
-              type="button"
-              onClick={triggerPullRefresh}
-              aria-label={t.feedAriaRefresh}
-              title={t.feedTitleRefresh}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill text-white flex items-center justify-center feed-text-shadow active:scale-95 transition-all cursor-pointer"
-            >
-              <RefreshCw size={14} className={isRefreshing ? 'animate-spin text-[#25F4EE]' : ''} />
-            </button>
-          </div>
-
-          <div className="pointer-events-auto flex items-center gap-0.5 sm:gap-1 px-1 py-1 rounded-full feed-glass-pill min-w-0 max-w-full overflow-x-auto no-scrollbar">
+        <div className="absolute top-0 inset-x-0 z-[var(--z-drawer)] flex items-center justify-center px-3 pt-[max(10px,env(safe-area-inset-top))] pb-3.5 bg-gradient-to-b from-black/55 via-black/18 to-transparent pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-1 px-1.5 py-1 rounded-full feed-glass-pill min-w-0 max-w-full overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={() => {
                 setFeedTab('forYou');
                 setActiveIndex(0);
               }}
-              className={`px-2 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-3 sm:px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 feedTab === 'forYou' ? 'bg-white text-[#090612]' : 'text-white/80 hover:text-white'
               }`}
             >
@@ -432,7 +409,7 @@ export const FeedScreen: React.FC<{
                 setFeedTab('following');
                 setActiveIndex(0);
               }}
-              className={`px-2 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`px-3 sm:px-3.5 py-1 rounded-full text-[11px] sm:text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 feedTab === 'following' ? 'bg-white text-[#090612]' : 'text-white/80 hover:text-white'
               }`}
             >
@@ -441,7 +418,7 @@ export const FeedScreen: React.FC<{
             <button
               type="button"
               onClick={() => onNavigate({ name: 'LiveFeed' })}
-              className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full bg-[#F23868]/90 text-white text-[10px] sm:text-[11px] font-extrabold cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded-full bg-[#F23868]/90 text-white text-[10px] sm:text-[11px] font-extrabold cursor-pointer whitespace-nowrap shrink-0"
             >
               <Radio size={10} />
               <span>{t.live}</span>
@@ -450,15 +427,6 @@ export const FeedScreen: React.FC<{
               )}
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => onNavigate({ name: 'Discover' })}
-            aria-label={t.feedAriaSearch}
-            className="pointer-events-auto w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill text-white flex items-center justify-center feed-text-shadow active:scale-95 transition-all cursor-pointer shrink-0"
-          >
-            <Search size={16} />
-          </button>
         </div>
         )}
 
@@ -595,12 +563,12 @@ export const FeedScreen: React.FC<{
                     />
                   )}
 
-                  {/* Right Vertical Action Rail (bounded cleanly below the top header) */}
-                  <div className="absolute right-2 sm:right-2.5 top-[62px] bottom-3 z-[var(--z-controls)] flex flex-col items-center justify-end gap-2 sm:gap-2.5 text-white max-h-[calc(100%-74px)] overflow-y-auto no-scrollbar py-1">
+                  {/* Right Vertical Action Rail (responsive proportions, cleanly anchored above bottom bar) */}
+                  <div className="absolute right-2 sm:right-3 top-[56px] bottom-3.5 z-[var(--z-controls)] flex flex-col items-center justify-end gap-2 sm:gap-2.5 md:gap-3 text-white max-h-[calc(100%-70px)] overflow-y-auto no-scrollbar py-1">
                     <div className="relative flex flex-col items-center shrink-0">
                       <CreatorAvatar
                         displayName={post.creatorDisplayName}
-                        size={42}
+                        size={40}
                         isLive={creator?.isLiveNow}
                         onClick={() => onNavigate({ name: 'UserProfile', creatorId: post.creatorId })}
                       />
@@ -625,9 +593,9 @@ export const FeedScreen: React.FC<{
                         triggerHaptic('tap', preferences.hapticsEnabled);
                       }}
                       aria-label={t.feedLike}
-                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0"
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill flex items-center justify-center">
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center">
                         <Heart
                           size={19}
                           className={post.isLiked ? 'text-[#F23868]' : 'text-white'}
@@ -643,9 +611,9 @@ export const FeedScreen: React.FC<{
                       type="button"
                       onClick={() => setCommentsPost(post)}
                       aria-label={t.feedComment}
-                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0"
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill flex items-center justify-center">
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center">
                         <MessageCircle size={18} />
                       </span>
                       <span className="text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow">
@@ -657,9 +625,9 @@ export const FeedScreen: React.FC<{
                       type="button"
                       onClick={() => toggleSave(post.id)}
                       aria-label={post.isSaved ? t.feedSaved : t.feedSave}
-                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0"
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill flex items-center justify-center">
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center">
                         <Bookmark
                           size={18}
                           className={post.isSaved ? 'text-[#FFD166]' : 'text-white'}
@@ -675,9 +643,9 @@ export const FeedScreen: React.FC<{
                       type="button"
                       onClick={() => setGiftPost(post)}
                       aria-label={t.feedSendGift}
-                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0"
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill border border-[#FFD166]/45 flex items-center justify-center text-[#FFD166]">
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill border border-[#FFD166]/45 flex items-center justify-center text-[#FFD166]">
                         <Gift size={18} />
                       </span>
                       <span className="text-[10px] sm:text-[11px] font-bold feed-text-shadow">{t.feedSendGift}</span>
@@ -687,9 +655,9 @@ export const FeedScreen: React.FC<{
                       type="button"
                       onClick={() => openShareModal(post)}
                       aria-label={t.feedShare}
-                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0"
+                      className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform shrink-0 min-w-[44px]"
                     >
-                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill flex items-center justify-center">
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full feed-glass-pill flex items-center justify-center">
                         <Share2 size={17} />
                       </span>
                       <span className="text-[10px] sm:text-[11px] font-mono-num font-bold feed-text-shadow">
@@ -701,7 +669,7 @@ export const FeedScreen: React.FC<{
                       type="button"
                       onClick={() => setActionsPost(post)}
                       aria-label={t.feedMoreMenu}
-                      className="w-9 h-9 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer shrink-0"
+                      className="w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer shrink-0"
                     >
                       <MoreHorizontal size={16} />
                     </button>
@@ -712,7 +680,7 @@ export const FeedScreen: React.FC<{
                         onNavigate({ name: 'SoundDetail', soundId: resolveSoundId(post.soundTitle) })
                       }
                       aria-label={t.feedUseSound}
-                      className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-[#1f1735] to-[#090612] border border-white/25 flex items-center justify-center animate-spin cursor-pointer shrink-0"
+                      className="w-9 h-9 sm:w-10 sm:h-10 md:w-11 md:h-11 rounded-full bg-gradient-to-br from-[#1f1735] to-[#090612] border border-white/25 flex items-center justify-center animate-spin cursor-pointer shrink-0"
                       style={{ animationDuration: '6s' }}
                     >
                       <Disc3 size={17} className="text-[#25F4EE]" />

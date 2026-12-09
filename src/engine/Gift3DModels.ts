@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Gift3DArchetype } from '../types/tiknp';
 import {
   createBambooWeaveTexture,
   createChiyaFrothTexture,
@@ -2481,14 +2482,19 @@ function buildHoliAbirScene(tr: ResourceTracker): Gift3DInstance {
   stageGroup.add(pichkari);
 
   const barrel = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.16, 0.16, 1.35, 28)), brassMat);
-  const dhakaSleeve = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.168, 0.168, 0.56, 28)), dhakaBandMat);
-  const nozzle = new THREE.Mesh(tr.geo(new THREE.ConeGeometry(0.12, 0.3, 24)), brassMat);
+  const dhakaSleeve = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.172, 0.172, 0.56, 28)), dhakaBandMat);
+  const collarTop = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.172, 0.022, 10, 28)), brassMat);
+  collarTop.rotation.x = Math.PI / 2;
+  collarTop.position.y = 0.28;
+  const collarBot = collarTop.clone();
+  collarBot.position.y = -0.28;
+  const nozzle = new THREE.Mesh(tr.geo(new THREE.ConeGeometry(0.125, 0.32, 24)), brassMat);
   nozzle.position.y = 0.82;
   const rod = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.035, 0.035, 0.65, 12)), brassMat);
   rod.position.y = -0.92;
   const handleRing = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.14, 0.035, 12, 24)), brassMat);
   handleRing.position.y = -1.26;
-  pichkari.add(barrel, dhakaSleeve, nozzle, rod, handleRing);
+  pichkari.add(barrel, dhakaSleeve, collarTop, collarBot, nozzle, rod, handleRing);
 
   // 4 Vibrant Abir Bowls around the base
   const abirColors = [0xf23868, 0xfacc15, 0x25f4ee, 0x22c55e];
@@ -2618,6 +2624,19 @@ function buildChhathArghyaScene(tr: ResourceTracker): Gift3DInstance {
   riverRing2.position.y = -0.82;
   root.add(riverRing1, riverRing2);
 
+  // Floating river diyo lamps flanking the Soop offering
+  const riverClayMat = tr.mat(new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 }));
+  const riverFlameMat = tr.mat(new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+  [-1.08, 1.08].forEach((xPos) => {
+    const lamp = new THREE.Mesh(tr.geo(new THREE.ConeGeometry(0.14, 0.09, 14)), riverClayMat);
+    lamp.rotation.x = Math.PI;
+    lamp.position.set(xPos, -0.78, 0.55);
+    const wick = new THREE.Mesh(tr.geo(new THREE.SphereGeometry(0.055, 10, 8)), riverFlameMat);
+    wick.scale.set(0.7, 1.5, 0.7);
+    wick.position.set(xPos, -0.7, 0.55);
+    root.add(lamp, wick);
+  });
+
   // Woven Bamboo Soop Tray Offering
   const soopGroup = new THREE.Group();
   soopGroup.position.set(0, -0.34, 0.35);
@@ -2707,11 +2726,14 @@ function buildYomariScene(tr: ResourceTracker): Gift3DInstance {
     new THREE.MeshPhysicalMaterial({ color: 0x3f1808, roughness: 0.14, clearcoat: 0.9 })
   );
 
-  // Brass rim + Sal-leaf Tapari base
+  // Brass rim + Sal-leaf Tapari base + embossed brass rim beads
   const platter = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(1.18, 0.95, 0.12, 36)), brassMat);
+  const rimTorus = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(1.17, 0.032, 10, 44)), brassMat);
+  rimTorus.rotation.x = Math.PI / 2;
+  rimTorus.position.y = 0.055;
   const leafLiner = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(1.1, 0.88, 0.04, 24)), leafPlateMat);
   leafLiner.position.y = 0.06;
-  stageGroup.add(platter, leafLiner);
+  stageGroup.add(platter, rimTorus, leafLiner);
 
   // Sculpted Yomari Conical-Teardrop Lathe Geometry
   const yomariPts = [
@@ -2724,6 +2746,7 @@ function buildYomariScene(tr: ResourceTracker): Gift3DInstance {
     new THREE.Vector2(0, 0.76),
   ];
   const yomariGeo = tr.geo(new THREE.LatheGeometry(yomariPts, 28));
+  const sesameMat = tr.mat(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 }));
   const positions = [
     { x: -0.38, z: 0.22, rot: 0.18 },
     { x: 0.36, z: 0.18, rot: -0.2 },
@@ -2735,6 +2758,10 @@ function buildYomariScene(tr: ResourceTracker): Gift3DInstance {
     ym.rotation.z = p.rot;
     ym.rotation.y = idx * 1.1;
     ym.castShadow = true;
+    const band = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.245, 0.015, 8, 22)), sesameMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.22;
+    ym.add(band);
     stageGroup.add(ym);
   });
 
@@ -2842,7 +2869,17 @@ function buildDamaruTrishulScene(tr: ResourceTracker): Gift3DInstance {
   headBot.position.y = -0.34;
   const waistBand = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.125, 0.035, 10, 24)), crimsonCordMat);
   waistBand.rotation.x = Math.PI / 2;
-  damaruGroup.add(damaruBody, headTop, headBot, waistBand);
+  const strikerA = new THREE.Mesh(tr.geo(new THREE.SphereGeometry(0.055, 10, 8)), goldMat);
+  strikerA.position.set(0.22, 0.05, 0);
+  const strikerB = strikerA.clone();
+  strikerB.position.set(-0.22, -0.05, 0);
+  damaruGroup.add(damaruBody, headTop, headBot, waistBand, strikerA, strikerB);
+  const sacredHalo = new THREE.Mesh(
+    tr.geo(new THREE.TorusGeometry(0.68, 0.018, 10, 44)),
+    tr.mat(new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.55 }))
+  );
+  sacredHalo.position.set(0, 0.78, -0.15);
+  sacredGroup.add(sacredHalo);
 
   // Orbiting Rudraksha beads + Temple Aarti fire sparks
   const beadMat = tr.mat(new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.72 }));
@@ -2928,6 +2965,14 @@ function buildTeejMadalScene(tr: ResourceTracker): Gift3DInstance {
   const syahiB = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.15, 0.15, 0.036, 24)), syahiMat);
   syahiB.position.y = -0.685;
   madalGroup.add(shell, dhakaWrap, headA, syahiA, headB, syahiB);
+  const cordMat = tr.mat(new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 }));
+  for (let i = 0; i < 12; i += 1) {
+    const a = (i / 12) * Math.PI * 2;
+    const cord = new THREE.Mesh(tr.geo(new THREE.CylinderGeometry(0.012, 0.012, 1.32, 6)), cordMat);
+    cord.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
+    cord.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.12;
+    madalGroup.add(cord);
+  }
 
   // Stacked Emerald, Crimson & Gold Teej Glass Bangles
   const bangleGroup = new THREE.Group();
@@ -2993,50 +3038,109 @@ function buildTeejMadalScene(tr: ResourceTracker): Gift3DInstance {
 }
 
 // ============================================================================
-// 23. GIFT BUNDLE PACKAGE (package) — Royal gift chest opening + orbiting golden coins
+// 23. GIFT BUNDLE PACKAGE (package) — Royal Unboxing Vault, Floating Orbs & Golden Coins
 // ============================================================================
-function buildPackageScene(tr: ResourceTracker, accentHex = '#F23868'): Gift3DInstance {
+function buildPackageScene(
+  tr: ResourceTracker,
+  accentHex = '#F23868',
+  options?: { packageEmojis?: string[]; coinCost?: number }
+): Gift3DInstance {
   const root = new THREE.Group();
-  addContactShadow(tr, root, -0.92, 1.5);
+  addContactShadow(tr, root, -0.92, 1.65);
 
   const boxGroup = new THREE.Group();
-  boxGroup.position.set(0, -0.45, 0);
+  boxGroup.position.set(0, -0.46, 0);
   root.add(boxGroup);
 
+  const boxColor = new THREE.Color(accentHex || '#F23868');
   const boxMat = tr.mat(
-    new THREE.MeshPhysicalMaterial({ color: new THREE.Color(accentHex), roughness: 0.28, metalness: 0.2, clearcoat: 0.7 })
+    new THREE.MeshPhysicalMaterial({
+      color: boxColor,
+      roughness: 0.22,
+      metalness: 0.25,
+      clearcoat: 0.85,
+      emissive: boxColor.clone().multiplyScalar(0.16),
+    })
   );
   const goldMat = tr.mat(
-    new THREE.MeshPhysicalMaterial({ color: 0xffd166, roughness: 0.18, metalness: 0.94, clearcoat: 0.5 })
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffd166,
+      roughness: 0.14,
+      metalness: 0.96,
+      clearcoat: 0.65,
+    })
   );
 
-  const base = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.15, 0.75, 1.15)), boxMat);
+  const base = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.18, 0.76, 1.18)), boxMat);
   base.castShadow = true;
   boxGroup.add(base);
 
-  // Crossed gold ribbons on base
-  const rib1 = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.18, 0.76, 0.18)), goldMat);
-  const rib2 = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(0.18, 0.76, 1.18)), goldMat);
+  // Inner luminous core unveiled when lid opens
+  const coreLight = new THREE.Mesh(
+    tr.geo(new THREE.SphereGeometry(0.42, 20, 16)),
+    tr.mat(
+      new THREE.MeshBasicMaterial({
+        color: 0xfff3b0,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    )
+  );
+  coreLight.position.y = 0.28;
+  boxGroup.add(coreLight);
+
+  // Crossed gold ribbons + corner trim
+  const rib1 = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.22, 0.78, 0.18)), goldMat);
+  const rib2 = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(0.18, 0.78, 1.22)), goldMat);
   boxGroup.add(rib1, rib2);
 
-  // Hinged Lid
+  // Hinged Lid with Sculpted Twin Satin Bow Loops
   const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, 0.38, -0.58);
-  const lid = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.24, 0.22, 1.24)), boxMat);
-  lid.position.set(0, 0.11, 0.58);
-  const lidRib1 = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.26, 0.24, 0.18)), goldMat);
-  lidRib1.position.set(0, 0.11, 0.58);
-  const lidRib2 = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(0.18, 0.24, 1.26)), goldMat);
-  lidRib2.position.set(0, 0.11, 0.58);
-  const bow = new THREE.Mesh(tr.geo(new THREE.TorusKnotGeometry(0.18, 0.055, 48, 10)), goldMat);
-  bow.position.set(0, 0.32, 0.58);
+  lidPivot.position.set(0, 0.38, -0.59);
+  const lid = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.28, 0.24, 1.28)), boxMat);
+  lid.position.set(0, 0.12, 0.59);
+  const lidRib1 = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(1.3, 0.26, 0.18)), goldMat);
+  lidRib1.position.set(0, 0.12, 0.59);
+  const lidRib2 = new THREE.Mesh(tr.geo(new THREE.BoxGeometry(0.18, 0.26, 1.3)), goldMat);
+  lidRib2.position.set(0, 0.12, 0.59);
+  const bow = new THREE.Mesh(tr.geo(new THREE.TorusKnotGeometry(0.2, 0.055, 56, 12)), goldMat);
+  bow.position.set(0, 0.35, 0.59);
   lidPivot.add(lid, lidRib1, lidRib2, bow);
   boxGroup.add(lidPivot);
 
+  // Bundle Gem Medallions representing items inside the package
+  const orbCount = Math.max(3, Math.min(6, options?.packageEmojis?.length ?? 3));
+  const orbPalette = [0xf23868, 0x25f4ee, 0xffd166, 0xa855f7, 0x22c55e, 0xfb923c];
+  const bundleOrbs: THREE.Group[] = [];
+  for (let i = 0; i < orbCount; i += 1) {
+    const g = new THREE.Group();
+    const orbCore = new THREE.Mesh(
+      tr.geo(new THREE.OctahedronGeometry(0.16, 1)),
+      tr.mat(
+        new THREE.MeshPhysicalMaterial({
+          color: orbPalette[i % orbPalette.length],
+          emissive: orbPalette[i % orbPalette.length],
+          emissiveIntensity: 0.35,
+          roughness: 0.08,
+          metalness: 0.18,
+          clearcoat: 1,
+        })
+      )
+    );
+    const orbRing = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.22, 0.018, 8, 24)), goldMat);
+    orbRing.rotation.x = Math.PI / 2.4;
+    g.add(orbCore, orbRing);
+    root.add(g);
+    bundleOrbs.push(g);
+  }
+
   // Orbiting 3D Golden Coins bursting out
-  const coinGeo = tr.geo(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 20));
+  const coinGeo = tr.geo(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 20));
+  const coinCount = (options?.coinCost ?? 0) >= 400 ? 12 : 8;
   const coins: THREE.Mesh[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < coinCount; i++) {
     const c = new THREE.Mesh(coinGeo, goldMat);
     c.rotation.z = Math.PI / 2;
     root.add(c);
@@ -3045,31 +3149,135 @@ function buildPackageScene(tr: ResourceTracker, accentHex = '#F23868'): Gift3DIn
 
   return {
     root,
-    cameraPos: new THREE.Vector3(0.4, 1.35, 3.65),
-    cameraTarget: new THREE.Vector3(0, 0, 0),
+    cameraPos: new THREE.Vector3(0.42, 1.38, 3.72),
+    cameraTarget: new THREE.Vector3(0, 0.06, 0),
     fogColor: 0x16071c,
-    fogDensity: 0.05,
+    fogDensity: 0.048,
     keyLightColor: 0xffe4b5,
-    keyLightIntensity: 2.9,
+    keyLightIntensity: 3.1,
     rimLightColor: 0xffd166,
     update(elapsed) {
-      const enter = Math.min(1, elapsed / 0.65);
+      const enter = Math.min(1, elapsed / 0.58);
+      const bounce = elapsed < 0.45 ? Math.abs(Math.sin(elapsed * Math.PI * 3.5)) * 0.12 : 0;
       boxGroup.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
-      boxGroup.rotation.y = elapsed * 0.62;
+      boxGroup.position.y = -0.46 + bounce;
+      boxGroup.rotation.y = elapsed * 0.58;
 
-      const openT = Math.min(1, Math.max(0, (elapsed - 0.35) / 0.55));
-      lidPivot.rotation.x = -easeOutBack(openT) * 0.95;
+      const openT = Math.min(1, Math.max(0, (elapsed - 0.32) / 0.52));
+      lidPivot.rotation.x = -easeOutBack(openT) * 1.08;
+      coreLight.scale.setScalar(0.55 + openT * 0.75 + Math.sin(elapsed * 5) * 0.12);
+
+      bundleOrbs.forEach((orb, idx) => {
+        const lift = Math.min(1, Math.max(0, (elapsed - 0.38 - idx * 0.08) / 0.65));
+        const a = elapsed * 1.45 + (idx / bundleOrbs.length) * Math.PI * 2;
+        orb.scale.setScalar(Math.max(0.01, easeOutBack(lift)));
+        orb.position.set(
+          Math.cos(a) * (0.35 + lift * 0.52),
+          -0.12 + lift * 0.92 + Math.sin(elapsed * 2.8 + idx) * 0.14,
+          Math.sin(a) * (0.35 + lift * 0.52)
+        );
+        orb.rotation.y = elapsed * 2.4 + idx;
+      });
 
       for (let i = 0; i < coins.length; i++) {
-        const a = elapsed * 1.9 + (i / coins.length) * Math.PI * 2;
-        const lift = Math.min(1, Math.max(0, (elapsed - 0.35) / 0.7));
+        const a = -elapsed * 2.0 + (i / coins.length) * Math.PI * 2;
+        const lift = Math.min(1, Math.max(0, (elapsed - 0.36) / 0.7));
         coins[i].position.set(
-          Math.cos(a) * (0.45 + lift * 0.65),
-          -0.2 + lift * (0.55 + Math.sin(elapsed * 3 + i) * 0.25),
-          Math.sin(a) * (0.45 + lift * 0.65)
+          Math.cos(a) * (0.52 + lift * 0.72),
+          -0.25 + lift * (0.45 + Math.sin(elapsed * 3.2 + i) * 0.25),
+          Math.sin(a) * (0.52 + lift * 0.72)
         );
-        coins[i].rotation.y = elapsed * 3 + i;
+        coins[i].rotation.y = elapsed * 3.2 + i;
       }
+    },
+    dispose() {
+      tr.dispose();
+    },
+  };
+}
+
+// ============================================================================
+// EXTENSIBLE ARCHETYPE SCENES (Supports dynamic catalog additions & custom 3D gifts)
+// ============================================================================
+function buildProceduralGiftArchetypeScene(
+  tr: ResourceTracker,
+  archetype: Gift3DArchetype,
+  accentHex = '#F23868',
+  coinCost = 50
+): Gift3DInstance {
+  if (archetype === 'crystal_heart') return buildLoveHeartScene(tr);
+  if (archetype === 'bloom_lotus') return buildRoseScene(tr);
+  if (archetype === 'royal_crown') return buildDhakaScene(tr);
+  if (archetype === 'lantern_glow') return buildLanternScene(tr);
+  if (archetype === 'feast_platter') return buildSelrotiScene(tr);
+  if (archetype === 'folk_instrument') return buildSarangiScene(tr);
+  if (archetype === 'luxury_ride') {
+    return coinCost >= 400 ? buildSupercarScene(tr) : buildYachtScene(tr);
+  }
+  if (archetype === 'celestial_orb') return buildGalaxyScene(tr);
+
+  // 'sacred_emblem' & custom tinted crystal emblem showcase
+  const root = new THREE.Group();
+  addContactShadow(tr, root, -0.94, 1.55);
+  const stage = new THREE.Group();
+  root.add(stage);
+
+  const primaryColor = new THREE.Color(accentHex || '#F23868');
+  const gemMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({
+      color: primaryColor,
+      emissive: primaryColor.clone().multiplyScalar(0.32),
+      roughness: 0.08,
+      metalness: 0.16,
+      clearcoat: 1,
+      transmission: 0.42,
+      ior: 2.1,
+    })
+  );
+  const goldMat = tr.mat(
+    new THREE.MeshPhysicalMaterial({ color: 0xffd166, roughness: 0.18, metalness: 0.94, clearcoat: 0.6 })
+  );
+
+  const coreGem = new THREE.Mesh(tr.geo(new THREE.OctahedronGeometry(0.68, 1)), gemMat);
+  coreGem.position.y = 0.08;
+  const gyroA = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(0.95, 0.032, 12, 48)), goldMat);
+  const gyroB = new THREE.Mesh(tr.geo(new THREE.TorusGeometry(1.12, 0.024, 12, 48)), goldMat);
+  gyroB.rotation.x = Math.PI / 2.2;
+  stage.add(coreGem, gyroA, gyroB);
+
+  const gemOrbit: THREE.Mesh[] = [];
+  const satCount = coinCost >= 200 ? 8 : 5;
+  for (let i = 0; i < satCount; i += 1) {
+    const s = new THREE.Mesh(tr.geo(new THREE.OctahedronGeometry(0.11, 0)), goldMat);
+    root.add(s);
+    gemOrbit.push(s);
+  }
+
+  return {
+    root,
+    cameraPos: new THREE.Vector3(0.3, 0.9, 3.6),
+    cameraTarget: new THREE.Vector3(0, 0.05, 0),
+    fogColor: 0x180926,
+    fogDensity: 0.045,
+    keyLightColor: 0xfff0dc,
+    keyLightIntensity: 3.1,
+    rimLightColor: primaryColor.getHex(),
+    update(elapsed) {
+      const enter = Math.min(1, elapsed / 0.56);
+      stage.scale.setScalar(Math.max(0.01, easeOutBack(enter)));
+      coreGem.rotation.y = elapsed * 1.1;
+      coreGem.position.y = 0.08 + Math.sin(elapsed * 2.4) * 0.08;
+      gyroA.rotation.set(elapsed * 0.85, elapsed * 1.1, 0);
+      gyroB.rotation.set(-elapsed * 0.65, elapsed * 0.9, Math.PI / 4);
+      gemOrbit.forEach((s, i) => {
+        const a = elapsed * 1.6 + (i / gemOrbit.length) * Math.PI * 2;
+        s.position.set(
+          Math.cos(a) * 1.18,
+          Math.sin(elapsed * 2.5 + i) * 0.36 + 0.08,
+          Math.sin(a) * 1.18
+        );
+        s.rotation.y = elapsed * 3 + i;
+      });
     },
     dispose() {
       tr.dispose();
@@ -3592,13 +3800,23 @@ function buildLoveWingsScene(tr: ResourceTracker): Gift3DInstance {
 
 export function buildGift3DScene(
   giftId: string | undefined,
-  options: { accentHex: string; isPackage?: boolean; rarity?: string }
+  options: {
+    accentHex: string;
+    isPackage?: boolean;
+    rarity?: string;
+    coinCost?: number;
+    archetype?: Gift3DArchetype;
+    packageEmojis?: string[];
+  }
 ): Gift3DInstance {
   const tr = new ResourceTracker();
 
   let instance: Gift3DInstance;
   if (options.isPackage || giftId === 'package') {
-    instance = buildPackageScene(tr, options.accentHex);
+    instance = buildPackageScene(tr, options.accentHex, {
+      packageEmojis: options.packageEmojis,
+      coinCost: options.coinCost,
+    });
   } else {
     switch (giftId) {
       case 'g_love_heart':
@@ -3683,31 +3901,48 @@ export function buildGift3DScene(
         instance = buildTeejMadalScene(tr);
         break;
       default:
-        instance = buildPackageScene(tr, options.accentHex);
+        instance = buildProceduralGiftArchetypeScene(
+          tr,
+          options.archetype ?? 'sacred_emblem',
+          options.accentHex,
+          options.coinCost ?? 50
+        );
         break;
     }
   }
 
-  // Universal Holographic Pedestal, Celestial Halo & Ascending Stardust Choreography
+  // Universal 5-Tier Price-Scaled Holographic Pedestal, Light Pillars & Ascending Stardust
   const fxTracker = new ResourceTracker();
   const accentColor = new THREE.Color(options.accentHex || '#F23868');
+  const coins = options.coinCost ?? 0;
+  const priceTier: 1 | 2 | 3 | 4 | 5 =
+    coins >= 1000
+      ? 5
+      : coins >= 200
+        ? 4
+        : coins >= 50 || options.rarity === 'Epic'
+          ? 3
+          : coins >= 20 || options.rarity === 'Rare' || Boolean(options.isPackage)
+            ? 2
+            : 1;
   const isHighTier =
+    priceTier >= 3 ||
     options.rarity === 'Legendary' ||
-    options.rarity === 'Festival Exclusive' ||
+    options.rarity === 'Exclusive' ||
     options.rarity === 'Epic' ||
     Boolean(options.isPackage);
 
   const fxGroup = new THREE.Group();
   instance.root.add(fxGroup);
 
-  // Illuminated floor pedestal mandala rings
-  const innerPedestalGeo = fxTracker.geo(new THREE.RingGeometry(0.68, 0.78, 48));
+  // Tier 1+: Inner floor pedestal mandala ring
+  const innerPedestalGeo = fxTracker.geo(new THREE.RingGeometry(0.68, 0.78 + priceTier * 0.015, 48));
   const innerPedestalMat = fxTracker.mat(
     new THREE.MeshBasicMaterial({
       color: accentColor,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.45,
+      opacity: 0.35 + priceTier * 0.08,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -3717,12 +3952,13 @@ export function buildGift3DScene(
   innerPedestal.position.y = -0.94;
   fxGroup.add(innerPedestal);
 
-  const outerPedestalGeo = fxTracker.geo(new THREE.TorusGeometry(1.08, 0.016, 10, 64));
+  // Outer golden crown torus ring
+  const outerPedestalGeo = fxTracker.geo(new THREE.TorusGeometry(1.04 + priceTier * 0.05, 0.014 + priceTier * 0.002, 10, 64));
   const outerPedestalMat = fxTracker.mat(
     new THREE.MeshBasicMaterial({
       color: 0xffd166,
       transparent: true,
-      opacity: isHighTier ? 0.62 : 0.36,
+      opacity: isHighTier ? 0.65 : 0.36,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -3732,13 +3968,13 @@ export function buildGift3DScene(
   outerPedestal.position.y = -0.93;
   fxGroup.add(outerPedestal);
 
-  // Tilted Celestial Halo Ring for showcase elegance
-  const auraHaloGeo = fxTracker.geo(new THREE.TorusGeometry(1.54, 0.014, 10, 64));
+  // Tilted Celestial Halo Ring
+  const auraHaloGeo = fxTracker.geo(new THREE.TorusGeometry(1.48 + priceTier * 0.06, 0.012 + priceTier * 0.002, 10, 64));
   const auraHaloMat = fxTracker.mat(
     new THREE.MeshBasicMaterial({
       color: accentColor,
       transparent: true,
-      opacity: isHighTier ? 0.44 : 0.24,
+      opacity: isHighTier ? 0.48 : 0.24,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -3747,14 +3983,59 @@ export function buildGift3DScene(
   auraHalo.rotation.set(Math.PI / 2.45, 0.25, 0);
   fxGroup.add(auraHalo);
 
-  // Rising Octahedral Stardust Swarm around every gift
-  const sparkCount = isHighTier ? 44 : 26;
-  const sparkGeo = fxTracker.geo(new THREE.OctahedronGeometry(0.036, 0));
+  // Tier 2+: Orbiting Faceted Pedestal Gems (4 -> 8 -> 12)
+  const gemNodes: THREE.Mesh[] = [];
+  if (priceTier >= 2) {
+    const gemCount = priceTier >= 5 ? 12 : priceTier >= 4 ? 8 : 4;
+    const gemGeo = fxTracker.geo(new THREE.OctahedronGeometry(0.055 + priceTier * 0.008, 0));
+    const gemMat = fxTracker.mat(
+      new THREE.MeshBasicMaterial({
+        color: priceTier >= 4 ? 0xffd166 : accentColor,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    for (let i = 0; i < gemCount; i += 1) {
+      const gm = new THREE.Mesh(gemGeo, gemMat);
+      fxGroup.add(gm);
+      gemNodes.push(gm);
+    }
+  }
+
+  // Tier 4+: Luminous Vertical Stage Light Pillars
+  const pillarNodes: THREE.Mesh[] = [];
+  if (priceTier >= 4) {
+    const pillarCount = priceTier >= 5 ? 6 : 4;
+    const pillarGeo = fxTracker.geo(new THREE.CylinderGeometry(0.025, 0.065, 2.35, 12, 1, true));
+    const pillarMat = fxTracker.mat(
+      new THREE.MeshBasicMaterial({
+        color: priceTier >= 5 ? 0xffd166 : accentColor,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    for (let i = 0; i < pillarCount; i += 1) {
+      const a = (i / pillarCount) * Math.PI * 2;
+      const pil = new THREE.Mesh(pillarGeo, pillarMat);
+      pil.position.set(Math.cos(a) * 1.48, 0.2, Math.sin(a) * 1.48);
+      fxGroup.add(pil);
+      pillarNodes.push(pil);
+    }
+  }
+
+  // Rising Octahedral Stardust Swarm scaled by coin tier (18 -> 26 -> 36 -> 48 -> 64)
+  const sparkCount = [18, 26, 36, 48, 64][priceTier - 1];
+  const sparkGeo = fxTracker.geo(new THREE.OctahedronGeometry(0.034 + priceTier * 0.003, 0));
   const sparkMat = fxTracker.mat(
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.86,
+      opacity: 0.88,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -3772,6 +4053,7 @@ export function buildGift3DScene(
 
   return {
     ...instance,
+    keyLightIntensity: instance.keyLightIntensity * (1 + (priceTier - 1) * 0.06),
     update(elapsed, delta) {
       originalUpdate(elapsed, delta);
 
@@ -3784,17 +4066,32 @@ export function buildGift3DScene(
       outerPedestal.rotation.z = -elapsed * 0.9;
       outerPedestalMat.opacity = (isHighTier ? 0.52 : 0.3) + Math.sin(elapsed * 4.2) * 0.14;
 
-      auraHalo.rotation.z = elapsed * (isHighTier ? 1.15 : 0.65);
+      auraHalo.rotation.z = elapsed * (0.55 + priceTier * 0.22);
       auraHalo.rotation.y = Math.sin(elapsed * 0.9) * 0.28;
       auraHalo.scale.setScalar(introScale);
+
+      gemNodes.forEach((gm, idx) => {
+        const a = elapsed * (1.1 + priceTier * 0.14) + (idx / gemNodes.length) * Math.PI * 2;
+        const rad = 1.18 + priceTier * 0.04;
+        gm.position.set(
+          Math.cos(a) * rad,
+          -0.84 + Math.sin(elapsed * 3.2 + idx) * 0.09,
+          Math.sin(a) * rad
+        );
+        gm.rotation.y = elapsed * 2.5 + idx;
+      });
+
+      pillarNodes.forEach((pil, idx) => {
+        pil.scale.y = 0.85 + Math.sin(elapsed * 2.8 + idx) * 0.15;
+      });
 
       for (let i = 0; i < sparkCount; i += 1) {
         const cycle = (elapsed * (0.34 + (i % 5) * 0.06) + i / sparkCount) % 1;
         const angle = elapsed * (0.9 + (i % 4) * 0.22) + i * ((Math.PI * 2) / sparkCount) * 2.2;
-        const radius = 0.85 + Math.sin(cycle * Math.PI) * (isHighTier ? 0.82 : 0.58);
+        const radius = 0.85 + Math.sin(cycle * Math.PI) * (0.52 + priceTier * 0.11);
         _dummy.position.set(
           Math.cos(angle) * radius,
-          -0.88 + cycle * 2.15,
+          -0.88 + cycle * (2.0 + priceTier * 0.12),
           Math.sin(angle) * radius
         );
         _dummy.rotation.set(elapsed * 2.4 + i, elapsed * 1.9, 0);

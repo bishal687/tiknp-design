@@ -184,7 +184,7 @@
   "sendGiftTo": "To {name} (@{username})",
   "sendGiftBalance": "Your Sender Balance",
   "sendGiftRecharge": "+ Recharge",
-  "sendGiftTabShort": "Short Feed",
+  "sendGiftTabShort": "Basic",
   "sendGiftTabLive": "LIVE Premium",
   "sendGiftTabPackages": "Packages",
   "sendGiftTabAll": "All Gifts",
@@ -209,7 +209,7 @@
   "sendGiftDecQtyAria": "Decrease quantity",
   "sendGiftIncQtyAria": "Increase quantity",
 
-  "giftBadgeShort": "Short Feed Gift",
+  "giftBadgeShort": "Basic Gift",
   "giftBadgeLive": "LIVE Premium Gift",
   "giftBadgePackage": "Curated Gift Bundle",
   "giftPreviewBadge": "3D Animation Preview",
@@ -634,7 +634,7 @@
   "walletMonthlyGiftsReceived": "Monthly Gifts Received",
   "walletCreatorInflow": "Creator gift inflow in period",
   "walletSpendByTier": "Spending by Gift Package Tier",
-  "walletTierShortLabel": "Short Feed Small (1–30 coins)",
+  "walletTierShortLabel": "Basic Small (1–30 coins)",
   "walletTierLiveLabel": "LIVE Premium Animated (50–5,000)",
   "walletTierOtherLabel": "Other / PK Boosts & Fees",
   "wallet7DayTrend": "7-Day Daily Expense Trend",
@@ -669,6 +669,9 @@
   "catalogTabGifts": "All Gifts",
   "catalogTabPackages": "Gift Packages",
   "catalogTabHistory": "Gift History",
+  "catalogAddGiftBtn": "Create 3D Gift",
+  "catalogAddGiftTitle": "Create Custom 3D Gift",
+  "catalogCustomGiftBadge": "Custom",
   "catalogReceived": "Received",
   "catalogSent": "Sent",
   "catalogAllCreators": "All Creators",
@@ -913,7 +916,7 @@
   "walletCoinsDelta": "{delta} coins",
   "walletBalancePrefix": "Balance:",
   "catalogNoHistoryTitle": "No {filter} gifts yet",
-  "catalogNoHistorySub": "Send Nepal Short Feed or LIVE Premium gifts to see entries here.",
+  "catalogNoHistorySub": "Send Nepal Basic or LIVE Premium gifts to see entries here.",
   "catalogSentItem": "Sent {name}",
   "catalogReceivedItem": "Sent you {name}",
   "earningsShareRuleRatio": "{creator}% Creator · {pool}% Platform Pool",
@@ -1602,6 +1605,7 @@
   "recordingsEmpty": "No verified stream recordings yet",
   "recordingsEmptySub": "Start a capture inside Gaming LIVE Studio and click Stop & Save Clip to create a verified recording.",
   "adminTitle": "Admin Operations Console",
-  "adminSub": "Protected server-verified feature flags, LIVE moderation, gift manifest & MediaMTX diagnostics"
+  "adminSub": "Protected server-verified feature flags, LIVE moderation, gift manifest & MediaMTX diagnostics",
+  "liveChatTitle": "LIVE Chat"
 }
 

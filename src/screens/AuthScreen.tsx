@@ -117,38 +117,45 @@ export const AuthScreen: React.FC<{
 
   return (
     <div className="min-h-dvh w-full bg-[#090612] flex flex-col justify-center py-8 px-4 sm:px-6 relative overflow-hidden">
-      {/* Himalayan scenic backdrop & atmospheric violet-pink glow */}
+      {/* Himalayan scenic backdrop & atmospheric violet-pink prism glow */}
       <img
         src="/assets/images/img_live_portal.jpg"
         alt="Himalayan peaks"
         referrerPolicy="no-referrer"
-        className="pointer-events-none absolute inset-x-0 top-0 h-80 w-full object-cover opacity-35"
+        className="pointer-events-none absolute inset-x-0 top-0 h-88 w-full object-cover opacity-40"
       />
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#1b0c34]/60 via-[#090612]/90 to-[#090612]" />
-      <div className="pointer-events-none absolute -top-28 -left-28 w-80 h-80 rounded-full bg-[#F23868]/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-28 -right-28 w-80 h-80 rounded-full bg-[#9B5DE5]/20 blur-3xl" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#1b0c34]/55 via-[#090612]/88 to-[#090612]" />
+      <div className="pointer-events-none absolute -top-28 -left-24 w-84 h-84 rounded-full bg-[#F23868]/25 blur-3xl" />
+      <div className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 w-96 h-48 rounded-full bg-[#25F4EE]/12 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-28 -right-24 w-84 h-84 rounded-full bg-[#9B5DE5]/25 blur-3xl" />
 
       <div className="w-full max-w-md mx-auto relative z-[var(--z-stage)] space-y-5">
 
         <div className="flex flex-col items-center text-center space-y-2 pb-1">
-          <TikNpPlayLogo size={64} />
-          <h1 className="font-display text-2xl font-extrabold text-white tracking-tight">
+          <div className="p-2 rounded-3xl bg-white/[0.04] border border-white/15 shadow-[0_14px_34px_rgba(242,56,104,0.28)]">
+            <TikNpPlayLogo size={58} />
+          </div>
+          <h1 className="font-display text-2xl sm:text-[26px] font-extrabold text-white tracking-tight">
             {t.authWelcomeBack}
           </h1>
-          <p className="text-xs text-[#A89EC4] tracking-wide">
-            {t.splashTagline} — {t.authSubtitleNepal}
+          <p className="text-xs text-[#C2B8DE] tracking-wide">
+            {t.splashTagline} · {t.authSubtitleNepal}
           </p>
         </div>
 
-        <div className="rounded-3xl lg-frosted gift-pop-3d p-6 space-y-5">
+        <div className="relative rounded-3xl lg-crystal gift-pop-3d p-5 sm:p-6 space-y-5 overflow-hidden border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.6)]">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] tiknp-nav-gradient-line"
+          />
           {mode === 'signIn' || mode === 'signUp' ? (
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/25 border border-white/10">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-black/30 border border-white/10">
               <button
                 type="button"
                 onClick={() => switchMode('signIn')}
-                className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   mode === 'signIn'
-                    ? 'bg-[var(--accent)] text-white shadow'
+                    ? 'bg-gradient-to-r from-[#F23868] to-[#FF4B7D] text-white shadow-[0_4px_14px_rgba(242,56,104,0.38)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
@@ -157,9 +164,9 @@ export const AuthScreen: React.FC<{
               <button
                 type="button"
                 onClick={() => switchMode('signUp')}
-                className={`py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   mode === 'signUp'
-                    ? 'bg-[var(--accent)] text-white shadow'
+                    ? 'bg-gradient-to-r from-[#F23868] to-[#9B5DE5] text-white shadow-[0_4px_14px_rgba(155,93,229,0.38)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >

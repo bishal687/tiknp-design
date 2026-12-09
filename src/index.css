@@ -91,6 +91,8 @@ html,
 body,
 #root {
   height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   margin: 0;
   padding: 0;
   background-color: var(--bg-primary);
@@ -164,6 +166,7 @@ html[data-nepali-ui="true"] body {
 .tiknp-page-container {
   width: 100%;
   max-width: 1200px;
+  overflow-x: hidden;
   margin-left: auto;
   margin-right: auto;
   padding: 1rem 1rem 6rem 1rem;
@@ -1712,13 +1715,20 @@ textarea:focus-visible {
 
 .lg-dock-mobile {
   background: var(--lg-frosted-bg);
-  border: 1px solid var(--lg-primary-border);
+  border-top: 1px solid transparent;
   backdrop-filter: blur(26px) saturate(165%);
   -webkit-backdrop-filter: blur(26px) saturate(165%);
   box-shadow:
-    0 18px 42px -10px rgba(0, 0, 0, 0.45),
-    0 0 24px -8px rgba(242, 56, 104, 0.22),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    0 -14px 36px -10px rgba(0, 0, 0, 0.52),
+    0 -2px 18px -6px rgba(242, 56, 104, 0.25);
+}
+
+.tiknp-nav-gradient-line {
+  background: linear-gradient(90deg, #F23868 0%, #9B5DE5 50%, #25F4EE 100%);
+}
+
+.tiknp-nav-gradient-line-vertical {
+  background: linear-gradient(180deg, #F23868 0%, #9B5DE5 50%, #25F4EE 100%);
 }
 
 .lg-ambient-canvas {

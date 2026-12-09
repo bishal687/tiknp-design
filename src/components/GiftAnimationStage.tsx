@@ -178,15 +178,15 @@ const STAGE_PROFILES: Record<string, StageVisualProfile> = {
   },
 };
 
-export function getStageProfile(giftId?: string): StageVisualProfile {
-  return (
-    (giftId && STAGE_PROFILES[giftId]) || {
-      gradient: 'from-[#2A1848] via-[#150E26] to-[#0B0714]',
-      borderGlow: 'rgba(242, 56, 104, 0.72)',
-      accentHex: '#F23868',
-      particleEmojis: ['✨', '🎉', '💫', '🎊'],
-    }
-  );
+export function getStageProfile(giftId?: string, accentOverride?: string): StageVisualProfile {
+  if (giftId && STAGE_PROFILES[giftId]) return STAGE_PROFILES[giftId];
+  const hex = accentOverride || '#F23868';
+  return {
+    gradient: 'from-[#2A1848] via-[#150E26] to-[#0B0714]',
+    borderGlow: `${hex}B8`,
+    accentHex: hex,
+    particleEmojis: ['✨', '🎉', '💫', '🎊'],
+  };
 }
 
 function detectSoftwareWebGL(): boolean {
@@ -208,7 +208,7 @@ export const GiftAnimationStage: React.FC<{
   celebration: GiftCelebrationEvent;
 }> = ({ celebration }) => {
   const { t } = useTikNpI18n();
-  const profile = getStageProfile(celebration.giftId);
+  const profile = getStageProfile(celebration.giftId, celebration.accentHex);
   const spec = resolveGiftAnimationSpec(celebration);
 
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -273,9 +273,12 @@ export const GiftAnimationStage: React.FC<{
 
     const scene = new THREE.Scene();
     const giftInstance = buildGift3DScene(celebration.giftId, {
-      accentHex: celebration.festiveAccentHex ?? profile.accentHex,
+      accentHex: celebration.festiveAccentHex ?? celebration.accentHex ?? profile.accentHex,
       isPackage: celebration.isPackage,
       rarity: celebration.rarity,
+      coinCost: celebration.coinCost ?? celebration.totalCoins,
+      archetype: celebration.archetype,
+      packageEmojis: celebration.packageEmojis,
     });
     scene.add(giftInstance.root);
 
@@ -540,7 +543,15 @@ export const GiftAnimationStage: React.FC<{
         container.removeChild(renderer.domElement);
       }
     };
-  }, [celebration.id, celebration.giftId, celebration.isPackage, profile.accentHex]);
+  }, [
+    celebration.id,
+    celebration.giftId,
+    celebration.isPackage,
+    celebration.archetype,
+    celebration.coinCost,
+    celebration.accentHex,
+    profile.accentHex,
+  ]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -553,7 +564,8 @@ export const GiftAnimationStage: React.FC<{
     pointerTiltRef.current = { x: 0, y: 0 };
   };
 
-  const activeAccentHex = celebration.festiveAccentHex ?? profile.accentHex;
+  const activeAccentHex =
+    celebration.festiveAccentHex ?? celebration.accentHex ?? profile.accentHex;
 
   return (
     <div

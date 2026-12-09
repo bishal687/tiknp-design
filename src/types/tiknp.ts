@@ -1,6 +1,5 @@
 export enum TikNpThemeMode {
   DARK = 'dark',
-  SYSTEM = 'system',
   NEPALI_FESTIVE = 'nepali-festive',
 }
 
@@ -35,6 +34,17 @@ export type GiftCategory =
   | 'Culture & Music'
   | 'Luxury & Rides'
   | 'Himalayan VIP';
+
+export type Gift3DArchetype =
+  | 'crystal_heart'
+  | 'bloom_lotus'
+  | 'royal_crown'
+  | 'lantern_glow'
+  | 'feast_platter'
+  | 'folk_instrument'
+  | 'luxury_ride'
+  | 'celestial_orb'
+  | 'sacred_emblem';
 
 export interface CreatorProfile {
   id: string;
@@ -269,6 +279,9 @@ export interface GiftItem {
   animated?: boolean;
   rarity: GiftRarity;
   description: string;
+  archetype?: Gift3DArchetype;
+  accentHex?: string;
+  isCustom?: boolean;
   festivalIds?: string[];
   availableBsMonths?: number[];
   seasonalExclusive?: boolean;
@@ -294,6 +307,9 @@ export interface GiftCelebrationEvent {
   giftId?: string;
   category?: GiftCategory;
   rarity?: GiftRarity;
+  coinCost?: number;
+  archetype?: Gift3DArchetype;
+  accentHex?: string;
   isPackage?: boolean;
   packageEmojis?: string[];
   senderUsername: string;

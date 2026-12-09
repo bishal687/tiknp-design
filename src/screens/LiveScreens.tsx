@@ -20,6 +20,7 @@ import {
   LayoutGrid,
   LayoutTemplate,
   Lock,
+  MessageCircle,
   Mic,
   MicOff,
   PhoneOff,
@@ -1638,6 +1639,7 @@ export const LiveFeedScreen: React.FC<{
     joinLiveStageAsGuest,
     leaveLiveStage,
     voteLivePoll,
+    boostPkScore,
     sendGift,
   } = useTikNp();
 
@@ -1658,6 +1660,8 @@ export const LiveFeedScreen: React.FC<{
   const [reportTarget, setReportTarget] = useState<string | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
   const [dismissedFeedCelebrations, setDismissedFeedCelebrations] = useState<Record<string, number>>({});
+  const [showMobileChatDrawer, setShowMobileChatDrawer] = useState(false);
+  const [showFeedTutorial, setShowFeedTutorial] = useState(false);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIsLoadingStage(false), 360);
@@ -1886,8 +1890,8 @@ export const LiveFeedScreen: React.FC<{
               </div>
             </div>
 
-            <div className="hidden md:flex pointer-events-auto items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-              <div className="inline-flex items-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-full bg-gradient-to-r from-[#F23868]/90 to-[#FF3B7F]/90 backdrop-blur-md text-white text-[10px] font-extrabold shadow whitespace-nowrap shrink-0">
+            <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <div className="hidden md:inline-flex items-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-full bg-gradient-to-r from-[#F23868]/90 to-[#FF3B7F]/90 backdrop-blur-md text-white text-[10px] font-extrabold shadow whitespace-nowrap shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
                 <span>
                   {formatT(t.liveFeedTitleCount, { count: liveStreams.length })}
@@ -1901,7 +1905,7 @@ export const LiveFeedScreen: React.FC<{
                     setSelectedCategory(cat);
                     setActiveIndex(0);
                   }}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  className={`px-2.5 sm:px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     selectedCategory === cat
                       ? 'bg-[#25F4EE] text-[#090612]'
                       : 'feed-glass-pill text-white/85 hover:text-white'
@@ -1943,8 +1947,16 @@ export const LiveFeedScreen: React.FC<{
                   )
                 );
                 const isSeated = session.participants.some((p) => p.userId === MY_USER_ID);
-                const chiyaGift = GIFT_CATALOG[0];
-                const roseGift = GIFT_CATALOG[1];
+                const kissGift =
+                  GIFT_CATALOG.find((g) => g.id === 'g_flying_kiss') ??
+                  GIFT_CATALOG.find((g) => g.tier === 'live_premium');
+                const dhakaGift =
+                  GIFT_CATALOG.find((g) => g.id === 'g_dhaka') ??
+                  GIFT_CATALOG.filter((g) => g.tier === 'live_premium')[1];
+                const sessionChat = getLiveChat(session.id);
+                const sessionPkSurge = Boolean(
+                  hasPk && getActivePkMultiplier(session) > 1
+                );
 
                 return (
                   <div
@@ -1957,6 +1969,7 @@ export const LiveFeedScreen: React.FC<{
                         isHost={false}
                         filterPreset={session.filterPreset ?? 'Original'}
                         onGiftSide={(side) => setGiftTarget({ session, pkSide: side })}
+                        onQuickCheer={(side) => boostPkScore(session.id, side, 1)}
                         onShareResult={() =>
                           setShareTarget({
                             kind: 'live',
@@ -1967,7 +1980,7 @@ export const LiveFeedScreen: React.FC<{
                           })
                         }
                         hasRightToolRail
-                        boostBottomClass="bottom-[96px]"
+                        boostBottomClass="bottom-[132px]"
                         hideBuiltInEndedCard
                       />
                     ) : (
@@ -2085,14 +2098,14 @@ export const LiveFeedScreen: React.FC<{
                         <span className="text-[10px] font-bold feed-text-shadow">{t.liveFeedTopBtn}</span>
                       </button>
 
-                      {chiyaGift && (
+                      {kissGift && (
                         <button
                           type="button"
-                          title={t.liveQuickChiyaTitle}
-                          aria-label={t.liveQuickChiyaTitle}
+                          title={kissGift.name}
+                          aria-label={kissGift.name}
                           onClick={() =>
                             sendGift({
-                              gift: chiyaGift,
+                              gift: kissGift,
                               recipientName: session.hostName,
                               recipientUsername: session.hostUsername,
                               liveSessionId: session.id,
@@ -2102,19 +2115,19 @@ export const LiveFeedScreen: React.FC<{
                           className="flex flex-col items-center gap-0.5 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
                         >
                           <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center text-lg shadow-lg">
-                            {chiyaGift.emoji}
+                            {kissGift.emoji}
                           </span>
                         </button>
                       )}
 
-                      {roseGift && (
+                      {dhakaGift && (
                         <button
                           type="button"
-                          title={t.liveQuickRoseTitle}
-                          aria-label={t.liveQuickRoseTitle}
+                          title={dhakaGift.name}
+                          aria-label={dhakaGift.name}
                           onClick={() =>
                             sendGift({
-                              gift: roseGift,
+                              gift: dhakaGift,
                               recipientName: session.hostName,
                               recipientUsername: session.hostUsername,
                               liveSessionId: session.id,
@@ -2124,7 +2137,7 @@ export const LiveFeedScreen: React.FC<{
                           className="flex flex-col items-center gap-0.5 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
                         >
                           <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center text-lg shadow-lg">
-                            {roseGift.emoji}
+                            {dhakaGift.emoji}
                           </span>
                         </button>
                       )}
@@ -2188,14 +2201,121 @@ export const LiveFeedScreen: React.FC<{
                       </button>
                     </div>
 
-                    {/* Streamlined Bottom-Left Safe Bar (Room, Stage, + Join Stage & Poll) */}
+                    {idx === activeIndex && hasPk && session.pkBattle?.status === 'active' && (
+                      <div className="lg:hidden absolute top-[94px] inset-x-3 z-[var(--z-controls)] pointer-events-auto">
+                        <PkPowerSurgeMeter
+                          pk={session.pkBattle}
+                          inSurge={sessionPkSurge}
+                          leadChangedPulse={false}
+                          glowIntensityClass=""
+                          hostUsername={session.hostUsername}
+                        />
+                      </div>
+                    )}
+
+                    {/* Streamlined Bottom-Left Safe Bar (Pinned Notice, Floating Mobile Chat, Reactions, Room, Stage, + Join Stage & Poll) */}
                     <div className="absolute bottom-3 left-3 right-16 z-[var(--z-controls)] space-y-2">
+                      {session.pinnedNotice && (
+                        <div className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-[#FFD166]/35 text-[11px] font-semibold text-[#FEF6E4] truncate">
+                          <Sparkles size={11} className="text-[#FFD166] shrink-0" />
+                          <span className="truncate">{session.pinnedNotice}</span>
+                        </div>
+                      )}
+
                       {session.activePoll && (
                         <LivePollWidget
                           session={session}
                           isHost={false}
                           onVote={(optIdx) => voteLivePoll(session.id, optIdx)}
                         />
+                      )}
+
+                      {/* Compact floating recent chat on mobile */}
+                      {!showMobileChatDrawer && sessionChat.length > 0 && (
+                        <div className="lg:hidden space-y-1 max-w-[290px]">
+                          {sessionChat.slice(-2).map((msg) => (
+                            <div
+                              key={msg.id}
+                              onClick={() => setShowMobileChatDrawer(true)}
+                              className={`px-2.5 py-1 rounded-xl text-[11px] leading-snug backdrop-blur-md cursor-pointer ${
+                                msg.isGift
+                                  ? 'bg-[#FFD166]/20 border border-[#FFD166]/45 text-white'
+                                  : 'bg-black/45 border border-white/10 text-white/95'
+                              }`}
+                            >
+                              <span className="font-bold text-[#25F4EE] mr-1">@{msg.senderName}</span>
+                              {msg.giftEmoji && <span className="mr-1">{msg.giftEmoji}</span>}
+                              <span className="line-clamp-1">{msg.message}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Mobile expanded chat composer drawer */}
+                      {showMobileChatDrawer && idx === activeIndex && (
+                        <div className="lg:hidden rounded-2xl feed-glass-surface p-2.5 space-y-2 max-w-[320px] shadow-2xl">
+                          <div className="flex items-center justify-between text-[11px] font-bold text-white/85">
+                            <span className="inline-flex items-center gap-1">
+                              <MessageCircle size={12} className="text-[#25F4EE]" />
+                              {t.liveChatTitle}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowMobileChatDrawer(false)}
+                              aria-label={t.close}
+                              className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center cursor-pointer"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                          <div className="max-h-28 overflow-y-auto space-y-1 pr-1">
+                            {sessionChat.slice(-8).map((msg) => (
+                              <div key={msg.id} className="text-[11px] text-white/90">
+                                <span className="font-bold text-[#25F4EE] mr-1">@{msg.senderName}</span>
+                                {msg.giftEmoji && <span className="mr-1">{msg.giftEmoji}</span>}
+                                <span>{msg.message}</span>
+                              </div>
+                            ))}
+                          </div>
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const draft = (chatDrafts[session.id] ?? '').trim();
+                              if (!draft) return;
+                              sendLiveChat(session.id, draft);
+                              setChatDrafts((prev) => ({ ...prev, [session.id]: '' }));
+                            }}
+                            className="flex items-center gap-1.5"
+                          >
+                            <input
+                              type="text"
+                              value={chatDrafts[session.id] ?? ''}
+                              onChange={(e) =>
+                                setChatDrafts((prev) => ({
+                                  ...prev,
+                                  [session.id]: e.target.value,
+                                }))
+                              }
+                              placeholder={formatT(t.liveFeedCommentAs, {
+                                username: preferences.myUsername,
+                              })}
+                              className="flex-1 min-w-0 px-2.5 py-1.5 rounded-full bg-black/55 border border-white/15 text-xs text-white focus:outline-none focus:border-[#25F4EE]"
+                            />
+                            <button
+                              type="submit"
+                              aria-label={t.send}
+                              className="w-8 h-8 rounded-full bg-[#F23868] text-white flex items-center justify-center shrink-0 cursor-pointer"
+                            >
+                              <Send size={13} />
+                            </button>
+                          </form>
+                        </div>
+                      )}
+
+                      {hasPk && idx === activeIndex && (
+                        <div className="lg:hidden">
+                          <PkReactionPanel onSendReaction={handleSendPkReaction} />
+                        </div>
                       )}
 
                       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -2206,6 +2326,15 @@ export const LiveFeedScreen: React.FC<{
                         >
                           <Radio size={13} className="text-[#F23868]" />
                           <span>{t.liveFeedRoomBtn}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowMobileChatDrawer((v) => !v)}
+                          aria-label={t.liveChatTitle}
+                          className="lg:hidden inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-full feed-glass-pill text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <MessageCircle size={13} className="text-[#25F4EE]" />
+                          <span>{sessionChat.length}</span>
                         </button>
                         <button
                           type="button"
@@ -2228,6 +2357,16 @@ export const LiveFeedScreen: React.FC<{
                         >
                           {isSeated ? t.liveFeedOnStageBtn : t.liveFeedJoinStageBtn}
                         </button>
+                        {hasPk && (
+                          <button
+                            type="button"
+                            onClick={() => setShowFeedTutorial(true)}
+                            aria-label={t.pkGuideTitle}
+                            className="inline-flex items-center gap-1 min-h-[40px] px-2.5 py-1.5 rounded-full feed-glass-pill text-[#FFD166] text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <HelpCircle size={13} />
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -2374,6 +2513,7 @@ export const LiveFeedScreen: React.FC<{
         onClose={() => setReportTarget(null)}
       />
       <ShareSheetModal target={shareTarget} onClose={() => setShareTarget(null)} />
+      <PkTutorialOverlay open={showFeedTutorial} onClose={() => setShowFeedTutorial(false)} />
     </div>
   );
 };
