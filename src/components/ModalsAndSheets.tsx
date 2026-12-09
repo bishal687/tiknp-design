@@ -1013,10 +1013,14 @@ export const GiftCelebrationOverlay: React.FC<{
       onClick={onDismiss}
       className="fixed inset-0 z-[var(--z-modal-top)] flex items-center justify-center bg-transparent p-3 sm:p-6 cursor-pointer"
     >
+      {/* Mirrors the LIVE page desktop layout (video column + chat panel) so the
+          3D gift stage stays inside the video frame on large screens */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-xs sm:max-w-md lg:max-w-lg max-h-[94dvh] overflow-y-auto no-scrollbar p-2.5 sm:p-4 text-center text-white gift-pop-3d space-y-2.5 rounded-3xl"
+        className="w-full h-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center lg:gap-6 lg:px-6"
       >
+        <div className="relative w-full max-w-[460px] flex items-center justify-center">
+          <div className="relative w-full max-w-xs sm:max-w-md lg:max-w-[440px] max-h-[94dvh] overflow-y-auto no-scrollbar p-2.5 sm:p-4 text-center text-white gift-pop-3d space-y-2.5 rounded-3xl">
         {/* Fully Transparent 3D Gift Choreography Stage */}
         <GiftAnimationStage celebration={celebration} />
 
@@ -1070,6 +1074,8 @@ export const GiftCelebrationOverlay: React.FC<{
             </button>
           </div>
         )}
+          </div>
+        </div>
       </div>
     </div>,
     document.body
