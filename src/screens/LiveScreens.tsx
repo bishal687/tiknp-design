@@ -56,7 +56,6 @@ import {
   DEMO_VIDEO_URL,
   formatCompactCount,
   getGenreCoverUrl,
-  GIFT_CATALOG,
   LIVE_CATEGORIES,
   LIVE_TEMPLATES,
   MY_USER_ID,
@@ -1640,7 +1639,6 @@ export const LiveFeedScreen: React.FC<{
     leaveLiveStage,
     voteLivePoll,
     boostPkScore,
-    sendGift,
   } = useTikNp();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('For You');
@@ -1947,12 +1945,6 @@ export const LiveFeedScreen: React.FC<{
                   )
                 );
                 const isSeated = session.participants.some((p) => p.userId === MY_USER_ID);
-                const kissGift =
-                  GIFT_CATALOG.find((g) => g.id === 'g_flying_kiss') ??
-                  GIFT_CATALOG.find((g) => g.tier === 'live_premium');
-                const dhakaGift =
-                  GIFT_CATALOG.find((g) => g.id === 'g_dhaka') ??
-                  GIFT_CATALOG.filter((g) => g.tier === 'live_premium')[1];
                 const sessionChat = getLiveChat(session.id);
                 const sessionPkSurge = Boolean(
                   hasPk && getActivePkMultiplier(session) > 1
@@ -2097,50 +2089,6 @@ export const LiveFeedScreen: React.FC<{
                         </span>
                         <span className="text-[10px] font-bold feed-text-shadow">{t.liveFeedTopBtn}</span>
                       </button>
-
-                      {kissGift && (
-                        <button
-                          type="button"
-                          title={kissGift.name}
-                          aria-label={kissGift.name}
-                          onClick={() =>
-                            sendGift({
-                              gift: kissGift,
-                              recipientName: session.hostName,
-                              recipientUsername: session.hostUsername,
-                              liveSessionId: session.id,
-                              quantity: 1,
-                            })
-                          }
-                          className="flex flex-col items-center gap-0.5 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
-                        >
-                          <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center text-lg shadow-lg">
-                            {kissGift.emoji}
-                          </span>
-                        </button>
-                      )}
-
-                      {dhakaGift && (
-                        <button
-                          type="button"
-                          title={dhakaGift.name}
-                          aria-label={dhakaGift.name}
-                          onClick={() =>
-                            sendGift({
-                              gift: dhakaGift,
-                              recipientName: session.hostName,
-                              recipientUsername: session.hostUsername,
-                              liveSessionId: session.id,
-                              quantity: 1,
-                            })
-                          }
-                          className="flex flex-col items-center gap-0.5 min-w-[44px] cursor-pointer active:scale-90 transition-transform"
-                        >
-                          <span className="w-10 h-10 rounded-full feed-glass-pill flex items-center justify-center text-lg shadow-lg">
-                            {dhakaGift.emoji}
-                          </span>
-                        </button>
-                      )}
 
                       <button
                         type="button"

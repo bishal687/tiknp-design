@@ -28,7 +28,7 @@
   --bg-secondary: #140f24;
   --bg-tertiary: #1f1735;
   --text-primary: #f9f7ff;
-  --text-secondary: #a89ec4;
+  --text-secondary: #b7aed6;
   --border-color: #2d2248;
   --accent: #f23868;
   --secondary-accent: #25f4ee;
@@ -42,7 +42,7 @@
   --bg-secondary: #270c15;
   --bg-tertiary: #36131f;
   --text-primary: #fef6e4;
-  --text-secondary: #dec3a8;
+  --text-secondary: #e6cdb2;
   --border-color: #5c2234;
   --accent: #188c48;
   --secondary-accent: #eab308;
@@ -107,6 +107,17 @@ html[data-nepali-ui="true"] body {
 
 .font-display {
   font-family: var(--font-display);
+}
+
+/* Cohesive typographic rhythm: 120% headings, 150% body */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+p, li, label, span, input, textarea, button {
+  line-height: 1.5;
 }
 
 .font-mono-num {

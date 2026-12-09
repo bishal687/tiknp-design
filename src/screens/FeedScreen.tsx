@@ -373,7 +373,7 @@ export const FeedScreen: React.FC<{
   };
 
   return (
-    <div className="relative w-full h-full bg-[var(--bg-primary)] flex flex-col overflow-hidden pb-[calc(68px+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="relative w-full h-full bg-[var(--bg-primary)] flex flex-col overflow-hidden">
       <div className="relative flex-1 min-h-0 w-full bg-black md:bg-transparent flex items-center justify-center lg:gap-5 lg:px-4 overflow-hidden">
         <div className="relative w-full max-w-[460px] lg:max-w-[420px] xl:max-w-[460px] h-full bg-black md:my-2 md:h-[calc(100%-16px)] md:rounded-3xl md:border md:border-[var(--border-color)] overflow-hidden shadow-[0_24px_60px_rgba(0,0,0,0.75)] shrink-0">
         {/* Pull-to-Refresh 3D Coin-Spin Indicator */}
@@ -557,6 +557,7 @@ export const FeedScreen: React.FC<{
                       onEnded={() => scrollToIndex(idx + 1)}
                       playbackRate={playbackSpeed}
                       onCycleSpeed={cyclePlaybackSpeed}
+                      muteClassName="top-[64px] left-3 flex-col !items-start"
                       filterPreset={post.filterPreset}
                       textOverlay={post.textOverlay}
                       unmuteHint={t.feedTapUnmute}
@@ -667,15 +668,6 @@ export const FeedScreen: React.FC<{
 
                     <button
                       type="button"
-                      onClick={() => setActionsPost(post)}
-                      aria-label={t.feedMoreMenu}
-                      className="w-9 h-9 sm:w-10 sm:h-10 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer shrink-0"
-                    >
-                      <MoreHorizontal size={16} />
-                    </button>
-
-                    <button
-                      type="button"
                       onClick={() =>
                         onNavigate({ name: 'SoundDetail', soundId: resolveSoundId(post.soundTitle) })
                       }
@@ -690,6 +682,14 @@ export const FeedScreen: React.FC<{
                   {/* Bottom-Left Creator & Caption Overlay */}
                   <div className="absolute left-3.5 right-16 bottom-3.5 z-[var(--z-controls)] text-white space-y-1.5 pointer-events-auto">
                     <div className="flex items-center gap-2 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => setActionsPost(post)}
+                        aria-label={t.feedMoreMenu}
+                        className="w-7 h-7 rounded-full feed-glass-pill flex items-center justify-center cursor-pointer shrink-0 active:scale-90 transition-transform"
+                      >
+                        <MoreHorizontal size={14} />
+                      </button>
                       <button
                         type="button"
                         onClick={() => onNavigate({ name: 'UserProfile', creatorId: post.creatorId })}
@@ -759,9 +759,9 @@ export const FeedScreen: React.FC<{
                     </button>
                   </div>
 
-                  {/* Video Playback Progress Bar */}
+                  {/* Video Playback Progress Bar (sits flush on top of the mobile nav dock) */}
                   {idx === activeIndex && (
-                    <div className="absolute bottom-0 inset-x-0 h-0.5 bg-white/20 z-[var(--z-controls)]">
+                    <div className="absolute bottom-[calc(62px+env(safe-area-inset-bottom))] md:bottom-0 inset-x-0 h-0.5 bg-white/20 z-[var(--z-controls)]">
                       <div
                         className="h-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] transition-[width] duration-150"
                         style={{ width: `${videoProgress}%` }}
