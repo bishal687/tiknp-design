@@ -593,15 +593,18 @@ export const festiveThemeEngine = {
       };
     }
 
-    // Resolve system theme mode dynamically against OS color scheme
+    const normalizedThemeKey: TikNpThemeMode =
+      userThemeKey === TikNpThemeMode.NEPALI_FESTIVE ||
+      userThemeKey === TikNpThemeMode.SYSTEM ||
+      userThemeKey === TikNpThemeMode.DARK
+        ? userThemeKey
+        : TikNpThemeMode.DARK;
+
+    // Resolve system theme mode to dark aesthetic (light & golden rose themes removed)
     const resolvedTheme: TikNpThemeMode =
-      userThemeKey === TikNpThemeMode.SYSTEM
-        ? typeof window !== 'undefined' &&
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-color-scheme: light)').matches
-          ? TikNpThemeMode.LIGHT
-          : TikNpThemeMode.DARK
-        : userThemeKey;
+      normalizedThemeKey === TikNpThemeMode.SYSTEM
+        ? TikNpThemeMode.DARK
+        : normalizedThemeKey;
 
     // Clear dynamic festival CSS variable overrides and restore user theme
     root.removeAttribute('data-festival-theme');
@@ -617,9 +620,7 @@ export const festiveThemeEngine = {
     if (metaTheme) {
       const colorMap: Record<TikNpThemeMode, string> = {
         [TikNpThemeMode.DARK]: '#090612',
-        [TikNpThemeMode.LIGHT]: '#fff8fa',
-        [TikNpThemeMode.SYSTEM]: resolvedTheme === TikNpThemeMode.LIGHT ? '#fff8fa' : '#090612',
-        [TikNpThemeMode.PINK]: '#fdf8f1',
+        [TikNpThemeMode.SYSTEM]: '#090612',
         [TikNpThemeMode.NEPALI_FESTIVE]: '#1b070e',
       };
       metaTheme.setAttribute('content', colorMap[resolvedTheme] ?? '#090612');

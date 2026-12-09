@@ -342,6 +342,30 @@ export const PkPowerSurgeMeter: React.FC<{
           />
         </div>
       </div>
+
+      {/* Compact Real-Time Contributor Strike Pill */}
+      {lastImpact && (
+        <div
+          key={lastImpact.id}
+          className={`mt-1.5 flex ${
+            lastImpact.side === 'host' ? 'justify-start' : 'justify-end'
+          }`}
+        >
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold shadow ${
+              lastImpact.side === 'host'
+                ? 'bg-[#F23868]/80 border-[#FFD166]/65 text-white'
+                : 'bg-[#25F4EE]/85 border-white/75 text-[#090612]'
+            }`}
+          >
+            <span className="truncate max-w-[90px]">@{lastImpact.contributorUsername}</span>
+            <span>·</span>
+            <span className="font-mono-num tabular-nums whitespace-nowrap">
+              {lastImpact.giftEmoji} +{lastImpact.pointsDelta.toLocaleString()}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -819,15 +843,35 @@ export const PkTutorialOverlay: React.FC<{
 
 export const PkBattleInvitationModal: React.FC<{
   challenger: CreatorProfile | null;
+  durationSec?: number;
   onAccept: () => void;
   onDecline: () => void;
-}> = ({ challenger, onAccept, onDecline }) => {
+}> = ({ challenger, durationSec = 180, onAccept, onDecline }) => {
   const { t } = useTikNpI18n();
+  const [countdownSec, setCountdownSec] = useState(15);
+
+  useEffect(() => {
+    if (!challenger) return;
+    setCountdownSec(15);
+    const timer = window.setInterval(() => {
+      setCountdownSec((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [challenger]);
+
   if (!challenger || typeof document === 'undefined') return null;
 
+  const durationMins = Math.max(1, Math.round(durationSec / 60));
+
   return createPortal(
-    <div className="fixed inset-0 z-[var(--z-modal-sheet)] flex items-center justify-center bg-black/75 p-4">
-      <div className="w-full max-w-sm rounded-3xl lg-crystal lg-dark bg-[#140F24]/92 border border-[#F23868]/60 p-6 space-y-4 text-white text-center shadow-[0_24px_60px_rgba(242,56,104,0.45)] gift-pop-3d">
+    <div className="fixed inset-0 z-[var(--z-modal-sheet)] flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+      <div className="w-full max-w-sm rounded-3xl lg-crystal lg-dark bg-[#140F24]/95 border border-[#F23868]/60 p-6 space-y-4 text-white text-center shadow-[0_24px_60px_rgba(242,56,104,0.45)] gift-pop-3d">
         <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-[#F23868] to-[#9B5DE5] flex items-center justify-center shadow-xl float-3d">
           <Swords size={26} />
         </div>
@@ -844,21 +888,48 @@ export const PkBattleInvitationModal: React.FC<{
         </div>
 
         <div className="flex items-center justify-center gap-3 py-1">
-          <CreatorAvatar displayName={challenger.displayName} size={56} isLive />
+          <CreatorAvatar displayName={challenger.displayName} size={58} isLive />
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 text-[11px]">
+          <div className="px-3 py-2 rounded-2xl bg-white/8 border border-white/15">
+            <div className="text-[10px] text-white/60">{t.livePkMatchTimer}</div>
+            <div className="font-mono-num font-extrabold text-[#FFD166] mt-0.5">
+              {formatT(t.pkDurationMinShort, { min: durationMins })}
+            </div>
+          </div>
+          <div className="px-3 py-2 rounded-2xl bg-white/8 border border-white/15">
+            <div className="text-[10px] text-white/60">{t.liveSurgeActive}</div>
+            <div className="font-mono-num font-extrabold text-[#25F4EE] mt-0.5">
+              Final 30s · 2×
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-[#25F4EE] to-[#F23868] transition-all duration-1000"
+              style={{ width: `${Math.round((countdownSec / 15) * 100)}%` }}
+            />
+          </div>
+          <div className="text-[10px] font-mono-num text-white/60">
+            {countdownSec}s
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 pt-1">
           <button
             type="button"
             onClick={onDecline}
-            className="py-2.5 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-white/85 hover:bg-white/20 cursor-pointer btn-3d"
+            className="min-h-[44px] py-2.5 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-white/85 hover:bg-white/20 cursor-pointer btn-3d whitespace-nowrap"
           >
             {t.liveBattleDecline}
           </button>
           <button
             type="button"
             onClick={onAccept}
-            className="py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-xs font-extrabold cursor-pointer btn-3d"
+            className="min-h-[44px] py-2.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#25F4EE] text-white text-xs font-extrabold cursor-pointer btn-3d whitespace-nowrap"
           >
             {t.liveBattleAccept} ⚡
           </button>

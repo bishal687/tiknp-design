@@ -83,24 +83,6 @@ export function getThemeDhakaPatternCssValue(
         opacity: isLevel4 ? 0.095 : 0.125,
         variant: 'festive',
       });
-    case TikNpThemeMode.LIGHT:
-      return generateDhakaPatternDataUri({
-        size: isLevel4 ? 52 : 44,
-        primaryColor: '#c02658',
-        accentColor: '#d97706',
-        secondaryColor: '#0ea5a4',
-        opacity: isLevel4 ? 0.055 : 0.075,
-        variant: 'classic',
-      });
-    case TikNpThemeMode.PINK:
-      return generateDhakaPatternDataUri({
-        size: isLevel4 ? 52 : 44,
-        primaryColor: '#9f4e32',
-        accentColor: '#c08a5e',
-        secondaryColor: '#6c4a3c',
-        opacity: isLevel4 ? 0.06 : 0.08,
-        variant: 'classic',
-      });
     case TikNpThemeMode.DARK:
     default:
       return generateDhakaPatternDataUri({

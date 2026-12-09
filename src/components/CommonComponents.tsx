@@ -249,15 +249,13 @@ export const ThemeSelectorRow: React.FC = () => {
     swatchThird?: string;
   }[] = [
     { mode: TikNpThemeMode.DARK, label: t.themeDark, dot: '#0A0A0F' },
-    { mode: TikNpThemeMode.LIGHT, label: t.themeLight, dot: '#FFF8FA' },
     {
       mode: TikNpThemeMode.SYSTEM,
       label: 'System',
       dot: '#0A0A0F',
-      swatchAccent: '#FFF8FA',
+      swatchAccent: '#1B070E',
       swatchThird: '#25F4EE',
     },
-    { mode: TikNpThemeMode.PINK, label: t.themePink, dot: '#C08A5E' },
     {
       mode: TikNpThemeMode.NEPALI_FESTIVE,
       label: t.themeNepaliFestive,
@@ -268,7 +266,7 @@ export const ThemeSelectorRow: React.FC = () => {
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
       {options.map((opt) => {
         const active = preferences.themeKey === opt.mode;
         const isFestive = opt.mode === TikNpThemeMode.NEPALI_FESTIVE;
@@ -342,6 +340,7 @@ export const TikNpVideoPlayer: React.FC<{
   unmuteHint?: string;
   className?: string;
   muteClassName?: string;
+  hideMuteControl?: boolean;
 }> = ({
   videoUri,
   genreKey,
@@ -359,6 +358,7 @@ export const TikNpVideoPlayer: React.FC<{
   unmuteHint,
   className = '',
   muteClassName = 'top-16 right-3',
+  hideMuteControl = false,
 }) => {
   const { t } = useTikNpI18n();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -570,46 +570,50 @@ export const TikNpVideoPlayer: React.FC<{
       ))}
 
       {/* Mute / Unmute + Optional Speed Controls */}
-      <div className={`absolute ${muteClassName} z-[var(--z-controls)] flex items-center gap-1.5`}>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleMute();
-          }}
-          aria-label={isMuted ? t.unmuteVideo : t.muteVideo}
-          className="inline-flex items-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-full feed-glass-pill justify-center text-white feed-text-shadow active:scale-95 transition-all cursor-pointer"
-        >
-          {isMuted ? (
-            <VolumeX size={15} className="text-white/95" />
-          ) : (
-            <Volume2 size={15} className="text-[#25F4EE]" />
+      {(!hideMuteControl || onCycleSpeed) && (
+        <div className={`absolute ${muteClassName} z-[var(--z-controls)] flex items-center gap-1.5`}>
+          {!hideMuteControl && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleMute();
+              }}
+              aria-label={isMuted ? t.unmuteVideo : t.muteVideo}
+              className="inline-flex items-center gap-1.5 min-h-[40px] min-w-[40px] px-3 rounded-full feed-glass-pill justify-center text-white feed-text-shadow active:scale-95 transition-all cursor-pointer"
+            >
+              {isMuted ? (
+                <VolumeX size={15} className="text-white/95" />
+              ) : (
+                <Volume2 size={15} className="text-[#25F4EE]" />
+              )}
+              {isMuted && unmuteHint && (
+                <span className="text-[11px] font-semibold pr-0.5 whitespace-nowrap tracking-tight">
+                  {unmuteHint}
+                </span>
+              )}
+            </button>
           )}
-          {isMuted && unmuteHint && (
-            <span className="text-[11px] font-semibold pr-0.5 whitespace-nowrap tracking-tight">
-              {unmuteHint}
-            </span>
-          )}
-        </button>
 
-        {onCycleSpeed && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onCycleSpeed();
-            }}
-            aria-label={formatT(t.feedSpeedLabel, { speed: effectiveSpeed })}
-            className={`inline-flex items-center justify-center min-h-[40px] min-w-[40px] px-2.5 rounded-full text-[11px] font-mono-num font-bold active:scale-95 transition-all cursor-pointer ${
-              effectiveSpeed !== 1
-                ? 'bg-[#25F4EE] border border-[#25F4EE] text-[#090612] shadow-lg'
-                : 'feed-glass-pill text-white feed-text-shadow'
-            }`}
-          >
-            {effectiveSpeed}x
-          </button>
-        )}
-      </div>
+          {onCycleSpeed && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onCycleSpeed();
+              }}
+              aria-label={formatT(t.feedSpeedLabel, { speed: effectiveSpeed })}
+              className={`inline-flex items-center justify-center min-h-[40px] min-w-[40px] px-2.5 rounded-full text-[11px] font-mono-num font-bold active:scale-95 transition-all cursor-pointer ${
+                effectiveSpeed !== 1
+                  ? 'bg-[#25F4EE] border border-[#25F4EE] text-[#090612] shadow-lg'
+                  : 'feed-glass-pill text-white feed-text-shadow'
+              }`}
+            >
+              {effectiveSpeed}x
+            </button>
+          )}
+        </div>
+      )}
 
       {!isPaused && isActive && (
         <span className="sr-only">

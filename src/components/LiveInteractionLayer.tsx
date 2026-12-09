@@ -77,12 +77,12 @@ export const LiveInteractionLayer: React.FC<LiveInteractionLayerProps> = ({
   }
 
   const streakTopClass = isCompact
-    ? 'top-[96px]'
+    ? 'top-[104px]'
     : hasPk
-      ? 'top-[246px] sm:top-[254px]'
+      ? 'top-[206px] sm:top-[214px]'
       : 'top-[132px]';
 
-  const likeBottomClass = isCompact ? 'bottom-20 right-3' : 'bottom-24 right-14';
+  const likeBottomClass = isCompact ? 'bottom-24 right-16' : 'bottom-24 right-16';
 
   return (
     <div

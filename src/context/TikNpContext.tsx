@@ -245,8 +245,20 @@ function loadPersistedState(): PersistedTikNpState {
         }))
       : fallback.giftHistory;
 
+    const rawThemeKey = parsed.preferences?.themeKey as string | undefined;
+    const safeThemeKey: TikNpThemeMode =
+      rawThemeKey === TikNpThemeMode.NEPALI_FESTIVE
+        ? TikNpThemeMode.NEPALI_FESTIVE
+        : rawThemeKey === TikNpThemeMode.SYSTEM
+          ? TikNpThemeMode.SYSTEM
+          : TikNpThemeMode.DARK;
+
     return {
-      preferences: { ...fallback.preferences, ...(parsed.preferences ?? {}) },
+      preferences: {
+        ...fallback.preferences,
+        ...(parsed.preferences ?? {}),
+        themeKey: safeThemeKey,
+      },
       creators: hydratedCreators,
       creatorCoinAccounts: {
         ...fallback.creatorCoinAccounts,
@@ -471,6 +483,8 @@ interface TikNpContextValue {
   ) => void;
   startPkBattle: (sessionId: string, opponent: CreatorProfile, durationSec?: number) => void;
   boostPkScore: (sessionId: string, side: 'host' | 'opponent', points: number) => void;
+  triggerPkSurgeWindow: (sessionId: string) => void;
+  completePkRound: (sessionId: string) => void;
   endPkBattle: (sessionId: string) => void;
   launchLivePoll: (sessionId: string, question: string, options: string[]) => void;
   voteLivePoll: (sessionId: string, optionIndex: number) => void;
@@ -571,27 +585,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [state]);
 
-  // Apply user theme + Festive Theme Engine + watch system color scheme when themeKey is SYSTEM
+  // Apply user theme + Festive Theme Engine
   useEffect(() => {
-    const apply = () =>
-      festiveThemeEngine.applyThemeToDocument(state.preferences.themeKey, {
-        date: new Date(),
-        festivalOverrideId: festiveThemeOverrideId,
-        autoFestiveThemeEnabled: true,
-      });
-    apply();
-
-    if (
-      state.preferences.themeKey === TikNpThemeMode.SYSTEM &&
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function'
-    ) {
-      const mq = window.matchMedia('(prefers-color-scheme: light)');
-      const onChange = () => apply();
-      mq.addEventListener('change', onChange);
-      return () => mq.removeEventListener('change', onChange);
-    }
-    return undefined;
+    festiveThemeEngine.applyThemeToDocument(state.preferences.themeKey, {
+      date: new Date(),
+      festivalOverrideId: festiveThemeOverrideId,
+      autoFestiveThemeEnabled: true,
+    });
   }, [state.preferences.themeKey, festiveThemeOverrideId]);
 
   // 1-second PK Battle live countdown & light ambient battle momentum
@@ -906,9 +906,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const unreadTotalCount = unreadMessagesCount + unreadNotificationsCount;
 
   const setThemeMode = useCallback((mode: TikNpThemeMode) => {
+    const safeMode: TikNpThemeMode =
+      mode === TikNpThemeMode.NEPALI_FESTIVE || mode === TikNpThemeMode.SYSTEM
+        ? mode
+        : TikNpThemeMode.DARK;
     setState((prev) => ({
       ...prev,
-      preferences: { ...prev.preferences, themeKey: mode },
+      preferences: { ...prev.preferences, themeKey: safeMode },
     }));
   }, []);
 
@@ -3309,13 +3313,93 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [state.preferences.myUsername]
   );
 
+  const triggerPkSurgeWindow = useCallback(
+    (sessionId: string) => {
+      setState((prev) => ({
+        ...prev,
+        liveSessions: prev.liveSessions.map((s) => {
+          if (s.id !== sessionId || !s.pkBattle || s.pkBattle.status !== 'active') return s;
+          const surgeSec = s.pkBattle.surgeWindowSec ?? PK_RULES.SURGE_WINDOW_SEC;
+          return {
+            ...s,
+            pkBattle: {
+              ...s.pkBattle,
+              remainingSec: Math.min(s.pkBattle.remainingSec, surgeSec),
+              surgeMultiplier: s.pkBattle.surgeMultiplier ?? PK_RULES.SURGE_MULTIPLIER,
+            },
+          };
+        }),
+      }));
+      showMessage('⚡ Final 30s 2× Power Surge active!');
+    },
+    [showMessage]
+  );
+
+  const completePkRound = useCallback(
+    (sessionId: string) => {
+      setState((prev) => {
+        const target = prev.liveSessions.find((s) => s.id === sessionId);
+        const pk = target?.pkBattle;
+        if (!target || !pk || !pk.isActive || pk.status === 'ended') return prev;
+        const winnerSide: 'host' | 'opponent' | 'draw' =
+          pk.hostScore > pk.opponentScore
+            ? 'host'
+            : pk.opponentScore > pk.hostScore
+              ? 'opponent'
+              : 'draw';
+        const nextStreak =
+          winnerSide === 'host'
+            ? (pk.hostWinStreak ?? 0) + 1
+            : winnerSide === 'opponent'
+              ? 0
+              : pk.hostWinStreak ?? 0;
+        const topSup = prev.supportersByRoom[sessionId]?.[0]?.username ?? prev.preferences.myUsername;
+        const histRecord: PkBattleHistoryRecord = {
+          id: `pk_hist_${Date.now()}_${sessionId}`,
+          sessionId,
+          hostName: target.hostName,
+          hostUsername: target.hostUsername,
+          opponentName: pk.opponentName,
+          opponentUsername: pk.opponentUsername,
+          hostScore: pk.hostScore,
+          opponentScore: pk.opponentScore,
+          winnerSide,
+          durationSec: pk.durationSec,
+          totalCoins: pk.hostScore + pk.opponentScore,
+          topContributor: topSup,
+          endedAt: Date.now(),
+        };
+        return {
+          ...prev,
+          pkBattleHistory: [histRecord, ...prev.pkBattleHistory].slice(0, 30),
+          liveSessions: prev.liveSessions.map((s) =>
+            s.id === sessionId && s.pkBattle
+              ? {
+                  ...s,
+                  pkBattle: {
+                    ...s.pkBattle,
+                    remainingSec: 0,
+                    status: 'ended' as const,
+                    winnerSide,
+                    hostWinStreak: nextStreak,
+                  },
+                }
+              : s
+          ),
+        };
+      });
+      showMessage('🏆 PK Round finished! Winner crowned.');
+    },
+    [showMessage]
+  );
+
   const endPkBattle = useCallback(
     (sessionId: string) => {
       setState((prev) => {
         const target = prev.liveSessions.find((s) => s.id === sessionId);
         const pk = target?.pkBattle;
         const nextHist =
-          target && pk && pk.isActive
+          target && pk && pk.isActive && pk.status !== 'ended'
             ? [
                 {
                   id: `pk_hist_${Date.now()}_${sessionId}`,
@@ -3748,6 +3832,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       updateLiveRoomSettings,
       startPkBattle,
       boostPkScore,
+      triggerPkSurgeWindow,
+      completePkRound,
       endPkBattle,
       launchLivePoll,
       voteLivePoll,
@@ -3848,6 +3934,8 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       updateLiveRoomSettings,
       startPkBattle,
       boostPkScore,
+      triggerPkSurgeWindow,
+      completePkRound,
       endPkBattle,
       launchLivePoll,
       voteLivePoll,

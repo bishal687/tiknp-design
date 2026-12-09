@@ -1,11 +1,9 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Award,
-  Clapperboard,
   Coins,
   Flag,
-  Gift,
   Heart,
   Lock,
   Minus,
@@ -14,13 +12,11 @@ import {
   Radio,
   Reply,
   Send,
-  Settings,
   ShieldCheck,
-  TrendingUp,
+  Sparkles,
   UserPlus,
   Users,
   Video,
-  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -1030,32 +1026,23 @@ export const CreateMenuBottomSheet: React.FC<{
 export const MoreMenuBottomSheet: React.FC<{
   open: boolean;
   onClose: () => void;
-  onNavigate: (route: AppRoute) => void;
-}> = ({ open, onClose, onNavigate }) => {
+}> = ({ open, onClose }) => {
   const { preferences } = useTikNp();
   const { t } = useTikNpI18n();
-
-  const shortcuts: { label: string; route: AppRoute; icon: React.ReactNode }[] = [
-    { label: t.quickCoinWallet, route: { name: 'Wallet' }, icon: <Wallet size={18} className="text-[#FFD166]" /> },
-    { label: t.quickGiftCatalog, route: { name: 'GiftCatalog' }, icon: <Gift size={18} className="text-[#9B5DE5]" /> },
-    { label: t.quickCreatorStudio, route: { name: 'Studio' }, icon: <Clapperboard size={18} className="text-[#25F4EE]" /> },
-    { label: t.quickEarnings, route: { name: 'Earnings' }, icon: <TrendingUp size={18} className="text-[#22C55E]" /> },
-    { label: t.settings, route: { name: 'Settings' }, icon: <Settings size={18} /> },
-  ];
 
   return (
     <SheetOverlay
       open={open}
       onClose={onClose}
       title={t.quickMenuTitle}
-      subtitle={`@${preferences.myUsername} â€¢ ${preferences.isGuest ? t.guestPreview : t.signedIn}`}
+      subtitle={`@${preferences.myUsername} • ${preferences.isGuest ? t.guestPreview : t.signedIn}`}
     >
       <div className="p-5 space-y-5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FFD166]/15 border border-[#FFD166]/35 text-xs font-bold text-[#FFD166]">
             <Coins size={14} />
             <span className="font-mono-num">
-              {preferences.hideBalance ? 'â€¢â€¢â€¢â€¢â€¢â€¢' : `${preferences.coinBalance.toLocaleString()} ${t.coins}`}
+              {preferences.hideBalance ? '••••••' : `${preferences.coinBalance.toLocaleString()} ${t.coins}`}
             </span>
           </div>
         </div>
@@ -1065,25 +1052,6 @@ export const MoreMenuBottomSheet: React.FC<{
             {t.themeAppearance}
           </div>
           <ThemeSelectorRow />
-        </div>
-
-        <div className="grid grid-cols-3 gap-2.5 scene-3d">
-          {shortcuts.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              onClick={() => {
-                onClose();
-                onNavigate(item.route);
-              }}
-              className="relative flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl lg-primary hover:border-[var(--accent)] card-3d cursor-pointer"
-            >
-              <div className="text-[var(--text-primary)]">{item.icon}</div>
-              <span className="text-xs font-medium text-[var(--text-primary)] truncate w-full text-center">
-                {item.label}
-              </span>
-            </button>
-          ))}
         </div>
       </div>
     </SheetOverlay>

@@ -530,7 +530,6 @@ const AppShell: React.FC = () => {
       <MoreMenuBottomSheet
         open={showMoreMenu}
         onClose={() => setShowMoreMenu(false)}
-        onNavigate={navigate}
       />
       <CreateMenuBottomSheet
         open={showCreateMenu}

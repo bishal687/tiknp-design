@@ -36,32 +36,6 @@
   color-scheme: dark;
 }
 
-[data-theme="light"] {
-  --bg-primary: #fff8fa;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #fceff3;
-  --text-primary: #21131a;
-  --text-secondary: #6b535e;
-  --border-color: #f1d4dd;
-  --accent: #e86a92;
-  --secondary-accent: #0ea5a4;
-  --overlay-bg: rgba(255, 248, 250, 0.85);
-  color-scheme: light;
-}
-
-[data-theme="pink"] {
-  --bg-primary: #fdf8f1;
-  --bg-secondary: #fbf2e6;
-  --bg-tertiary: #f5e8d8;
-  --text-primary: #42271d;
-  --text-secondary: #6c4a3c;
-  --border-color: #e6cfb8;
-  --accent: #c08a5e;
-  --secondary-accent: #e8b98c;
-  --overlay-bg: rgba(253, 248, 241, 0.86);
-  color-scheme: light;
-}
-
 /* Traditional Nepali Dhaka pattern palette: deep maroon, mustard yellow & forest green */
 [data-theme="nepali-festive"] {
   --bg-primary: #1b070e;
@@ -151,24 +125,6 @@ html[data-nepali-ui="true"] body {
   --surface-3: #211939;
   --surface-4: rgba(20, 15, 36, 0.84);
   --surface-5: #292045;
-}
-
-[data-theme="light"] {
-  --surface-0: #fff8fa;
-  --surface-1: #ffffff;
-  --surface-2: #fdf1f5;
-  --surface-3: #f8e4eb;
-  --surface-4: rgba(255, 255, 255, 0.9);
-  --surface-5: #ffffff;
-}
-
-[data-theme="pink"] {
-  --surface-0: #fdf8f1;
-  --surface-1: #fbf2e6;
-  --surface-2: #f5e8d8;
-  --surface-3: #eedbc5;
-  --surface-4: rgba(251, 242, 230, 0.9);
-  --surface-5: #fffaf3;
 }
 
 [data-theme="nepali-festive"] {
@@ -343,18 +299,6 @@ textarea:focus-visible {
     0 18px 42px -12px rgba(0, 0, 0, 0.62),
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(0, 0, 0, 0.25);
-}
-
-[data-theme="light"] .glass-3d,
-[data-theme="pink"] .glass-3d {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.92) 0%,
-    rgba(255, 245, 248, 0.85) 100%
-  );
-  box-shadow:
-    0 14px 32px -12px rgba(33, 19, 26, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .btn-3d {
@@ -641,41 +585,6 @@ textarea:focus-visible {
     0 3px 8px -2px rgba(37, 244, 238, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
     inset 0 -1px 0 rgba(9, 6, 18, 0.2);
-}
-
-[data-theme="light"] .creator-card-3d,
-[data-theme="pink"] .creator-card-3d,
-[data-theme="light"] .creator-card-3d-hero,
-[data-theme="pink"] .creator-card-3d-hero {
-  box-shadow:
-    0 2px 6px rgba(33, 19, 26, 0.06),
-    0 14px 28px -12px rgba(33, 19, 26, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    inset 0 -2px 0 rgba(33, 19, 26, 0.06);
-}
-
-[data-theme="light"] .creator-card-3d:hover,
-[data-theme="pink"] .creator-card-3d:hover {
-  box-shadow:
-    0 6px 14px -4px rgba(33, 19, 26, 0.1),
-    0 22px 36px -12px rgba(232, 106, 146, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -2px 0 rgba(33, 19, 26, 0.08);
-}
-
-[data-theme="light"] .creator-plinth-3d,
-[data-theme="pink"] .creator-plinth-3d {
-  box-shadow:
-    inset 0 2px 5px rgba(33, 19, 26, 0.07),
-    0 1px 0 rgba(255, 255, 255, 0.85);
-}
-
-[data-theme="light"] .creator-avatar-plinth-3d,
-[data-theme="pink"] .creator-avatar-plinth-3d {
-  box-shadow:
-    0 10px 20px -6px rgba(33, 19, 26, 0.22),
-    0 0 0 1px var(--border-color),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1717,47 +1626,6 @@ textarea:focus-visible {
   --lg-dark-border: rgba(255, 255, 255, 0.15);
 }
 
-[data-theme="light"] {
-  --lg-primary-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 244, 248, 0.76) 100%);
-  --lg-primary-border: rgba(232, 106, 146, 0.26);
-  --lg-primary-shadow: 0 16px 36px -14px rgba(33, 19, 26, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-
-  --lg-frosted-bg: rgba(255, 255, 255, 0.9);
-  --lg-frosted-border: rgba(232, 106, 146, 0.28);
-  --lg-frosted-shadow: 0 22px 48px -14px rgba(33, 19, 26, 0.18), inset 0 1px 0 rgba(255, 255, 255, 1);
-
-  --lg-floating-bg: rgba(255, 255, 255, 0.88);
-  --lg-floating-border: rgba(232, 106, 146, 0.3);
-
-  --lg-crystal-bg: linear-gradient(
-    135deg,
-    rgba(242, 56, 104, 0.08) 0%,
-    rgba(179, 136, 255, 0.08) 50%,
-    rgba(14, 165, 164, 0.08) 100%
-  ), rgba(255, 255, 255, 0.92);
-  --lg-crystal-border: rgba(232, 106, 146, 0.34);
-}
-
-[data-theme="pink"] {
-  --lg-primary-bg: linear-gradient(145deg, rgba(255, 250, 243, 0.88) 0%, rgba(248, 236, 222, 0.78) 100%);
-  --lg-primary-border: rgba(192, 138, 94, 0.28);
-  --lg-primary-shadow: 0 16px 36px -14px rgba(66, 39, 29, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
-
-  --lg-frosted-bg: rgba(255, 249, 241, 0.92);
-  --lg-frosted-border: rgba(192, 138, 94, 0.3);
-  --lg-frosted-shadow: 0 22px 48px -14px rgba(66, 39, 29, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.96);
-
-  --lg-floating-bg: rgba(255, 249, 241, 0.9);
-  --lg-floating-border: rgba(192, 138, 94, 0.34);
-
-  --lg-crystal-bg: linear-gradient(
-    135deg,
-    rgba(232, 185, 140, 0.18) 0%,
-    rgba(192, 138, 94, 0.12) 100%
-  ), rgba(255, 250, 244, 0.94);
-  --lg-crystal-border: rgba(192, 138, 94, 0.36);
-}
-
 [data-theme="nepali-festive"] {
   --lg-primary-bg: linear-gradient(145deg, rgba(52, 16, 28, 0.78) 0%, rgba(30, 8, 16, 0.7) 100%);
   --lg-primary-border: rgba(234, 179, 8, 0.28);
@@ -1855,13 +1723,6 @@ textarea:focus-visible {
     radial-gradient(640px circle at 12% 8%, rgba(242, 56, 104, 0.09), transparent 55%),
     radial-gradient(580px circle at 88% 14%, rgba(179, 136, 255, 0.08), transparent 55%),
     radial-gradient(520px circle at 50% 94%, rgba(37, 244, 238, 0.06), transparent 60%);
-}
-
-[data-theme="light"] .lg-ambient-canvas {
-  background-image:
-    radial-gradient(640px circle at 12% 8%, rgba(232, 106, 146, 0.12), transparent 55%),
-    radial-gradient(580px circle at 88% 14%, rgba(179, 136, 255, 0.1), transparent 55%),
-    radial-gradient(520px circle at 50% 94%, rgba(14, 165, 164, 0.08), transparent 60%);
 }
 
 [data-power-save="true"] .lg-primary,

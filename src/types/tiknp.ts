@@ -1,8 +1,6 @@
 export enum TikNpThemeMode {
   DARK = 'dark',
-  LIGHT = 'light',
   SYSTEM = 'system',
-  PINK = 'pink',
   NEPALI_FESTIVE = 'nepali-festive',
 }
 
