@@ -273,6 +273,30 @@ textarea:focus-visible {
   animation: spin-slow 6s linear infinite;
 }
 
+/* Floating gift particles: rise & scatter from the gift streak pop-up */
+@keyframes gift-particle-rise {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--pdx, 0px), var(--pdy, -60px)) scale(1.15);
+  }
+}
+
+.animate-gift-particle {
+  animation: gift-particle-rise 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
 /* ============================================================================
    TikNP Premium 3D Animated Design System (GPU-composited transform/opacity)
    ============================================================================ */

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Flame, Heart, Sparkles, Zap } from 'lucide-react';
 import { useLiveBattleFeed } from '../engine/liveBattleFeed';
 import { playPkLargeGiftSfx } from '../services/tiknpEffects';
@@ -30,6 +30,45 @@ export const LiveInteractionLayer: React.FC<LiveInteractionLayerProps> = ({
   const { t } = useTikNpI18n();
   const { likes, giftStreaks } = useLiveBattleFeed(sessionId);
   const syncedLargeKeysRef = useRef<Set<string>>(new Set());
+  const syncedCoinKeysRef = useRef<Set<string>>(new Set());
+  const [sessionCoins, setSessionCoins] = useState(0);
+  const [coinBump, setCoinBump] = useState(false);
+
+  // Running coin counter: accumulate every new gift streak drop
+  useEffect(() => {
+    const fresh = giftStreaks.filter(
+      (s) => !syncedCoinKeysRef.current.has(`${s.id}:${s.streakCount}`)
+    );
+    if (fresh.length === 0) return;
+    let added = 0;
+    fresh.forEach((s) => {
+      syncedCoinKeysRef.current.add(`${s.id}:${s.streakCount}`);
+      added += s.coins || s.lastDropCoins || 0;
+    });
+    if (added > 0) {
+      setSessionCoins((prev) => prev + added);
+      setCoinBump(true);
+      const timer = window.setTimeout(() => setCoinBump(false), 420);
+      if (syncedCoinKeysRef.current.size > 120) {
+        syncedCoinKeysRef.current = new Set(
+          Array.from(syncedCoinKeysRef.current).slice(-60)
+        );
+      }
+      return () => window.clearTimeout(timer);
+    }
+  }, [giftStreaks]);
+
+  // Floating particle cluster per active gift streak
+  const particleClusters = useMemo(
+    () =>
+      giftStreaks.map((streak) => ({
+        key: `${streak.id}_${streak.streakCount}`,
+        emoji: streak.giftEmoji,
+        coins: streak.lastDropCoins || streak.coins || 0,
+        seed: (typeof streak.id === 'number' ? streak.id : 0) % 97,
+      })),
+    [giftStreaks]
+  );
 
   // Synchronize high-energy PK sound effects (drum roll + crowd cheer) on the exact
   // animation frame a large gift or 3x+ combo streak enters the 3D interaction stage.
@@ -91,6 +130,53 @@ export const LiveInteractionLayer: React.FC<LiveInteractionLayerProps> = ({
       aria-hidden="true"
       className={`absolute inset-0 pointer-events-none z-[var(--z-fx)] overflow-hidden select-none scene-3d ${className}`}
     >
+      {/* Running Session Coin Counter (top-right, bumps on each gift) */}
+      {sessionCoins > 0 && (
+        <div
+          className={`absolute top-[52px] right-2.5 z-[var(--z-stage)] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-[#FFD166]/55 shadow-[0_8px_22px_rgba(255,209,102,0.28)] transition-transform duration-300 ${
+            coinBump ? 'scale-110' : 'scale-100'
+          }`}
+        >
+          <span className="text-[13px] leading-none">🪙</span>
+          <span className="font-mono-num text-[11px] font-extrabold text-[#FFD166] tabular-nums">
+            {sessionCoins.toLocaleString()}
+          </span>
+        </div>
+      )}
+
+      {/* Floating Gift Particle Bursts (emoji + coin motes rising from the streak) */}
+      {particleClusters.map((cluster) => (
+        <div
+          key={`fx_${cluster.key}`}
+          className="absolute left-6 bottom-[38%] z-[var(--z-stage)] w-0 h-0"
+        >
+          {Array.from({ length: 8 }).map((_, i) => {
+            const angle = (cluster.seed + i * 45) * (Math.PI / 180);
+            const dist = 26 + ((cluster.seed * (i + 3)) % 34);
+            const dx = Math.round(Math.cos(angle) * dist);
+            const dy = -34 - ((cluster.seed * (i + 1)) % 40);
+            const isCoin = i % 3 === 0;
+            const dur = 1.1 + ((cluster.seed + i) % 7) * 0.12;
+            return (
+              <span
+                key={i}
+                className={`absolute text-[13px] leading-none animate-gift-particle ${
+                  isCoin ? 'opacity-95' : 'opacity-85'
+                }`}
+                style={{
+                  ['--pdx' as string]: `${dx}px`,
+                  ['--pdy' as string]: `${dy}px`,
+                  animationDuration: `${dur}s`,
+                  animationDelay: `${(i % 4) * 90}ms`,
+                } as React.CSSProperties}
+              >
+                {isCoin ? '🪙' : cluster.emoji}
+              </span>
+            );
+          })}
+        </div>
+      ))}
+
       {/* Subtle 3D Gift Streak Pop-Ups (Left Safe Edge) */}
       {giftStreaks.length > 0 && (
         <div

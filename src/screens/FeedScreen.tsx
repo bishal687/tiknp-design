@@ -61,6 +61,7 @@ import {
   WhySeeingThisModal,
 } from '../components/SafetyWellbeingAndEconomySuite';
 import { ShortFeedPkBattleCard } from '../components/ShortFeedPkBattleCard';
+import { CreatorQuickViewModal } from '../components/CreatorQuickViewModal';
 
 export const FeedScreen: React.FC<{
   initialPostId?: string;
@@ -119,6 +120,7 @@ export const FeedScreen: React.FC<{
   const [whyPost, setWhyPost] = useState<VideoPost | null>(null);
   const [showManageTopics, setShowManageTopics] = useState(false);
   const [carouselIndices, setCarouselIndices] = useState<Record<string, number>>({});
+  const [quickViewCreatorId, setQuickViewCreatorId] = useState<string | null>(null);
 
   // Pull-to-refresh & skeleton state
   const [isInitialLoading, setIsInitialLoading] = useState(true);
@@ -571,7 +573,7 @@ export const FeedScreen: React.FC<{
                         displayName={post.creatorDisplayName}
                         size={40}
                         isLive={creator?.isLiveNow}
-                        onClick={() => onNavigate({ name: 'UserProfile', creatorId: post.creatorId })}
+                        onClick={() => setQuickViewCreatorId(post.creatorId)}
                       />
                       {post.creatorId !== MY_USER_ID && !isFollowing && (
                         <button
@@ -1027,6 +1029,16 @@ export const FeedScreen: React.FC<{
       <FeedPersonalizationModal
         open={showManageTopics}
         onClose={() => setShowManageTopics(false)}
+      />
+
+      <CreatorQuickViewModal
+        creator={quickViewCreatorId ? creatorsById[quickViewCreatorId] ?? null : null}
+        posts={state.posts}
+        onClose={() => setQuickViewCreatorId(null)}
+        onOpenFullProfile={(creatorId) => {
+          setQuickViewCreatorId(null);
+          onNavigate({ name: 'UserProfile', creatorId });
+        }}
       />
     </div>
   );
