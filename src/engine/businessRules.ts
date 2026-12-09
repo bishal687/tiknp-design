@@ -6,10 +6,10 @@
 import { PK_RULES } from './tiknpAlgorithms';
 
 export const COIN_PURCHASE_PLATFORM_FEE_RATIO = 0.1;
-export const SHORT_FEED_DEFAULT_MAX_COINS = 99;
-export const SHORT_FEED_EXTENDED_FOLLOWER_THRESHOLD = 100_000; // Must strictly exceed (> 100,000)
-export const SHORT_FEED_EXTENDED_MAX_COINS = 500;
-export const LIVE_ACCESS_FOLLOWER_THRESHOLD = 1_000; // Must strictly exceed (> 1,000)
+export const MAX_GIFT_COINS = 20_000;
+export const BONUS_PROMO_DURATION_DAYS = 60;
+export const BONUS_PROMO_DURATION_MS = BONUS_PROMO_DURATION_DAYS * 24 * 60 * 60 * 1000;
+export const LIVE_ACCESS_FOLLOWER_THRESHOLD = 1_000; // Eligible at >= 1,000 followers
 export const CREATOR_MIN_WITHDRAWAL_COINS = 2_000;
 
 export interface CoinPurchaseBreakdown {
@@ -36,8 +36,9 @@ export function roundCurrency(amount: number): number {
 /**
  * Approved Coin Purchase Rule:
  * - Deducts / accounts 10% platform fee on the purchase amount.
- *   Example: NPR 1,000 -> 10% platform fee = NPR 100 -> Remaining coin value = NPR 900.
- * - Payment provider processing fees & statutory taxes are tracked separately and never fabricated.
+ * - Purchased coins are strictly spend-only inside TikNP (cannot be withdrawn by the buyer).
+ * - Promotional bonus coins are granted only during the 2-month (60-day) launch promo window
+ *   and are non-withdrawable for both sender and receiving creator.
  */
 export function computeCoinPurchaseBreakdown(
   grossAmountNpr: number,
@@ -101,22 +102,97 @@ export function computeCoinPurchaseBreakdown(
   };
 }
 
+export interface BonusPromoWindowStatus {
+  isActive: boolean;
+  daysRemaining: number;
+  startedAt: number;
+  expiresAt: number;
+}
+
+export function getBonusPromoWindowStatus(
+  startedAt?: number,
+  expiresAt?: number,
+  now = Date.now()
+): BonusPromoWindowStatus {
+  const safeStart =
+    typeof startedAt === 'number' && Number.isFinite(startedAt) && startedAt > 0
+      ? startedAt
+      : now;
+  const safeExpires =
+    typeof expiresAt === 'number' && Number.isFinite(expiresAt) && expiresAt > safeStart
+      ? expiresAt
+      : safeStart + BONUS_PROMO_DURATION_MS;
+  const remainingMs = Math.max(0, safeExpires - now);
+  return {
+    isActive: remainingMs > 0,
+    daysRemaining: Math.ceil(remainingMs / (24 * 60 * 60 * 1000)),
+    startedAt: safeStart,
+    expiresAt: safeExpires,
+  };
+}
+
+export interface DualBucketSpendPlan {
+  bonusUsed: number;
+  purchasedUsed: number;
+  creatorWithdrawableCoins: number;
+  creatorBonusCoins: number;
+  platformFeeCoins: number;
+  creatorTotalCredited: number;
+}
+
+/**
+ * Dual-Bucket Ledger Settlement:
+ * - Spends non-withdrawable promo bonusCoins first, then spend-only purchasedCoins.
+ * - Creator receives full ranking/PK value, separated into:
+ *   * creatorWithdrawableCoins: funded strictly from sender's purchasedCoins
+ *   * creatorBonusCoins: funded from sender's bonusCoins (non-withdrawable in-app coin credit)
+ */
+export function computeDualBucketGiftSpend(
+  totalGiftCoins: number,
+  availableBonusCoins: number,
+  availablePurchasedCoins: number,
+  creatorCreditCoinsTotal: number,
+  platformFeeCoins: number
+): DualBucketSpendPlan {
+  const safeCost = Math.max(0, Math.round(totalGiftCoins));
+  const safeBonus = Math.max(0, Math.round(availableBonusCoins));
+  const safePurchased = Math.max(0, Math.round(availablePurchasedCoins));
+
+  const bonusUsed = Math.min(safeBonus, safeCost);
+  const purchasedUsed = Math.min(safePurchased, Math.max(0, safeCost - bonusUsed));
+
+  if (safeCost <= 0 || creatorCreditCoinsTotal <= 0) {
+    return {
+      bonusUsed,
+      purchasedUsed,
+      creatorWithdrawableCoins: 0,
+      creatorBonusCoins: 0,
+      platformFeeCoins,
+      creatorTotalCredited: 0,
+    };
+  }
+
+  const purchasedRatio = purchasedUsed / safeCost;
+  const creatorWithdrawableCoins = Math.round(creatorCreditCoinsTotal * purchasedRatio);
+  const creatorBonusCoins = Math.max(0, creatorCreditCoinsTotal - creatorWithdrawableCoins);
+
+  return {
+    bonusUsed,
+    purchasedUsed,
+    creatorWithdrawableCoins,
+    creatorBonusCoins,
+    platformFeeCoins,
+    creatorTotalCredited: creatorCreditCoinsTotal,
+  };
+}
+
 export interface ShortFeedGiftEligibility {
   recipientFollowersCount: number;
   defaultMaxCoins: number;
   extendedUnlocked: boolean;
   maxAllowedCoins: number;
-  liveExclusiveMinCoins: number;
-  requiredFollowersForExtended: number;
-  followersRemaining: number;
 }
 
-/**
- * Approved Short Feed Gift Rule:
- * - Default Short Feed gift range: 1 to 99 coins.
- * - Creators with MORE than 100,000 followers (> 100,000, i.e., >= 100,001) unlock up to 500 coins on Short Feed.
- * - Gifts > 500 coins remain LIVE-exclusive.
- */
 export function getShortFeedGiftEligibility(
   recipientFollowersCount: number
 ): ShortFeedGiftEligibility {
@@ -124,21 +200,11 @@ export function getShortFeedGiftEligibility(
     Number.isFinite(recipientFollowersCount) && recipientFollowersCount > 0
       ? Math.floor(recipientFollowersCount)
       : 0;
-  const extendedUnlocked = safeFollowers > SHORT_FEED_EXTENDED_FOLLOWER_THRESHOLD;
-  const maxAllowedCoins = extendedUnlocked
-    ? SHORT_FEED_EXTENDED_MAX_COINS
-    : SHORT_FEED_DEFAULT_MAX_COINS;
-
   return {
     recipientFollowersCount: safeFollowers,
-    defaultMaxCoins: SHORT_FEED_DEFAULT_MAX_COINS,
-    extendedUnlocked,
-    maxAllowedCoins,
-    liveExclusiveMinCoins: SHORT_FEED_EXTENDED_MAX_COINS + 1,
-    requiredFollowersForExtended: SHORT_FEED_EXTENDED_FOLLOWER_THRESHOLD + 1,
-    followersRemaining: extendedUnlocked
-      ? 0
-      : SHORT_FEED_EXTENDED_FOLLOWER_THRESHOLD + 1 - safeFollowers,
+    defaultMaxCoins: MAX_GIFT_COINS,
+    extendedUnlocked: true,
+    maxAllowedCoins: MAX_GIFT_COINS,
   };
 }
 
@@ -149,38 +215,22 @@ export interface GiftSurfaceCheckResult {
 }
 
 /**
- * Evaluates whether a specific gift coin value can be sent on Short Feed vs LIVE.
- * - LIVE: all enabled gifts (>= 1 coin) allowed without Short Feed 500-coin cap.
- * - Short Feed: 1–99 always allowed; 100–500 allowed ONLY if recipientFollowersCount > 100,000; > 500 never allowed.
+ * Evaluates whether a gift coin value is valid (1 to MAX_GIFT_COINS = 20,000 coins per transaction).
  */
 export function isGiftEligibleForSurface(
   giftCoinCost: number,
-  surface: 'short_feed' | 'live',
-  recipientFollowersCount: number
+  _surface: 'short_feed' | 'live',
+  _recipientFollowersCount: number
 ): GiftSurfaceCheckResult {
   if (!Number.isFinite(giftCoinCost) || giftCoinCost < 1) {
     return { allowed: false, reason: 'Invalid gift cost.' };
   }
 
-  if (surface === 'live') {
-    return { allowed: true };
-  }
-
-  const eligibility = getShortFeedGiftEligibility(recipientFollowersCount);
-
-  if (giftCoinCost > SHORT_FEED_EXTENDED_MAX_COINS) {
+  if (giftCoinCost > MAX_GIFT_COINS) {
     return {
       allowed: false,
-      badgeText: 'LIVE Only',
-      reason: `Gifts above ${SHORT_FEED_EXTENDED_MAX_COINS} coins are exclusive to LIVE rooms.`,
-    };
-  }
-
-  if (giftCoinCost > eligibility.maxAllowedCoins) {
-    return {
-      allowed: false,
-      badgeText: '>100K Unlock',
-      reason: `Gifts between 100–500 coins unlock on Short Feed when creator exceeds 100,000 followers.`,
+      badgeText: `Max ${MAX_GIFT_COINS.toLocaleString()}`,
+      reason: `Single gifts are capped at ${MAX_GIFT_COINS.toLocaleString()} coins per transaction.`,
     };
   }
 
@@ -198,8 +248,7 @@ export interface LiveAccessEligibility {
 
 /**
  * Approved LIVE Access Rule:
- * - Strictly requires MORE than 1,000 followers (> 1,000, i.e., >= 1,001) + good account standing.
- * - 999 and 1,000 followers are INELIGIBLE.
+ * - Enabled when user reaches at least 1,000 followers (>= 1,000) + good account standing.
  */
 export function getLiveAccessEligibility(
   followersCount: number,
@@ -207,17 +256,17 @@ export function getLiveAccessEligibility(
 ): LiveAccessEligibility {
   const safeFollowers =
     Number.isFinite(followersCount) && followersCount > 0 ? Math.floor(followersCount) : 0;
-  const meetsFollowerGate = safeFollowers > LIVE_ACCESS_FOLLOWER_THRESHOLD;
+  const requiredFollowers = LIVE_ACCESS_FOLLOWER_THRESHOLD;
+  const meetsFollowerGate = safeFollowers >= requiredFollowers;
   const accountInGoodStanding = accountStatus === 'active';
   const eligible = meetsFollowerGate && accountInGoodStanding;
-  const requiredFollowers = LIVE_ACCESS_FOLLOWER_THRESHOLD + 1;
   const followersNeeded = meetsFollowerGate ? 0 : requiredFollowers - safeFollowers;
 
-  let reason = 'Your account meets the >1,000 followers threshold and is eligible to go LIVE.';
+  let reason = 'Your account meets the 1,000+ followers threshold and is eligible to go LIVE.';
   if (!accountInGoodStanding) {
     reason = 'Account is currently paused or restricted. Reactivate your account before going LIVE.';
   } else if (!meetsFollowerGate) {
-    reason = `LIVE streaming requires more than 1,000 followers (at least 1,001). You need ${followersNeeded.toLocaleString()} more follower${followersNeeded === 1 ? '' : 's'}.`;
+    reason = `LIVE streaming unlocks at ${requiredFollowers.toLocaleString()} followers. You need ${followersNeeded.toLocaleString()} more follower${followersNeeded === 1 ? '' : 's'}.`;
   }
 
   return {
@@ -267,7 +316,7 @@ const MILESTONE_BANDS: Array<{
     min: 0,
     max: 999,
     accentHex: '#94A3B8',
-    perksSummary: 'Short Feed publishing & 1–99 coin gifts',
+    perksSummary: 'Short Feed publishing & gifts up to 20,000 coins',
   },
   {
     id: 'rising_creator',
@@ -276,7 +325,7 @@ const MILESTONE_BANDS: Array<{
     min: 1_000,
     max: 9_999,
     accentHex: '#25F4EE',
-    perksSummary: 'LIVE Streaming eligibility unlocks above 1,000 (>1,000) followers',
+    perksSummary: 'Go LIVE access unlocked at 1,000+ followers',
   },
   {
     id: 'rising_star',
@@ -290,20 +339,20 @@ const MILESTONE_BANDS: Array<{
   {
     id: 'elite_creator',
     name: 'Elite Creator',
-    rangeLabel: '50,000 – 100,000',
+    rangeLabel: '50,000 – 99,999',
     min: 50_000,
-    max: 100_000,
+    max: 99_999,
     accentHex: '#FFD166',
     perksSummary: 'Brand Marketplace access & festival spotlight boosts',
   },
   {
     id: 'icon_creator',
     name: 'Icon Creator',
-    rangeLabel: '100,001+',
-    min: 100_001,
+    rangeLabel: '100,000+',
+    min: 100_000,
     max: null,
     accentHex: '#F23868',
-    perksSummary: 'Unlocks Short Feed extended gifts up to 500 coins (>100K followers)',
+    perksSummary: 'Headline festival showcase & flagship VIP LIVE spotlight',
   },
 ];
 
@@ -344,25 +393,24 @@ export function getCreatorMilestoneTier(followersCount: number): CreatorMileston
 export interface PolicyDisclosureSummary {
   coinPurchaseFeeRule: string;
   giftSplitBackendRule: string;
+  purchasedAndBonusCoinRule: string;
   withdrawalThresholdCoins: number;
   twentyPercentRuleStatus: 'UNRESOLVED — PRODUCT DECISION REQUIRED';
   twentyPercentRuleNote: string;
 }
 
-/**
- * Transparent disclosure of approved rules vs existing engine rules vs unresolved 20% question.
- * Never activates or applies an unapproved 20% commission or payout deduction.
- */
 export function getCommissionAndWithdrawalPolicyDisclosure(): PolicyDisclosureSummary {
   const creatorPct = Math.round(PK_RULES.CREATOR_SHARE_RATIO * 100);
   const platformPct = 100 - creatorPct;
   return {
     coinPurchaseFeeRule:
-      'Coin purchases apply a transparent 10% platform service fee (e.g., NPR 1,000 = NPR 100 fee + NPR 900 coin value). Payment processor fees and taxes are shown separately.',
-    giftSplitBackendRule: `Implemented backend gift settlement credits ${creatorPct}% to creators (${platformPct}% platform split for gifts >1 coin; 1-coin gifts credit 1 coin).`,
+      'Coin purchases apply a 10% platform service fee (e.g., NPR 1,000 = NPR 100 fee + NPR 900 coin value). Payment processor fees and taxes are shown separately.',
+    giftSplitBackendRule: `Gift settlement credits ${creatorPct}% to creators (${platformPct}% platform split for gifts >1 coin; 1-coin gifts credit 1 coin). Single gifts are capped at ${MAX_GIFT_COINS.toLocaleString()} coins.`,
+    purchasedAndBonusCoinRule:
+      'Purchased coins must be spent inside TikNP and cannot be withdrawn by the buyer. Two-month (60-day) promotional bonus coins are non-withdrawable for both sender and receiving creator (senders spend bonus coins first; creators receive ranking credit & in-app re-gift credit only).',
     withdrawalThresholdCoins: CREATOR_MIN_WITHDRAWAL_COINS,
     twentyPercentRuleStatus: 'UNRESOLVED — PRODUCT DECISION REQUIRED',
     twentyPercentRuleNote:
-      'No 20% withdrawal commission, fee, or tax rule is active or approved in this build. Only approved rates are applied; payout request submission remains gated until final finance confirmation.',
+      'Only purchased-coin gift earnings count toward the 2,000 coin payout threshold. Purchased balances and 60-day promotional bonus coins are non-withdrawable.',
   };
 }

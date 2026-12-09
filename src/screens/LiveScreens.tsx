@@ -1789,26 +1789,82 @@ export const LiveFeedScreen: React.FC<{
       <div className="w-full h-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center lg:gap-6 lg:px-6">
         {/* Vertical LIVE Video Stage */}
         <div className="relative w-full max-w-[460px] h-full lg:h-[calc(100%-24px)] bg-black lg:rounded-3xl lg:border lg:border-white/15 overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.85)]">
-          {/* Top Overlay Header (Mobile & Desktop sleek glass controls + Search) */}
-          <div className="absolute top-0 inset-x-0 z-[var(--z-controls)] px-3 pt-[max(12px,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-black/32 via-black/8 to-transparent space-y-2.5 pointer-events-none">
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigate({ name: 'Home' })}
-                aria-label={t.back}
-                className="pointer-events-auto w-10 h-10 rounded-full feed-glass-pill text-white flex items-center justify-center feed-text-shadow active:scale-95 transition-all cursor-pointer"
-              >
-                <ArrowLeft size={16} />
-              </button>
+          {/* Top Overlay Header (Back + Active Host Detail Pill on Left, Goal + Search on Right) */}
+          <div className="absolute top-0 inset-x-0 z-[var(--z-controls)] px-2.5 sm:px-3 pt-[max(10px,env(safe-area-inset-top))] pb-3 bg-gradient-to-b from-black/55 via-black/15 to-transparent space-y-2 pointer-events-none">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => onNavigate({ name: 'Home' })}
+                  aria-label={t.back}
+                  className="w-10 h-10 rounded-full feed-glass-pill text-white flex items-center justify-center feed-text-shadow active:scale-95 transition-all cursor-pointer shrink-0"
+                >
+                  <ArrowLeft size={16} />
+                </button>
 
-              <div className="hidden md:inline-flex pointer-events-auto items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#F23868]/90 to-[#FF3B7F]/90 backdrop-blur-md text-white text-xs font-extrabold shadow-lg whitespace-nowrap">
-                <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
-                <span>
-                  {formatT(t.liveFeedTitleCount, { count: liveStreams.length })}
-                </span>
+                {activeLiveSession && (() => {
+                  const activeCreator = creatorsById[activeLiveSession.hostId];
+                  const activeFollowing = Boolean(activeCreator?.isFollowing);
+                  return (
+                    <div className="flex items-center gap-1.5 p-1 pr-2 rounded-full feed-glass-pill min-w-0 max-w-full shadow-lg">
+                      <CreatorAvatar
+                        displayName={activeLiveSession.hostName}
+                        size={30}
+                        isLive
+                        onClick={() =>
+                          onNavigate({ name: 'UserProfile', creatorId: activeLiveSession.hostId })
+                        }
+                      />
+                      <div
+                        className="min-w-0 cursor-pointer"
+                        onClick={() =>
+                          onNavigate({ name: 'UserProfile', creatorId: activeLiveSession.hostId })
+                        }
+                      >
+                        <div className="flex items-center gap-1 text-[11px] sm:text-xs font-bold text-white truncate">
+                          <span className="truncate">@{activeLiveSession.hostUsername}</span>
+                          {activeLiveSession.hostVerified && <VerifiedBadge size={11} />}
+                        </div>
+                        <div className="text-[10px] font-mono-num text-white/80 flex items-center gap-1">
+                          <Eye size={10} className="text-[#25F4EE] shrink-0" />
+                          <span className="truncate">
+                            {formatCompactCount(
+                              activeLiveSession.viewerCount + (extraLikes[activeLiveSession.id] ?? 0)
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                      {activeLiveSession.hostId !== MY_USER_ID && (
+                        <button
+                          type="button"
+                          onClick={() => toggleFollow(activeLiveSession.hostId)}
+                          className={`ml-0.5 px-2.5 py-1 rounded-full text-[10px] font-extrabold cursor-pointer shrink-0 whitespace-nowrap transition-colors ${
+                            activeFollowing
+                              ? 'bg-white/15 text-white hover:bg-white/25'
+                              : 'bg-[#F23868] text-white hover:brightness-110'
+                          }`}
+                        >
+                          {activeFollowing ? t.following : t.follow}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
-              <div className="pointer-events-auto flex items-center gap-1.5">
+              <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+                {activeLiveSession && (
+                  <GoalRingButton
+                    pct={activeGoalPct}
+                    active={goalPopoverSessionId === activeLiveSession.id}
+                    onClick={() =>
+                      setGoalPopoverSessionId((prev) =>
+                        prev === activeLiveSession.id ? null : activeLiveSession.id
+                      )
+                    }
+                    label={t.liveGoal}
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => onNavigate({ name: 'Discover' })}
@@ -1831,6 +1887,12 @@ export const LiveFeedScreen: React.FC<{
             </div>
 
             <div className="hidden md:flex pointer-events-auto items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <div className="inline-flex items-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-full bg-gradient-to-r from-[#F23868]/90 to-[#FF3B7F]/90 backdrop-blur-md text-white text-[10px] font-extrabold shadow whitespace-nowrap shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
+                <span>
+                  {formatT(t.liveFeedTitleCount, { count: liveStreams.length })}
+                </span>
+              </div>
               {['For You', 'Music', 'Travel', 'Gaming', 'Technology', 'Food', 'Comedy'].map((cat) => (
                 <button
                   key={cat}
@@ -1872,8 +1934,6 @@ export const LiveFeedScreen: React.FC<{
               </div>
             ) : (
               liveStreams.map((session, idx) => {
-                const creator = creatorsById[session.hostId];
-                const isFollowing = Boolean(creator?.isFollowing);
                 const hasPk = Boolean(session.pkBattle?.isActive);
                 const supporters = getSupporters(session.id);
                 const goalPct = Math.min(
@@ -1934,7 +1994,8 @@ export const LiveFeedScreen: React.FC<{
                       />
                     )}
 
-                    {hasPk &&
+                    {idx === activeIndex &&
+                      hasPk &&
                       session.pkBattle?.status === 'ended' &&
                       dismissedFeedCelebrations[session.id] !== session.pkBattle.roundNumber && (
                         <PKBattleWinnerCelebration
@@ -1960,58 +2021,28 @@ export const LiveFeedScreen: React.FC<{
                         />
                       )}
 
-                    {/* Host Pill & Goal Ring */}
-                    <div className="absolute top-[64px] inset-x-3 z-[var(--z-controls)] flex items-center justify-between gap-2 pointer-events-none">
-                      <div className="pointer-events-auto flex items-center gap-1.5 p-1 pr-2.5 rounded-full feed-glass-pill max-w-[66%]">
-                        <CreatorAvatar
-                          displayName={session.hostName}
-                          size={30}
-                          isLive
-                          onClick={() => onNavigate({ name: 'UserProfile', creatorId: session.hostId })}
-                        />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1 text-xs font-bold text-white truncate">
-                            <span className="truncate">@{session.hostUsername}</span>
-                            {session.hostVerified && <VerifiedBadge size={12} />}
-                          </div>
-                          <div className="text-[10px] font-mono-num text-white/75 flex items-center gap-1">
-                            <Eye size={10} className="text-[#25F4EE]" />
-                            <span>
-                              {formatCompactCount(session.viewerCount + (extraLikes[session.id] ?? 0))}
-                            </span>
-                          </div>
-                        </div>
-                        {session.hostId !== MY_USER_ID && (
-                          <button
-                            type="button"
-                            onClick={() => toggleFollow(session.hostId)}
-                            className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer ${
-                              isFollowing
-                                ? 'bg-white/15 text-white'
-                                : 'bg-[#F23868] text-white'
-                            }`}
-                          >
-                            {isFollowing ? t.following : t.follow}
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="pointer-events-auto flex items-center gap-1.5">
-                        <GoalRingButton
-                          pct={goalPct}
-                          active={goalPopoverSessionId === session.id}
+                    {idx === activeIndex &&
+                      hasPk &&
+                      session.pkBattle?.status === 'ended' &&
+                      dismissedFeedCelebrations[session.id] === session.pkBattle.roundNumber && (
+                        <button
+                          type="button"
                           onClick={() =>
-                            setGoalPopoverSessionId((prev) =>
-                              prev === session.id ? null : session.id
-                            )
+                            setDismissedFeedCelebrations((prev) => {
+                              const next = { ...prev };
+                              delete next[session.id];
+                              return next;
+                            })
                           }
-                          label={t.liveGoal}
-                        />
-                      </div>
-                    </div>
+                          className="absolute top-[64px] left-3 z-[var(--z-controls)] inline-flex items-center gap-1.5 min-h-[34px] px-3 py-1 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#090612] text-[11px] font-extrabold shadow-lg cursor-pointer hover:brightness-105"
+                        >
+                          <Trophy size={12} />
+                          <span>PK Result</span>
+                        </button>
+                      )}
 
                     {goalPopoverSessionId === session.id && (
-                      <div className="absolute top-[112px] right-3 z-[var(--z-drawer)] w-56 rounded-2xl feed-glass-surface p-3 text-xs text-white space-y-1.5 shadow-2xl">
+                      <div className="absolute top-[62px] right-3 z-[var(--z-drawer)] w-56 rounded-2xl feed-glass-surface p-3 text-xs text-white space-y-1.5 shadow-2xl">
                         <div className="flex items-center justify-between font-bold">
                           <span>{t.liveGoal}</span>
                           <span className="font-mono-num text-[#FFD166]">{goalPct}%</span>
@@ -2024,7 +2055,7 @@ export const LiveFeedScreen: React.FC<{
                     )}
 
                     {/* Right-Side Vertical Action Icon Rail */}
-                    <div className="absolute right-2.5 bottom-16 z-[var(--z-controls)] flex flex-col items-center gap-2 text-white">
+                    <div className="absolute right-2.5 bottom-16 z-[var(--z-controls)] flex flex-col items-center gap-2 text-white max-h-[calc(100%-132px)] overflow-y-auto no-scrollbar py-1">
                       {!hasPk && (
                         <button
                           type="button"
@@ -2387,6 +2418,7 @@ export const LiveRoomScreen: React.FC<{
   const [showGoalPopover, setShowGoalPopover] = useState(false);
   const [showTutorial, setShowTutorial] = useState(false);
   const [showRecapModal, setShowRecapModal] = useState(false);
+  const [dismissedRoomPkRound, setDismissedRoomPkRound] = useState<number | null>(null);
   const [giftTargetSide, setGiftTargetSide] = useState<'host' | 'opponent' | null>(null);
   const [shareTarget, setShareTarget] = useState<ShareTargetPayload | null>(null);
   const [pendingInviteChallenger, setPendingInviteChallenger] =
@@ -2447,6 +2479,12 @@ export const LiveRoomScreen: React.FC<{
       stopMediaStream(hostStream);
     };
   }, [hostStream]);
+
+  useEffect(() => {
+    if (session?.pkBattle?.status === 'active') {
+      setDismissedRoomPkRound(null);
+    }
+  }, [session?.pkBattle?.status, session?.pkBattle?.roundNumber]);
 
   useEffect(() => {
     if (hostVideoRef.current && hostStream) {
@@ -2629,6 +2667,18 @@ export const LiveRoomScreen: React.FC<{
               </div>
 
               <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+                {hasPk &&
+                  session.pkBattle?.status === 'ended' &&
+                  dismissedRoomPkRound === session.pkBattle.roundNumber && (
+                    <button
+                      type="button"
+                      onClick={() => setDismissedRoomPkRound(null)}
+                      className="min-h-[36px] px-2.5 py-1 rounded-full bg-gradient-to-r from-[#FFD166] to-[#FF7B54] text-[#090612] text-[10px] font-extrabold inline-flex items-center gap-1 shadow-lg cursor-pointer whitespace-nowrap"
+                    >
+                      <Trophy size={12} />
+                      <span>PK Result</span>
+                    </button>
+                  )}
                 <GoalRingButton
                   pct={Math.min(
                     100,
@@ -2693,26 +2743,28 @@ export const LiveRoomScreen: React.FC<{
             )}
           </div>
 
-          {hasPk && session.pkBattle?.status === 'ended' && (
-            <PKBattleWinnerCelebration
-              session={session}
-              supporters={supporters}
-              isHost={isHost}
-              soundEnabled={preferences.soundEffectsEnabled}
-              onOpenRecap={() => setShowRecapModal(true)}
-              onRematch={handleRematch}
-              onShareResult={() =>
-                setShareTarget({
-                  kind: 'live',
-                  id: session.id,
-                  title: session.title,
-                  subtitle: `@${session.hostUsername} PK Result`,
-                  shareUrl: `https://tiknp.np/live/${session.id}`,
-                })
-              }
-              onClosePk={() => endPkBattle(session.id)}
-            />
-          )}
+          {hasPk &&
+            session.pkBattle?.status === 'ended' &&
+            dismissedRoomPkRound !== session.pkBattle.roundNumber && (
+              <PKBattleWinnerCelebration
+                session={session}
+                supporters={supporters}
+                isHost={isHost}
+                soundEnabled={preferences.soundEffectsEnabled}
+                onOpenRecap={() => setShowRecapModal(true)}
+                onRematch={handleRematch}
+                onShareResult={() =>
+                  setShareTarget({
+                    kind: 'live',
+                    id: session.id,
+                    title: session.title,
+                    subtitle: `@${session.hostUsername} PK Result`,
+                    shareUrl: `https://tiknp.np/live/${session.id}`,
+                  })
+                }
+                onClosePk={() => setDismissedRoomPkRound(session.pkBattle?.roundNumber ?? 1)}
+              />
+            )}
 
           {/* Right-Side Vertical Action Icon Rail (Host Studio Controls OR Viewer Actions) */}
           {isHost ? (
@@ -4451,7 +4503,7 @@ export const GoLivePreviewScreen: React.FC<{
               {liveEligibility.eligible ? <Radio size={16} /> : <Lock size={16} />}
               <span>
                 {!liveEligibility.eligible
-                  ? `Requires >1,000 Followers (${(preferences.myFollowersCount ?? 4200).toLocaleString()} / 1,001)`
+                  ? `Requires 1,000+ Followers (${(preferences.myFollowersCount ?? 4200).toLocaleString()} / 1,000)`
                   : startWithPk
                     ? t.goLiveLaunchPk
                     : t.goLiveLaunch}

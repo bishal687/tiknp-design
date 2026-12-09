@@ -396,8 +396,8 @@ export const CreatorNavigationBanner: React.FC<{
       )}
       <span className="truncate font-semibold text-[var(--text-primary)]">
         {eligible
-          ? 'Creator LIVE unlocked (>1,000 followers)'
-          : `Requires >1,000 followers (${followersCount.toLocaleString()} / 1,001)`}
+          ? 'Creator LIVE unlocked (1,000+ followers)'
+          : `Requires 1,000+ followers (${followersCount.toLocaleString()} / 1,000)`}
       </span>
     </div>
     <span className="inline-flex items-center gap-1 font-mono-num text-[11px] font-bold text-[#25F4EE] shrink-0">

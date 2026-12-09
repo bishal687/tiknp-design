@@ -151,16 +151,17 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
 
   return (
     <div className="relative w-full h-full snap-start shrink-0 bg-black text-white flex flex-col justify-between overflow-hidden select-none">
-      {/* Top Viewer Header: Host Pill (Left) + Dismiss X (Right) */}
-      <div className="relative z-[var(--z-fx)] flex items-center justify-between gap-2 px-3.5 pt-[max(12px,env(safe-area-inset-top))]">
+      {/* Native Full-Bleed Live Feed Top Bar (no popup X chrome) */}
+      <div className="relative z-[var(--z-fx)] flex items-center justify-between gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))]">
         <button
           type="button"
           onClick={() => onOpenCreator(session.hostId)}
-          className="inline-flex items-center gap-2 min-h-[40px] pl-1.5 pr-3.5 py-1 rounded-full feed-glass-pill transition-colors cursor-pointer max-w-[75%]"
+          className="inline-flex items-center gap-2 min-h-[38px] pl-1.5 pr-3 py-1 rounded-full feed-glass-pill transition-colors cursor-pointer max-w-[66%]"
         >
           <CreatorAvatar
             displayName={session.hostName}
             size={28}
+            isLive
             genreKey={session.genreKey}
           />
           <span className="font-display text-xs sm:text-sm font-bold text-white feed-text-shadow truncate">
@@ -168,38 +169,31 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
           </span>
         </button>
 
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label={t.feedPkDismissAria}
-          className="w-11 h-11 rounded-full flex items-center justify-center text-white/90 hover:text-white hover:bg-white/15 active:scale-95 transition-all cursor-pointer shrink-0"
-        >
-          <X size={22} />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F23868] text-white text-[10px] font-extrabold tracking-wide shadow">
+            <span className="w-1.5 h-1.5 rounded-full bg-white animate-live-dot" />
+            <span>{t.live} PK</span>
+          </span>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label={t.feedPkDismissAria}
+            className="w-8 h-8 rounded-full feed-glass-pill flex items-center justify-center text-white/85 hover:text-white active:scale-95 transition-all cursor-pointer shrink-0"
+          >
+            <X size={15} />
+          </button>
+        </div>
       </div>
 
-      {/* Centered Live PK Topic Headline + Floating Heart Cheer Anchor */}
-      <div className="relative z-[var(--z-fx)] px-4 pt-2 pb-3 text-center">
-        <h2 className="font-display text-lg sm:text-[21px] font-extrabold leading-tight tracking-tight text-white text-balance drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] line-clamp-2">
+      {/* Centered Live PK Topic Headline */}
+      <div className="relative z-[var(--z-fx)] px-3.5 pt-1.5 pb-1.5 text-center">
+        <h2 className="font-display text-base sm:text-[19px] font-extrabold leading-tight tracking-tight text-white text-balance drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] line-clamp-1 sm:line-clamp-2">
           {session.title}
         </h2>
-
-        <button
-          type="button"
-          onClick={() => spawnHeartCheer('host')}
-          aria-label={t.feedPkCheerHeartAria}
-          className="absolute left-1/2 -bottom-3 -translate-x-1/2 z-[var(--z-controls)] w-10 h-10 rounded-full flex items-center justify-center hover:scale-110 active:scale-90 transition-transform cursor-pointer"
-        >
-          <Heart
-            size={24}
-            className="text-[#FF3B6B] drop-shadow-[0_4px_12px_rgba(242,56,104,0.85)]"
-            fill="#FF3B6B"
-          />
-        </button>
       </div>
 
       {/* Main Split-Screen PK Battle Arena */}
-      <div className="relative flex-1 min-h-0 mx-1.5 sm:mx-2.5 rounded-2xl overflow-hidden lg-dark border border-white/18 bg-[#090612] flex flex-col">
+      <div className="relative flex-1 min-h-0 w-full bg-[#090612] border-y border-white/15 flex flex-col">
         {/* Top PK Score Tug-of-War Progress Bar */}
         <div className="relative h-7 shrink-0 flex items-center overflow-hidden bg-black">
           <div
@@ -327,15 +321,25 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
               </div>
             )}
 
-            {/* Quick Support Host Pill */}
-            <button
-              type="button"
-              onClick={() => onOpenGiftSheet(session, 'host')}
-              className="absolute bottom-2.5 left-2 z-[var(--z-fx)] inline-flex items-center gap-1 min-h-[36px] px-2.5 py-1 rounded-full feed-glass-pill hover:bg-[#F23868] text-[11px] font-bold text-white feed-text-shadow cursor-pointer transition-colors"
-            >
-              <Gift size={12} className="text-[#FFD166]" />
-              <span>{t.feedPkGiftHostBtn}</span>
-            </button>
+            {/* Quick Support Host Pill + Non-overlapping Cheer Heart */}
+            <div className="absolute bottom-2 inset-x-2 z-[var(--z-fx)] flex items-center justify-between gap-1">
+              <button
+                type="button"
+                onClick={() => onOpenGiftSheet(session, 'host')}
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-full feed-glass-pill hover:bg-[#F23868] text-[11px] font-bold text-white feed-text-shadow cursor-pointer transition-colors"
+              >
+                <Gift size={12} className="text-[#FFD166]" />
+                <span>{t.feedPkGiftHostBtn}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => spawnHeartCheer('host')}
+                aria-label={t.feedPkCheerHeartAria}
+                className="w-8 h-8 rounded-full feed-glass-pill flex items-center justify-center hover:scale-110 active:scale-90 transition-transform cursor-pointer"
+              >
+                <Heart size={15} className="text-[#FF3B6B]" fill="#FF3B6B" />
+              </button>
+            </div>
           </div>
 
           {/* Right Pane: Opponent */}
@@ -425,7 +429,7 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
       </div>
 
       {/* Bottom Supporter Avatars & Gift Goal / Surge Pill Row */}
-      <div className="relative z-[var(--z-fx)] px-2.5 sm:px-3.5 py-2 flex items-center justify-between gap-2">
+      <div className="relative z-[var(--z-fx)] px-2.5 sm:px-3.5 py-1.5 flex items-center justify-between gap-2">
         {/* Left Top 3 Host Supporters */}
         <button
           type="button"
@@ -438,7 +442,7 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
               key={`h-sup-${sup.username}-${idx}`}
               className="relative rounded-full ring-2 ring-black"
             >
-              <CreatorAvatar displayName={sup.displayName} size={28} />
+              <CreatorAvatar displayName={sup.displayName} size={26} />
               <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#18122B] border border-white/30 text-[8px] font-mono-num font-bold text-white flex items-center justify-center">
                 {idx + 1}
               </span>
@@ -450,9 +454,9 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
         <button
           type="button"
           onClick={() => onOpenGiftSheet(session, 'host')}
-          className="inline-flex items-center gap-2 min-h-[40px] px-4 py-1.5 rounded-full bg-gradient-to-r from-[#E11D48] to-[#F23868] hover:brightness-110 text-white text-xs font-extrabold font-mono-num tabular-nums shadow-[0_6px_18px_rgba(242,56,104,0.45)] active:scale-95 transition-all cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 sm:px-4 py-1 rounded-full bg-gradient-to-r from-[#E11D48] to-[#F23868] hover:brightness-110 text-white text-[11px] sm:text-xs font-extrabold font-mono-num tabular-nums shadow-[0_6px_18px_rgba(242,56,104,0.45)] active:scale-95 transition-all cursor-pointer shrink-0"
         >
-          <Gift size={14} className="shrink-0" />
+          <Gift size={13} className="shrink-0" />
           <span>
             {session.giftGoalCurrent.toLocaleString()}/
             {session.giftGoalTarget.toLocaleString()}
@@ -473,7 +477,7 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
               key={`o-sup-${sup.username}-${idx}`}
               className="relative rounded-full ring-2 ring-black"
             >
-              <CreatorAvatar displayName={sup.displayName} size={28} />
+              <CreatorAvatar displayName={sup.displayName} size={26} />
               <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-[#18122B] border border-white/30 text-[8px] font-mono-num font-bold text-white flex items-center justify-center">
                 {idx + 1}
               </span>
@@ -483,7 +487,7 @@ export const ShortFeedPkBattleCard: React.FC<ShortFeedPkBattleCardProps> = ({
       </div>
 
       {/* Bottom Viewer Caption, Enter LIVE Arena CTA & Quick Actions */}
-      <div className="relative z-[var(--z-fx)] px-3.5 pb-4 pt-1 flex items-end justify-between gap-3">
+      <div className="relative z-[var(--z-fx)] px-3 pb-3 pt-0.5 flex items-end justify-between gap-2.5">
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-baseline gap-2 text-xs text-white/90">
             <p

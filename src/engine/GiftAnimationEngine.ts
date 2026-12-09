@@ -778,6 +778,7 @@ class GiftAnimationEngine {
           platformFeeCoins:
             (this.active.platformFeeCoins ?? 0) + (enriched.platformFeeCoins ?? 0),
           pkMultiplierApplied: enriched.pkMultiplierApplied ?? this.active.pkMultiplierApplied,
+          message: enriched.message ?? this.active.message,
           comboCount: nextCount,
           comboIntensity: nextIntensity,
         };

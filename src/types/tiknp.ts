@@ -154,6 +154,7 @@ export interface LivePkBattle {
   surgeWindowSec?: number;
   surgeMultiplier?: number;
   hostWinStreak?: number;
+  endedAt?: number;
 }
 
 export interface PkBattleHistoryRecord {
@@ -307,6 +308,7 @@ export interface GiftCelebrationEvent {
   pkMultiplierApplied?: number;
   isPremium: boolean;
   isPreview?: boolean;
+  message?: string;
   comboCount?: number;
   comboIntensity?: number;
   festiveEventId?: string;
@@ -321,6 +323,8 @@ export interface CreatorCoinAccount {
   displayName: string;
   grossGiftedCoins: number;
   netEarnedCoins: number;
+  withdrawableEarnedCoins?: number;
+  nonWithdrawableBonusCoins?: number;
   giftsReceivedCount: number;
   lastGiftEmoji?: string;
   lastUpdatedAt: number;
@@ -344,6 +348,11 @@ export interface WalletTransaction {
   senderBalanceAfter?: number;
   platformFeeNpr?: number | null;
   netCoinValueNpr?: number | null;
+  bonusCoinsDelta?: number;
+  purchasedCoinsDelta?: number;
+  creatorWithdrawableDelta?: number;
+  creatorBonusDelta?: number;
+  giftMessage?: string;
 }
 
 export interface GiftHistoryRecord {
@@ -353,6 +362,9 @@ export interface GiftHistoryRecord {
   giftCategory?: GiftCategory;
   coinCost: number;
   receiverCreditedCoins?: number;
+  bonusCoinsUsed?: number;
+  purchasedCoinsUsed?: number;
+  message?: string;
   peerUsername: string;
   recipientGender?: CreatorGender;
   direction: 'sent' | 'received';
@@ -480,6 +492,7 @@ export interface AutonomousGiftSendSuccessEvent {
   recipientName: string;
   ruleTitle: string;
   festivalId?: string;
+  message?: string;
 }
 
 export interface Conversation {
@@ -532,9 +545,15 @@ export interface UserPreferencesState {
   myWebsiteUrl?: string;
   myFollowersCount?: number;
   coinBalance: number;
+  purchasedCoinBalance?: number;
+  bonusCoinBalance?: number;
+  bonusPromoStartedAt?: number;
+  bonusPromoExpiresAt?: number;
   totalPurchasedCoins: number;
   totalSpentCoins: number;
   creatorEarnedCoins: number;
+  creatorWithdrawableCoins?: number;
+  creatorBonusEarnedCoins?: number;
   hideBalance: boolean;
   privateAccount: boolean;
   allowComments: boolean;
@@ -607,7 +626,7 @@ export type AppRoute =
   | { name: 'Splash' }
   | { name: 'Auth' }
   | { name: 'Onboarding' }
-  | { name: 'Home' }
+  | { name: 'Home'; initialPostId?: string }
   | { name: 'Discover' }
   | {
       name: 'Create';

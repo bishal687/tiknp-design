@@ -245,7 +245,7 @@ export const PKBattleWinnerCelebration: React.FC<PKBattleWinnerCelebrationProps>
       role="dialog"
       aria-modal="true"
       aria-label={t.pkCelebrationAria}
-      className="absolute inset-0 z-[var(--z-celebration)] pointer-events-none flex items-center justify-center p-3 sm:p-4 overflow-hidden scene-3d"
+      className="absolute inset-0 z-[var(--z-celebration)] pointer-events-none flex items-center justify-center px-3 sm:px-4 pt-14 pb-16 overflow-hidden scene-3d"
     >
       {/* 3D Animated Confetti Shower */}
       <div
@@ -277,8 +277,8 @@ export const PKBattleWinnerCelebration: React.FC<PKBattleWinnerCelebrationProps>
       {/* Central 3D Trophy & Winner Showcase Card */}
       <div
         className={`pointer-events-auto relative w-full ${
-          compact ? 'max-w-[332px] p-4' : 'max-w-[366px] p-5'
-        } rounded-3xl lg-dark lg-crystal bg-[#0F0A1C]/90 border ${accentBorder} text-white text-center space-y-3 gift-pop-3d overflow-hidden`}
+          compact ? 'max-w-[330px] p-3.5 sm:p-4' : 'max-w-[366px] p-4 sm:p-5'
+        } max-h-full overflow-y-auto no-scrollbar rounded-3xl lg-dark lg-crystal bg-[#0F0A1C]/92 border ${accentBorder} text-white text-center space-y-2.5 sm:space-y-3 gift-pop-3d`}
         style={{
           boxShadow: `0 26px 68px rgba(0,0,0,0.85), 0 0 42px ${teamAura}, inset 0 1px 0 rgba(255,255,255,0.22)`,
         }}
@@ -467,15 +467,13 @@ export const PKBattleWinnerCelebration: React.FC<PKBattleWinnerCelebrationProps>
               <span>{t.liveRematch}</span>
             </button>
           )}
-          {!onOpenRecap && (
-            <button
-              type="button"
-              onClick={onClosePk}
-              className="min-h-[44px] px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
-            >
-              {t.pkDismissBtn}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onClosePk}
+            className="min-h-[44px] px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+          >
+            {t.pkDismissBtn}
+          </button>
         </div>
       </div>
     </div>

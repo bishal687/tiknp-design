@@ -3592,70 +3592,222 @@ function buildLoveWingsScene(tr: ResourceTracker): Gift3DInstance {
 
 export function buildGift3DScene(
   giftId: string | undefined,
-  options: { accentHex: string; isPackage?: boolean }
+  options: { accentHex: string; isPackage?: boolean; rarity?: string }
 ): Gift3DInstance {
   const tr = new ResourceTracker();
 
+  let instance: Gift3DInstance;
   if (options.isPackage || giftId === 'package') {
-    return buildPackageScene(tr, options.accentHex);
+    instance = buildPackageScene(tr, options.accentHex);
+  } else {
+    switch (giftId) {
+      case 'g_love_heart':
+        instance = buildLoveHeartScene(tr);
+        break;
+      case 'g_flying_kiss':
+        instance = buildFlyingKissScene(tr);
+        break;
+      case 'g_love_letter':
+        instance = buildLoveLetterScene(tr);
+        break;
+      case 'g_promise_ring':
+        instance = buildPromiseRingScene(tr);
+        break;
+      case 'g_love_wings':
+        instance = buildLoveWingsScene(tr);
+        break;
+      case 'g_chiya':
+        instance = buildChiyaScene(tr);
+        break;
+      case 'g_momo':
+        instance = buildMomoScene(tr);
+        break;
+      case 'g_rose':
+        instance = buildRoseScene(tr);
+        break;
+      case 'g_selroti':
+        instance = buildSelrotiScene(tr);
+        break;
+      case 'g_laphing':
+        instance = buildLaphingScene(tr);
+        break;
+      case 'g_marigold':
+        instance = buildMarigoldScene(tr);
+        break;
+      case 'g_khukuri':
+        instance = buildKhukuriScene(tr);
+        break;
+      case 'g_dhaka':
+        instance = buildDhakaScene(tr);
+        break;
+      case 'g_lantern':
+        instance = buildLanternScene(tr);
+        break;
+      case 'g_sarangi':
+        instance = buildSarangiScene(tr);
+        break;
+      case 'g_yacht':
+        instance = buildYachtScene(tr);
+        break;
+      case 'g_supercar':
+        instance = buildSupercarScene(tr);
+        break;
+      case 'g_palace':
+        instance = buildPalaceScene(tr);
+        break;
+      case 'g_everest':
+        instance = buildEverestScene(tr);
+        break;
+      case 'g_galaxy':
+        instance = buildGalaxyScene(tr);
+        break;
+      case 'g_tika_jamara':
+        instance = buildTikaJamaraScene(tr);
+        break;
+      case 'g_tihar_diyo':
+        instance = buildTiharDiyoScene(tr);
+        break;
+      case 'g_holi_abir':
+        instance = buildHoliAbirScene(tr);
+        break;
+      case 'g_chhath_arghya':
+        instance = buildChhathArghyaScene(tr);
+        break;
+      case 'g_yomari':
+        instance = buildYomariScene(tr);
+        break;
+      case 'g_damaru_trishul':
+        instance = buildDamaruTrishulScene(tr);
+        break;
+      case 'g_teej_madal':
+        instance = buildTeejMadalScene(tr);
+        break;
+      default:
+        instance = buildPackageScene(tr, options.accentHex);
+        break;
+    }
   }
 
-  switch (giftId) {
-    case 'g_love_heart':
-      return buildLoveHeartScene(tr);
-    case 'g_flying_kiss':
-      return buildFlyingKissScene(tr);
-    case 'g_love_letter':
-      return buildLoveLetterScene(tr);
-    case 'g_promise_ring':
-      return buildPromiseRingScene(tr);
-    case 'g_love_wings':
-      return buildLoveWingsScene(tr);
-    case 'g_chiya':
-      return buildChiyaScene(tr);
-    case 'g_momo':
-      return buildMomoScene(tr);
-    case 'g_rose':
-      return buildRoseScene(tr);
-    case 'g_selroti':
-      return buildSelrotiScene(tr);
-    case 'g_laphing':
-      return buildLaphingScene(tr);
-    case 'g_marigold':
-      return buildMarigoldScene(tr);
-    case 'g_khukuri':
-      return buildKhukuriScene(tr);
-    case 'g_dhaka':
-      return buildDhakaScene(tr);
-    case 'g_lantern':
-      return buildLanternScene(tr);
-    case 'g_sarangi':
-      return buildSarangiScene(tr);
-    case 'g_yacht':
-      return buildYachtScene(tr);
-    case 'g_supercar':
-      return buildSupercarScene(tr);
-    case 'g_palace':
-      return buildPalaceScene(tr);
-    case 'g_everest':
-      return buildEverestScene(tr);
-    case 'g_galaxy':
-      return buildGalaxyScene(tr);
-    case 'g_tika_jamara':
-      return buildTikaJamaraScene(tr);
-    case 'g_tihar_diyo':
-      return buildTiharDiyoScene(tr);
-    case 'g_holi_abir':
-      return buildHoliAbirScene(tr);
-    case 'g_chhath_arghya':
-      return buildChhathArghyaScene(tr);
-    case 'g_yomari':
-      return buildYomariScene(tr);
-    case 'g_damaru_trishul':
-      return buildDamaruTrishulScene(tr);
-    case 'g_teej_madal':
-      return buildTeejMadalScene(tr);
-    default:
-      return buildPackageScene(tr, options.accentHex);
+  // Universal Holographic Pedestal, Celestial Halo & Ascending Stardust Choreography
+  const fxTracker = new ResourceTracker();
+  const accentColor = new THREE.Color(options.accentHex || '#F23868');
+  const isHighTier =
+    options.rarity === 'Legendary' ||
+    options.rarity === 'Festival Exclusive' ||
+    options.rarity === 'Epic' ||
+    Boolean(options.isPackage);
+
+  const fxGroup = new THREE.Group();
+  instance.root.add(fxGroup);
+
+  // Illuminated floor pedestal mandala rings
+  const innerPedestalGeo = fxTracker.geo(new THREE.RingGeometry(0.68, 0.78, 48));
+  const innerPedestalMat = fxTracker.mat(
+    new THREE.MeshBasicMaterial({
+      color: accentColor,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const innerPedestal = new THREE.Mesh(innerPedestalGeo, innerPedestalMat);
+  innerPedestal.rotation.x = -Math.PI / 2;
+  innerPedestal.position.y = -0.94;
+  fxGroup.add(innerPedestal);
+
+  const outerPedestalGeo = fxTracker.geo(new THREE.TorusGeometry(1.08, 0.016, 10, 64));
+  const outerPedestalMat = fxTracker.mat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffd166,
+      transparent: true,
+      opacity: isHighTier ? 0.62 : 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const outerPedestal = new THREE.Mesh(outerPedestalGeo, outerPedestalMat);
+  outerPedestal.rotation.x = Math.PI / 2;
+  outerPedestal.position.y = -0.93;
+  fxGroup.add(outerPedestal);
+
+  // Tilted Celestial Halo Ring for showcase elegance
+  const auraHaloGeo = fxTracker.geo(new THREE.TorusGeometry(1.54, 0.014, 10, 64));
+  const auraHaloMat = fxTracker.mat(
+    new THREE.MeshBasicMaterial({
+      color: accentColor,
+      transparent: true,
+      opacity: isHighTier ? 0.44 : 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const auraHalo = new THREE.Mesh(auraHaloGeo, auraHaloMat);
+  auraHalo.rotation.set(Math.PI / 2.45, 0.25, 0);
+  fxGroup.add(auraHalo);
+
+  // Rising Octahedral Stardust Swarm around every gift
+  const sparkCount = isHighTier ? 44 : 26;
+  const sparkGeo = fxTracker.geo(new THREE.OctahedronGeometry(0.036, 0));
+  const sparkMat = fxTracker.mat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.86,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  const sparks = new THREE.InstancedMesh(sparkGeo, sparkMat, sparkCount);
+  sparks.frustumCulled = false;
+  for (let i = 0; i < sparkCount; i += 1) {
+    sparks.setColorAt(i, i % 3 === 0 ? new THREE.Color(0xffd166) : accentColor);
   }
+  if (sparks.instanceColor) sparks.instanceColor.needsUpdate = true;
+  fxGroup.add(sparks);
+
+  const originalUpdate = instance.update;
+  const originalDispose = instance.dispose;
+
+  return {
+    ...instance,
+    update(elapsed, delta) {
+      originalUpdate(elapsed, delta);
+
+      const introPulse = Math.min(1, elapsed / 0.55);
+      const introScale = Math.max(0.05, easeOutBack(introPulse));
+      innerPedestal.scale.setScalar(introScale * (0.94 + Math.sin(elapsed * 3.1) * 0.06));
+      innerPedestal.rotation.z = elapsed * 0.65;
+
+      outerPedestal.scale.setScalar(introScale);
+      outerPedestal.rotation.z = -elapsed * 0.9;
+      outerPedestalMat.opacity = (isHighTier ? 0.52 : 0.3) + Math.sin(elapsed * 4.2) * 0.14;
+
+      auraHalo.rotation.z = elapsed * (isHighTier ? 1.15 : 0.65);
+      auraHalo.rotation.y = Math.sin(elapsed * 0.9) * 0.28;
+      auraHalo.scale.setScalar(introScale);
+
+      for (let i = 0; i < sparkCount; i += 1) {
+        const cycle = (elapsed * (0.34 + (i % 5) * 0.06) + i / sparkCount) % 1;
+        const angle = elapsed * (0.9 + (i % 4) * 0.22) + i * ((Math.PI * 2) / sparkCount) * 2.2;
+        const radius = 0.85 + Math.sin(cycle * Math.PI) * (isHighTier ? 0.82 : 0.58);
+        _dummy.position.set(
+          Math.cos(angle) * radius,
+          -0.88 + cycle * 2.15,
+          Math.sin(angle) * radius
+        );
+        _dummy.rotation.set(elapsed * 2.4 + i, elapsed * 1.9, 0);
+        const s = Math.sin(cycle * Math.PI) * (0.65 + (i % 3) * 0.35);
+        _dummy.scale.setScalar(Math.max(0.01, s));
+        _dummy.updateMatrix();
+        sparks.setMatrixAt(i, _dummy.matrix);
+      }
+      sparks.instanceMatrix.needsUpdate = true;
+    },
+    dispose() {
+      fxTracker.dispose();
+      originalDispose();
+    },
+  };
 }

@@ -399,7 +399,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
                       <button
                         key={post.id}
                         type="button"
-                        onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
+                        onClick={() => onNavigate({ name: 'Home', initialPostId: post.id })}
                         className={`group relative w-full break-inside-avoid mb-2.5 sm:mb-3 ${aspectClass} rounded-xl sm:rounded-2xl overflow-hidden bg-black text-left cursor-pointer block`}
                       >
                         <img
@@ -640,7 +640,7 @@ export const DiscoverScreen: React.FC<{ onNavigate: (route: AppRoute) => void }>
         onClose={() => setActiveChallenge(null)}
         onOpenPost={(postId) => {
           setActiveChallenge(null);
-          onNavigate({ name: 'VideoDetail', postId });
+          onNavigate({ name: 'Home', initialPostId: postId });
         }}
         onJoinChallenge={(ch) => {
           setActiveChallenge(null);
@@ -692,7 +692,7 @@ export const HashtagDetailScreen: React.FC<{
             <button
               key={post.id}
               type="button"
-              onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
+              onClick={() => onNavigate({ name: 'Home', initialPostId: post.id })}
               className="group relative aspect-[3/4] rounded-2xl overflow-hidden bg-black text-left cursor-pointer"
             >
               <img
@@ -770,7 +770,7 @@ export const SoundDetailScreen: React.FC<{
           <button
             key={post.id}
             type="button"
-            onClick={() => onNavigate({ name: 'VideoDetail', postId: post.id })}
+            onClick={() => onNavigate({ name: 'Home', initialPostId: post.id })}
             className="group relative aspect-[3/4] rounded-2xl overflow-hidden bg-black text-left cursor-pointer"
           >
             <img

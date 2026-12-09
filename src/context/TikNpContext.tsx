@@ -58,7 +58,13 @@ import {
   SEED_CREATORS,
   SEED_LIVE_SESSIONS,
 } from '../data/seedData';
-import { computeCoinPurchaseBreakdown } from '../engine/businessRules';
+import {
+  BONUS_PROMO_DURATION_MS,
+  computeCoinPurchaseBreakdown,
+  computeDualBucketGiftSpend,
+  getBonusPromoWindowStatus,
+  MAX_GIFT_COINS,
+} from '../engine/businessRules';
 import {
   computeGiftCoinSplit,
   computePkPoints,
@@ -253,17 +259,89 @@ function loadPersistedState(): PersistedTikNpState {
           ? TikNpThemeMode.SYSTEM
           : TikNpThemeMode.DARK;
 
+    const mergedRawPrefs = {
+      ...fallback.preferences,
+      ...(parsed.preferences ?? {}),
+      themeKey: safeThemeKey,
+    };
+    const totalBal = Math.max(0, Math.round(mergedRawPrefs.coinBalance ?? 0));
+    const bonusBal = Math.min(
+      totalBal,
+      Math.max(
+        0,
+        Math.round(
+          parsed.preferences?.bonusCoinBalance ??
+            fallback.preferences.bonusCoinBalance ??
+            0
+        )
+      )
+    );
+    const purchasedBal = Math.max(
+      0,
+      Math.round(
+        parsed.preferences?.purchasedCoinBalance ?? Math.max(0, totalBal - bonusBal)
+      )
+    );
+    const reconciledTotalBal = purchasedBal + bonusBal;
+    const promoStart =
+      parsed.preferences?.bonusPromoStartedAt ??
+      fallback.preferences.bonusPromoStartedAt ??
+      Date.now();
+    const promoEnd =
+      parsed.preferences?.bonusPromoExpiresAt ??
+      fallback.preferences.bonusPromoExpiresAt ??
+      promoStart + BONUS_PROMO_DURATION_MS;
+    const totalCreatorEarned = Math.max(0, Math.round(mergedRawPrefs.creatorEarnedCoins ?? 0));
+    const creatorBonus = Math.min(
+      totalCreatorEarned,
+      Math.max(
+        0,
+        Math.round(
+          parsed.preferences?.creatorBonusEarnedCoins ??
+            fallback.preferences.creatorBonusEarnedCoins ??
+            0
+        )
+      )
+    );
+    const creatorWithdrawable = Math.max(
+      0,
+      Math.round(
+        parsed.preferences?.creatorWithdrawableCoins ??
+          Math.max(0, totalCreatorEarned - creatorBonus)
+      )
+    );
+
+    const hydratedCreatorAccounts: Record<string, CreatorCoinAccount> = {};
+    const mergedAccounts = {
+      ...fallback.creatorCoinAccounts,
+      ...(parsed.creatorCoinAccounts ?? {}),
+    };
+    for (const [k, acc] of Object.entries(mergedAccounts)) {
+      const bonusPart = Math.max(0, acc.nonWithdrawableBonusCoins ?? 0);
+      const withdrawPart = Math.max(
+        0,
+        acc.withdrawableEarnedCoins ?? Math.max(0, acc.netEarnedCoins - bonusPart)
+      );
+      hydratedCreatorAccounts[k] = {
+        ...acc,
+        withdrawableEarnedCoins: withdrawPart,
+        nonWithdrawableBonusCoins: bonusPart,
+      };
+    }
+
     return {
       preferences: {
-        ...fallback.preferences,
-        ...(parsed.preferences ?? {}),
-        themeKey: safeThemeKey,
+        ...mergedRawPrefs,
+        coinBalance: reconciledTotalBal,
+        purchasedCoinBalance: purchasedBal,
+        bonusCoinBalance: bonusBal,
+        bonusPromoStartedAt: promoStart,
+        bonusPromoExpiresAt: promoEnd,
+        creatorWithdrawableCoins: creatorWithdrawable,
+        creatorBonusEarnedCoins: creatorBonus,
       },
       creators: hydratedCreators,
-      creatorCoinAccounts: {
-        ...fallback.creatorCoinAccounts,
-        ...(parsed.creatorCoinAccounts ?? {}),
-      },
+      creatorCoinAccounts: hydratedCreatorAccounts,
       genreAffinity: { ...fallback.genreAffinity, ...(parsed.genreAffinity ?? {}) },
       creatorAffinity: { ...fallback.creatorAffinity, ...(parsed.creatorAffinity ?? {}) },
       posts: Array.isArray(parsed.posts) && parsed.posts.length > 0 ? parsed.posts : fallback.posts,
@@ -416,6 +494,7 @@ interface TikNpContextValue {
     liveSessionId?: string;
     pkSide?: 'host' | 'opponent';
     quantity?: number;
+    message?: string;
   }) => boolean;
   sendGiftPackage: (params: {
     pkg: ExpenseGiftPackage;
@@ -424,6 +503,7 @@ interface TikNpContextValue {
     recipientGender?: CreatorGender;
     liveSessionId?: string;
     pkSide?: 'host' | 'opponent';
+    message?: string;
   }) => boolean;
   triggerAutonomousGiftDispatchNow: (ruleId: string) => boolean;
   toggleAutonomousRuleStatus: (ruleId: string) => void;
@@ -647,6 +727,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 status: 'ended' as const,
                 winnerSide,
                 hostWinStreak: nextStreak,
+                endedAt: Date.now(),
               },
             };
           }
@@ -857,6 +938,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           displayName: state.preferences.myDisplayName,
           grossGiftedCoins: Math.round(state.preferences.creatorEarnedCoins / 0.7),
           netEarnedCoins: state.preferences.creatorEarnedCoins,
+          withdrawableEarnedCoins:
+            state.preferences.creatorWithdrawableCoins ?? state.preferences.creatorEarnedCoins,
+          nonWithdrawableBonusCoins: state.preferences.creatorBonusEarnedCoins ?? 0,
           giftsReceivedCount: state.giftHistory.filter((g) => g.direction === 'received').length,
           lastGiftEmoji: '👑',
           lastUpdatedAt: Date.now(),
@@ -867,7 +951,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [
       state.creatorCoinAccounts,
       state.giftHistory,
+      state.preferences.creatorBonusEarnedCoins,
       state.preferences.creatorEarnedCoins,
+      state.preferences.creatorWithdrawableCoins,
       state.preferences.myDisplayName,
       state.preferences.myUsername,
     ]
@@ -1616,18 +1702,25 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     async (pkg: CoinPackage, provider: PaymentProvider): Promise<boolean> => {
       setIsProcessingPayment(true);
       await new Promise((r) => setTimeout(r, 450));
-      const totalCredited = pkg.coins + pkg.bonusCoins;
       const now = Date.now();
-      const bonusLabel = pkg.bonusCoins > 0 ? ` + ${pkg.bonusCoins} Bonus` : '';
+      const promoStatus = getBonusPromoWindowStatus(
+        state.preferences.bonusPromoStartedAt,
+        state.preferences.bonusPromoExpiresAt,
+        now
+      );
+      const effectiveBonusCoins = promoStatus.isActive ? pkg.bonusCoins : 0;
+      const totalCredited = pkg.coins + effectiveBonusCoins;
+      const bonusLabel =
+        effectiveBonusCoins > 0 ? ` + ${effectiveBonusCoins} Promo Bonus` : '';
       const feeBreakdown = computeCoinPurchaseBreakdown(pkg.priceNpr, {
         baseCoins: pkg.coins,
-        bonusCoins: pkg.bonusCoins,
+        bonusCoins: effectiveBonusCoins,
         providerName: provider,
       });
       const tx: WalletTransaction = {
         id: `tx_${now}`,
         title: `Coin Recharge (${pkg.coins.toLocaleString()}${bonusLabel})`,
-        subtitle: `Paid via ${provider} • NPR ${pkg.priceNpr.toLocaleString()} (10% fee: NPR ${feeBreakdown.platformFeeNpr.toLocaleString()})`,
+        subtitle: `Paid via ${provider} • NPR ${pkg.priceNpr.toLocaleString()} (10% fee: NPR ${feeBreakdown.platformFeeNpr.toLocaleString()} · Spend-only)`,
         coinDelta: totalCredited,
         amountNpr: pkg.priceNpr,
         provider,
@@ -1637,21 +1730,40 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         timestamp: now,
         platformFeeNpr: feeBreakdown.platformFeeNpr,
         netCoinValueNpr: feeBreakdown.remainingCoinValueNpr,
+        purchasedCoinsDelta: pkg.coins,
+        bonusCoinsDelta: effectiveBonusCoins,
       };
-      setState((prev) => ({
-        ...prev,
-        preferences: {
-          ...prev.preferences,
-          coinBalance: prev.preferences.coinBalance + totalCredited,
-          totalPurchasedCoins: prev.preferences.totalPurchasedCoins + totalCredited,
-        },
-        walletTransactions: [tx, ...prev.walletTransactions],
-      }));
+      setState((prev) => {
+        const nextPurchased =
+          (prev.preferences.purchasedCoinBalance ??
+            Math.max(0, prev.preferences.coinBalance - (prev.preferences.bonusCoinBalance ?? 0))) +
+          pkg.coins;
+        const nextBonus = (prev.preferences.bonusCoinBalance ?? 0) + effectiveBonusCoins;
+        return {
+          ...prev,
+          preferences: {
+            ...prev.preferences,
+            coinBalance: nextPurchased + nextBonus,
+            purchasedCoinBalance: nextPurchased,
+            bonusCoinBalance: nextBonus,
+            totalPurchasedCoins: prev.preferences.totalPurchasedCoins + pkg.coins,
+          },
+          walletTransactions: [tx, ...prev.walletTransactions],
+        };
+      });
       setIsProcessingPayment(false);
-      showMessage(`+${totalCredited.toLocaleString()} coins added via ${provider}!`);
+      showMessage(
+        effectiveBonusCoins > 0
+          ? `+${pkg.coins.toLocaleString()} coins (+${effectiveBonusCoins.toLocaleString()} 2-mo non-withdrawable bonus) added!`
+          : `+${pkg.coins.toLocaleString()} spend-only coins added via ${provider}!`
+      );
       return true;
     },
-    [showMessage]
+    [
+      showMessage,
+      state.preferences.bonusPromoExpiresAt,
+      state.preferences.bonusPromoStartedAt,
+    ]
   );
 
   const sendGift = useCallback(
@@ -1663,6 +1775,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       liveSessionId,
       pkSide,
       quantity = 1,
+      message,
     }: {
       gift: GiftItem;
       recipientName: string;
@@ -1671,9 +1784,15 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       liveSessionId?: string;
       pkSide?: 'host' | 'opponent';
       quantity?: number;
+      message?: string;
     }): boolean => {
       const qty = Math.max(1, Math.min(99, Math.round(quantity)));
       const totalCost = gift.coinCost * qty;
+      const cleanMessage = message ? message.trim().slice(0, 100) : '';
+      if (totalCost > MAX_GIFT_COINS) {
+        showMessage(`Gifts are capped at ${MAX_GIFT_COINS.toLocaleString()} coins per send.`);
+        return false;
+      }
       const quotaCheck = giftScheduler.canSendGiftWithinQuota(
         state.preferences.myUsername,
         totalCost
@@ -1682,8 +1801,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         giftScheduler.notifyQuotaBlocked(state.preferences.myUsername, totalCost);
         return false;
       }
-      if (state.preferences.coinBalance < totalCost) {
-        showMessage(`Need ${totalCost} coins — recharge in Wallet`);
+      const currentBonusBal = state.preferences.bonusCoinBalance ?? 0;
+      const currentPurchasedBal =
+        state.preferences.purchasedCoinBalance ??
+        Math.max(0, state.preferences.coinBalance - currentBonusBal);
+      const totalSpendable = currentBonusBal + currentPurchasedBal;
+      if (totalSpendable < totalCost) {
+        showMessage(`Need ${totalCost.toLocaleString()} coins — recharge in Wallet`);
         return false;
       }
       const now = Date.now();
@@ -1693,19 +1817,31 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const genderLabel =
         resolvedGender === 'female' ? 'Female' : resolvedGender === 'male' ? 'Male' : 'Duo';
       const split = computeGiftCoinSplit(totalCost);
+      const bucketPlan = computeDualBucketGiftSpend(
+        split.senderDebitCoins,
+        currentBonusBal,
+        currentPurchasedBal,
+        split.receiverCreditCoins,
+        split.platformFeeCoins
+      );
       const targetSession = liveSessionId
         ? state.liveSessions.find((s) => s.id === liveSessionId)
         : undefined;
       const pkCalc = computePkPoints(totalCost, targetSession);
-      const senderBalanceAfter = state.preferences.coinBalance - split.senderDebitCoins;
+      const senderBalanceAfter = totalSpendable - split.senderDebitCoins;
       const cleanRecipientKey = recipientUsername.trim().toLowerCase().replace(/^@/, '');
       const isSelfRecipient =
         cleanRecipientKey === state.preferences.myUsername.trim().toLowerCase();
 
+      const msgNote = cleanMessage ? ` • "${cleanMessage}"` : '';
+      const bonusNote =
+        bucketPlan.bonusUsed > 0
+          ? ` (${bucketPlan.bonusUsed.toLocaleString()} promo non-withdrawable)`
+          : '';
       const tx: WalletTransaction = {
         id: `tx_${now}`,
         title: `Sent ${gift.name}${qtySuffix} ${gift.emoji}`,
-        subtitle: `-${split.senderDebitCoins} 🪙 → @${cleanRecipientKey} (+${split.receiverCreditCoins} 🪙 • ${genderLabel} • ${gift.category})${liveSessionId ? ' in LIVE Room' : ' on Short Feed'}`,
+        subtitle: `-${split.senderDebitCoins} 🪙 → @${cleanRecipientKey} (+${bucketPlan.creatorWithdrawableCoins} withdrawable${bucketPlan.creatorBonusCoins > 0 ? ` +${bucketPlan.creatorBonusCoins} bonus` : ''}) • ${genderLabel}${bonusNote}${msgNote}`,
         coinDelta: -split.senderDebitCoins,
         amountNpr: null,
         provider: null,
@@ -1718,6 +1854,11 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         receiverCreditedCoins: split.receiverCreditCoins,
         platformFeeCoins: split.platformFeeCoins,
         senderBalanceAfter,
+        bonusCoinsDelta: -bucketPlan.bonusUsed,
+        purchasedCoinsDelta: -bucketPlan.purchasedUsed,
+        creatorWithdrawableDelta: bucketPlan.creatorWithdrawableCoins,
+        creatorBonusDelta: bucketPlan.creatorBonusCoins,
+        giftMessage: cleanMessage || undefined,
       };
       const gh: GiftHistoryRecord = {
         id: `gh_${now}`,
@@ -1726,6 +1867,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         giftCategory: gift.category,
         coinCost: split.senderDebitCoins,
         receiverCreditedCoins: split.receiverCreditCoins,
+        bonusCoinsUsed: bucketPlan.bonusUsed,
+        purchasedCoinsUsed: bucketPlan.purchasedUsed,
+        message: cleanMessage || undefined,
         peerUsername: cleanRecipientKey,
         recipientGender: resolvedGender,
         direction: 'sent',
@@ -1740,6 +1884,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             giftCategory: gift.category,
             coinCost: split.senderDebitCoins,
             receiverCreditedCoins: split.receiverCreditCoins,
+            bonusCoinsUsed: bucketPlan.bonusUsed,
+            purchasedCoinsUsed: bucketPlan.purchasedUsed,
+            message: cleanMessage || undefined,
             peerUsername: state.preferences.myUsername,
             recipientGender: resolvedGender,
             direction: 'received',
@@ -1782,10 +1929,11 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               ? ` [PK Team Cyan${multBadge}]`
               : ` [PK Team Red${multBadge}]`
             : '';
+          const quotePart = cleanMessage ? ` — "${cleanMessage}"` : '';
           const chatEntry: LiveChatMessage = {
             id: `lc_${now}`,
             senderName: prev.preferences.myUsername,
-            message: `sent ${gift.name}${qtySuffix} (-${split.senderDebitCoins} 🪙 → +${split.receiverCreditCoins} 🪙)${pkNote}`,
+            message: `sent ${gift.name}${qtySuffix} (-${split.senderDebitCoins} 🪙)${pkNote}${quotePart}`,
             isGift: true,
             giftEmoji: gift.emoji,
           };
@@ -1825,6 +1973,12 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             displayName: existingReceiverAcc?.displayName ?? recipientName,
             grossGiftedCoins: (existingReceiverAcc?.grossGiftedCoins ?? 0) + split.senderDebitCoins,
             netEarnedCoins: (existingReceiverAcc?.netEarnedCoins ?? 0) + split.receiverCreditCoins,
+            withdrawableEarnedCoins:
+              (existingReceiverAcc?.withdrawableEarnedCoins ?? existingReceiverAcc?.netEarnedCoins ?? 0) +
+              bucketPlan.creatorWithdrawableCoins,
+            nonWithdrawableBonusCoins:
+              (existingReceiverAcc?.nonWithdrawableBonusCoins ?? 0) +
+              bucketPlan.creatorBonusCoins,
             giftsReceivedCount: (existingReceiverAcc?.giftsReceivedCount ?? 0) + qty,
             lastGiftEmoji: gift.emoji,
             lastUpdatedAt: now,
@@ -1832,16 +1986,31 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
 
         const gKey = matchedCreator?.genreKey.toLowerCase();
+        const prevBonus = prev.preferences.bonusCoinBalance ?? 0;
+        const prevPurchased =
+          prev.preferences.purchasedCoinBalance ??
+          Math.max(0, prev.preferences.coinBalance - prevBonus);
+        const nextBonusBal = Math.max(0, prevBonus - bucketPlan.bonusUsed);
+        const nextPurchasedBal = Math.max(0, prevPurchased - bucketPlan.purchasedUsed);
 
         return {
           ...prev,
           preferences: {
             ...prev.preferences,
-            coinBalance: Math.max(0, prev.preferences.coinBalance - split.senderDebitCoins),
+            coinBalance: nextBonusBal + nextPurchasedBal,
+            bonusCoinBalance: nextBonusBal,
+            purchasedCoinBalance: nextPurchasedBal,
             totalSpentCoins: prev.preferences.totalSpentCoins + split.senderDebitCoins,
             creatorEarnedCoins: isSelfRecipient
               ? prev.preferences.creatorEarnedCoins + split.receiverCreditCoins
               : prev.preferences.creatorEarnedCoins,
+            creatorWithdrawableCoins: isSelfRecipient
+              ? (prev.preferences.creatorWithdrawableCoins ?? prev.preferences.creatorEarnedCoins) +
+                bucketPlan.creatorWithdrawableCoins
+              : prev.preferences.creatorWithdrawableCoins,
+            creatorBonusEarnedCoins: isSelfRecipient
+              ? (prev.preferences.creatorBonusEarnedCoins ?? 0) + bucketPlan.creatorBonusCoins
+              : prev.preferences.creatorBonusEarnedCoins,
           },
           creatorCoinAccounts: nextCreatorCoinAccounts,
           creatorAffinity: matchedCreator
@@ -1876,6 +2045,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         platformFeeCoins: split.platformFeeCoins,
         pkMultiplierApplied: liveSessionId && targetSession?.pkBattle?.status === 'active' ? pkCalc.multiplier : undefined,
         isPremium: gift.tier === 'live_premium',
+        message: cleanMessage || undefined,
       });
       if (liveSessionId) {
         liveBattleFeed.publishGiftStreak({
@@ -1896,7 +2066,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       if (!quotaResult.shouldNotifyLimitReached) {
         showMessage(
-          `-${split.senderDebitCoins} 🪙 from your wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
+          cleanMessage
+            ? `Sent ${gift.emoji} "${cleanMessage}" to @${cleanRecipientKey}!`
+            : `-${split.senderDebitCoins} 🪙 from your wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
         );
       }
       return true;
@@ -1905,8 +2077,10 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       showMessage,
       state.creators,
       state.liveSessions,
+      state.preferences.bonusCoinBalance,
       state.preferences.coinBalance,
       state.preferences.myUsername,
+      state.preferences.purchasedCoinBalance,
     ]
   );
 
@@ -1918,6 +2092,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       recipientGender,
       liveSessionId,
       pkSide,
+      message,
     }: {
       pkg: ExpenseGiftPackage;
       recipientName: string;
@@ -1925,7 +2100,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       recipientGender?: CreatorGender;
       liveSessionId?: string;
       pkSide?: 'host' | 'opponent';
+      message?: string;
     }): boolean => {
+      const cleanMessage = message ? message.trim().slice(0, 100) : '';
+      if (pkg.totalCoins > MAX_GIFT_COINS) {
+        showMessage(`Gifts are capped at ${MAX_GIFT_COINS.toLocaleString()} coins per send.`);
+        return false;
+      }
       const quotaCheck = giftScheduler.canSendGiftWithinQuota(
         state.preferences.myUsername,
         pkg.totalCoins
@@ -1934,8 +2115,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         giftScheduler.notifyQuotaBlocked(state.preferences.myUsername, pkg.totalCoins);
         return false;
       }
-      if (state.preferences.coinBalance < pkg.totalCoins) {
-        showMessage(`Need ${pkg.totalCoins} coins for ${pkg.name} — recharge in Wallet`);
+      const currentBonusBal = state.preferences.bonusCoinBalance ?? 0;
+      const currentPurchasedBal =
+        state.preferences.purchasedCoinBalance ??
+        Math.max(0, state.preferences.coinBalance - currentBonusBal);
+      const totalSpendable = currentBonusBal + currentPurchasedBal;
+      if (totalSpendable < pkg.totalCoins) {
+        showMessage(`Need ${pkg.totalCoins.toLocaleString()} coins for ${pkg.name} — recharge in Wallet`);
         return false;
       }
       const items = pkg.giftIds
@@ -1950,6 +2136,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         resolvedGender === 'female' ? 'Female' : resolvedGender === 'male' ? 'Male' : 'Duo';
       const leadEmoji = items[0].emoji;
       const split = computeGiftCoinSplit(pkg.totalCoins);
+      const bucketPlan = computeDualBucketGiftSpend(
+        split.senderDebitCoins,
+        currentBonusBal,
+        currentPurchasedBal,
+        split.receiverCreditCoins,
+        split.platformFeeCoins
+      );
       const targetSession = liveSessionId
         ? state.liveSessions.find((s) => s.id === liveSessionId)
         : undefined;
@@ -1957,12 +2150,13 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const cleanRecipientKey = recipientUsername.trim().toLowerCase().replace(/^@/, '');
       const isSelfRecipient =
         cleanRecipientKey === state.preferences.myUsername.trim().toLowerCase();
-      const senderBalanceAfter = state.preferences.coinBalance - split.senderDebitCoins;
+      const senderBalanceAfter = totalSpendable - split.senderDebitCoins;
 
+      const msgNote = cleanMessage ? ` • "${cleanMessage}"` : '';
       const tx: WalletTransaction = {
         id: `tx_${now}`,
         title: `Sent ${pkg.name} Pack ${leadEmoji}`,
-        subtitle: `-${split.senderDebitCoins} 🪙 → @${cleanRecipientKey} (+${split.receiverCreditCoins} 🪙 • ${genderLabel} • ${pkg.expenseBand})`,
+        subtitle: `-${split.senderDebitCoins} 🪙 → @${cleanRecipientKey} (+${bucketPlan.creatorWithdrawableCoins} withdrawable${bucketPlan.creatorBonusCoins > 0 ? ` +${bucketPlan.creatorBonusCoins} bonus` : ''}) • ${genderLabel}${msgNote}`,
         coinDelta: -split.senderDebitCoins,
         amountNpr: null,
         provider: null,
@@ -1975,6 +2169,11 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         receiverCreditedCoins: split.receiverCreditCoins,
         platformFeeCoins: split.platformFeeCoins,
         senderBalanceAfter,
+        bonusCoinsDelta: -bucketPlan.bonusUsed,
+        purchasedCoinsDelta: -bucketPlan.purchasedUsed,
+        creatorWithdrawableDelta: bucketPlan.creatorWithdrawableCoins,
+        creatorBonusDelta: bucketPlan.creatorBonusCoins,
+        giftMessage: cleanMessage || undefined,
       };
 
       const historyEntries: GiftHistoryRecord[] = items.map((item, idx) => {
@@ -1986,6 +2185,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           giftCategory: item.category,
           coinCost: item.coinCost,
           receiverCreditedCoins: itemSplit.receiverCreditCoins,
+          message: idx === 0 && cleanMessage ? cleanMessage : undefined,
           peerUsername: cleanRecipientKey,
           recipientGender: resolvedGender,
           direction: 'sent',
@@ -2023,10 +2223,11 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         if (liveSessionId) {
           const multBadge = pkCalc.multiplier > 1 ? ` ⚡${pkCalc.multiplier}× SURGE` : '';
+          const quotePart = cleanMessage ? ` — "${cleanMessage}"` : '';
           const chatEntry: LiveChatMessage = {
             id: `lc_${now}`,
             senderName: prev.preferences.myUsername,
-            message: `sent ${pkg.name} Pack (-${split.senderDebitCoins} 🪙 → +${split.receiverCreditCoins} 🪙)${multBadge}`,
+            message: `sent ${pkg.name} Pack (-${split.senderDebitCoins} 🪙)${multBadge}${quotePart}`,
             isGift: true,
             giftEmoji: leadEmoji,
           };
@@ -2070,22 +2271,43 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             displayName: existingReceiverAcc?.displayName ?? recipientName,
             grossGiftedCoins: (existingReceiverAcc?.grossGiftedCoins ?? 0) + split.senderDebitCoins,
             netEarnedCoins: (existingReceiverAcc?.netEarnedCoins ?? 0) + split.receiverCreditCoins,
+            withdrawableEarnedCoins:
+              (existingReceiverAcc?.withdrawableEarnedCoins ?? existingReceiverAcc?.netEarnedCoins ?? 0) +
+              bucketPlan.creatorWithdrawableCoins,
+            nonWithdrawableBonusCoins:
+              (existingReceiverAcc?.nonWithdrawableBonusCoins ?? 0) +
+              bucketPlan.creatorBonusCoins,
             giftsReceivedCount: (existingReceiverAcc?.giftsReceivedCount ?? 0) + items.length,
             lastGiftEmoji: leadEmoji,
             lastUpdatedAt: now,
           },
         };
         const gKey = matchedCreator?.genreKey.toLowerCase();
+        const prevBonus = prev.preferences.bonusCoinBalance ?? 0;
+        const prevPurchased =
+          prev.preferences.purchasedCoinBalance ??
+          Math.max(0, prev.preferences.coinBalance - prevBonus);
+        const nextBonusBal = Math.max(0, prevBonus - bucketPlan.bonusUsed);
+        const nextPurchasedBal = Math.max(0, prevPurchased - bucketPlan.purchasedUsed);
 
         return {
           ...prev,
           preferences: {
             ...prev.preferences,
-            coinBalance: Math.max(0, prev.preferences.coinBalance - split.senderDebitCoins),
+            coinBalance: nextBonusBal + nextPurchasedBal,
+            bonusCoinBalance: nextBonusBal,
+            purchasedCoinBalance: nextPurchasedBal,
             totalSpentCoins: prev.preferences.totalSpentCoins + split.senderDebitCoins,
             creatorEarnedCoins: isSelfRecipient
               ? prev.preferences.creatorEarnedCoins + split.receiverCreditCoins
               : prev.preferences.creatorEarnedCoins,
+            creatorWithdrawableCoins: isSelfRecipient
+              ? (prev.preferences.creatorWithdrawableCoins ?? prev.preferences.creatorEarnedCoins) +
+                bucketPlan.creatorWithdrawableCoins
+              : prev.preferences.creatorWithdrawableCoins,
+            creatorBonusEarnedCoins: isSelfRecipient
+              ? (prev.preferences.creatorBonusEarnedCoins ?? 0) + bucketPlan.creatorBonusCoins
+              : prev.preferences.creatorBonusEarnedCoins,
           },
           creatorCoinAccounts: nextCreatorCoinAccounts,
           creatorAffinity: matchedCreator
@@ -2128,6 +2350,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         platformFeeCoins: split.platformFeeCoins,
         pkMultiplierApplied: liveSessionId && targetSession?.pkBattle?.status === 'active' ? pkCalc.multiplier : undefined,
         isPremium: pkg.expenseBand !== 'Daily Micro',
+        message: cleanMessage || undefined,
       });
       if (liveSessionId) {
         liveBattleFeed.publishGiftStreak({
@@ -2148,7 +2371,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       );
       if (!quotaResult.shouldNotifyLimitReached) {
         showMessage(
-          `-${split.senderDebitCoins} 🪙 from wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
+          cleanMessage
+            ? `Sent ${leadEmoji} "${cleanMessage}" to @${cleanRecipientKey}!`
+            : `-${split.senderDebitCoins} 🪙 from wallet • +${split.receiverCreditCoins} 🪙 to @${cleanRecipientKey}!`
         );
       }
       return true;
@@ -2157,8 +2382,10 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       showMessage,
       state.creators,
       state.liveSessions,
+      state.preferences.bonusCoinBalance,
       state.preferences.coinBalance,
       state.preferences.myUsername,
+      state.preferences.purchasedCoinBalance,
     ]
   );
 
@@ -2171,13 +2398,29 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         GIFT_CATALOG.find((g) => g.id === rule.giftId) ?? GIFT_CATALOG[0];
       const qty = Math.max(1, Math.min(99, Math.round(rule.quantity)));
       const totalCost = (gift?.coinCost ?? rule.unitCoinCost) * qty;
+      if (totalCost > MAX_GIFT_COINS) {
+        showMessage(`Autonomous gift exceeds ${MAX_GIFT_COINS.toLocaleString()} coin single-gift limit.`);
+        return false;
+      }
       const split = computeGiftCoinSplit(totalCost);
+      const currentBonusBal = state.preferences.bonusCoinBalance ?? 0;
+      const currentPurchasedBal =
+        state.preferences.purchasedCoinBalance ??
+        Math.max(0, state.preferences.coinBalance - currentBonusBal);
+      const bucketPlan = computeDualBucketGiftSpend(
+        split.senderDebitCoins,
+        currentBonusBal,
+        currentPurchasedBal,
+        split.receiverCreditCoins,
+        split.platformFeeCoins
+      );
       const now = Date.now();
       const todayIso = toIsoDateKey(new Date(now));
       const cleanRecipientKey = rule.recipientUsername
         .trim()
         .toLowerCase()
         .replace(/^@/, '');
+      const cleanRuleNote = rule.note ? rule.note.trim().slice(0, 100) : '';
 
       const quotaCheck = giftScheduler.canSendGiftWithinQuota(
         state.preferences.myUsername,
@@ -2234,7 +2477,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const tx: WalletTransaction = {
         id: `tx_auto_${now}`,
         title: `Auto Gift: ${rule.giftName}${qtySuffix} ${rule.giftEmoji}`,
-        subtitle: `${rule.title} • -${split.senderDebitCoins} 🪙 → @${cleanRecipientKey} (+${split.receiverCreditCoins} 🪙)`,
+        subtitle: `${rule.title} • -${split.senderDebitCoins} 🪙 → @${cleanRecipientKey} (+${bucketPlan.creatorWithdrawableCoins} withdrawable${bucketPlan.creatorBonusCoins > 0 ? ` +${bucketPlan.creatorBonusCoins} bonus` : ''})`,
         coinDelta: -split.senderDebitCoins,
         amountNpr: null,
         provider: null,
@@ -2247,6 +2490,11 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         receiverCreditedCoins: split.receiverCreditCoins,
         platformFeeCoins: split.platformFeeCoins,
         senderBalanceAfter: state.preferences.coinBalance - split.senderDebitCoins,
+        bonusCoinsDelta: -bucketPlan.bonusUsed,
+        purchasedCoinsDelta: -bucketPlan.purchasedUsed,
+        creatorWithdrawableDelta: bucketPlan.creatorWithdrawableCoins,
+        creatorBonusDelta: bucketPlan.creatorBonusCoins,
+        giftMessage: cleanRuleNote || undefined,
       };
       const gh: GiftHistoryRecord = {
         id: `gh_auto_${now}`,
@@ -2255,6 +2503,9 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         giftCategory: rule.giftCategory,
         coinCost: split.senderDebitCoins,
         receiverCreditedCoins: split.receiverCreditCoins,
+        bonusCoinsUsed: bucketPlan.bonusUsed,
+        purchasedCoinsUsed: bucketPlan.purchasedUsed,
+        message: cleanRuleNote || undefined,
         peerUsername: cleanRecipientKey,
         recipientGender: rule.recipientGender,
         direction: 'sent',
@@ -2295,6 +2546,12 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               (existingReceiverAcc?.grossGiftedCoins ?? 0) + split.senderDebitCoins,
             netEarnedCoins:
               (existingReceiverAcc?.netEarnedCoins ?? 0) + split.receiverCreditCoins,
+            withdrawableEarnedCoins:
+              (existingReceiverAcc?.withdrawableEarnedCoins ?? existingReceiverAcc?.netEarnedCoins ?? 0) +
+              bucketPlan.creatorWithdrawableCoins,
+            nonWithdrawableBonusCoins:
+              (existingReceiverAcc?.nonWithdrawableBonusCoins ?? 0) +
+              bucketPlan.creatorBonusCoins,
             giftsReceivedCount: (existingReceiverAcc?.giftsReceivedCount ?? 0) + qty,
             lastGiftEmoji: rule.giftEmoji,
             lastUpdatedAt: now,
@@ -2331,14 +2588,20 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           };
         });
 
+        const prevBonus = prev.preferences.bonusCoinBalance ?? 0;
+        const prevPurchased =
+          prev.preferences.purchasedCoinBalance ??
+          Math.max(0, prev.preferences.coinBalance - prevBonus);
+        const nextBonusBal = Math.max(0, prevBonus - bucketPlan.bonusUsed);
+        const nextPurchasedBal = Math.max(0, prevPurchased - bucketPlan.purchasedUsed);
+
         return {
           ...prev,
           preferences: {
             ...prev.preferences,
-            coinBalance: Math.max(
-              0,
-              prev.preferences.coinBalance - split.senderDebitCoins
-            ),
+            coinBalance: nextBonusBal + nextPurchasedBal,
+            bonusCoinBalance: nextBonusBal,
+            purchasedCoinBalance: nextPurchasedBal,
             totalSpentCoins:
               prev.preferences.totalSpentCoins + split.senderDebitCoins,
           },
@@ -2369,6 +2632,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             isPremium: gift.tier === 'live_premium',
             festiveEventId: rule.festivalId,
             festiveEventName: rule.title,
+            message: cleanRuleNote || undefined,
           });
         } else {
           giftAnimationEngine.enqueue({
@@ -2386,6 +2650,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             receiverCreditedCoins: split.receiverCreditCoins,
             platformFeeCoins: split.platformFeeCoins,
             isPremium: gift.tier === 'live_premium',
+            message: cleanRuleNote || undefined,
           });
         }
       }
@@ -2408,6 +2673,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         recipientName: rule.recipientName,
         ruleTitle: rule.title,
         festivalId: rule.festivalId,
+        message: cleanRuleNote || undefined,
       });
 
       const quotaResult = giftScheduler.recordGiftUsage(
@@ -2424,8 +2690,11 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [
       showMessage,
       state.autonomousGiftRules,
+      state.preferences.bonusCoinBalance,
       state.preferences.coinBalance,
       state.preferences.myUsername,
+      state.preferences.purchasedCoinBalance,
+      state.preferences.soundEffectsEnabled,
     ]
   );
 
@@ -3382,6 +3651,7 @@ export const TikNpProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                     status: 'ended' as const,
                     winnerSide,
                     hostWinStreak: nextStreak,
+                    endedAt: Date.now(),
                   },
                 }
               : s

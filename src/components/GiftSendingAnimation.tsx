@@ -200,7 +200,7 @@ export const GiftSendingAnimation: React.FC<{
           data-festival-active={activeFestivalId ?? 'none'}
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 top-14 z-[var(--z-gift-overlay)] flex flex-col items-center justify-start px-4"
+          className="pointer-events-none fixed inset-x-0 top-[max(12px,env(safe-area-inset-top))] sm:top-14 z-[var(--z-gift-overlay)] flex flex-col items-center justify-start px-3 sm:px-4"
         >
           <div className="relative flex flex-col items-center">
             {/* Dynamic Festival / Dhaka Send-Success Particle Burst */}
@@ -266,7 +266,7 @@ export const GiftSendingAnimation: React.FC<{
                   ? `0 12px 32px rgba(27, 7, 14, 0.6), 0 0 26px ${auraSpec.glowRgba}`
                   : '0 12px 32px rgba(27, 7, 14, 0.55)',
               }}
-              className={`pointer-events-auto relative w-full max-w-sm px-4 py-3 rounded-2xl border text-left space-y-2.5 ${
+              className={`pointer-events-auto relative w-full max-w-[calc(100vw-24px)] sm:max-w-sm px-4 py-3 rounded-2xl border text-left space-y-2 ${
                 auraSpec.hasAura ? 'festive-gift-aura' : ''
               }`}
             >
@@ -387,6 +387,12 @@ export const GiftSendingAnimation: React.FC<{
                   </div>
                 </button>
               </div>
+
+              {event.message && (
+                <div className="relative px-3 py-1.5 rounded-xl bg-black/35 border border-[#25F4EE]/35 text-[11px] font-medium text-[#FEF6E4] truncate">
+                  💌 "{event.message}"
+                </div>
+              )}
 
               {/* Dynamic Ritual Progress Bar + Swipe-Up Blessing Trigger */}
               {ritualSequence && ritualProgress && (

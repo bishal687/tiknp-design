@@ -54,7 +54,10 @@ import {
   festivalGiftEngine,
 } from '../engine/FestivalGiftEngine';
 import { festivalRitualEngine } from '../engine/FestivalRitualEngine';
-import { isGiftEligibleForSurface } from '../engine/businessRules';
+import {
+  getBonusPromoWindowStatus,
+  MAX_GIFT_COINS,
+} from '../engine/businessRules';
 import {
   CoinBalanceCard,
   EarningsBreakdown,
@@ -74,7 +77,7 @@ const CreatorPackagePickerModal: React.FC<{
   creators: CreatorProfile[];
   coinBalance: number;
   onClose: () => void;
-  onSelectCreator: (creator: CreatorProfile) => void;
+  onSelectCreator: (creator: CreatorProfile, message?: string) => void;
   onGoRecharge: () => void;
 }> = ({
   open,
@@ -91,8 +94,10 @@ const CreatorPackagePickerModal: React.FC<{
     pkg?.targetGender ??
       (gift?.recommendedFor === 'female' ? 'female' : gift?.recommendedFor === 'male' ? 'male' : 'all')
   );
+  const [giftMessage, setGiftMessage] = useState<string>('');
 
   React.useEffect(() => {
+    setGiftMessage('');
     if (pkg) setGenderTab(pkg.targetGender);
     else if (gift?.recommendedFor === 'female' || gift?.recommendedFor === 'male') {
       setGenderTab(gift.recommendedFor);
@@ -104,6 +109,7 @@ const CreatorPackagePickerModal: React.FC<{
   if (!open || (!pkg && !gift)) return null;
 
   const cost = pkg ? pkg.totalCoins : gift!.coinCost;
+  const overGiftLimit = cost > MAX_GIFT_COINS;
   const canAfford = coinBalance >= cost;
   const filteredCreators = creators.filter((c) => {
     if (c.isBlocked) return false;
@@ -142,6 +148,27 @@ const CreatorPackagePickerModal: React.FC<{
         </div>
 
         <div className="flex-1 min-h-0 p-4 space-y-3 overflow-y-auto">
+          {/* Personal Gift Message Input */}
+          <div className="p-3 rounded-2xl lg-primary space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <label htmlFor="picker-gift-message" className="font-bold text-[var(--text-primary)]">
+                💌 Personal Gift Message
+              </label>
+              <span className="font-mono-num text-[10px] text-[var(--text-secondary)]">
+                {giftMessage.length}/100
+              </span>
+            </div>
+            <input
+              id="picker-gift-message"
+              type="text"
+              maxLength={100}
+              value={giftMessage}
+              onChange={(e) => setGiftMessage(e.target.value)}
+              placeholder="Write a personal note to include..."
+              className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-color)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[#25F4EE]"
+            />
+          </div>
+
           <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl lg-primary">
             {[
               { id: 'all' as const, label: t.catalogAllCreators },
@@ -168,8 +195,8 @@ const CreatorPackagePickerModal: React.FC<{
               <button
                 key={c.id}
                 type="button"
-                disabled={!canAfford}
-                onClick={() => onSelectCreator(c)}
+                disabled={!canAfford || overGiftLimit}
+                onClick={() => onSelectCreator(c, giftMessage.trim() || undefined)}
                 className="w-full p-3 rounded-2xl lg-primary hover:border-[#F23868] disabled:opacity-50 flex items-center justify-between gap-2.5 text-left cursor-pointer transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -198,7 +225,7 @@ const CreatorPackagePickerModal: React.FC<{
                   </div>
                 </div>
                 <span className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-gradient-to-r from-[#F23868] to-[#FF3B7F] text-white text-[11px] font-extrabold whitespace-nowrap">
-                  <Send size={11} /> {t.send} · {cost}🪙
+                  <Send size={11} /> {t.send} · {cost.toLocaleString()}🪙
                 </span>
               </button>
             ))}
@@ -212,7 +239,11 @@ const CreatorPackagePickerModal: React.FC<{
               🪙 {coinBalance.toLocaleString()} {t.coins}
             </div>
           </div>
-          {!canAfford ? (
+          {overGiftLimit ? (
+            <span className="text-[11px] font-bold text-[#EF4444]">
+              Exceeds {MAX_GIFT_COINS.toLocaleString()} 🪙 limit
+            </span>
+          ) : !canAfford ? (
             <button
               type="button"
               onClick={() => {
@@ -595,6 +626,11 @@ export const WalletScreen: React.FC<{
                           )}
                           <span>· {formattedDate} ({gh.createdAtLabel})</span>
                         </div>
+                        {gh.message && (
+                          <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-[#25F4EE]/12 border border-[#25F4EE]/30 text-[11px] text-[#25F4EE]">
+                            <span>💌 "{gh.message}"</span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -636,8 +672,22 @@ export const WalletScreen: React.FC<{
           <CoinBalanceCard
             balance={preferences.coinBalance}
             purchasedCoins={preferences.totalPurchasedCoins}
+            purchasedRemainingCoins={
+              preferences.purchasedCoinBalance ??
+              Math.max(0, preferences.coinBalance - (preferences.bonusCoinBalance ?? 0))
+            }
+            bonusRemainingCoins={preferences.bonusCoinBalance ?? 0}
+            promoDaysRemaining={
+              getBonusPromoWindowStatus(
+                preferences.bonusPromoStartedAt,
+                preferences.bonusPromoExpiresAt
+              ).daysRemaining
+            }
             spentCoins={preferences.totalSpentCoins}
             earnedCoins={preferences.creatorEarnedCoins}
+            withdrawableEarnedCoins={
+              preferences.creatorWithdrawableCoins ?? preferences.creatorEarnedCoins
+            }
             hideBalance={preferences.hideBalance}
             onRecharge={() => onNavigate({ name: 'CoinRecharge' })}
             onViewEarnings={() => onNavigate({ name: 'Earnings' })}
@@ -1160,13 +1210,14 @@ export const WalletScreen: React.FC<{
         coinBalance={preferences.coinBalance}
         onClose={() => setPickerPkg(null)}
         onGoRecharge={() => onNavigate({ name: 'CoinRecharge' })}
-        onSelectCreator={(creator) => {
+        onSelectCreator={(creator, message) => {
           if (!pickerPkg) return;
           const ok = sendGiftPackage({
             pkg: pickerPkg,
             recipientName: creator.displayName,
             recipientUsername: creator.username,
             recipientGender: creator.gender,
+            message,
           });
           if (ok) setPickerPkg(null);
         }}
@@ -1182,6 +1233,10 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
   const [provider, setProvider] = useState<PaymentProvider>(PaymentProvider.KHALTI);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<PurchaseReceiptData | null>(null);
+  const promoStatus = getBonusPromoWindowStatus(
+    preferences.bonusPromoStartedAt,
+    preferences.bonusPromoExpiresAt
+  );
 
   const handleCheckout = async () => {
     const ok = await purchaseCoins(selectedPkg, provider);
@@ -1193,7 +1248,7 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
         providerName: provider,
         amountNpr: selectedPkg.priceNpr,
         baseCoins: selectedPkg.coins,
-        bonusCoins: selectedPkg.bonusCoins,
+        bonusCoins: promoStatus.isActive ? selectedPkg.bonusCoins : 0,
         status: 'Completed',
         timestampLabel: 'Just now',
       });
@@ -1213,11 +1268,18 @@ export const CoinRechargeScreen: React.FC<{ onBack: () => void }> = ({ onBack })
       )}
 
       <div className="relative rounded-3xl overflow-hidden lg-crystal p-4 sm:p-5 flex items-center justify-between gap-4">
-        <div className="space-y-0.5 min-w-0">
-          <div className="font-display text-base sm:text-lg font-extrabold text-[var(--text-primary)]">
-            {t.rechargePromoTitle}
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-display text-base sm:text-lg font-extrabold text-[var(--text-primary)]">
+              {t.rechargePromoTitle}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-[10px] font-extrabold">
+              {promoStatus.isActive ? `${promoStatus.daysRemaining}d left (2-Month Promo)` : 'Promo Ended'}
+            </span>
           </div>
-          <p className="text-xs text-[var(--text-secondary)]">{t.rechargePromoSub}</p>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Purchased coins are spend-only (non-withdrawable). Promotional bonus coins remain spend-only for 2 months and cannot be withdrawn by sender or receiving creator.
+          </p>
         </div>
         <Coin3DBadge size={46} spin />
       </div>
@@ -1742,13 +1804,10 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                   ? festMatch.bsDateFormattedNe
                   : festMatch.bsDateFormattedEn
                 : '';
-              const shortDefaultOk = isGiftEligibleForSurface(g.coinCost, 'short_feed', 0).allowed;
-              const shortExtendedOk = isGiftEligibleForSurface(g.coinCost, 'short_feed', 100_001).allowed;
-              const surfaceLabel = shortDefaultOk
-                ? 'Short Feed & LIVE'
-                : shortExtendedOk
-                  ? 'Short Feed (>100K) & LIVE'
-                  : 'LIVE Exclusive (>500)';
+              const surfaceLabel =
+                g.coinCost <= MAX_GIFT_COINS
+                  ? 'Short Feed & LIVE · Up to 20,000 🪙/gift'
+                  : `Exceeds ${MAX_GIFT_COINS.toLocaleString()} 🪙 limit`;
               return (
                 <div
                   key={g.id}
@@ -2196,6 +2255,11 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
                         <div className="text-xs text-[var(--text-secondary)] truncate">
                           @{senderHandle} → @{receiverHandle} · {formattedDate} ({gh.createdAtLabel})
                         </div>
+                        {gh.message && (
+                          <div className="mt-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-xl bg-[#25F4EE]/12 border border-[#25F4EE]/30 text-[11px] text-[#25F4EE]">
+                            <span>💌 "{gh.message}"</span>
+                          </div>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0">
@@ -2251,13 +2315,14 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
           setPickerPkg(null);
         }}
         onGoRecharge={onBack}
-        onSelectCreator={(creator) => {
+        onSelectCreator={(creator, message) => {
           if (pickerPkg) {
             const ok = sendGiftPackage({
               pkg: pickerPkg,
               recipientName: creator.displayName,
               recipientUsername: creator.username,
               recipientGender: creator.gender,
+              message,
             });
             if (ok) setPickerPkg(null);
           } else if (pickerGift) {
@@ -2266,6 +2331,7 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
               recipientName: creator.displayName,
               recipientUsername: creator.username,
               recipientGender: creator.gender,
+              message,
             });
             if (ok) setPickerGift(null);
           }
@@ -2277,13 +2343,10 @@ export const GiftCatalogScreen: React.FC<{ onBack: () => void }> = ({ onBack }) 
         createPortal(
           (() => {
             const rarityColor = getRarityColor(detailGift.rarity);
-            const detailShortDefaultOk = isGiftEligibleForSurface(detailGift.coinCost, 'short_feed', 0).allowed;
-            const detailShortExtOk = isGiftEligibleForSurface(detailGift.coinCost, 'short_feed', 100_001).allowed;
-            const detailSurfaceRule = detailShortDefaultOk
-              ? 'Available on Short Feed (all creators) & LIVE rooms'
-              : detailShortExtOk
-                ? 'Unlocked on Short Feed for creators with >100,000 followers & all LIVE rooms'
-                : 'LIVE Exclusive (gifts > 500 coins are restricted to LIVE rooms)';
+            const detailSurfaceRule =
+              detailGift.coinCost <= MAX_GIFT_COINS
+                ? `Available on Short Feed & LIVE rooms (up to ${MAX_GIFT_COINS.toLocaleString()} coins per gift)`
+                : `Exceeds the ${MAX_GIFT_COINS.toLocaleString()} coin gift limit`;
             return (
               <div
                 className="fixed inset-0 z-[var(--z-modal-base)] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
@@ -2393,10 +2456,16 @@ export const EarningsScreen: React.FC<{ onBack: () => void }> = ({ onBack }) => 
     <div className="tiknp-page-container space-y-5">
       <TikNpPageHeader onBack={onBack} title={t.earningsTitle} />
 
-      <EarningsBreakdown earnedCoins={preferences.creatorEarnedCoins} />
+      <EarningsBreakdown
+        earnedCoins={preferences.creatorEarnedCoins}
+        withdrawableEarnedCoins={preferences.creatorWithdrawableCoins}
+        bonusEarnedCoins={preferences.creatorBonusEarnedCoins}
+      />
 
       <WithdrawalBreakdown
         earnedCoins={preferences.creatorEarnedCoins}
+        withdrawableEarnedCoins={preferences.creatorWithdrawableCoins}
+        bonusEarnedCoins={preferences.creatorBonusEarnedCoins}
         payoutMethod={payoutMethod}
       />
 

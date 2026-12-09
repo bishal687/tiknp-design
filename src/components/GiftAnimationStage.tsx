@@ -273,8 +273,9 @@ export const GiftAnimationStage: React.FC<{
 
     const scene = new THREE.Scene();
     const giftInstance = buildGift3DScene(celebration.giftId, {
-      accentHex: profile.accentHex,
+      accentHex: celebration.festiveAccentHex ?? profile.accentHex,
       isPackage: celebration.isPackage,
+      rarity: celebration.rarity,
     });
     scene.add(giftInstance.root);
 
@@ -487,7 +488,12 @@ export const GiftAnimationStage: React.FC<{
         keyLight.intensity = giftInstance.keyLightIntensity;
       }
 
-      // Dynamic Camera Combo FOV Punch + Gentle Damped Parallax Tilt
+      // Cinematic Entrance Camera Orbit Sweep + Dynamic Combo FOV Punch + Gentle Damped Parallax Tilt
+      const introT = Math.min(1, elapsed / 0.85);
+      const introEase = 1 - Math.pow(1 - introT, 3);
+      const sweepX = (1 - introEase) * 0.95;
+      const dollyZ = (1 - introEase) * 0.72;
+
       const targetFov = 40 + burstPulse * (2.8 + intensityTier * 1.1);
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 10, delta);
@@ -498,9 +504,9 @@ export const GiftAnimationStage: React.FC<{
       tiltX = THREE.MathUtils.damp(tiltX, pointerTiltRef.current.x, 6, delta);
       tiltY = THREE.MathUtils.damp(tiltY, pointerTiltRef.current.y, 6, delta);
       camera.position.set(
-        giftInstance.cameraPos.x + tiltX * 0.9 + shakeX,
-        giftInstance.cameraPos.y + tiltY * 0.55 + shakeY,
-        giftInstance.cameraPos.z
+        giftInstance.cameraPos.x + tiltX * 0.9 + shakeX + sweepX,
+        giftInstance.cameraPos.y + tiltY * 0.55 + shakeY + (1 - introEase) * 0.25,
+        giftInstance.cameraPos.z + dollyZ
       );
       camera.lookAt(giftInstance.cameraTarget);
 
@@ -547,20 +553,18 @@ export const GiftAnimationStage: React.FC<{
     pointerTiltRef.current = { x: 0, y: 0 };
   };
 
+  const activeAccentHex = celebration.festiveAccentHex ?? profile.accentHex;
+
   return (
     <div
       key={celebration.id}
       data-gift-anim={spec.id}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative h-[36dvh] min-h-[205px] max-h-[340px] sm:h-72 md:h-80 w-full overflow-hidden rounded-2xl bg-transparent select-none"
-      style={
-        celebration.festiveAccentHex
-          ? {
-              boxShadow: `inset 0 0 0 1px ${celebration.festiveAccentHex}55, 0 0 28px ${celebration.festiveAccentHex}33`,
-            }
-          : undefined
-      }
+      className="relative h-[34dvh] min-h-[200px] max-h-[340px] sm:h-72 md:h-80 w-full overflow-hidden rounded-3xl bg-gradient-to-b from-black/20 via-transparent to-black/35 select-none"
+      style={{
+        boxShadow: `inset 0 0 0 1px ${activeAccentHex}44, 0 18px 46px ${profile.borderGlow.replace(/[\d.]+\)$/, '0.28)')}`,
+      }}
     >
       {/* Dedicated Transparent WebGL Canvas Container (no backdrop-filter over canvas) */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full" />
@@ -577,16 +581,16 @@ export const GiftAnimationStage: React.FC<{
         </div>
       )}
 
-      {/* Minimal Combo / Festival HUD when active (never crowds the 3D scene) */}
-      {(comboCount >= 2 || celebration.festiveEventName) && (
-        <div className="pointer-events-none absolute top-2.5 left-2.5 z-[var(--z-stage)] flex items-center gap-1.5 flex-wrap">
+      {/* Minimal Combo / Festival / Rarity HUD when active (never crowds the 3D scene) */}
+      <div className="pointer-events-none absolute top-2.5 inset-x-2.5 z-[var(--z-stage)] flex items-center justify-between gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
           {celebration.festiveEventName && (
             <span
               className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap"
               style={{
-                backgroundColor: 'rgba(15, 7, 26, 0.72)',
-                borderColor: `${celebration.festiveAccentHex ?? '#FFD166'}99`,
-                color: celebration.festiveAccentHex ?? '#FFD166',
+                backgroundColor: 'rgba(15, 7, 26, 0.78)',
+                borderColor: `${activeAccentHex}99`,
+                color: activeAccentHex,
               }}
             >
               🪔 {celebration.festiveEventName}
@@ -597,8 +601,8 @@ export const GiftAnimationStage: React.FC<{
               key={comboCount}
               className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border whitespace-nowrap gift-pop-3d ${
                 comboCount >= 4
-                  ? 'bg-[#F23868]/85 border-[#FFD166] text-white'
-                  : 'bg-[#FFD166]/90 border-white/50 text-[#090612]'
+                  ? 'bg-[#F23868]/90 border-[#FFD166] text-white'
+                  : 'bg-[#FFD166]/95 border-white/50 text-[#090612]'
               }`}
             >
               🔥{' '}
@@ -608,7 +612,19 @@ export const GiftAnimationStage: React.FC<{
             </span>
           )}
         </div>
-      )}
+        {celebration.rarity && (
+          <span
+            className="ml-auto px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest border whitespace-nowrap"
+            style={{
+              backgroundColor: 'rgba(12, 8, 22, 0.76)',
+              borderColor: `${activeAccentHex}80`,
+              color: activeAccentHex,
+            }}
+          >
+            ✨ {celebration.rarity}
+          </span>
+        )}
+      </div>
     </div>
   );
 };

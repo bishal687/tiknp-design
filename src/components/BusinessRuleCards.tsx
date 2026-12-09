@@ -23,7 +23,7 @@ import {
   getCommissionAndWithdrawalPolicyDisclosure,
   getCreatorMilestoneTier,
   getLiveAccessEligibility,
-  getShortFeedGiftEligibility,
+  MAX_GIFT_COINS,
 } from '../engine/businessRules';
 import { Coin3DBadge } from './CommonComponents';
 import { TikNpButton } from './DesignSystem';
@@ -266,8 +266,12 @@ export const TransactionStatusCard: React.FC<{
 export const CoinBalanceCard: React.FC<{
   balance: number;
   purchasedCoins?: number;
+  purchasedRemainingCoins?: number;
+  bonusRemainingCoins?: number;
+  promoDaysRemaining?: number;
   spentCoins?: number;
   earnedCoins?: number;
+  withdrawableEarnedCoins?: number;
   hideBalance?: boolean;
   onRecharge?: () => void;
   onViewEarnings?: () => void;
@@ -275,65 +279,102 @@ export const CoinBalanceCard: React.FC<{
 }> = ({
   balance,
   purchasedCoins = 0,
+  purchasedRemainingCoins,
+  bonusRemainingCoins = 0,
+  promoDaysRemaining,
   spentCoins = 0,
   earnedCoins = 0,
+  withdrawableEarnedCoins,
   hideBalance = false,
   onRecharge,
   onViewEarnings,
   actions,
-}) => (
-  <div className="rounded-3xl lg-crystal p-5 sm:p-6 space-y-4">
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex items-center gap-3.5 min-w-0">
-        <Coin3DBadge size={48} spin />
-        <div className="min-w-0">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-            TikNP Coin Balance
+}) => {
+  const spendOnlyBought =
+    typeof purchasedRemainingCoins === 'number'
+      ? purchasedRemainingCoins
+      : Math.max(0, balance - bonusRemainingCoins);
+  const withdrawableCreator =
+    typeof withdrawableEarnedCoins === 'number' ? withdrawableEarnedCoins : earnedCoins;
+
+  return (
+    <div className="rounded-3xl lg-crystal p-4 sm:p-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <Coin3DBadge size={48} spin />
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+              TikNP Spendable Coin Balance
+            </div>
+            <div className="font-display font-mono-num text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] mt-0.5">
+              {hideBalance ? '••••••' : balance.toLocaleString()}{' '}
+              <span className="text-base text-[#FFD166]">Coins</span>
+            </div>
+            <div className="text-[11px] text-[var(--text-secondary)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span>
+                Bought (Spend-Only):{' '}
+                <strong className="font-mono-num text-[var(--text-primary)]">
+                  {hideBalance ? '•••' : spendOnlyBought.toLocaleString()}
+                </strong>
+              </span>
+              <span>·</span>
+              <span className="text-[#B388FF] font-semibold">
+                2-Mo Bonus (No Cash-Out):{' '}
+                <span className="font-mono-num">
+                  {hideBalance ? '•••' : bonusRemainingCoins.toLocaleString()}
+                </span>
+                {typeof promoDaysRemaining === 'number' && promoDaysRemaining > 0
+                  ? ` (${promoDaysRemaining}d left)`
+                  : ''}
+              </span>
+            </div>
           </div>
-          <div className="font-display font-mono-num text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] mt-0.5">
-            {hideBalance ? '••••••' : balance.toLocaleString()}{' '}
-            <span className="text-base text-[#FFD166]">Coins</span>
-          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {onRecharge && (
+            <TikNpButton variant="primary" size="sm" onClick={onRecharge}>
+              <Coins size={14} /> Recharge
+            </TikNpButton>
+          )}
+          {onViewEarnings && (
+            <TikNpButton variant="secondary" size="sm" onClick={onViewEarnings}>
+              Earnings
+            </TikNpButton>
+          )}
+          {actions}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {onRecharge && (
-          <TikNpButton variant="primary" size="sm" onClick={onRecharge}>
-            <Coins size={14} /> Recharge
-          </TikNpButton>
-        )}
-        {onViewEarnings && (
-          <TikNpButton variant="secondary" size="sm" onClick={onViewEarnings}>
-            Earnings
-          </TikNpButton>
-        )}
-        {actions}
-      </div>
-    </div>
-
-    <div className="grid grid-cols-3 gap-2.5 pt-3 border-t border-[var(--border-color)]/60 text-center">
-      <div>
-        <div className="text-[10px] text-[var(--text-secondary)]">Purchased</div>
-        <div className="font-mono-num text-sm font-extrabold text-[var(--text-primary)] mt-0.5">
-          {hideBalance ? '•••' : purchasedCoins.toLocaleString()}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 border-t border-[var(--border-color)]/60 text-center">
+        <div>
+          <div className="text-[10px] text-[var(--text-secondary)]">Total Bought</div>
+          <div className="font-mono-num text-sm font-extrabold text-[var(--text-primary)] mt-0.5">
+            {hideBalance ? '•••' : purchasedCoins.toLocaleString()}
+          </div>
         </div>
-      </div>
-      <div>
-        <div className="text-[10px] text-[var(--text-secondary)]">Gifted</div>
-        <div className="font-mono-num text-sm font-extrabold text-[#F23868] mt-0.5">
-          {hideBalance ? '•••' : spentCoins.toLocaleString()}
+        <div>
+          <div className="text-[10px] text-[var(--text-secondary)]">Promo Bonus Left</div>
+          <div className="font-mono-num text-sm font-extrabold text-[#B388FF] mt-0.5">
+            {hideBalance ? '•••' : bonusRemainingCoins.toLocaleString()}
+          </div>
         </div>
-      </div>
-      <div>
-        <div className="text-[10px] text-[var(--text-secondary)]">Creator Earned</div>
-        <div className="font-mono-num text-sm font-extrabold text-[#25F4EE] mt-0.5">
-          {hideBalance ? '•••' : earnedCoins.toLocaleString()}
+        <div>
+          <div className="text-[10px] text-[var(--text-secondary)]">Gifted Out</div>
+          <div className="font-mono-num text-sm font-extrabold text-[#F23868] mt-0.5">
+            {hideBalance ? '•••' : spentCoins.toLocaleString()}
+          </div>
+        </div>
+        <div>
+          <div className="text-[10px] text-[var(--text-secondary)]">Withdrawable Earned</div>
+          <div className="font-mono-num text-sm font-extrabold text-[#25F4EE] mt-0.5">
+            {hideBalance ? '•••' : withdrawableCreator.toLocaleString()}
+          </div>
         </div>
       </div>
     </div>
-  </div>
-);
+  );
+};
 
 /**
  * 4. MilestoneProgressCard — Creator Follower Milestones (distinct from Verified badge)
@@ -491,7 +532,7 @@ export const LiveEligibilityNotice: React.FC<{
           <span className="truncate font-semibold text-[var(--text-primary)]">
             {status.eligible
               ? `LIVE Eligible (${status.followersCount.toLocaleString()} followers)`
-              : `Requires >1,000 followers (${status.followersCount.toLocaleString()} / 1,001)`}
+              : `Requires 1,000+ followers (${status.followersCount.toLocaleString()} / 1,000)`}
           </span>
         </div>
       </div>
@@ -503,61 +544,40 @@ export const LiveEligibilityNotice: React.FC<{
       title="LIVE Streaming Access"
       eligible={status.eligible}
       summary={status.reason}
-      requirementLabel="More than 1,000 followers (> 1,000)"
+      requirementLabel="1,000+ followers (>= 1,000)"
       currentLabel={`${status.followersCount.toLocaleString()} followers`}
     />
   );
 };
 
 /**
- * 6. GiftEligibilityNotice — Short Feed (1–99, or 1–500 if >100K followers) vs LIVE (All)
+ * 6. GiftEligibilityNotice — Universal Gifting up to 20,000 Coins across Short Feed & LIVE
  */
 export const GiftEligibilityNotice: React.FC<{
   surface: 'short_feed' | 'live';
   recipientName: string;
-  recipientFollowersCount: number;
+  recipientFollowersCount?: number;
   className?: string;
-}> = ({ surface, recipientName, recipientFollowersCount, className = '' }) => {
-  if (surface === 'live') {
-    return (
-      <div
-        className={`rounded-2xl lg-frosted px-3.5 py-2.5 flex items-center gap-2 text-xs border border-[#25F4EE]/35 ${className}`}
-      >
-        <Sparkles size={14} className="text-[#25F4EE] shrink-0" />
-        <span className="text-[var(--text-secondary)] leading-snug">
-          <strong className="text-[var(--text-primary)]">LIVE Stage Gifts:</strong> All enabled
-          gifts including 500+ VIP animations are unlocked for {recipientName}.
-        </span>
-      </div>
-    );
-  }
-
-  const info = getShortFeedGiftEligibility(recipientFollowersCount);
+}> = ({ surface, recipientName, className = '' }) => {
   return (
     <div
-      className={`rounded-2xl lg-frosted px-3.5 py-2.5 flex items-start gap-2 text-xs border ${
-        info.extendedUnlocked ? 'border-[#FFD166]/45' : 'border-[var(--border-color)]'
-      } ${className}`}
+      className={`rounded-2xl lg-frosted px-3.5 py-2.5 flex items-center gap-2 text-xs border border-[#25F4EE]/35 ${className}`}
     >
-      <Gift
-        size={14}
-        className={info.extendedUnlocked ? 'text-[#FFD166] shrink-0 mt-0.5' : 'text-[#25F4EE] shrink-0 mt-0.5'}
-      />
-      <div className="text-[var(--text-secondary)] leading-snug">
-        {info.extendedUnlocked ? (
-          <span>
-            <strong className="text-[#FFD166]">Extended Short Feed Unlocked:</strong>{' '}
-            {recipientName} has {info.recipientFollowersCount.toLocaleString()} followers (&gt;100K),
-            unlocking Short Feed gifts up to <strong>500 coins</strong>. Gifts above 500 coins stay LIVE-only.
-          </span>
-        ) : (
-          <span>
-            <strong className="text-[var(--text-primary)]">Short Feed Tier (1–99 Coins):</strong>{' '}
-            {recipientName} has {info.recipientFollowersCount.toLocaleString()} followers. Gifts
-            from 100–500 coins unlock above 100,000 followers; 500+ luxury gifts are LIVE-only.
-          </span>
-        )}
-      </div>
+      {surface === 'live' ? (
+        <Sparkles size={14} className="text-[#25F4EE] shrink-0" />
+      ) : (
+        <Gift size={14} className="text-[#FFD166] shrink-0" />
+      )}
+      <span className="text-[var(--text-secondary)] leading-snug">
+        <strong className="text-[var(--text-primary)]">
+          {surface === 'live' ? 'LIVE Stage Gifts:' : 'Creator Gifting:'}
+        </strong>{' '}
+        Send up to{' '}
+        <strong className="font-mono-num text-[#FFD166]">
+          {MAX_GIFT_COINS.toLocaleString()} coins
+        </strong>{' '}
+        per gift with a personal note to {recipientName}.
+      </span>
     </div>
   );
 };
@@ -567,22 +587,29 @@ export const GiftEligibilityNotice: React.FC<{
  */
 export const EarningsBreakdown: React.FC<{
   earnedCoins: number;
+  withdrawableEarnedCoins?: number;
+  bonusEarnedCoins?: number;
   grossEstimateCoins?: number;
-}> = ({ earnedCoins }) => {
+}> = ({ earnedCoins, withdrawableEarnedCoins, bonusEarnedCoins = 0 }) => {
   const disclosure = getCommissionAndWithdrawalPolicyDisclosure();
-  const estNpr = Math.round(earnedCoins * 0.9);
+  const withdrawable =
+    typeof withdrawableEarnedCoins === 'number' ? withdrawableEarnedCoins : earnedCoins;
+  const estNpr = Math.round(withdrawable * 0.9);
   return (
     <div className="rounded-3xl lg-crystal p-5 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-            Net Creator Earnings
+            Withdrawable Creator Earnings
           </div>
           <div className="font-display font-mono-num text-2xl sm:text-3xl font-extrabold text-[#25F4EE] mt-0.5">
-            {earnedCoins.toLocaleString()} Coins
+            {withdrawable.toLocaleString()} Coins
           </div>
           <div className="text-xs text-[var(--text-secondary)] font-mono-num mt-0.5">
             Approx. settlement display: NPR {estNpr.toLocaleString()}
+            {bonusEarnedCoins > 0
+              ? ` · +${bonusEarnedCoins.toLocaleString()} Promo Bonus (in-app only)`
+              : ''}
           </div>
         </div>
         <Coin3DBadge size={44} spin />
@@ -596,19 +623,23 @@ export const EarningsBreakdown: React.FC<{
 
 export const WithdrawalBreakdown: React.FC<{
   earnedCoins: number;
+  withdrawableEarnedCoins?: number;
+  bonusEarnedCoins?: number;
   payoutMethod: 'esewa' | 'khalti' | 'bank';
-}> = ({ earnedCoins, payoutMethod }) => {
-  const pct = Math.min(100, Math.round((earnedCoins / CREATOR_MIN_WITHDRAWAL_COINS) * 100));
-  const meetsThreshold = earnedCoins >= CREATOR_MIN_WITHDRAWAL_COINS;
+}> = ({ earnedCoins, withdrawableEarnedCoins, bonusEarnedCoins = 0, payoutMethod }) => {
+  const withdrawable =
+    typeof withdrawableEarnedCoins === 'number' ? withdrawableEarnedCoins : earnedCoins;
+  const pct = Math.min(100, Math.round((withdrawable / CREATOR_MIN_WITHDRAWAL_COINS) * 100));
+  const meetsThreshold = withdrawable >= CREATOR_MIN_WITHDRAWAL_COINS;
 
   return (
     <div className="rounded-3xl lg-frosted p-4 sm:p-5 space-y-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-display text-sm font-extrabold text-[var(--text-primary)]">
-          Withdrawal Eligibility & Threshold
+          Withdrawal Eligibility &amp; Threshold (Purchased-Gift Earnings Only)
         </h3>
         <span className="font-mono-num text-xs font-bold text-[#22C55E]">
-          {earnedCoins.toLocaleString()} / {CREATOR_MIN_WITHDRAWAL_COINS.toLocaleString()} ({pct}%)
+          {withdrawable.toLocaleString()} / {CREATOR_MIN_WITHDRAWAL_COINS.toLocaleString()} ({pct}%)
         </span>
       </div>
       <div className="h-2.5 rounded-full bg-black/25 overflow-hidden">
@@ -617,6 +648,11 @@ export const WithdrawalBreakdown: React.FC<{
           style={{ width: `${pct}%` }}
         />
       </div>
+      {bonusEarnedCoins > 0 && (
+        <div className="text-[11px] text-[#B388FF] font-medium">
+          +{bonusEarnedCoins.toLocaleString()} coins came from 2-month promotional bonus gifts (in-app gifting/status only; excluded from NPR withdrawal).
+        </div>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
         <div className="p-3 rounded-2xl bg-[var(--bg-primary)]/50 border border-[var(--border-color)]/60">
           <div className="text-[11px] text-[var(--text-secondary)]">Selected Payout Rail</div>
@@ -642,13 +678,16 @@ export const PolicyDisclosure: React.FC<{
     <div className={`rounded-3xl lg-frosted p-4 space-y-2.5 text-xs ${className}`}>
       <div className="flex items-center gap-2 font-display text-sm font-extrabold text-[var(--text-primary)]">
         <Info size={16} className="text-[#25F4EE] shrink-0" />
-        <span>Transparent Fee & Policy Notice</span>
+        <span>Transparent Fee &amp; Non-Withdrawable Coin Policy</span>
       </div>
       <p className="text-[var(--text-secondary)] leading-relaxed">
         {disclosure.coinPurchaseFeeRule}
       </p>
       <p className="text-[var(--text-secondary)] leading-relaxed">
         {disclosure.giftSplitBackendRule}
+      </p>
+      <p className="text-[#B388FF] leading-relaxed font-medium">
+        {disclosure.purchasedAndBonusCoinRule}
       </p>
       {showTwentyPercentStatus && (
         <div className="p-3 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/35 text-[11px] text-[var(--text-secondary)] space-y-1">

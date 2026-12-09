@@ -180,6 +180,7 @@ const AppShell: React.FC = () => {
       case 'Home':
         return (
           <FeedScreen
+            initialPostId={currentRoute.initialPostId}
             onNavigate={navigate}
             onOpenMoreMenu={() => setShowMoreMenu(true)}
           />
